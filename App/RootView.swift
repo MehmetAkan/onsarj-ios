@@ -4,10 +4,12 @@ import GarageFeature
 import HomeMapFeature
 import LocationKit
 import OnsarjDomain
+import ProfileFeature
 import RoutePlanningFeature
 import SearchFeature
 import StationDetailFeature
 import SwiftUI
+import UIKit
 
 /// Uygulamanın kök görünümü: gezinme yığını ve ekranların `Route` karşılıkları.
 ///
@@ -27,6 +29,8 @@ struct RootView: View {
     @State private var router = AppRouter(flow: Self.opensMapOnLaunch ? .home : .signUp)
     /// İstasyon sayfasının kademesi; sayfanın üst kenarı yalnızca orta kademedeyken haritaya bildirilir.
     @State private var stationSheetDetent: PresentationDetent = .medium
+    /// Görünüm tercihi (Ayarlar → Ekran ve görünüm); pencereye uygulanır, açık modallar dahil tüm uygulamayı etkiler.
+    @AppStorage(AppearancePreference.storageKey) private var storedAppearance = AppearancePreference.system.rawValue
 
     var body: some View {
         Group {
@@ -41,7 +45,7 @@ struct RootView: View {
                     vehicleRepository: dependencies.vehicleRepository,
                     batteryLevelStore: dependencies.batteryLevelStore,
                     stationRepository: dependencies.stationRepository,
-                    onMenu: {},
+                    onMenu: unlessRouteOpen { router.isSettingsPresented = true },
                     onSearchTapped: unlessRouteOpen { router.isSearchPresented = true },
                     onAssistant: {},
                     onCategory: { _ in },
@@ -69,6 +73,9 @@ struct RootView: View {
                 .sheet(isPresented: $router.isPlanOptionsPresented) {
                     planOptionsSheet
                 }
+                .sheet(isPresented: $router.isSettingsPresented, onDismiss: router.vehiclesDidChange) {
+                    SettingsSheet(dependencies: dependencies, onClose: { router.isSettingsPresented = false })
+                }
                 .sheet(item: $router.vehicleSettings, onDismiss: router.vehiclesDidChange) { presentation in
                     vehicleSettingsSheet(presentation)
                 }
@@ -89,6 +96,18 @@ struct RootView: View {
             }
         }
         .onsarjDynamicTypeRange()
+        .onChange(of: storedAppearance, initial: true) { _, stored in
+            applyAppearance(AppearancePreference(storedValue: stored))
+        }
+    }
+
+    /// Görünüm tercihini pencerelere uygular; açık modallar ve harita stili anında geçer.
+    private func applyAppearance(_ preference: AppearancePreference) {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                window.overrideUserInterfaceStyle = preference.userInterfaceStyle
+            }
+        }
     }
 
     /// Hedefler açıkken ana sayfadan başka bir sayfa açılmaz: aynı anda iki sayfa sunulamaz.

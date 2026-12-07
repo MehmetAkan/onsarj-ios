@@ -58,6 +58,11 @@ dokununca Hedefler açılıyor (sistem `.sheet`, içerik yüksekliğinde, harita
 sürükleyerek sıralanıyor, durak ekleniyor (arama seçim kipinde), plan ters çevriliyor, durak X ile kalkıyor; haritada
 tahmini rota (Debug'da fixture) çiziliyor ve kamera rotayı sayfaların üstüne sığdırıyor. "Plan" R2'yi bekliyor.
 
+**Ayarlar (Adım 47):** Ana sayfadaki menü düğmesi Ayarlar'ı açıyor (tam yükseklik, yığınlı). Araç, Şarj ve Rotalama
+Garaj ve Rota planlama sayfalarını Ayarlar'ın yığınında açıyor (yığınsız giriş, CLAUDE.md 5.3 notu). Ekran ve görünüm:
+tema (Sistem/Açık/Koyu, cihazda) ve dil (iOS Ayarlar). Hakkında: sürüm ve açık kaynak lisansları. Hesap ve Gizlilik
+sonraki görevde.
+
 **Sırada:** R2 — plan sonucu (alternatifler, harita balonları); oylar.
 Kayıt akışının ekranları tamam ve ana haritaya bağlı. Kodun doğrulanması,
 tekrar gönderilmesi, kayıtlı kullanıcının ayrılması ve ad-soyadın kaydı backend sözleşmesini
@@ -66,11 +71,129 @@ tekrar gönderilmesi, kayıtlı kullanıcının ayrılması ve ad-soyadın kayd�
 **Yazılan ekranlar:** Karşılama (`WelcomeView`), telefon girişi (`PhoneEntryView`), SMS kodu
 (`VerificationCodeView`) ve ad-soyad (`NameEntryView`), `AppRouter` ile bağlı (Adım 11–22).
 Ana harita (`HomeMapView`, Adım 25; yüzen butonlar ve alt sayfa Adım 27). Dolu modüller: `DesignSystem`, `Localization`,
-`PhoneNumbers`, `LocationKit`, `MapEngine`, `AuthFeature`, `HomeMapFeature`, `App/Navigation`;
+`PhoneNumbers`, `LocationKit`, `MapEngine`, `AuthFeature`, `HomeMapFeature`, `ProfileFeature`, `App/Navigation`;
 diğerleri boş.
 
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 3 —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`.
+
+---
+
+## Adım 47 — Ayarlar sayfası, 1. bölüm (ProfileFeature)
+
+**Tarih:** 2026-12-07
+
+**Ne yapıldı**
+- Ana sayfadaki menü düğmesi (`onMenu`) **Ayarlar**'ı açıyor (`App/Navigation/SettingsSheet.swift`). Sunum: sistem
+  `.sheet`, tam yükseklik, `ModalHeader` (ortada "Ayarlar", sağda X). Liste üç gruplu karttan oluşuyor ve yalnızca sayfası
+  olan satırları içeriyor: Araç, Şarj, Rotalama / Ekran ve görünüm / Hakkında. Satırlarda çizgi simge, ad ve ok var.
+  Gruplar arasında `InsetDivider` kullanılıyor.
+- **Gezinme yöntemi** (proje sahibinin onayıyla, CLAUDE.md 5.3 notu):
+  - Ayarlar yığınını `NavigationPath` ile tutuyor ve başka özelliklere ait sayfaları yalnızca `SettingsDestination` ile
+    bildiriyor. `App/` bunu görünüme çeviriyor.
+  - GarageFeature ve RoutePlanningFeature'a birer **yığınsız giriş** eklendi: `GarageHostedFlow` (araç ayarları /
+    "Araç ekle") ve `RoutePreferencesHostedFlow` (plan seçenekleri / şarj ağları). Bu girişler kendi yığınlarını kurmuyor,
+    alt sayfalarını Ayarlar'ın yoluna itiyor. Geri listeye dönüyor, X, araç silme ve araç ekleme Ayarlar'ın tamamını
+    kapatıyor.
+  - Mevcut yığınlı girişler (`PlanOptionsView`, `VehicleSettingsView`, `GarageView`) ile yeni girişler aynı sayfaları ve
+    aynı yönlendirmeyi paylaşıyor: `RoutePreferencesFlow`, `VehicleSettingsFlow`, `AddVehicleFlow`.
+  - `ChargingNetworksView` ve alt sayfalar dışarıya açılmadı. Dışa açık yüzey iki giriş tipi ve onların `Entry`
+    numaralandırmalarından ibaret.
+- **Araç** satırı etkin aracın (varsayılan, yoksa ilk araç; ana sayfa kartıyla aynı kural) ayarlarını açıyor. Araç yoksa
+  "Araç ekle" (markalar) açılıyor. Araç okunamazsa "Araç bilgisi yüklenemedi." uyarısı tekrar deneme seçeneğiyle
+  gösteriliyor. Ayarlar kapanınca ana sayfadaki araç kartı yeniden yükleniyor.
+- **Ekran ve görünüm:**
+  - Tema Sistem / Açık / Koyu; varsayılan Sistem. Seçim anında tüm uygulamaya uygulanıyor; açık modallar ve harita stili
+    dahil.
+  - Dil satırı uygulamanın dilini gösteriyor; dokununca iOS Ayarlar'daki uygulama sayfası açılıyor
+    (`UIApplication.openSettingsURLString`).
+- **Hakkında:**
+  - Logo (`BrandAsset.logo`), uygulama adı ve "Sürüm 1.0 (1)" bilgisi `Info.plist`'ten okunuyor.
+  - "Açık kaynak lisansları" satırı beş paketin listesini ve her birinin lisans metnini açıyor.
+  - "Mapbox hizmet koşulları" `https://www.mapbox.com/legal/tos` adresini tarayıcıda açıyor.
+- `AppIcon`'a Ayarlar listesinin çizgi simgeleri eklendi: `settingsVehicle` (`car`), `settingsCharging` (`bolt`),
+  `settingsRouting` (`arrow.triangle.branch`, iOS 14), `settingsDisplay` (`laptopcomputer.and.iphone`, iOS 14), `about`
+  (`info.circle`) ve `externalLink` (`arrow.up.right.square`). 17 `settings.*` metni TR ve EN olarak eklendi.
+
+**Dosyalar**
+- Eklenen:
+  - `App/Navigation/SettingsSheet.swift`.
+  - ProfileFeature: `SettingsView.swift`, `SettingsDestination.swift`, `SettingsModel.swift`, `SettingsListPage.swift`,
+    `DisplaySettingsPage.swift`, `AboutPage.swift`, `AppInfo.swift`, `AppearancePreference.swift`,
+    `OpenSourceLicense.swift`, `OpenSourceLicensesPage.swift`, `LicenseTextPage.swift`, `SettingsPreviews.swift`,
+    `Components/SettingsRow.swift` (`SettingsRow`, `SettingsCard`), `Components/SettingsPageChrome.swift`,
+    `Resources/license-{mapbox-maps-ios,mapbox-core-maps-ios,mapbox-common-ios,turf-swift,phonenumberkit}.txt`.
+  - GarageFeature: `GarageHostedFlow.swift`, `VehicleSettingsFlow.swift`, `AddVehicleFlow.swift`.
+  - RoutePlanningFeature: `RoutePreferencesHostedFlow.swift`, `RoutePreferencesFlow.swift`.
+  - Testler: `Packages/Features/Tests/FeaturesTests/SettingsTests.swift`, `OnsarjUITests/SettingsPresentationTests.swift`.
+- Değişen:
+  - `App/RootView.swift` (menü, tema uygulaması), `App/Navigation/AppRouter.swift` (`isSettingsPresented`).
+  - `GarageView.swift`, `VehicleSettingsView.swift`, `VehicleSettingsPage.swift` (`onBack`),
+    `Components/NoticeBanner.swift` (`garageNotice`), `PlanOptionsView.swift`. Bu dosyalarda yalnızca gezinme kabı ortak
+    akışa taşındı; görünüm ve davranış değişmedi.
+  - `AppIcon.swift`, `Localizable.xcstrings`.
+  - `Packages/Features/Package.swift`: yalnızca ProfileFeature hedefine `resources: [.process("Resources")]` eklendi
+    (proje sahibinin izniyle; önceki satırın `]`'i sözdizimi gereği `],` oldu).
+  - `CLAUDE.md`: 5.3'ün altına yığınsız giriş notu (proje sahibinin izniyle).
+- Silinen: `Packages/Features/Sources/ProfileFeature/ProfileFeature.swift` (yer tutucu).
+- Proje sahibinin yaptığı değişiklik: `Onsarj.xcodeproj` içinde ProfileFeature uygulama hedefine bağlandı.
+
+**Kararlar**
+- **Tema seçici:** `SegmentedControl` seçildi. Üç kısa ve birbirini dışlayan seçenek tek bakışta görünüyor. Plan
+  seçeneklerindeki "Şarj duraklamaları" ile aynı denetim, yeni bileşen gerektirmiyor. Seçim satırları üç satır ve onay
+  işareti için daha fazla yer kaplardı.
+- **Temanın uygulandığı yer:** `RootView`, tercihi pencerenin arayüz stiline uyguluyor
+  (`UIWindow.overrideUserInterfaceStyle`, `AppearancePreference.userInterfaceStyle`). İlk denemede SwiftUI
+  `preferredColorScheme` kullanıldı; UI testi koyudan Sistem'e dönüşte uygulamanın koyu kaldığını gösterdi (zemin
+  parlaklığı 0,11). Pencere stili bu dönüşü de anında uyguluyor. Harita stili `colorScheme` ortamını izlediği için onunla
+  birlikte geçiyor (ekran görüntüsüyle doğrulandı).
+- **Tema tercihi cihazda saklanıyor:** `UserDefaults`, anahtar `appearancePreference`, Ayarlar ve kökte `@AppStorage`
+  ile okunuyor. Bu yerel bir arayüz tercihi; **K-26 kapsamında değil**, backend'e gitmiyor. Bozuk değer Sistem sayılıyor.
+- **Lisans metinleri** paketlerin kendi lisans dosyalarından bir kez, derleme dışında, terminalde `cat` ile kopyalandı.
+  Depoya betik eklenmedi. Kaynak: `~/Library/Developer/Xcode/DerivedData/onsarj-verify/App/SourcePackages/checkouts/`.
+  - mapbox-maps-ios 11.33.1 `LICENSE.md`.
+  - mapbox-core-maps-ios 11.33.1 `LICENSE.md`.
+  - mapbox-common-ios 24.33.1 `LICENSE.md`.
+  - turf-swift 4.0.0 `LICENSE.md`.
+  - PhoneNumberKit 5.0.12 `LICENSE`.
+
+  Her dosyanın başında paket, sürüm, depo ve lisans dosyası yazıyor; bu başlık ekranda gösterilmiyor. Paket sürümü
+  değişince dosyalar elle yenilenmeli. Metin olduğu gibi gösteriliyor; Markdown işaretleri (`##`, ` ``` `) görünüyor.
+- Görevde istenmeyen ama gereken iki ek:
+  - Araç okunamazsa çıkan uyarı (`settings.vehicleLoadFailed`).
+  - `RootView`'ın gövdesi SwiftLint'in 300 satır sınırını aşınca Ayarlar kompozisyonu
+    `App/Navigation/SettingsSheet.swift`'e taşındı.
+- Ayarlar'dan araç eklenince veya silinince ana sayfadaki davranışla aynı şekilde modalın tamamı kapanıyor; Ayarlar
+  listesine dönülmüyor.
+
+**Doğrulama** (iPhone 17, iOS 27)
+- `verify.sh quick`, son koşu: `lint 0:02 · build 0:04 · toplam 0:06` (testler aynı içerikle geçtiği için atlandı).
+  Önceki koşularda:
+  - Features'ın tüm grupları (101 test) ve Core geçti: `lint 0:02 · build 0:05 · tests(Core) 0:18 · tests(Features)
+    0:27 · toplam 0:52`.
+  - Yeni birim testleri (9 test, 3 grup) geçti: `tests(Features) 0:11`.
+- `verify.sh ui SettingsPresentationTests` ✓ `build 0:04 · ui 0:34 · toplam 0:39`. Akış: menü → Ayarlar → Rotalama →
+  geri → Ekran ve görünüm → Sistem (açık) → Koyu (zemin anında koyu) → X (ana sayfa koyu) → Sistem'e dönüş (yeniden açık).
+- Mevcut modallar (proje sahibinin şartı; yalnızca bu üç akış koşuldu):
+  `ui PlanOptionsPresentationTests VehicleSettingsPresentationTests GaragePresentationTests` → 6/6 ✓,
+  `build 0:03 · ui 2:38 · toplam 2:42`.
+  - İlk koşuda iki test simülatörde önceki oturumlardan kalan verilerle düştü (`onsarj.routePreferences`, batarya
+    %46). İki testin beklediği fixture varsayılanları için yalnızca bu iki anahtar simülatörden silindi.
+  - Aynı koşuda araç ayarlarının kök sayfasının ekran görüntüsünde bir kez geri oku göründü. Sonraki iki koşuda ve erişim
+    ağacı dökümünde görünmedi; tekrarlanamadı.
+- Ayarlar içindeki Araç (→ Konnektör türleri → geri → geri), Şarj (→ ağ seçici → geri → X), Hakkında ve lisans metni
+  geçici bir yoklama testiyle denendi ve geçti. Yoklama dosyası silindi.
+- Ekran görüntüleri: `/private/tmp/claude-501/s/526000763549/scratchpad/settings-ui/` (1-liste, 2-rotalama,
+  3-ekran-sistem, 4-ekran-koyu, 5-ana-sayfa-koyu, 6-sisteme-donus) ve `/private/tmp/claude-501/s/526000763549/scratchpad/probe2/`.
+
+**Bilinen eksikler**
+- **iOS 18 ekran görüntüsü alınmadı:** makinede iOS 18 çalışma zamanı kurulu değil; kural gereği indirilmedi.
+- Önizlemeler (liste, Ekran ve görünüm, Hakkında; SE / Pro Max × Large / xxxLarge × açık / koyu) yazıldı ve derleniyor;
+  Xcode kanvasında tek tek açılıp bakılmadı.
+- Hesap, Gizlilik ve veri, Destek Merkezi ve hesap kimliği satırları sonraki görevde. Kullanım koşulları ve gizlilik
+  politikası bağlantıları adresleri bekliyor.
+
+**Sıradaki adım:** Ayarlar 2. bölüm (Hesap, Gizlilik) ya da R2 — plan sonucu.
 
 ---
 

@@ -91,6 +91,20 @@ public enum AppIcon: Sendable, Hashable {
     /// Konumuma dön; kamera konumu izlerken de aynı simge. `scope` (iOS 13)
     case recenter
 
+    // Ayarlar listesi: çizgi (dolu olmayan) simgeler.
+    /// Araç ayarları. `car` (iOS 13)
+    case settingsVehicle
+    /// Şarj ayarları (şarj ağları). `bolt` (iOS 13)
+    case settingsCharging
+    /// Rotalama ayarları (plan seçenekleri). `arrow.triangle.branch` (iOS 14)
+    case settingsRouting
+    /// Ekran ve görünüm. `laptopcomputer.and.iphone` (iOS 14)
+    case settingsDisplay
+    /// Hakkında, bilgi. `info.circle` (iOS 13)
+    case about
+    /// Satırın uygulamadan çıkıp tarayıcıyı veya iOS Ayarlar'ı açtığını gösterir. `arrow.up.right.square` (iOS 13)
+    case externalLink
+
     /// Paylaşma. `square.and.arrow.up` (iOS 13)
     case share
     /// Panoya kopyalama. `doc.on.doc` (iOS 13)
@@ -188,6 +202,12 @@ public enum AppIcon: Sendable, Hashable {
         case .menu: .symbol("line.3.horizontal")
         case .nearbyChargers: .symbol("bolt")
         case .recenter: .symbol("scope")
+        case .settingsVehicle: .symbol("car")
+        case .settingsCharging: .symbol("bolt")
+        case .settingsRouting: .symbol("arrow.triangle.branch")
+        case .settingsDisplay: .symbol("laptopcomputer.and.iphone")
+        case .about: .symbol("info.circle")
+        case .externalLink: .symbol("arrow.up.right.square")
         case .share: .symbol("square.and.arrow.up")
         case .copy: .symbol("doc.on.doc")
         case .time: .symbol("clock")
@@ -265,7 +285,8 @@ private struct AssetIcon: View {
         .avoidTolls, .avoidHighways, .avoidFerries, .avoidBorders,
         .categoryRestaurant, .categoryCafe, .categoryMosque, .categoryMarket,
         .categoryPharmacy, .categoryHotel, .categoryATM,
-        .menu, .nearbyChargers, .recenter, .share, .copy, .time, .address, .directions, .warning,
+        .menu, .nearbyChargers, .recenter, .settingsVehicle, .settingsCharging, .settingsRouting, .settingsDisplay,
+        .about, .externalLink, .share, .copy, .time, .address, .directions, .warning,
         .rating, .currentLocation, .routeStop, .routeDestination, .reorder, .reverseRoute, .connectorType1,
         .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
         .connectorNACS, .paymentContactless, .paymentCard, .paymentApp, .paymentRFID, .amenityRestroom,

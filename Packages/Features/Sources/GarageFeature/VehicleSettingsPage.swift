@@ -7,7 +7,9 @@ import SwiftUI
 struct VehicleSettingsPage: View {
     let model: VehicleSettingsModel
     let onEdit: (ValueEditTarget) -> Void
-    let onOpen: (VehicleSettingsView.Destination) -> Void
+    let onOpen: (VehicleSettingsFlow.Destination) -> Void
+    /// `nil`: yığının kökü (ana sayfadan açılan modal), geri oku yok.
+    var onBack: (() -> Void)?
     let onClose: () -> Void
 
     @Environment(\.locale) private var locale
@@ -26,7 +28,7 @@ struct VehicleSettingsPage: View {
                 }
             }
         }
-        .garagePage(Text(verbatim: model.vehicle?.displayName ?? ""), onClose: onClose)
+        .garagePage(Text(verbatim: model.vehicle?.displayName ?? ""), onBack: onBack, onClose: onClose)
         .alert(
             Text("vehicleSettings.delete.confirm", bundle: .onsarj),
             isPresented: $isDeleteConfirmationPresented

@@ -152,7 +152,8 @@ let package = Package(
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "DesignSystem", package: "Core"),
                 .product(name: "Localization", package: "Core"),
-            ]
+            ],
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "FeaturesTests",

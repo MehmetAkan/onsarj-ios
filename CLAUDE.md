@@ -261,6 +261,15 @@ Mapbox SDK bağımlılıkları **yalnızca bu paketin `Package.swift` dosyasınd
     Kütüphane ileride değişirse yalnızca o hedef değişir. Mapbox'taki kuralın aynısıdır
     ve SwiftLint tarafından denetlenir.
 
+**Not — bir özelliğin sayfası başka bir özelliğin yığınında açılırken** (proje sahibinin kararı, 2026-12-07;
+ilk örnek Ayarlar): Ev sahibi özellik yığınını `NavigationPath` ile tutar ve açılacak sayfayı yalnızca kendi hedef
+numaralandırmasıyla bildirir (ör. `SettingsDestination`); diğer özelliği import etmez. Sayfayı sağlayan özellik,
+mevcut yığınlı girişinin yanında bir **yığınsız giriş** açar (ör. `GarageHostedFlow`, `RoutePreferencesHostedFlow`):
+kendi `NavigationStack`'ini kurmaz, alt sayfalarını ev sahibinin yoluna iter, kökteki geri oku o yoldan kendini çıkarır.
+İki giriş aynı alt sayfa görünümlerini ve aynı yönlendirmeyi paylaşır, yalnızca gezinme kabı farklıdır; dışa açık yüzey
+bu tek giriş tipidir. `App/` hedef numaralandırmasını görünüme çevirir ve girişe ev sahibinin yolunu ve modalın
+tamamını kapatan ("tümünü kapat") kapanışı verir. İç içe `NavigationStack` kurulmaz.
+
 ### 5.4 Harita performans kuralı
 
 - Şarj istasyonu pinleri **asla** SwiftUI/UIKit görünümü (view annotation) olarak çizilmez.

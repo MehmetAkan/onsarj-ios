@@ -53,3 +53,14 @@ struct NoticeBanner: View {
         }
     }
 }
+
+extension View {
+    /// Varsa bildirimi ekranın altında gösterir.
+    func garageNotice(_ notice: GarageNotice?, onDismiss: @escaping () -> Void) -> some View {
+        overlay(alignment: .bottom) {
+            if let notice {
+                NoticeBanner(notice: notice, onDismiss: onDismiss)
+            }
+        }
+    }
+}

@@ -32,6 +32,10 @@ final class AppRouter {
     /// Plan seçenekleri (ve ondan açılan şarj ağları sayfaları) ana haritanın üstünde modal olarak açık mı.
     var isPlanOptionsPresented = false
 
+    /// Ayarlar (menü düğmesi) ana haritanın üstünde modal olarak açık mı. Araç, şarj ağları ve plan seçenekleri
+    /// sayfaları da bu modalın yığınında açılır.
+    var isSettingsPresented = false
+
     /// Ayarları açık olan araç; `nil` ise araç ayarları modalı kapalı.
     var vehicleSettings: VehicleSettingsPresentation?
 
