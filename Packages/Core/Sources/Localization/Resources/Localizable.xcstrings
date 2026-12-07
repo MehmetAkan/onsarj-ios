@@ -800,7 +800,7 @@
       }
     },
     "home.accessibility.menu" : {
-      "comment" : "Ana sayfa, sol üstteki menü butonunun (kişi simgesi) VoiceOver etiketi.",
+      "comment" : "Ana sayfa, sağ üstteki menü butonunun (üç çizgi simgesi) VoiceOver etiketi.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -818,7 +818,7 @@
       }
     },
     "home.accessibility.nearbyChargers" : {
-      "comment" : "Ana sayfa, sol alttaki şimşek butonunun VoiceOver etiketi. Yakındaki şarj istasyonlarını gösterir.",
+      "comment" : "Ana sayfa, sağ kenarda konum butonunun üstündeki şimşek butonunun VoiceOver etiketi. Yakındaki şarj istasyonlarını gösterir.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -831,24 +831,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yakındaki şarj istasyonları"
-          }
-        }
-      }
-    },
-    "home.accessibility.savedPlaces" : {
-      "comment" : "Ana sayfa, sağ alttaki yer imi butonunun VoiceOver etiketi.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved places"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kayıtlı yerler"
           }
         }
       }
@@ -890,7 +872,7 @@
       }
     },
     "home.map.accessibility.recenter" : {
-      "comment" : "Ana harita, sağ alttaki konum butonunun VoiceOver etiketi. Kamerayı kullanıcının konumuna götürür.",
+      "comment" : "Ana harita, sağ kenarda en alttaki konum butonunun VoiceOver etiketi. Kamerayı kullanıcının konumuna götürür.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

@@ -52,7 +52,6 @@ struct RootView: View {
                             from: origin.userLocation.map(StationListOrigin.userLocation)
                                 ?? .mapCenter(origin.mapCenter))
                     },
-                    onSavedPlaces: {},
                     onSwitchVehicle: unlessRouteOpen { router.garage = .vehicles },
                     onVehicleSettings: { id in
                         guard !router.isRouteOpen else { return }

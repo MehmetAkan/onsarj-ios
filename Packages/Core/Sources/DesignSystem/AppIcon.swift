@@ -83,14 +83,13 @@ public enum AppIcon: Sendable, Hashable {
     /// `banknote` (iOS 14)
     case categoryATM
 
-    /// Profil ve menü. `person.fill` (iOS 13)
-    case profile
-    /// Kayıtlı yerler. `bookmark.fill` (iOS 13)
-    case savedPlaces
-    /// Konumuma dön, izleme kapalı. `location` (iOS 13)
-    case locate
-    /// Konumuma dön, kamera konumu izliyor. `location.fill` (iOS 13)
-    case locateActive
+    // Harita düğmeleri: çizgi (dolu olmayan) simgeler; dokununca veya durum değişince değişmez.
+    /// Ana menü. `line.3.horizontal` (iOS 15)
+    case menu
+    /// Yakındaki şarj istasyonları. `bolt` (iOS 13)
+    case nearbyChargers
+    /// Konumuma dön; kamera konumu izlerken de aynı simge. `scope` (iOS 13)
+    case recenter
 
     /// Paylaşma. `square.and.arrow.up` (iOS 13)
     case share
@@ -186,10 +185,9 @@ public enum AppIcon: Sendable, Hashable {
         case .categoryPharmacy: .symbol("cross.case")
         case .categoryHotel: .symbol("bed.double")
         case .categoryATM: .symbol("banknote")
-        case .profile: .symbol("person.fill")
-        case .savedPlaces: .symbol("bookmark.fill")
-        case .locate: .symbol("location")
-        case .locateActive: .symbol("location.fill")
+        case .menu: .symbol("line.3.horizontal")
+        case .nearbyChargers: .symbol("bolt")
+        case .recenter: .symbol("scope")
         case .share: .symbol("square.and.arrow.up")
         case .copy: .symbol("doc.on.doc")
         case .time: .symbol("clock")
@@ -267,7 +265,7 @@ private struct AssetIcon: View {
         .avoidTolls, .avoidHighways, .avoidFerries, .avoidBorders,
         .categoryRestaurant, .categoryCafe, .categoryMosque, .categoryMarket,
         .categoryPharmacy, .categoryHotel, .categoryATM,
-        .profile, .savedPlaces, .locate, .locateActive, .share, .copy, .time, .address, .directions, .warning,
+        .menu, .nearbyChargers, .recenter, .share, .copy, .time, .address, .directions, .warning,
         .rating, .currentLocation, .routeStop, .routeDestination, .reorder, .reverseRoute, .connectorType1,
         .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
         .connectorNACS, .paymentContactless, .paymentCard, .paymentApp, .paymentRFID, .amenityRestroom,

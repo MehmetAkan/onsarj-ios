@@ -24,6 +24,8 @@ yapısı kullanılmıyor. **İki kademeli** (küçük, orta; K-25, Adım 33): ar
 büyütmez, `onSearchTapped` ile dışarı bildirir; arama ayrı bir ekran olacak. Sayfada arama
 satırı, kategori çipleri, araç kartı (Adım 33) ve alt butonlar var. Araç verisi Debug'da
 fixture'dan, Release'de boş depodan geliyor (backend bekleniyor).
+Harita düğmeleri (Adım 45): sağ üstte menü; sağ kenarda şimşek ve altında konumuma dön (sayfayla kayar);
+Mapbox logosu ve bilgi düğmesi sol üstte, menüyle aynı hizada, her kademede görünür.
 
 **Arama sayfası (Adım 36):** Ana sayfadaki arama alanından sistem `.sheet`'i olarak açılıyor; başlangıç ve
 yazma halleri tamam, iOS 18.5 / 26.3 / 27.0'da UI testiyle doğrulandı. Veri Debug'da geçici tasarım
@@ -68,6 +70,75 @@ diğerleri boş.
 
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 3 —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`.
+
+---
+
+## Adım 45 — Ana sayfa harita düğmelerinin yeni düzeni
+
+**Tarih:** 2026-12-07
+
+**Ne yapıldı**
+- **Kayıtlar (CLAUDE.md):** proje sahibinin kararı K-28 (tahmini rota istemciden Mapbox Directions ile; uygulaması
+  backend bağlantı aşamasında, o zamana kadar fixture) 9.1'e yazıldı; `Docs/Backend/routes.md` ve
+  `Docs/Backend/README.md`'deki açık karar bu kayda bağlanarak kapatıldı. 6.7'ye **simülatör kuralı** eklendi
+  (iki iOS 27 simülatörü; alt sürüm için tek iOS 18; başka sürüm indirilmez; SE / Pro Max × yazı boyutu matrisi
+  önizlemelerle); 2.9'daki "iOS 17'den güncel sürüme simülatörde deneme" ifadesi bu kurala bağlandı.
+- **Yerleşim (`HomeMapView`):** profil düğmesi kalktı, yerine sağ üstte menü düğmesi (`onMenu`; kapanışın adı zaten
+  buydu, `App/`'te boş). Haritadaki yer imi düğmesi ve `onSavedPlaces` kalktı (işlevi alttaki "Kayıtlı planlar"da).
+  Şimşek ve konumuma dön sağ kenarda üst üste (`Spacing.screenMargin`, aralık `Spacing.sm`), sayfayla kayar.
+- **Mapbox atfı (`MapEngine`):** logo ve bilgi düğmesi sol üstte, menüyle aynı yatay hizada (logo sıranın dikey
+  ortasında, bilgi düğmesi logonun hemen sağında); kademeden bağımsız her zaman görünür. Ölçek çubuğu atfın altına,
+  pusula menünün altına alındı. Kenar uzaklıkları `MapControlsLayout.ornamentMargins(logoSize:)` ile hesaplanır
+  (birim testli); logo boyutu Mapbox'ın logo görünümünden okunur.
+- **Simgeler (`AppIcon`):** yalnızca çizgi varyantları, durumla değişmez: `menu` (`line.3.horizontal`, iOS 15),
+  `nearbyChargers` (`bolt`, iOS 13), `recenter` (`scope`, iOS 13). Kalkanlar: `profile`, `savedPlaces`, `locate`,
+  `locateActive` (başka kullanan yoktu). `charger` (`bolt.fill`) arama satırı, pin ve istasyon ekranlarında kaldı.
+  `RecenterButton` artık izleme durumunu almıyor.
+- **Basma efekti:** `FloatingMapButtonStyle` (`.buttonStyle(.floatingMap)`): basılıyken 0,92 küçülme ve −0,08
+  parlaklık, yaylı geri dönüş; "Hareketi azalt" açıkken yalnızca koyulaşma. Değerler stilin `Metrics`'inde.
+  `FloatingMapButton` kullanan her yerde ve istasyon detayındaki paylaş düğmesinde (`ShareLink`) geçerli.
+- **Metinler:** kullanılmayan `home.accessibility.savedPlaces` silindi; menü, şimşek ve konum anahtarlarının
+  çevirmen notları yeni yerlere göre güncellendi.
+
+**Dosyalar**
+- Eklenen: `OnsarjUITests/HomeMapButtonsPresentationTests.swift`,
+  `Packages/MapboxKit/Tests/MapboxKitTests/MapControlsLayoutTests.swift`.
+- Değişen: `CLAUDE.md` (2.9, 6.7, 9.1 K-28), `Docs/Backend/{routes,README}.md`,
+  `Packages/Core/Sources/DesignSystem/{AppIcon,Components/FloatingMapButton}.swift`,
+  `Packages/Core/Sources/Localization/Resources/Localizable.xcstrings`,
+  `Packages/MapboxKit/Sources/MapEngine/{MapControlsLayout,MapView}.swift`,
+  `Packages/Features/Sources/HomeMapFeature/{HomeMapView,Components/RecenterButton}.swift`,
+  `Packages/Features/Sources/StationDetailFeature/StationDetailView.swift` (paylaş düğmesinin stili),
+  `App/RootView.swift` (`onSavedPlaces` kalktı).
+
+**Kararlar**
+- K-28 (proje sahibi). Simülatör kuralı (proje sahibi, CLAUDE.md 6.7).
+- Konum simgesi `scope`: hedef/artı biçimli, iOS 13'ten beri var; rota satırındaki "Benim konumum" da aynı sembolü
+  kullanır ama anlamları farklı olduğu için ayrı ad (`recenter`) açıldı.
+- Ölçek çubuğu kapatılmadı, atfın altına alındı: yalnızca yakınlaştırırken görünür ve sol üstte başka öğe yok.
+- Kapanan alt şerit (pin ortalama, rota sığdırma) düğme sütununun üst kenarından ölçülür; sütun artık iki düğme
+  yüksekliğinde olduğu için şerit bir düğme + aralık (52 pt) daha yüksek, pin ve rota biraz daha yukarıda kalır.
+
+**Doğrulama**
+- `verify-ios.sh --package Core` ✓, `--package MapboxKit` ✓, `--package Features` ✓.
+- `swiftlint lint --strict` ✓ (0 ihlal); `swift format lint --strict` (App, Packages/*/Sources, Packages/*/Tests ve
+  yeni UI testi) ✓.
+- Simülatör (iOS 27, iPhone 17): `MapboxKit-Package` 9 test ✓ (2'si yeni). UI testi
+  `HomeMapButtonsPresentationTests` açık ve koyu temada ✓: menü sağ üstte; şimşek ve konum aynı sağ kenarda, aralarında
+  8 pt; "Kayıtlı yerler" düğmesi yok; Mapbox bilgi düğmesi sol yarıda, menüyle aynı dikey ortada ve dokunulabilir;
+  küçük kademede düğmeler aşağı iner, atıf aynı yerde kalır. Orta ve küçük kademede ekran görüntüleri alındı.
+- **iOS 18 denetimi yapılamadı:** makinede iOS 18 runtime'ı kurulu değil; kural gereği indirilmedi.
+- Koyu tema notu: iOS 27 simülatöründe ne `XCUIDevice.appearance` ne de canlı `simctl ui appearance dark` uygulamaya
+  yansıdı; simülatör koyu görünümde yeniden başlatılınca yansıdı. Test sonrası simülatör açık görünüme döndürüldü.
+
+**Bilinen eksikler ve açık noktalar**
+- Menü sayfası yok; `onMenu` `App/`'te boş.
+- iOS 18 ekran görüntüsü yok (runtime yok).
+- Önizlemeler (SE / Pro Max × `Large` / `xxxLarge` × açık / koyu) derleniyor; görsel kontrol Xcode kanvasında
+  yapılmadı.
+- Basma efektinin hissi cihazda denenmeli.
+
+**Sıradaki adım:** R2 — plan sonucu (tasarım referansları bekleniyor).
 
 ---
 

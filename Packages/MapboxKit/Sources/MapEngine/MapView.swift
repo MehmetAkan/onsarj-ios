@@ -15,7 +15,7 @@ import SwiftUI
 /// - **Konum göstergesi:** `userLocation` verildikçe çizilir; `nil` iken gizlenir. Harita kendi
 ///   konum yöneticisini çalıştırmaz ve konum izni istemez; izin akışı uygulamanın işidir.
 /// - **Kaynak gösterimi:** Mapbox logosu ve bilgi butonu görünür kalır (CLAUDE.md bölüm 7).
-///   `controlsLayout` verilirse bilgi butonu, pusula ve ölçek çubuğu ekranın üst buton
+///   `controlsLayout` verilirse logo, bilgi butonu, pusula ve ölçek çubuğu ekranın üst buton
 ///   sırasına göre dizilir (`MapControlsLayout`); verilmezse Mapbox'ın varsayılan yerlerindedir.
 /// - **İstasyonlar:** `stations` (`MapStations`) stil katmanı olarak, kümelenerek çizilir (CLAUDE.md 5.4).
 ///   Seçim dışarıdan verilir; seçim değişince harita seçili pini, `obscuredBottom` ile kapanan alt şeridin
@@ -170,24 +170,21 @@ public struct MapView: UIViewRepresentable {
             mapView?.mapboxMap.mapStyle = style
         }
 
-        /// Bilgi butonu, pusula ve ölçek çubuğunu üst buton sırasına göre dizer; yalnızca
-        /// yerleşim değiştiğinde. Logo varsayılan yerinde kalır.
+        /// Logo, bilgi butonu, pusula ve ölçek çubuğunu üst buton sırasına göre dizer (`MapControlsLayout`);
+        /// yalnızca yerleşim değiştiğinde.
         func apply(_ layout: MapControlsLayout?) {
             guard let mapView, let layout, layout != appliedControlsLayout else { return }
             appliedControlsLayout = layout
+            let margins = layout.ornamentMargins(logoSize: mapView.ornaments.logoView.intrinsicContentSize)
             var options = mapView.ornaments.options
-            options.attributionButton.position = .topTrailing
-            options.attributionButton.margins = CGPoint(x: layout.horizontalMargin, y: layout.top)
-            options.compass.position = .topTrailing
-            options.compass.margins = CGPoint(
-                x: layout.horizontalMargin,
-                y: layout.top + layout.rowHeight + layout.spacing
-            )
+            options.logo.position = .topLeading
+            options.logo.margins = margins.logo
+            options.attributionButton.position = .topLeading
+            options.attributionButton.margins = margins.attributionButton
             options.scaleBar.position = .topLeading
-            options.scaleBar.margins = CGPoint(
-                x: layout.horizontalMargin + layout.rowHeight + layout.spacing,
-                y: layout.top
-            )
+            options.scaleBar.margins = margins.scaleBar
+            options.compass.position = .topTrailing
+            options.compass.margins = margins.compass
             mapView.ornaments.options = options
         }
 

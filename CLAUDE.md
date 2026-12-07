@@ -137,7 +137,9 @@ etkileyen değişikliklerde bu zorunludur.
 
 Hazır bir sistem bileşenini (alt sayfa, gezinme, menü, seçici) önermeden önce davranışı
 **hedef sürüm aralığının tamamında** doğrulanır: iOS 17'den güncel sürüme. Doğrulama,
-SDK notlarını ve dokümantasyonu okumayı ve mümkünse simülatörde denemeyi kapsar.
+SDK notlarını ve dokümantasyonu okumayı ve simülatörde denemeyi kapsar. Simülatörde deneme
+6.7'deki simülatör kuralına göre yapılır: iOS 27 ve alt sürümlerin temsilcisi olarak tek bir
+iOS 18 simülatörü; iOS 17 ve 26.x için SDK notları ve dokümantasyon esas alınır.
 
 - "Hazır olan her zaman daha iyi" bir kural değildir. Sistem bileşeni sürümden sürüme
   görünüm değiştirebilir; tasarımımız tam genişlik, belirli kenar boşluğu veya özel hareket
@@ -509,6 +511,13 @@ Sistem yazı tipi kullanılır, özel yazı tipi yoktur.
 - SE + xxxLarge en zor durumdur; orada bozulmayan ekran sahada da bozulmaz.
 - Bir ekran bu matriste doğrulanmadan tamamlanmış sayılmaz.
 
+**Simülatör kuralı** (proje sahibinin kararı, 2026-12-07):
+- Asıl test: makinedeki iki iOS 27 simülatörü.
+- Alt sürüm denetimi: tek bir iOS 18 simülatörü (standart boyutlu iPhone).
+- Başka iOS sürümü veya simülatör **indirilmez**; 26.x denetimi yapılmaz.
+- UI testleri görev sonunda bir kez koşulur; iOS 18'de yalnızca o görevin ekranları denetlenir.
+- Yukarıdaki SE / Pro Max × yazı boyutu matrisi SwiftUI önizlemeleriyle sağlanır, simülatörle değil.
+
 ### 6.9 Simgeler
 
 Simgeler `DesignSystem` içindeki `AppIcon` anlamsal adlarından gelir (`.search`, `.settings`,
@@ -635,6 +644,7 @@ Kural: Bir adım, `PROGRESS.md` güncellenmeden tamamlanmış sayılmaz.
 | K-25 | **Ana sayfa modalı iki kademelidir; arama ayrı bir büyük modaldır.** Ana sayfa alt sayfası (`DetentSheet`) iki kademe taşır: küçük ve orta. Üçüncü (en üst) kademe yoktur. Arama alanına dokunmak sayfayı genişletmez; `HomeMapFeature` `onSearchTapped` kapanışını çağırır ve arama, uygulama katmanında ayrı bir büyük modal olarak `SearchFeature` ile sunulur. Böylece özellikler birbirini import etmez (5.3). | 2026-11-14 |
 | K-26 | **Sunucu verisi her zaman backend sözleşmesi üzerinden gelir** (kapalı). Uygulamada yerel olarak saklanmayan her veri (araçlar, sürüş profilleri, kataloglar, istasyonlar, şarj ağları vb.) Domain'deki bir depo protokolü, DTO ve DTO → Domain eşlemesi üzerinden gelir. Backend hazır olana kadar bu protokolleri, backend yanıtı biçimindeki JSON fixture'larla çalışan `#if DEBUG` uygulamalar karşılar (K-23). Yazma işlemleri de backend isteği biçimindeki DTO'larla yapılır; fixture bunları bellekte, bir backend gibi doğrulayıp uygular ve yanıt DTO'su döner. Ekranlar backend'in varlığından habersizdir; bağlanınca yalnızca servis uygulaması değişir. **Açık:** Bağlantı kesildiğinde son alınan verinin kullanılması (çevrimdışı önbellek) ayrıca karara bağlanacak (5.5, K-11). | 2026-11-15 |
 | K-26 ek notu | Yeni veya değişen her DTO ve fixture, aynı görevde `Docs/Backend/` altındaki ilgili belgeyi günceller. | 2026-11-15 |
+| K-28 | **Tahmini rota Mapbox Directions'tan gelir** (kapalı). Hedefler ekranındaki ön rota (şarj hesabı içermeyen "tahmini rota") istemci tarafından doğrudan Mapbox Directions API'den alınır; kod yalnızca `MapboxKit`'te durur. K-26'ya tek istisnadır. Şarj duraklı EV planı (R2 ve sonrası) backend'den gelir. **Uygulama zamanı:** backend bağlantı aşaması. O zamana kadar fixture kalır. | 2026-12-07 |
 | K-17 | `.xcodeproj` **depoda tutulur**, proje üretici araç (Tuist/XcodeGen) kullanılmaz. Gerekçe: Xcode projesinde yalnızca 4 hedef var (uygulama, widget, 2 test); kodun tamamı SPM paketlerinde olduğu için dosya ekleme proje dosyasına dokunmaz; tüm derleme ayarları xcconfig'te durur. **Geçiş eşiği:** şu üçünden biri olursa XcodeGen'e geçilir — proje dosyasında 3 kez git çakışması yaşanması, Xcode hedef sayısının 6'yı geçmesi, ekibin 4 kişiyi aşması. | 2026-09 |
 | K-18 | Geliştirme ortamı: **kod yazımı VS Code**, geri kalan her şey **Xcode**. Xcode'da kalanlar: simülatör, gerçek cihaz ve CarPlay testi, kod imzalama ve yetkiler, proje/şema ayarları, Instruments ile performans ölçümü, String Catalog düzenleme. **Doğrulama komutu ayrımı:** `swift build` ana makine (macOS) için derler, `.iOS(.v17)` bildirimi orada sınanmaz. Bu yüzden `swift build` yalnızca platformdan bağımsız modüllerde (`Domain`, `Services`, `Core`'un UIKit kullanmayan kısımları) hızlı geri bildirim aracıdır. UIKit, CarPlay, ActivityKit veya Mapbox kullanan her modülün doğrulaması `xcodebuild -destination 'generic/platform=iOS Simulator'` ile yapılır; komut `Tooling/Scripts/verify-ios.sh` içine sarılır ve elle yazılmaz. **Günlük akış:** kod VS Code'da yazılır, Xcode açık kalır ve ikinci ekranda SwiftUI önizleme kanvası durur; VS Code'da kaydedilen dosyayı Xcode diskten yeniden yükler ve önizleme yenilenir. Hot reload aracı (InjectionNext, HotSwiftUI vb.) **kullanılmaz**: her SwiftUI görünümüne yalnızca geliştirme aracı için satır eklemeyi gerektirir ve bu, bölüm 2.3'teki "üretim kodunda geliştirme artığı bulunmaz" kuralıyla çatışır. | 2026-09 |
 

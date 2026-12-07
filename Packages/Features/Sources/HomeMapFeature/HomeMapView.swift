@@ -10,11 +10,13 @@ import UIKit
 /// Ana harita ekranı.
 ///
 /// İki bağımsız katmandan oluşur:
-/// - **Arka plan:** tam ekran harita ve sol üstteki menü butonu. Menü butonu hiç hareket etmez.
-/// - **Ön katman:** iki kademeli alt sayfa (`HomeBottomSheet`, `DetentSheet` üzerine, K-25) ve
-///   alt sıradaki üç yüzen buton. Butonlar sayfanın üst kenarının hemen üstünde durur ve sayfayı sürüklerken
-///   parmakla birlikte izler. Sayfa yalnızca kendi alanındaki dokunuşları alır. Alt sayfada araç
-///   kartı (`VehicleCard`) durur.
+/// - **Arka plan:** tam ekran harita, sağ üstte menü butonu ve sol üstte, menüyle aynı hizada Mapbox'ın
+///   kaynak gösterimi (logo ve bilgi butonu; `MapControlsLayout`). Bunlar hiç hareket etmez; kaynak gösterimi
+///   sayfanın kademesinden bağımsız olarak her zaman görünür.
+/// - **Ön katman:** iki kademeli alt sayfa (`HomeBottomSheet`, `DetentSheet` üzerine, K-25) ve sağ kenarda
+///   üst üste iki yüzen buton (yakındaki istasyonlar, altında konumuma dön). Butonlar sayfanın üst kenarının
+///   hemen üstünde durur ve sayfayı sürüklerken parmakla birlikte izler. Sayfa yalnızca kendi alanındaki
+///   dokunuşları alır. Alt sayfada araç kartı (`VehicleCard`) durur.
 ///
 /// Haritada şarj istasyonları kümelenerek gösterilir (`StationFeed`). Pine dokununca pin seçilir, harita
 /// onu alt sayfanın ve butonların üstünde kalan alanın ortasına getirir; seçim `selectedStation` bağına yazılır.
@@ -43,7 +45,6 @@ public struct HomeMapView: View {
     private let onOptions: () -> Void
     private let onSavedPlans: () -> Void
     private let onNearbyChargers: (NearbyStationsOrigin) -> Void
-    private let onSavedPlaces: () -> Void
     private let onSwitchVehicle: () -> Void
     private let onVehicleSettings: (Vehicle.ID) -> Void
     private let vehicleRevision: Int
@@ -57,14 +58,13 @@ public struct HomeMapView: View {
     ///   - vehicleRepository: Kullanıcının araçları; araç kartı etkin aracı buradan alır.
     ///   - batteryLevelStore: Araç kartındaki batarya yüzdesinin deposu.
     ///   - stationRepository: Haritadaki şarj istasyonlarının kaynağı.
-    ///   - onMenu: Sol üstteki menü butonuna dokunulduğunda çağrılır.
+    ///   - onMenu: Sağ üstteki menü butonuna dokunulduğunda çağrılır.
     ///   - onSearchTapped: Arama alanına dokunulduğunda çağrılır; arama ayrı bir ekranda açılır.
     ///   - onAssistant: Arama alanının yanındaki yapay zekâ asistanı butonuna dokunulduğunda çağrılır.
     ///   - onCategory: Kategori şeridindeki bir çipe dokunulduğunda, o kategoriyle çağrılır.
     ///   - onOptions: Alt sayfadaki "Seçenekler" butonuna dokunulduğunda çağrılır.
     ///   - onSavedPlans: Alt sayfadaki "Kayıtlı planlar" butonuna dokunulduğunda çağrılır.
     ///   - onNearbyChargers: Şimşek butonuna dokunulduğunda, kullanıcının konumu ve harita merkeziyle çağrılır.
-    ///   - onSavedPlaces: Yer imi butonuna dokunulduğunda çağrılır.
     ///   - onSwitchVehicle: Araç kartında araç adına dokunulduğunda çağrılır.
     ///   - onVehicleSettings: Araç kartında ayarlar simgesine dokunulduğunda, kartın aracıyla çağrılır.
     ///   - onAddVehicle: Araç yokken kartta "Araç ekle"ye dokunulduğunda çağrılır.
@@ -89,7 +89,6 @@ public struct HomeMapView: View {
         onOptions: @escaping () -> Void,
         onSavedPlans: @escaping () -> Void,
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void,
-        onSavedPlaces: @escaping () -> Void,
         onSwitchVehicle: @escaping () -> Void,
         onVehicleSettings: @escaping (Vehicle.ID) -> Void,
         onAddVehicle: @escaping () -> Void,
@@ -108,7 +107,6 @@ public struct HomeMapView: View {
             onOptions: onOptions,
             onSavedPlans: onSavedPlans,
             onNearbyChargers: onNearbyChargers,
-            onSavedPlaces: onSavedPlaces,
             onSwitchVehicle: onSwitchVehicle,
             onVehicleSettings: onVehicleSettings,
             onAddVehicle: onAddVehicle,
@@ -129,7 +127,6 @@ public struct HomeMapView: View {
         onOptions: @escaping () -> Void = {},
         onSavedPlans: @escaping () -> Void = {},
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void = { _ in },
-        onSavedPlaces: @escaping () -> Void = {},
         onSwitchVehicle: @escaping () -> Void = {},
         onVehicleSettings: @escaping (Vehicle.ID) -> Void = { _ in },
         onAddVehicle: @escaping () -> Void = {},
@@ -147,7 +144,6 @@ public struct HomeMapView: View {
         self.onOptions = onOptions
         self.onSavedPlans = onSavedPlans
         self.onNearbyChargers = onNearbyChargers
-        self.onSavedPlaces = onSavedPlaces
         self.onSwitchVehicle = onSwitchVehicle
         self.onVehicleSettings = onVehicleSettings
         self.onAddVehicle = onAddVehicle
@@ -266,8 +262,8 @@ public struct HomeMapView: View {
 
     // MARK: - Yüzen butonlar
 
-    /// Menü butonunun bulunduğu üst sıra. Mapbox'ın bilgi butonu bu sıranın sağ ucunda, menü
-    /// butonuyla aynı hizada; ölçek çubuğu menü butonunun sağında durur.
+    /// Menü butonunun bulunduğu üst sıra. Mapbox'ın logosu ve bilgi butonu bu sıranın sol ucunda, menü
+    /// butonuyla aynı hizada; ölçek çubuğu onların, pusula menü butonunun altında durur.
     private static let mapControlsLayout = MapControlsLayout(
         top: Spacing.sm,
         horizontalMargin: Spacing.screenMargin,
@@ -277,35 +273,29 @@ public struct HomeMapView: View {
 
     private var menuButton: some View {
         FloatingMapButton(
-            icon: .profile,
+            icon: .menu,
             accessibilityLabel: "home.accessibility.menu",
             bundle: .onsarj,
             action: onMenu
         )
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.top, Spacing.sm)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 
-    /// Sayfanın üstünde duran ve onu izleyen üç buton.
+    /// Sayfanın üstünde duran ve onu izleyen iki buton: sağ kenarda, konumuma dön en altta.
     private var bottomButtons: some View {
-        HStack(spacing: Spacing.md) {
+        VStack(spacing: Spacing.sm) {
             FloatingMapButton(
-                icon: .charger,
+                icon: .nearbyChargers,
                 accessibilityLabel: "home.accessibility.nearbyChargers",
                 bundle: .onsarj,
                 action: { onNearbyChargers(model.nearbyOrigin) }
             )
-            RecenterButton(isFollowingUser: model.camera.isFollowingUser, action: model.recenter)
-            Spacer()
-            FloatingMapButton(
-                icon: .savedPlaces,
-                accessibilityLabel: "home.accessibility.savedPlaces",
-                bundle: .onsarj,
-                action: onSavedPlaces
-            )
+            RecenterButton(action: model.recenter)
         }
         .padding(.horizontal, Spacing.screenMargin)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var sheetActions: HomeSheetActions {

@@ -92,7 +92,7 @@ public struct StationDetailView: View {
 
     private var shareButton: some View {
         ShareLink(item: model.shareText) { AppIcon.share.floatingMapButtonSurface() }
-            .buttonStyle(.plain)
+            .buttonStyle(.floatingMap)
             .accessibilityLabel(StationDetailText.localized("stationDetail.share"))
     }
 

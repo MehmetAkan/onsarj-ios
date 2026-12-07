@@ -9,16 +9,18 @@ bekler ve sıralı noktalar arasındaki **ön rotayı** ister; önceki istek ipt
 rota" olarak çizilir. **Şarj hesabı içermez:** şarj durakları, batarya tahmini ve alternatifler plan isteğinin
 (R2) işidir.
 
-> **Açık karar — ön rotanın kaynağı (proje sahibi verecek).** İki seçenek var:
+> **Karar verildi — K-28 (2026-12-07): ön rota istemciden doğrudan Mapbox Directions API'den gelir.**
+> Kod yalnızca `MapboxKit`'te durur; K-26'ya tek istisnadır. Şarj duraklı EV planı (R2 ve sonrası) backend'den
+> gelir. Uygulama zamanı backend bağlantı aşamasıdır; o zamana kadar fixture kalır. Bağlantı aşamasında yalnızca
+> `RouteEstimating` uygulaması değişir, ekranlar etkilenmez.
 >
-> 1. **Backend (`POST /routes/estimate`, aşağıdaki öneri).** K-26 ile uyumlu: sunucu verisi backend
->    sözleşmesinden gelir, istemci sağlayıcıyı bilmez; önbellek, kota ve sağlayıcı değişimi tek yerde. Maliyeti:
->    backend'e bir uç nokta ve bir yönlendirme sağlayıcısı entegrasyonu; her istekte bir ağ sıçraması daha.
-> 2. **Doğrudan Mapbox Directions API (istemciden, `MapboxKit` içinde).** Backend işi yok, gecikme daha düşük.
->    Maliyeti: Directions isteği Mapbox'ta ayrı ücretlendirilir ve liste her değiştiğinde istek atılır (beklemeli
->    de olsa); K-26'ya istisna olur; rota geometrisi R2'deki planla aynı motordan gelmezse çizgiler farklı çıkabilir.
+> **Backend için sonucu:** aşağıdaki `POST /routes/estimate` önerisi **backend'den istenmez.** İstek ve yanıt
+> biçimi, fixture'ın şeklini anlatmak için burada kalır.
 >
-> İstemci her iki durumda da yalnızca `RouteEstimating` uygulamasını değiştirir; ekranlar etkilenmez.
+> Değerlendirilen seçenekler: (1) backend uç noktası (K-26 ile uyumlu; backend'e bir uç nokta ve yönlendirme
+> sağlayıcısı entegrasyonu gerektirir) ve (2) doğrudan Mapbox Directions (seçilen; backend işi yok, gecikme daha
+> düşük; Directions isteği Mapbox'ta ayrı ücretlendirilir, rota geometrisi R2'deki planla aynı motordan gelmezse
+> çizgiler farklı çıkabilir).
 
 ## Uç nokta (öneri)
 
