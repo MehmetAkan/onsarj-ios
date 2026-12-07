@@ -47,8 +47,12 @@ final class StationDetailPresentationTests: XCTestCase {
         // Sürükleme göstergesinden ekranın üstüne çekilir: büyük kademe.
         let origin = app.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(CGVector(dx: 220, dy: 454))
-            .press(forDuration: 0.2, thenDragTo: origin.withOffset(CGVector(dx: 220, dy: 40)), withVelocity: .slow,
-                thenHoldForDuration: 0.3)
+            .press(
+                forDuration: 0.2,
+                thenDragTo: origin.withOffset(CGVector(dx: 220, dy: 40)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.3
+            )
         pause(2)
         attachScreenshot("3-buyuk")
 

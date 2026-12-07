@@ -10,13 +10,13 @@ import UIKit
 /// Ana harita ekranı.
 ///
 /// İki bağımsız katmandan oluşur:
-/// - **Arka plan:** tam ekran harita, sağ üstte menü butonu ve sol üstte, menüyle aynı hizada Mapbox'ın
-///   kaynak gösterimi (logo ve bilgi butonu; `MapControlsLayout`). Bunlar hiç hareket etmez; kaynak gösterimi
-///   sayfanın kademesinden bağımsız olarak her zaman görünür.
+/// - **Arka plan:** tam ekran harita ve sağ üstte menü butonu; menü hiç hareket etmez. Mapbox logosu
+///   Mapbox'ın varsayılan yerinde (sol alt, alt sayfanın arkası) sabit durur.
 /// - **Ön katman:** iki kademeli alt sayfa (`HomeBottomSheet`, `DetentSheet` üzerine, K-25) ve sağ kenarda
 ///   üst üste iki yüzen buton (yakındaki istasyonlar, altında konumuma dön). Butonlar sayfanın üst kenarının
-///   hemen üstünde durur ve sayfayı sürüklerken parmakla birlikte izler. Sayfa yalnızca kendi alanındaki
-///   dokunuşları alır. Alt sayfada araç kartı (`VehicleCard`) durur.
+///   hemen üstünde durur ve sayfayı sürüklerken parmakla birlikte izler. Mapbox'ın bilgi (i) butonu sol
+///   kenarda, konumuma dön ile aynı yükseklikte durur ve onunla birlikte kayar (`MapControlsLayout`). Sayfa
+///   yalnızca kendi alanındaki dokunuşları alır. Alt sayfada araç kartı (`VehicleCard`) durur.
 ///
 /// Haritada şarj istasyonları kümelenerek gösterilir (`StationFeed`). Pine dokununca pin seçilir, harita
 /// onu alt sayfanın ve butonların üstünde kalan alanın ortasına getirir; seçim `selectedStation` bağına yazılır.
@@ -32,9 +32,10 @@ public struct HomeMapView: View {
     @State private var vehicleCard: VehicleCardModel
     @Environment(\.openURL) private var openURL
     /// Haritanın alt kenarı ve sayfanın üstündeki butonların üst kenarı (global); aradaki şerit haritanın
-    /// kapanan kısmıdır.
+    /// kapanan kısmıdır. Butonların alt kenarı (konumuma dön) Mapbox'ın bilgi butonunu hizalar.
     @State private var mapBottom: CGFloat = 0
     @State private var bottomButtonsTop: CGFloat = 0
+    @State private var bottomButtonsBottom: CGFloat = 0
     /// Üstte açık sayfanın (istasyon, Hedefler) yerleşmiş üst kenarı (global); ölçüm durulunca güncellenir.
     @State private var settledSheetTop: CGFloat?
 
@@ -158,7 +159,7 @@ public struct HomeMapView: View {
             MapView(
                 camera: model.camera,
                 userLocation: model.userLocation,
-                controlsLayout: Self.mapControlsLayout,
+                controlsLayout: mapControlsLayout,
                 stations: mapStations,
                 route: mapRoute
             )
@@ -173,10 +174,11 @@ public struct HomeMapView: View {
 
             HomeBottomSheet(detent: $model.sheetDetent, actions: sheetActions, vehicleCard: vehicleCard) {
                 bottomButtons
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .global).minY
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .global)
                     } action: {
-                        bottomButtonsTop = $0
+                        bottomButtonsTop = $0.minY
+                        bottomButtonsBottom = $0.maxY
                     }
             }
         }
@@ -262,14 +264,17 @@ public struct HomeMapView: View {
 
     // MARK: - Yüzen butonlar
 
-    /// Menü butonunun bulunduğu üst sıra. Mapbox'ın logosu ve bilgi butonu bu sıranın sol ucunda, menü
-    /// butonuyla aynı hizada; ölçek çubuğu onların, pusula menü butonunun altında durur.
-    private static let mapControlsLayout = MapControlsLayout(
-        top: Spacing.sm,
-        horizontalMargin: Spacing.screenMargin,
-        rowHeight: Spacing.minTapTarget,
-        spacing: Spacing.sm
-    )
+    /// Mapbox öğelerinin yeri: ölçek çubuğu sol üstte menüyle aynı üst hizada, pusula menünün altında; bilgi
+    /// butonu sol kenarda, alt kenarı konumuma dön butonununkiyle aynı (ölçülene kadar Mapbox'ın yerinde).
+    private var mapControlsLayout: MapControlsLayout {
+        MapControlsLayout(
+            top: Spacing.sm,
+            horizontalMargin: Spacing.screenMargin,
+            rowHeight: Spacing.minTapTarget,
+            spacing: Spacing.sm,
+            attributionBottomY: bottomButtonsBottom > 0 ? bottomButtonsBottom : nil
+        )
+    }
 
     private var menuButton: some View {
         FloatingMapButton(

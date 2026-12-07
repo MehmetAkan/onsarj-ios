@@ -113,7 +113,7 @@ zorunlu olarak içerir:
 | Ne yapıldı | Somut, 3-6 madde. "İyileştirmeler yapıldı" gibi belirsiz ifade kabul edilmez. |
 | Dosyalar | Eklenen, değişen ve silinen dosyaların yolları |
 | Kararlar | Alınan kararlar ve sorulması gereken açık noktalar, varsa K numarasıyla |
-| Doğrulama | Hangi komut çalıştırıldı ve sonucu ne oldu (`swift build`, `verify-ios.sh`, test) |
+| Doğrulama | Hangi komut çalıştırıldı ve sonucu ne oldu (`verify.sh` kipleri ve süre özet satırı; bkz. 6.7 "Görev sonu doğrulaması") |
 | Bilinen eksikler | Yarım kalan veya bilerek yapılmayan şeyler |
 | Sıradaki adım | Bir sonraki mantıklı iş |
 
@@ -390,7 +390,8 @@ onsarj-ios/
 │
 ├── Tooling/Scripts/
 │   ├── bootstrap.sh                   yeni geliştirici kurulumu
-│   ├── verify-ios.sh                  xcodebuild ile iOS doğrulaması (K-18)
+│   ├── verify.sh                      görev sonu doğrulaması: quick / tests / ui (6.7)
+│   ├── verify-ios.sh                  tek paketi iOS için ayrı derleme (K-18)
 │   └── generate-api-client.sh
 │
 ├── ci_scripts/                        Xcode Cloud (kökte olmak ZORUNDA)
@@ -518,6 +519,18 @@ Sistem yazı tipi kullanılır, özel yazı tipi yoktur.
 - UI testleri görev sonunda bir kez koşulur; iOS 18'de yalnızca o görevin ekranları denetlenir.
 - Yukarıdaki SE / Pro Max × yazı boyutu matrisi SwiftUI önizlemeleriyle sağlanır, simülatörle değil.
 
+**Görev sonu doğrulaması** (2026-12-07). Görev metninde komut yazmasa da her görevde geçerlidir; eski
+"her görevde tüm komutlar" listelerinin yerine geçer:
+- Her görevde: `Tooling/Scripts/verify.sh quick` (lint, tek ve artımlı uygulama derlemesi, yalnızca git'te
+  değişen paketlerin birim testleri).
+- Görev yeni bir ekran ya da akış eklediyse: yalnızca o görevin UI testi, `verify.sh ui <TestSınıfı>`,
+  yalnızca iOS 27. Diğer UI testleri koşulmaz.
+- Release'de fixture kontrolü yalnızca o görev fixture eklediyse.
+- iOS 18 denetimi yalnızca o görevin ekranları için, tek ekran görüntüsüyle.
+- Tüm testler (`swift test` tüm paketler + tüm UI testleri) her görevde **koşulmaz**; proje sahibi
+  istediğinde ya da push öncesi.
+- Raporda `verify.sh`'in süre özet satırı yer alır.
+
 ### 6.9 Simgeler
 
 Simgeler `DesignSystem` içindeki `AppIcon` anlamsal adlarından gelir (`.search`, `.settings`,
@@ -553,8 +566,9 @@ dokunan kod `swift build` ile doğrulanamaz. İki durum vardır ve karıştırı
 - Diğer platform için anlamlı bir karşılık yoksa.
 
 Bu durumda koruma eklemek, hiç çalıştırılmayan ve hiç test edilmeyen bir kod yolu
-biriktirir — bölüm 2.3'ün yasakladığı şeydir. Paketin doğrulaması
-`./Tooling/Scripts/verify-ios.sh --package <ad>` ile yapılır.
+biriktirir — bölüm 2.3'ün yasakladığı şeydir. Paket, görev sonunda uygulama derlemesiyle birlikte
+`./Tooling/Scripts/verify.sh quick` ile doğrulanır; paketi tek başına denemek gerekirse
+`./Tooling/Scripts/verify-ios.sh --package <ad>` kullanılır.
 
 `Features` ve `MapboxKit` doğası gereği iOS'a özeldir; bu paketlerde koruma yazılmaz.
 
@@ -647,6 +661,7 @@ Kural: Bir adım, `PROGRESS.md` güncellenmeden tamamlanmış sayılmaz.
 | K-28 | **Tahmini rota Mapbox Directions'tan gelir** (kapalı). Hedefler ekranındaki ön rota (şarj hesabı içermeyen "tahmini rota") istemci tarafından doğrudan Mapbox Directions API'den alınır; kod yalnızca `MapboxKit`'te durur. K-26'ya tek istisnadır. Şarj duraklı EV planı (R2 ve sonrası) backend'den gelir. **Uygulama zamanı:** backend bağlantı aşaması. O zamana kadar fixture kalır. | 2026-12-07 |
 | K-17 | `.xcodeproj` **depoda tutulur**, proje üretici araç (Tuist/XcodeGen) kullanılmaz. Gerekçe: Xcode projesinde yalnızca 4 hedef var (uygulama, widget, 2 test); kodun tamamı SPM paketlerinde olduğu için dosya ekleme proje dosyasına dokunmaz; tüm derleme ayarları xcconfig'te durur. **Geçiş eşiği:** şu üçünden biri olursa XcodeGen'e geçilir — proje dosyasında 3 kez git çakışması yaşanması, Xcode hedef sayısının 6'yı geçmesi, ekibin 4 kişiyi aşması. | 2026-09 |
 | K-18 | Geliştirme ortamı: **kod yazımı VS Code**, geri kalan her şey **Xcode**. Xcode'da kalanlar: simülatör, gerçek cihaz ve CarPlay testi, kod imzalama ve yetkiler, proje/şema ayarları, Instruments ile performans ölçümü, String Catalog düzenleme. **Doğrulama komutu ayrımı:** `swift build` ana makine (macOS) için derler, `.iOS(.v17)` bildirimi orada sınanmaz. Bu yüzden `swift build` yalnızca platformdan bağımsız modüllerde (`Domain`, `Services`, `Core`'un UIKit kullanmayan kısımları) hızlı geri bildirim aracıdır. UIKit, CarPlay, ActivityKit veya Mapbox kullanan her modülün doğrulaması `xcodebuild -destination 'generic/platform=iOS Simulator'` ile yapılır; komut `Tooling/Scripts/verify-ios.sh` içine sarılır ve elle yazılmaz. **Günlük akış:** kod VS Code'da yazılır, Xcode açık kalır ve ikinci ekranda SwiftUI önizleme kanvası durur; VS Code'da kaydedilen dosyayı Xcode diskten yeniden yükler ve önizleme yenilenir. Hot reload aracı (InjectionNext, HotSwiftUI vb.) **kullanılmaz**: her SwiftUI görünümüne yalnızca geliştirme aracı için satır eklemeyi gerektirir ve bu, bölüm 2.3'teki "üretim kodunda geliştirme artığı bulunmaz" kuralıyla çatışır. | 2026-09 |
+| K-18 ek notu | Görev sonu doğrulaması `Tooling/Scripts/verify.sh` ile yapılır (6.7). `verify-ios.sh` yalnızca bir paketi tek başına denemek için kalır. | 2026-12-07 |
 
 | K-19 | `Telemetry` modülü **yalnızca protokol** barındırır, hiçbir SDK'ya bağlanmaz. K-12/K-13 ile araç seçildiğinde SDK ayrı bir `TelemetryAdapters` hedefine konur ve yalnızca `App/Composition/` oradan bağlar. Aksi halde `Telemetry`'ye bağlı 11 modül dolaylı olarak o SDK'ya bağlanmış olurdu. Telemetry bağımlılığı: tüm servisler + `Networking`. Özelliklere eklenmez; ekran görüntüleme olayları `AppRouter` üzerinden tek noktadan kaydedilir. | 2026-09 |
 | K-20 | `Staging.xcconfig` ve staging yapılandırması **ertelendi.** Backend ortam adresleri belli olmadan (K-10) oluşturmak, uydurma değer yazmak anlamına gelirdi. Şimdilik Debug ve Release var; API adresleri ve Mapbox token'ı `Secrets.xcconfig` ile Mapbox adımında gelecek. | 2026-09 |

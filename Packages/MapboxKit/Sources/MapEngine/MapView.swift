@@ -14,9 +14,9 @@ import SwiftUI
 /// - **Stil:** Ortamın renk temasına göre seçilir ve tema değişince kendiliğinden değişir.
 /// - **Konum göstergesi:** `userLocation` verildikçe çizilir; `nil` iken gizlenir. Harita kendi
 ///   konum yöneticisini çalıştırmaz ve konum izni istemez; izin akışı uygulamanın işidir.
-/// - **Kaynak gösterimi:** Mapbox logosu ve bilgi butonu görünür kalır (CLAUDE.md bölüm 7).
-///   `controlsLayout` verilirse logo, bilgi butonu, pusula ve ölçek çubuğu ekranın üst buton
-///   sırasına göre dizilir (`MapControlsLayout`); verilmezse Mapbox'ın varsayılan yerlerindedir.
+/// - **Kaynak gösterimi:** Mapbox logosu ve bilgi butonu kaldırılmaz (CLAUDE.md bölüm 7). Logo Mapbox'ın
+///   varsayılan yerindedir (sol alt). `controlsLayout` verilirse bilgi butonu, pusula ve ölçek çubuğu ekranın
+///   butonlarına göre dizilir (`MapControlsLayout`); verilmezse Mapbox'ın varsayılan yerlerindedir.
 /// - **İstasyonlar:** `stations` (`MapStations`) stil katmanı olarak, kümelenerek çizilir (CLAUDE.md 5.4).
 ///   Seçim dışarıdan verilir; seçim değişince harita seçili pini, `obscuredBottom` ile kapanan alt şeridin
 ///   üstünde kalan alanın ortasına yumuşakça getirir.
@@ -73,7 +73,10 @@ public struct MapView: UIViewRepresentable {
         let container = LayoutReportingView()
         container.addSubview(mapView)
         let coordinator = context.coordinator
-        container.onLayout = { coordinator.applyInitialCameraIfNeeded() }
+        container.onLayout = {
+            coordinator.applyInitialCameraIfNeeded()
+            coordinator.apply(coordinator.appliedControlsLayout)
+        }
         coordinator.attach(to: mapView, displayScale: context.environment.displayScale)
         coordinator.apply(controlsLayout)
         coordinator.apply(stations)
@@ -109,6 +112,9 @@ public struct MapView: UIViewRepresentable {
         var route: MapRoutePreview?
         private var appliedStyle: MapboxMaps.MapStyle?
         private(set) var appliedControlsLayout: MapControlsLayout?
+        /// Mapbox'ın alt uzaklıkları güvenli alan kılavuzunun alt kenarından ölçülür; kenar değişince (ör. harita
+        /// pencereye girince) öğeler yeniden dizilir.
+        private var appliedSafeAreaBottomY: CGFloat?
 
         /// İlk kamera, harita boyutu belli olunca bir kez uygulanır. Bölgeyi ekrana sığdırmak
         /// için boyut gerekir; o ana kadar gelen kamera istekleri bekler.
@@ -170,17 +176,23 @@ public struct MapView: UIViewRepresentable {
             mapView?.mapboxMap.mapStyle = style
         }
 
-        /// Logo, bilgi butonu, pusula ve ölçek çubuğunu üst buton sırasına göre dizer (`MapControlsLayout`);
-        /// yalnızca yerleşim değiştiğinde.
+        /// Bilgi butonu, pusula ve ölçek çubuğunu ekranın butonlarına göre dizer (`MapControlsLayout`); logo
+        /// Mapbox'ın varsayılan yerinde kalır. Yalnızca yerleşim veya alt güvenli alan payı değiştiğinde.
         func apply(_ layout: MapControlsLayout?) {
-            guard let mapView, let layout, layout != appliedControlsLayout else { return }
+            guard let mapView, let layout else { return }
+            // Kılavuzun alt kenarı pencere koordinatına çevrilir; SwiftUI'nin bildirdiği harita çerçevesi güvenli
+            // alanı yok sayan haritanın gerçek kenarını vermez.
+            let guideBottom = CGPoint(x: 0, y: mapView.safeAreaLayoutGuide.layoutFrame.maxY)
+            let safeAreaBottomY = mapView.convert(guideBottom, to: nil).y
+            guard layout != appliedControlsLayout || safeAreaBottomY != appliedSafeAreaBottomY else { return }
             appliedControlsLayout = layout
-            let margins = layout.ornamentMargins(logoSize: mapView.ornaments.logoView.intrinsicContentSize)
+            appliedSafeAreaBottomY = safeAreaBottomY
+            let margins = layout.ornamentMargins(safeAreaBottomY: safeAreaBottomY)
             var options = mapView.ornaments.options
-            options.logo.position = .topLeading
-            options.logo.margins = margins.logo
-            options.attributionButton.position = .topLeading
-            options.attributionButton.margins = margins.attributionButton
+            if let attribution = margins.attributionButton {
+                options.attributionButton.position = .bottomLeading
+                options.attributionButton.margins = attribution
+            }
             options.scaleBar.position = .topLeading
             options.scaleBar.margins = margins.scaleBar
             options.compass.position = .topTrailing

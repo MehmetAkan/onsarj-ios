@@ -2,9 +2,9 @@ import CoreLocation
 import XCTest
 
 /// Ana sayfadaki harita düğmelerinin yerleşimi: sağ üstte menü; sağ kenarda şimşek ve hemen altında konumuma dön
-/// (alt sayfayla birlikte kayar); haritada yer imi düğmesi yok. Mapbox'ın kaynak gösterimi (logo ve bilgi düğmesi)
-/// sol üstte, menüyle aynı yatay hizada ve iki kademede de aynı yerde görünür. Orta ve küçük kademede ekran
-/// görüntüsü eklenir.
+/// (alt sayfayla birlikte kayar); haritada yer imi düğmesi yok. Mapbox'ın bilgi düğmesi sol kenarda, konumuma dön
+/// ile aynı yükseklikte ve iki kademede de onunla birlikte kayar (logo sol altta, sayfanın arkasında). Orta ve küçük
+/// kademede ekran görüntüsü eklenir.
 ///
 /// **Ön koşul:** konum izni verilmiş olmalı (`xcrun simctl privacy <cihaz> grant location com.onsarj.Onsarj`).
 /// Koyu tema için test, simülatör koyu görünüme alınarak yeniden koşulur (`xcrun simctl ui <cihaz> appearance
@@ -48,22 +48,21 @@ final class HomeMapButtonsPresentationTests: XCTestCase {
         XCTAssertEqual(nearby.frame.maxX, menu.frame.maxX, accuracy: tolerance)
         XCTAssertEqual(recenter.frame.maxX, menu.frame.maxX, accuracy: tolerance)
         XCTAssertEqual(recenter.frame.minY - nearby.frame.maxY, buttonSpacing, accuracy: tolerance)
-        // Kaynak gösterimi sol üstte, menüyle aynı yatay hizada.
-        XCTAssertLessThan(attribution.frame.midX, window.midX)
-        XCTAssertEqual(attribution.frame.midY, menu.frame.midY, accuracy: tolerance)
+        // Bilgi düğmesi sol kenarda, konumuma dön ile aynı yükseklikte.
+        XCTAssertEqual(attribution.frame.minX, window.minX + screenMargin, accuracy: tolerance)
+        XCTAssertEqual(attribution.frame.midY, recenter.frame.midY, accuracy: tolerance)
         XCTAssertTrue(attribution.isHittable)
 
-        let attributionFrame = attribution.frame
         let recenterMediumY = recenter.frame.minY
         collapseSheet()
         XCTAssertEqual(app.otherElements["Arama paneli"].value as? String, "Küçük")
         pause(2)
         attachScreenshot("2-kucuk-kademe")
 
-        // Butonlar sayfayla aşağı iner; menü ve kaynak gösterimi yerinde kalır.
+        // Butonlar ve bilgi düğmesi sayfayla aşağı iner, aynı hizada kalır.
         XCTAssertGreaterThan(recenter.frame.minY, recenterMediumY)
         XCTAssertEqual(recenter.frame.minY - nearby.frame.maxY, buttonSpacing, accuracy: tolerance)
-        XCTAssertEqual(attribution.frame, attributionFrame)
+        XCTAssertEqual(attribution.frame.midY, recenter.frame.midY, accuracy: tolerance)
         XCTAssertTrue(attribution.isHittable)
     }
 

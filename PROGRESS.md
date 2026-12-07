@@ -25,7 +25,8 @@ büyütmez, `onSearchTapped` ile dışarı bildirir; arama ayrı bir ekran olaca
 satırı, kategori çipleri, araç kartı (Adım 33) ve alt butonlar var. Araç verisi Debug'da
 fixture'dan, Release'de boş depodan geliyor (backend bekleniyor).
 Harita düğmeleri (Adım 45): sağ üstte menü; sağ kenarda şimşek ve altında konumuma dön (sayfayla kayar);
-Mapbox logosu ve bilgi düğmesi sol üstte, menüyle aynı hizada, her kademede görünür.
+Mapbox logosu varsayılan yerinde (sol alt, sayfanın arkasında, sabit); bilgi (i) düğmesi solda, konumuma dön ile
+aynı yükseklikte, sayfayla kayar.
 
 **Arama sayfası (Adım 36):** Ana sayfadaki arama alanından sistem `.sheet`'i olarak açılıyor; başlangıç ve
 yazma halleri tamam, iOS 18.5 / 26.3 / 27.0'da UI testiyle doğrulandı. Veri Debug'da geçici tasarım
@@ -70,6 +71,70 @@ diğerleri boş.
 
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 3 —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`.
+
+---
+
+## Adım 46 — Hızlı doğrulama betiği (`verify.sh`)
+
+**Tarih:** 2026-12-07
+
+**Ne yapıldı**
+- `Tooling/Scripts/verify.sh` eklendi, üç kipi var: `quick` (lint → Onsarj şemasının tek artımlı derlemesi →
+  yalnızca git'te değişen paketlerin birim testleri), `tests <Paket> [Hedef…]` ve `ui <TestSınıfı>[/<test>]`.
+- Derleme iPhone 17 (iOS 27) hedefiyle, sabit DerivedData'da (`~/Library/Developer/Xcode/DerivedData/onsarj-verify`),
+  `clean` yapmadan ve paketleri yeniden çözümlemeden (`-skipPackageUpdates -disableAutomaticPackageResolution`) yapılır.
+  Çıktı kısa: başarılıysa tek satır, hata varsa yalnızca hata satırları. Tam günlük `onsarj-verify/logs/` altında.
+- Değişen paket bulma yalnızca okuyan git komutlarıyla yapılır (`status --porcelain`, `diff --name-only`).
+  Domain, Services ve Core için `swift test` koşar. Features ve MapboxKit için yalnızca değişen hedefi içe aktaran
+  test dosyalarındaki gruplar koşar (`-only-testing`). Değişen test dosyasının yalnızca kendi grupları koşar;
+  `Package.swift` değiştiyse paketin tüm testleri koşar.
+- Önbellek: içeriği değişmemiş ve en son testleri geçmiş birim (`Sources/<Hedef>`, `Tests/<TestHedefi>`,
+  `Package.swift`) yeniden test edilmez. `quick --no-cache` önbelleği yok sayar.
+- CLAUDE.md: 6.7'ye "Görev sonu doğrulaması" kuralı eklendi. 2.6'daki PROGRESS "Doğrulama" alanı, 5.6'daki klasör
+  ağacı ve 6.8'deki paket doğrulama cümlesi `verify.sh`'e göre güncellendi.
+
+**Dosyalar**
+- Eklenen: `Tooling/Scripts/verify.sh`.
+- Değişen: `CLAUDE.md` (2.6, 5.6, 6.7, 6.8, 9.1 K-18 ek notu), `OnsarjUITests/StationDetailPresentationTests.swift`
+  (yalnızca biçim).
+- Uygulama koduna dokunulmadı. `verify-ios.sh` yerinde duruyor.
+
+**Kararlar**
+- **Görevden sapma:** Features ve MapboxKit testleri uygulama derlemesini yeniden kullanamıyor. Bu test hedefleri
+  yalnızca paket şemalarında (`<Paket>-Package`) var, uygulama şemasında yok; şemaya eklemek proje dosyasını
+  değiştirmek demek. İki bağlam aynı DerivedData'yı paylaşınca da birbirini geçersiz kılıyor (ölçüldü: değişiklik
+  yokken uygulama derlemesi 3 sn'den 24 sn'ye çıktı). Bu yüzden her paket kendi sabit klasöründe
+  (`onsarj-verify/<Paket>`) artımlı derleniyor. `ui` kipi uygulamanın derlemesini aynen yeniden kullanıyor.
+- Önbellek görevde istenmemişti, ekledim: aynı görevde `quick` art arda çalışınca testler boşuna tekrar koşmuyor.
+  Proje sahibi `--no-cache` ile birlikte kalmasını onayladı.
+- **Onay sonrası (proje sahibinin kararlarıyla):** CLAUDE.md 9.1'e "K-18 ek notu" yazıldı (K-18 metnine
+  dokunulmadı). `OnsarjUITests` klasörü `quick`'in swift-format adımına eklendi. Tek ihlal
+  (`StationDetailPresentationTests.swift:50`, satır uzunluğu) biçim olarak düzeltildi; test mantığı değişmedi.
+  Bağlı paketlerin testlerinin koşmaması kabul edildi; derleme adımının yakalaması yeterli.
+- `ui` kipine `-collect-test-diagnostics never` eklendi: başarısız bir UI testinden sonra xcodebuild
+  `simctl diagnose` ile teşhis toplarken 10 dakikadan uzun asılı kaldı.
+
+**Doğrulama** (iPhone 17, iOS 27)
+- `quick`, ilk çalıştırma (soğuk DerivedData, değişen paket yok): `lint 0:01 · build 0:34 · toplam 0:35`.
+- `quick`, ikinci çalıştırma (değişiklik yok): `lint 0:01 · build 0:04 · toplam 0:05`.
+- Domain'e geçici boşluk: `lint 0:01 · build 0:04 · tests(Domain) 0:12 · toplam 0:17`. Yalnızca Domain koştu
+  (61 test). Aynı içerikle tekrar: Domain atlandı, `toplam 0:05`. Değişiklik geri alındı.
+- HomeMapFeature'a geçici boşluk: yalnızca 3 grup koştu (HomeMapModelTests, StationFeedTests,
+  VehicleCardModelTests; 25 test). Paket test derlemesi soğukken `toplam 0:44`, sıcakken `tests(Features) 0:08 ·
+  toplam 0:14`. Değişiklik geri alındı.
+- `ui HomeMapButtonsPresentationTests`: `build 0:08 · ui 0:27 · toplam 0:35` ✓.
+- `tests MapboxKit MapEngine`: 8 test ✓ (0:28, soğuk). `tests Domain RouteDraftTests`: 8 test ✓ (0:02).
+- Onay sonrası `quick` (lint'e `OnsarjUITests` dahil): `lint 0:02 · build 0:04 · toplam 0:06`.
+- Eski yöntem (`verify-ios.sh --package` Core, MapboxKit, Features; aynı gün, değişiklik yok): 27 sn + 73 sn +
+  192 sn = **4:52**. Bunda test yok. Yeni yöntem değişiklik yokken 0:05, Domain değişince 0:17.
+
+**Bilinen eksikler ve açık noktalar**
+- Eski paket DerivedData klasörleri (`Features-…`, `MapboxKit-…`, `Core-…`; toplam ~3 GB) artık yalnızca
+  `verify-ios.sh` için gerekli. İstenirse proje sahibi silebilir.
+- Bir Domain değişikliği, Domain'e bağlı paketlerin testlerini koşturmaz (kabul edildi; derleme kırılması adım 2'de
+  yakalanır).
+
+**Sıradaki adım:** R2 — plan sonucu (tasarım referansları bekleniyor).
 
 ---
 
@@ -137,6 +202,21 @@ diğerleri boş.
 - Önizlemeler (SE / Pro Max × `Large` / `xxxLarge` × açık / koyu) derleniyor; görsel kontrol Xcode kanvasında
   yapılmadı.
 - Basma efektinin hissi cihazda denenmeli.
+
+**Sonradan değişiklik (2026-12-07, proje sahibinin kararı): Mapbox atfının yeri**
+- Logo Mapbox'ın varsayılan yerine (sol alt) döndü; sabit, alt sayfanın arkasında kalır. Bilgi (i) düğmesi sol
+  kenarda (`Spacing.screenMargin`), alt kenarı konumuma dön düğmesininkiyle aynı; sayfayla birlikte kayar. Ölçek
+  çubuğu sol üstte menüyle aynı üst hizada, pusula menünün altında.
+- `MapControlsLayout.attributionBottomY` (pencere koordinatı) eklendi; `MapView` bunu Mapbox'ın güvenli alan
+  kılavuzuna çevirir. SwiftUI'nin bildirdiği harita çerçevesi, güvenli alanı yok sayan haritanın gerçek alt kenarını
+  vermiyor (840 / 874); ilk denemede (i) 34 pt aşağıda kaldı, bu yüzden hesap pencere koordinatında.
+- `MapControlsLayoutTests` (3 test) ve `HomeMapButtonsPresentationTests` yeni yerleşime göre güncellendi: (i) sol
+  kenarda ve iki kademede de konumuma dön ile aynı dikey ortada.
+- Doğrulama: `verify.sh quick` → `lint 0:02 · build 0:06 · tests(Features) 0:17 · tests(MapboxKit) 0:12 · toplam
+  0:37`; `verify.sh ui HomeMapButtonsPresentationTests` → `build 0:05 · ui 0:25 · toplam 0:30` ✓.
+- Bilinen risk: logo orta ve küçük kademede sayfanın arkasında kalır, yani ekranda görünmez (CLAUDE.md 7,
+  Mapbox'ın logo kuralı); proje sahibinin bilinçli kararı. İstasyon detayı ve Hedefler gibi sistem sayfaları
+  açıkken (i) de o sayfanın arkasında kalır.
 
 **Sıradaki adım:** R2 — plan sonucu (tasarım referansları bekleniyor).
 
