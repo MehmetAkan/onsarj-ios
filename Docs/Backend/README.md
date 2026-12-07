@@ -14,11 +14,12 @@ göre güncellenir.
 | [route-preferences.md](route-preferences.md) | Rota planlama tercihleri | Şimdilik cihazda (`UserDefaults`) |
 | [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu: arama ve kimlikle getirme | Debug'da fixture, Release'de boş |
 | [stations.md](stations.md) | Şarj istasyonları: bölgeye göre liste, müsaitlik, istasyon detayı (saatler, soketler, tarifeler, olanaklar), yakındakiler (süzgeç ve sıralama) | Debug'da fixture, Release'de boş |
+| [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota): `POST /routes/estimate`. **Açık karar:** kaynak backend mi, doğrudan Mapbox Directions mı | Debug'da fixture, Release'de hata (çizgi yok) |
 
 ## K-26 özeti
 
 Uygulamada yerel olarak saklanmayan her veri (araçlar, sürüş profilleri, kataloglar, istasyonlar,
-şarj ağları) Domain'deki bir depo protokolü, DTO ve DTO → Domain eşlemesi üzerinden gelir. Backend
+şarj ağları, rotalar) Domain'deki bir depo protokolü, DTO ve DTO → Domain eşlemesi üzerinden gelir. Backend
 hazır olana kadar bu protokolleri JSON fixture'larla çalışan `#if DEBUG` uygulamalar karşılar.
 Yazma işlemleri de backend isteği biçimindeki DTO'larla yapılır; fixture bunları bellekte bir backend
 gibi doğrular, uygular ve yanıt DTO'su döner. Yeni veya değişen her DTO ve fixture, aynı görevde bu

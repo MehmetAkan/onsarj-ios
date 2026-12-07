@@ -96,3 +96,38 @@ struct SearchModelTests {
         #expect(calls.selected == ["charger"])
     }
 }
+
+@MainActor
+@Suite("SearchModel seçim kipi")
+struct SearchPickModeTests {
+    private func makeModel(mode: SearchMode, onSelectCurrentLocation: @escaping () -> Void = {}) -> SearchModel {
+        SearchModel(
+            mode: mode,
+            history: { [] },
+            suggestions: { _ in [] },
+            onSubmit: { _ in },
+            onSelect: { _ in },
+            onDeleteHistory: { _ in },
+            onSelectCurrentLocation: onSelectCurrentLocation
+        )
+    }
+
+    @Test("\"Benim konumum\" yalnızca seçim kipinde, sunuluyorsa ve başlangıç halinde görünür")
+    func currentLocationRow() {
+        #expect(!makeModel(mode: .browse).showsCurrentLocation)
+        #expect(!makeModel(mode: .pick(title: .addStop, offersCurrentLocation: false)).showsCurrentLocation)
+
+        let model = makeModel(mode: .pick(title: .chooseStart, offersCurrentLocation: true))
+        #expect(model.showsCurrentLocation)
+        model.query = "Kara"
+        #expect(!model.showsCurrentLocation)
+    }
+
+    @Test("\"Benim konumum\" seçimi bildirilir")
+    func selectCurrentLocation() {
+        var selected = 0
+        let model = makeModel(mode: .pick(title: .chooseStart, offersCurrentLocation: true)) { selected += 1 }
+        model.selectCurrentLocation()
+        #expect(selected == 1)
+    }
+}

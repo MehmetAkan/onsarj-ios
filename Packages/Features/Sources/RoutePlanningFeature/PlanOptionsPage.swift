@@ -5,10 +5,12 @@ import SwiftUI
 
 /// Plan seçenekleri sayfası: şarj duraklamaları, rotadan kaçınma ve şarj ağları özeti.
 ///
-/// Varış şarj durumu bu sayfada yoktur; değer ana sayfadaki araç kartındadır.
+/// Varış şarj durumu bu sayfada yoktur; değer ana sayfadaki araç kartındadır. Hedefler'den itildiğinde solda
+/// geri oku da durur (`onBack`).
 struct PlanOptionsPage: View {
     let model: RoutePreferencesModel
     let onEditNetworks: () -> Void
+    var onBack: (() -> Void)?
     let onClose: () -> Void
 
     var body: some View {
@@ -19,7 +21,11 @@ struct PlanOptionsPage: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             ModalHeader(
-                Text("plan.title", bundle: .onsarj), closeLabel: Text("common.close", bundle: .onsarj), onClose: onClose
+                Text("plan.title", bundle: .onsarj),
+                backLabel: Text("common.back", bundle: .onsarj),
+                onBack: onBack,
+                closeLabel: Text("common.close", bundle: .onsarj),
+                onClose: onClose
             )
             .background(Theme.backgroundSheet)
         }

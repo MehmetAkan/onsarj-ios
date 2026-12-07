@@ -2,6 +2,7 @@ import AuthFeature
 import DesignSystem
 import GarageFeature
 import HomeMapFeature
+import LocationKit
 import OnsarjDomain
 import RoutePlanningFeature
 import SearchFeature
@@ -41,10 +42,10 @@ struct RootView: View {
                     batteryLevelStore: dependencies.batteryLevelStore,
                     stationRepository: dependencies.stationRepository,
                     onMenu: {},
-                    onSearchTapped: { router.isSearchPresented = true },
+                    onSearchTapped: unlessRouteOpen { router.isSearchPresented = true },
                     onAssistant: {},
                     onCategory: { _ in },
-                    onOptions: { router.isPlanOptionsPresented = true },
+                    onOptions: unlessRouteOpen { router.isPlanOptionsPresented = true },
                     onSavedPlans: {},
                     onNearbyChargers: { origin in
                         router.openNearbyStations(
@@ -52,14 +53,18 @@ struct RootView: View {
                                 ?? .mapCenter(origin.mapCenter))
                     },
                     onSavedPlaces: {},
-                    onSwitchVehicle: { router.garage = .vehicles },
-                    onVehicleSettings: { router.vehicleSettings = VehicleSettingsPresentation(vehicleID: $0) },
-                    onAddVehicle: { router.garage = .addVehicle },
+                    onSwitchVehicle: unlessRouteOpen { router.garage = .vehicles },
+                    onVehicleSettings: { id in
+                        guard !router.isRouteOpen else { return }
+                        router.vehicleSettings = VehicleSettingsPresentation(vehicleID: id)
+                    },
+                    onAddVehicle: unlessRouteOpen { router.garage = .addVehicle },
                     selectedStation: Binding(get: { router.selectedStation }, set: router.mapSelectionChanged),
-                    stationSheetTop: router.stationSheet == nil ? nil : router.stationSheetTop,
+                    presentedSheetTop: router.presentedSheetTop,
+                    routePreview: router.routePreview,
                     vehicleRevision: router.vehicleRevision
                 )
-                .sheet(isPresented: $router.isSearchPresented) {
+                .sheet(isPresented: $router.isSearchPresented, onDismiss: router.presentPendingRoute) {
                     searchSheet
                 }
                 .sheet(isPresented: $router.isPlanOptionsPresented) {
@@ -73,12 +78,23 @@ struct RootView: View {
                 }
                 .sheet(
                     isPresented: isStationSheetPresented,
-                    onDismiss: { stationSheetDetent = .medium },
+                    onDismiss: {
+                        stationSheetDetent = .medium
+                        router.presentPendingRoute()
+                    },
                     content: { stationSheet }
                 )
+                .sheet(isPresented: isRouteSheetPresented) {
+                    routeSheet
+                }
             }
         }
         .onsarjDynamicTypeRange()
+    }
+
+    /// Hedefler açıkken ana sayfadan başka bir sayfa açılmaz: aynı anda iki sayfa sunulamaz.
+    private func unlessRouteOpen(_ action: @escaping () -> Void) -> () -> Void {
+        { if !router.isRouteOpen { action() } }
     }
 
     /// İstasyon sayfası (detay veya liste) açık mı. Sayfa kapanınca (X, aşağı çekme) seçim kalkar.
@@ -95,7 +111,7 @@ struct RootView: View {
     /// harita etkileşime açıktır: başka bir pine dokununca seçim değişir ve sayfa kapanmadan o istasyonla yenilenir
     /// (`.id`); boş haritaya dokununca sayfa kapanır. Şimşekten açılan liste odaklı bir ekrandır; harita dokunmaya
     /// kapalıdır. Sayfanın orta kademedeki üst kenarı haritaya bildirilir; seçili pin onun üstünde kalan alanın
-    /// ortasına gelir. Yol tarifi (rota planlama) ve oylar henüz yazılmadı; o istekler boş.
+    /// ortasına gelir. "Yol tarifi al" sayfayı kapatır ve Hedefler'i açar. Oylar henüz yazılmadı; o istek boş.
     private var stationSheet: some View {
         Group {
             switch router.stationSheet {
@@ -105,7 +121,7 @@ struct RootView: View {
                         station: station,
                         repository: dependencies.stationRepository,
                         onClose: router.closeStationSheet,
-                        onDirections: { _ in },
+                        onDirections: router.directionsRequested,
                         onShowReviews: { _ in }
                     )
                     .id(station.id)
@@ -120,7 +136,7 @@ struct RootView: View {
                     onFiltersChange: { router.stationListFilters = $0 },
                     onSelectionChange: router.listSelectionChanged,
                     onClose: router.closeStationSheet,
-                    onDirections: { _ in },
+                    onDirections: router.directionsRequested,
                     onShowReviews: { _ in }
                 )
             case nil:
@@ -138,14 +154,17 @@ struct RootView: View {
         .onsarjDynamicTypeRange()
     }
 
-    /// Arama sayfası. Sonuç listesi ve kayıtlı yer ekranları henüz yazılmadı; o istekler boş.
+    /// Arama sayfası. Bir satır seçilince arama kapanır ve Hedefler açılır. Sonuç listesi ve kayıtlı yer
+    /// ekranları henüz yazılmadı; o istekler boş.
     private var searchSheet: some View {
         SearchView(
             history: dependencies.searchHistory,
             suggestions: dependencies.searchSuggestions,
             onClose: { router.isSearchPresented = false },
             onSubmit: { _ in },
-            onSelect: { _ in },
+            onSelect: { id in
+                if let point = dependencies.searchRoutePoint(id) { router.searchSelected(point) }
+            },
             onSetHome: {},
             onSetWork: {},
             onAddSaved: {},
@@ -153,6 +172,91 @@ struct RootView: View {
         )
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()
+    }
+
+    // MARK: - Hedefler
+
+    /// Hedefler açık mı. Sayfa aşağı çekilerek kapanırsa geri okuyla aynı iş yapılır: taslak ve rota kalkar.
+    private var isRouteSheetPresented: Binding<Bool> {
+        Binding(
+            get: { router.routeDraft != nil },
+            set: { isPresented in
+                if !isPresented { router.closeRoute() }
+            }
+        )
+    }
+
+    /// Hedefler (2.9: sistem `.sheet`, içerik yüksekliğinde; kademeleri ve arkadaki haritanın dokunmaya açık
+    /// olması `DestinationsView`'dadır). Sayfanın üst kenarı haritaya bildirilir; rota onun üstüne sığdırılır.
+    /// Nokta seçimi için arama, bu sayfanın üstünde seçim kipinde açılır. "Plan" R2'de bağlanacak; istek boş.
+    @ViewBuilder private var routeSheet: some View {
+        if let current = router.routeDraft {
+            DestinationsView(
+                draft: routeDraftBinding(fallback: current),
+                estimator: dependencies.routeEstimator,
+                locationUpdates: { [locationSource = dependencies.locationSource] in locationSource.locationUpdates() },
+                preferencesStore: dependencies.routePreferencesStore,
+                networkCatalog: dependencies.chargingNetworkCatalog,
+                onBack: router.closeRoute,
+                onPick: { router.routePick = $0 },
+                onPlan: { _ in },
+                onPreviewChange: { router.routePreview = $0 }
+            )
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).minY
+            } action: {
+                router.routeSheetTop = $0
+            }
+            .presentationDragIndicator(.visible)
+            .sheet(item: $router.routePick) { target in
+                routePickSheet(target, in: router.routeDraft ?? current)
+            }
+            .onsarjDynamicTypeRange()
+        }
+    }
+
+    /// Taslağın bağı. Sayfa kapanırken taslak `nil` olur ama içerik kapanış hareketi boyunca bir süre daha çizilir;
+    /// o sırada son değer okunur ve yazma yok sayılır (kapanan taslak geri gelmez).
+    private func routeDraftBinding(fallback: RouteDraft) -> Binding<RouteDraft> {
+        Binding(
+            get: { router.routeDraft ?? fallback },
+            set: { draft in
+                if router.routeDraft != nil { router.routeDraft = draft }
+            }
+        )
+    }
+
+    /// Arama, seçim kipinde: seçilen satır taslağa yazılır. "Benim konumum" yalnızca taslağı bozmayacaksa sunulur.
+    private func routePickSheet(_ target: RoutePickTarget, in draft: RouteDraft) -> some View {
+        SearchView(
+            history: dependencies.searchHistory,
+            suggestions: dependencies.searchSuggestions,
+            onClose: { router.routePick = nil },
+            onSubmit: { _ in },
+            onSelect: { id in
+                if let point = dependencies.searchRoutePoint(id) { router.pickSelected(point) }
+            },
+            onSetHome: {},
+            onSetWork: {},
+            onAddSaved: {},
+            onDeleteHistory: { _ in },
+            mode: .pick(
+                title: Self.pickTitle(target.purpose(in: draft)),
+                offersCurrentLocation: target.offersCurrentLocation(in: draft)
+            ),
+            onSelectCurrentLocation: { router.pickSelected(RoutePoint(kind: .currentLocation)) }
+        )
+        .presentationDragIndicator(.visible)
+        .onsarjDynamicTypeRange()
+    }
+
+    private static func pickTitle(_ purpose: RoutePickTarget.Purpose) -> SearchPickTitle {
+        switch purpose {
+        case .addStop: .addStop
+        case .start: .chooseStart
+        case .stop: .chooseStop
+        case .destination: .chooseDestination
+        }
     }
 
     /// Plan seçenekleri; arama sayfasıyla aynı sunum. Değişiklikler anında kaydedildiği için aşağı

@@ -107,6 +107,17 @@ public enum AppIcon: Sendable, Hashable {
     /// Puan yıldızı. `star.fill` (iOS 13)
     case rating
 
+    /// Rotada kullanıcının konumu ("Benim konumum"). `scope` (iOS 13)
+    case currentLocation
+    /// Rotada bir yer veya ara durak (iğne). `mappin` (iOS 13)
+    case routeStop
+    /// Rotanın hedefi (bayrak). `flag.fill` (iOS 13)
+    case routeDestination
+    /// Sürükleyerek sıralama tutamacı. `line.3.horizontal` (iOS 15)
+    case reorder
+    /// Rotayı ters çevirme. `arrow.up.arrow.down` (iOS 13)
+    case reverseRoute
+
     /// Type 1 soketi. `ev.plug.ac.type.1` (iOS 17)
     case connectorType1
     /// Type 2 soketi. `ev.plug.ac.type.2` (iOS 17)
@@ -186,6 +197,11 @@ public enum AppIcon: Sendable, Hashable {
         case .directions: .symbol("location.north.fill")
         case .warning: .symbol("exclamationmark.triangle")
         case .rating: .symbol("star.fill")
+        case .currentLocation: .symbol("scope")
+        case .routeStop: .symbol("mappin")
+        case .routeDestination: .symbol("flag.fill")
+        case .reorder: .symbol("line.3.horizontal")
+        case .reverseRoute: .symbol("arrow.up.arrow.down")
         case .connectorType1: .symbol("ev.plug.ac.type.1")
         case .connectorType2: .symbol("ev.plug.ac.type.2")
         case .connectorCCS1: .symbol("ev.plug.dc.ccs1")
@@ -252,7 +268,8 @@ private struct AssetIcon: View {
         .categoryRestaurant, .categoryCafe, .categoryMosque, .categoryMarket,
         .categoryPharmacy, .categoryHotel, .categoryATM,
         .profile, .savedPlaces, .locate, .locateActive, .share, .copy, .time, .address, .directions, .warning,
-        .rating, .connectorType1, .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
+        .rating, .currentLocation, .routeStop, .routeDestination, .reorder, .reverseRoute, .connectorType1,
+        .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
         .connectorNACS, .paymentContactless, .paymentCard, .paymentApp, .paymentRFID, .amenityRestroom,
         .amenityWifi, .amenityParking, .amenityPlayground,
     ]

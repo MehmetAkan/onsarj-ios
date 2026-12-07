@@ -9,6 +9,9 @@ import SwiftUI
 ///   silinir.
 /// - **Yazma:** çipler ve geçmiş gizlenir; sorguya göre öneri listesi gösterilir.
 ///
+/// **Seçim kipi** (`SearchMode.pick`): bir rota noktası seçmek için açılır. Arama alanının üstünde başlık durur;
+/// sunuluyorsa başlangıç halinin ilk satırı "Benim konumum"dur. Kayıtlı yerler ve geçmiş aynı kalır.
+///
 /// Sayfa açılınca arama alanı odaklanır ve klavye açılır; liste kaydırılınca klavye etkileşimli
 /// kapanır. Ekran kendi geçişini yapmaz (CLAUDE.md 5.3 kural 1); kullanıcının isteklerini kapanışlarla
 /// dışarı bildirir. Satırların kaynağını bilmez; geçmiş ve öneriler kapanışlarla gelir.
@@ -31,6 +34,8 @@ public struct SearchView: View {
     ///   - onSetWork: "İş ekle" çipine dokunuldu.
     ///   - onAddSaved: "Kayıtlı ekle" düğmesine dokunuldu.
     ///   - onDeleteHistory: Bir geçmiş satırı silindi; satır listeden zaten kalkmıştır.
+    ///   - mode: Sayfanın kipi.
+    ///   - onSelectCurrentLocation: Seçim kipinde "Benim konumum" satırına dokunuldu.
     public init(
         history: @escaping @Sendable () async -> [SearchRow],
         suggestions: @escaping @Sendable (String) async -> [SearchRow],
@@ -40,15 +45,19 @@ public struct SearchView: View {
         onSetHome: @escaping () -> Void,
         onSetWork: @escaping () -> Void,
         onAddSaved: @escaping () -> Void,
-        onDeleteHistory: @escaping (SearchRow.ID) -> Void
+        onDeleteHistory: @escaping (SearchRow.ID) -> Void,
+        mode: SearchMode = .browse,
+        onSelectCurrentLocation: @escaping () -> Void = {}
     ) {
         self.init(
             model: SearchModel(
+                mode: mode,
                 history: history,
                 suggestions: suggestions,
                 onSubmit: onSubmit,
                 onSelect: onSelect,
-                onDeleteHistory: onDeleteHistory
+                onDeleteHistory: onDeleteHistory,
+                onSelectCurrentLocation: onSelectCurrentLocation
             ),
             onClose: onClose,
             onSetHome: onSetHome,
@@ -73,6 +82,9 @@ public struct SearchView: View {
 
     public var body: some View {
         VStack(spacing: Spacing.md) {
+            if case .pick(let title, _) = model.mode {
+                pickTitle(title)
+            }
             SearchTopBar(
                 query: $model.query,
                 isFocused: $isFieldFocused,
@@ -82,7 +94,7 @@ public struct SearchView: View {
                 onSubmit: model.submit
             )
             .padding(.horizontal, Spacing.screenMargin)
-            .padding(.top, Spacing.xl)
+            .padding(.top, model.mode == .browse ? Spacing.xl : 0)
 
             List {
                 switch model.phase {
@@ -105,6 +117,15 @@ public struct SearchView: View {
     // MARK: - Başlangıç
 
     @ViewBuilder private var initialSections: some View {
+        if model.showsCurrentLocation {
+            Button(action: model.selectCurrentLocation) {
+                CurrentLocationRowView()
+            }
+            .buttonStyle(.plain)
+            .listRowInsets(rowInsets)
+            .listRowSeparatorTint(Theme.borderSubtle)
+            .listRowBackground(Color.clear)
+        }
         sectionTitle("search.savedPlaces")
         SavedPlacesChips(onSetHome: onSetHome, onSetWork: onSetWork, onAddSaved: onAddSaved)
             .listRowInsets(EdgeInsets())
@@ -137,6 +158,27 @@ public struct SearchView: View {
             .listRowBackground(Color.clear)
     }
 
+    // MARK: - Seçim kipi
+
+    private func pickTitle(_ title: SearchPickTitle) -> some View {
+        Text(Self.titleKey(title), bundle: .onsarj)
+            .font(Typography.headline)
+            .foregroundStyle(Theme.textPrimary)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Spacing.screenMargin)
+            .padding(.top, Spacing.xl)
+    }
+
+    private static func titleKey(_ title: SearchPickTitle) -> LocalizedStringKey {
+        switch title {
+        case .addStop: "routePlanning.addStop"
+        case .chooseStart: "routePlanning.chooseStart"
+        case .chooseStop: "routePlanning.chooseStop"
+        case .chooseDestination: "routePlanning.chooseDestination"
+        }
+    }
+
     // MARK: - Yazma
 
     private var suggestionRows: some View {
@@ -166,7 +208,8 @@ public struct SearchView: View {
 
 #if DEBUG
 /// CLAUDE.md 6.7 test matrisi: başlangıç ve yazma halleri, iPhone SE ve Pro Max × `Large` ve
-/// `xxxLarge` × açık ve koyu. Satırlar önizleme verisidir.
+/// `xxxLarge` × açık ve koyu. Ayrıca seçim kipi ("Durak ekle", "Benim konumum" satırıyla) aynı matriste.
+/// Satırlar önizleme verisidir.
 struct SearchViewPreviews: PreviewProvider {
     private static let rows = [
         SearchRow(id: "place", kind: .place, title: "Gaziantep Şehir Merkezi"),
@@ -180,6 +223,13 @@ struct SearchViewPreviews: PreviewProvider {
     private static let queries = ["", "Gazi"]
 
     static var previews: some View {
+        Group {
+            browsePreviews
+            pickPreviews
+        }
+    }
+
+    private static var browsePreviews: some View {
         ForEach(queries, id: \.self) { query in
             ForEach(devices, id: \.self) { device in
                 ForEach(typeSizes, id: \.self) { typeSize in
@@ -197,16 +247,34 @@ struct SearchViewPreviews: PreviewProvider {
             }
         }
     }
+
+    private static var pickPreviews: some View {
+        ForEach(devices, id: \.self) { device in
+            ForEach(typeSizes, id: \.self) { typeSize in
+                ForEach(schemes, id: \.self) { scheme in
+                    SearchPreviewHost(
+                        query: "", rows: rows, mode: .pick(title: .addStop, offersCurrentLocation: true)
+                    )
+                    .environment(\.dynamicTypeSize, typeSize)
+                    .preferredColorScheme(scheme)
+                    .previewDevice(PreviewDevice(rawValue: device))
+                    .previewDisplayName("Seçim · \(device) · \(typeSize) · " + (scheme == .dark ? "koyu" : "açık"))
+                }
+            }
+        }
+    }
 }
 
 /// Önizlemede sorguyu hazır yazılmış gösterir.
 private struct SearchPreviewHost: View {
     let query: String
     let rows: [SearchRow]
+    var mode: SearchMode = .browse
 
     var body: some View {
         let rows = rows
         let model = SearchModel(
+            mode: mode,
             history: { rows.filter { $0.kind != .place } },
             suggestions: { query in rows.filter { $0.title.localizedStandardContains(query) } },
             onSubmit: { _ in },

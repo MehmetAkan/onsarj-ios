@@ -50,7 +50,12 @@ kademede etkileşime açık, başka pine dokununca sayfa o istasyonla yenileniyo
 filtreler, kartlar); karta dokununca detay listenin içinde itilir ve harita o pine gider. VoiceOver kullanıcılarının
 istasyon bulma yoludur. Liste ve detay aynı modülde (`StationDetailFeature`, artık "istasyon ekranları").
 
-**Sırada:** Rota planlama ("Yol tarifi al"), oylar.
+**Hedefler ve tahmini rota (Adım 44, R1):** Aramadan bir yer seçilince veya istasyon detayında "Yol tarifi al"a
+dokununca Hedefler açılıyor (sistem `.sheet`, içerik yüksekliğinde, harita arkada dokunmaya açık). Noktalar
+sürükleyerek sıralanıyor, durak ekleniyor (arama seçim kipinde), plan ters çevriliyor, durak X ile kalkıyor; haritada
+tahmini rota (Debug'da fixture) çiziliyor ve kamera rotayı sayfaların üstüne sığdırıyor. "Plan" R2'yi bekliyor.
+
+**Sırada:** R2 — plan sonucu (alternatifler, harita balonları); oylar.
 Kayıt akışının ekranları tamam ve ana haritaya bağlı. Kodun doğrulanması,
 tekrar gönderilmesi, kayıtlı kullanıcının ayrılması ve ad-soyadın kaydı backend sözleşmesini
 (K-10) bekliyor. `WelcomeModel` ve `PhoneEntryModel` birim testleri ayrı görev olarak bekliyor.
@@ -63,6 +68,108 @@ diğerleri boş.
 
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 3 —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`.
+
+---
+
+## Adım 44 — R1: Hedefler ekranı ve haritada tahmini rota
+
+**Tarih:** 2026-11-21
+
+**Ne yapıldı**
+- **Domain:** `RoutePoint` (konumum / yer / istasyon; `displayName`, `subtitle`, `coordinate`), `RouteDraft`
+  (en az 2 nokta, konum en çok bir kez; `insertStop` hedeften önceye, `move` SwiftUI `onMove` anlamında, `remove`,
+  `replace`, `reversed`; değişmezi bozan değişiklik uygulanmaz, `false` döner), `RouteEstimate` (şarj hesabı yok),
+  `RouteEstimateError`, `RouteEstimating` protokolü.
+- **Servis (`RoutePlanningService`):** istek/yanıt DTO'ları (`coordinates` dizisi; yanıt GeoJSON `LineString`),
+  `RouteEstimateMapper`. Fixture (`#if DEBUG`): `FixtureRouteBackend` `POST /routes/estimate`'i bellekte taklit eder
+  (istek JSON → doğrulama → yanıt JSON → DTO → eşleme). Hazır geometriler: Antalya → Gaziantep kıyı yolu,
+  Antalya → Karaman → Gaziantep, Antalya → Ankara (ters sırada da eşleşir); diğer noktalarda ara noktalı kavisli
+  çizgi. Mesafe çizgi uzunluğu, süre 80 km/sa. Release'de `estimate` `unavailable` fırlatır (`App/`).
+- **Hedefler (`RoutePlanningFeature`):** `DestinationsView` (sistem `.sheet`, içerik yüksekliği, harita arkada
+  dokunmaya açık; plan seçenekleri, şarj ağları ve ağ seçici aynı modalda itilir ve modal tam yüksekliğe çıkar),
+  `DestinationsPage`, `DestinationsModel` (300 ms bekleme, önceki istek iptal, istek sürerken eski çizgi kalır;
+  konum yoksa istek yok ve Plan pasif; konum 1 km'den az değişince yeni istek yok), `RoutePointList` (tutamaçtan
+  sürükleyerek sıralama, VoiceOver'da ayarlanabilir tutamaç), `RoutePointRow`, `RoutePickTarget` (durak ekle /
+  satırı değiştir; "Benim konumum"un sunulup sunulmayacağı). `PlanOptionsPage` itildiğinde solda geri oku.
+- **Arama seçim kipi (`SearchFeature`):** `SearchMode.browse` / `.pick(title:offersCurrentLocation:)`; seçim
+  kipinde başlık ve (taslağı bozmayacaksa) ilk satırda "Benim konumum". `browse` görünümü değişmedi; satır
+  yerleşimi ortak `SearchRowLayout`'a alındı (görünüm aynı).
+- **Harita (`MapEngine`, `HomeMapFeature`):** `MapRoutePreview` (Domain tipleriyle geometri, işaretler, etiket),
+  `RouteLayer` (çerçeveli çizgi, başlangıç noktası / durak iğnesi / hedef bayrağı, "Tahmini rota" kapsülü; hepsi
+  stil katmanı), kamera rotayı üst buton sırası ile alttaki sayfa ve ana sayfa butonları arasındaki alana sığdırır
+  (yakınlaşma ve merkez Merkatör düzleminde hesaplanır). `HomeMapView` `routePreview` alır; `stationSheetTop` →
+  `presentedSheetTop` (istasyon sayfası veya Hedefler). Kapanan alt şerit artık ana sayfa butonlarını da sayar.
+- **App:** `AppRouter` rota durumu (`routeDraft`, `routePreview`, `routePick`, `routeSheetTop`); arama satırı ve
+  istasyon detayındaki "Yol tarifi al" önceki sayfa kapanınca Hedefler'i açar. Hedefler açıkken ana sayfadan başka
+  sayfa açılmaz, pine dokunmak detay açmaz. Debug arama verisine koordinatlar ve satır → `RoutePoint` çözümü.
+
+**Dosyalar**
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/{RoutePoint,RouteDraft,RouteEstimate,RouteEstimateError}.swift`,
+  `Packages/Domain/Sources/OnsarjDomain/Protocols/RouteEstimating.swift`, `Packages/Domain/Tests/DomainTests/RouteDraftTests.swift`,
+  `Packages/Services/Sources/RoutePlanningService/DTO/{RouteEstimateDTOs,RouteEstimateMapper}.swift`,
+  `Packages/Services/Sources/RoutePlanningService/Fixtures/{FixtureRouteBackend,FixtureRouteEstimator,FixtureRouteGeometryJSON}.swift`,
+  `Packages/Services/Tests/ServicesTests/RouteEstimateTests.swift`,
+  `Packages/MapboxKit/Sources/MapEngine/{MapRoutePreview,MapView+Route}.swift`,
+  `Packages/MapboxKit/Sources/MapEngine/Route/{RouteLayer,RouteMarkerView,RouteLabelView}.swift`,
+  `Packages/MapboxKit/Tests/MapboxKitTests/RouteFitTests.swift`,
+  `Packages/Features/Sources/RoutePlanningFeature/{DestinationsView,DestinationsPage,DestinationsModel,DestinationsPreviews,RoutePickTarget}.swift`,
+  `Packages/Features/Sources/RoutePlanningFeature/Components/{RoutePointList,RoutePointRow}.swift`,
+  `Packages/Features/Sources/SearchFeature/SearchMode.swift`, `Packages/Features/Tests/FeaturesTests/DestinationsModelTests.swift`,
+  `OnsarjUITests/RouteDestinationsPresentationTests.swift`, `Docs/Backend/routes.md`.
+- Değişen: `Packages/Core/Sources/DesignSystem/{AppIcon,SemanticColors}.swift`,
+  `Packages/Core/Sources/DesignSystem/Components/ModalHeader.swift`,
+  `Packages/Core/Sources/Localization/Resources/Localizable.xcstrings` (`routePlanning.*`),
+  `Packages/MapboxKit/Sources/MapEngine/{MapView,Stations/StationLayer}.swift`,
+  `Packages/Features/Sources/HomeMapFeature/HomeMapView.swift`,
+  `Packages/Features/Sources/SearchFeature/{SearchView,SearchModel,Components/SearchRowView}.swift`,
+  `Packages/Features/Sources/RoutePlanningFeature/{PlanOptionsPage,Components/PreviewRoutePlanningSources}.swift`,
+  `Packages/Features/Tests/FeaturesTests/SearchModelTests.swift` (yeni suite eklendi, mevcut testler aynı),
+  `App/RootView.swift`, `App/Navigation/AppRouter.swift`, `App/Composition/{AppDependencies,SearchDesignFixtures}.swift`,
+  `Docs/Backend/README.md`.
+
+**Kararlar**
+- Sunum (2.9): sistem `.sheet`, içerik yüksekliği (`.height`) + büyük kademe (yalnızca plan seçenekleri itilince),
+  `presentationBackgroundInteraction(.enabled(upThrough:))`. iOS 18.5'te tam genişlik, iOS 26.3'te kenarlardan
+  içeride "yüzen" sayfa (K-22'deki bilinen sistem farkı; içerik ve yükseklik iki sürümde aynı).
+- İçerik yüksekliğine alt güvenli alan eklenmez: `.height` kademesi onu kendisi ekliyor (iki sürümde ölçüldü).
+- Katman sırası (aşağıdan yukarı): Standard stilin katmanları ve yer adları → rota çerçevesi → rota çizgisi →
+  rota işaretleri → "Tahmini rota" etiketi → istasyon pinleri → kümeler → seçili pin → konum noktası.
+- Token: `Theme.routeEstimate` (açık `blue300` / koyu `blue400`), `Theme.routeEstimateCasing` (`blue500` / `blue700`).
+- Simgeler: `currentLocation` (`scope`), `routeStop` (`mappin`), `routeDestination` (`flag.fill`), `reorder`
+  (`line.3.horizontal`, iOS 15), `reverseRoute` (`arrow.up.arrow.down`); `add`, `remove`, `options`, `directions`,
+  `warning` mevcuttu.
+- `ModalHeader`: `LeadingAction` → `CircleAction` (sağda da kullanılır); yeni başlatıcı "solda geri, sağda yuvarlak
+  eylem, X yok". Yeni ortak bileşen değil, mevcut bileşenin genişlemesi.
+- Plan seçenekleri sayfalarındaki X, Hedefler'e döner (Hedefler'in X'i yok; kapatma geri okuyla). **Varsayım.**
+- Ön rota isteği başarısız olursa çizgi kalkar, hata gösterilmez (ön rota yalnızca önizleme). **Varsayım.**
+- Son nokta istasyon olsa da simgesi bayraktır; haritada hedef bayrağı istasyon pininin altında kalır.
+
+**Doğrulama**
+- `Packages/Domain`: `swift build` ✓, `swift test` ✓ (61 test).
+- `Packages/Services`: `swift build` ✓, `swift test` ✓ (92 test), `swift build -c release` ✓.
+- `verify-ios.sh --package MapboxKit` ✓, `verify-ios.sh --package Features` ✓, uygulama şeması (Debug ve Release) ✓.
+- Simülatörde (iOS 26.3, iPhone 17 Pro Max): `Features-Package` 101 test ✓, `MapboxKit-Package` 7 test ✓
+  (rota sığdırma kamerası, etiket ortası).
+- UI testi `RouteDestinationsPresentationTests` (2 test) iOS 26.3 (iPhone 17 Pro Max) ve iOS 18.5 (iPhone 16 Pro Max)
+  ✓: arama → Gaziantep → Hedefler + tahmini rota → Durak ekle → Karaman (rota Karaman'dan geçer) → sürükleyerek
+  sıralama → ters çevir → X ile kaldır → geri (katman kalkar); istasyon detayı → "Yol tarifi al" → Hedefler.
+- `swiftlint lint --strict` ✓; `swift format lint --strict` (App, Packages/*/Sources, Packages/*/Tests) ✓.
+- Release ikilisinde `FixtureRouteEstimator`, `FixtureRouteBackend`, `knownRoutesJSON`, `SearchDesignFixtures` ve
+  hazır rota adları yok (`nm`/`strings` = 0); Debug'da (`Onsarj.debug.dylib`) var.
+
+**Bilinen eksikler ve açık noktalar**
+- **Açık karar:** ön rotanın kaynağı backend mi (`POST /routes/estimate`, K-26) yoksa istemciden doğrudan Mapbox
+  Directions mı (`Docs/Backend/routes.md`).
+- "Plan" `App/`'te boş (R2). ABRP'deki ⋮ nokta menüsü yok (sonraki adımlar).
+- Yakındaki istasyonlar listesindeki kartın "Yol tarifi al"ı hâlâ boş: liste `Station.ID` veriyor, `App/`'te o
+  istasyonun kaydı yok. Listeden itilen detaydaki düğme çalışıyor. Çözüm `StationListView` imzasının (istasyonu
+  vermesi) değişmesini gerektiriyor; bu görevde yapılmadı.
+- Sürükleyerek sıralama cihazda (titreşimsiz, his) denenmeli; simülatörde UI testiyle doğrulandı.
+- Konum izni hiç verilmemişse Hedefler izin istemez; "Konum alınamadı" gösterir (izin ana haritadaki düğmeyle).
+- `OnsarjUITests/StationDetailPresentationTests.swift:50` swift-format satır uzunluğu (önceki adımdan; görevin
+  lint komutu `OnsarjUITests`'i kapsamıyor).
+
+**Sıradaki adım:** R2 — plan sonucu (alternatifler, harita balonları).
 
 ---
 

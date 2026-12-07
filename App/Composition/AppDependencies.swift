@@ -25,14 +25,17 @@ final class AppDependencies {
     /// (`default`, `noImage`, `noVehicles`, `failure`).
     private(set) lazy var vehicleRepository: any VehicleRepository = makeVehicleRepository()
 
-    /// Arama sayfasının geçmişi ve önerileri. Arama kaynağı henüz kararlaştırılmadı: Debug'da geçici
-    /// tasarım verisi (`SearchDesignFixtures`), Release'de boş liste; uydurma veri dağıtıma girmez.
+    /// Arama sayfasının geçmişi, önerileri ve bir satırın rota noktası (Hedefler'e geçiş, seçim kipi). Arama
+    /// kaynağı henüz kararlaştırılmadı: Debug'da geçici tasarım verisi (`SearchDesignFixtures`), Release'de boş
+    /// liste; uydurma veri dağıtıma girmez.
     #if DEBUG
     let searchHistory: @Sendable () async -> [SearchRow] = { SearchDesignFixtures.history() }
     let searchSuggestions: @Sendable (String) async -> [SearchRow] = { SearchDesignFixtures.suggestions(matching: $0) }
+    let searchRoutePoint: (SearchRow.ID) -> RoutePoint? = { SearchDesignFixtures.routePoint(for: $0) }
     #else
     let searchHistory: @Sendable () async -> [SearchRow] = { [] }
     let searchSuggestions: @Sendable (String) async -> [SearchRow] = { _ in [] }
+    let searchRoutePoint: (SearchRow.ID) -> RoutePoint? = { _ in nil }
     #endif
 
     /// Araç kartındaki batarya yüzdesi; cihazda saklanır.
@@ -40,6 +43,18 @@ final class AppDependencies {
 
     /// Kullanıcının rota planlama tercihleri; cihazda saklanır. İleride backend'e taşınır.
     private(set) lazy var routePreferencesStore: any RoutePreferencesStoring = UserDefaultsRoutePreferencesStore()
+
+    /// Hedefler'deki ön rota (tahmini rota). Debug'da fixture (K-23, K-26), Release'de hata: backend bağlanana
+    /// kadar uydurma rota dağıtıma girmez; Hedefler çizgisiz açılır.
+    private(set) lazy var routeEstimator: any RouteEstimating = Self.makeRouteEstimator()
+
+    private static func makeRouteEstimator() -> any RouteEstimating {
+        #if DEBUG
+        return FixtureRouteEstimator()
+        #else
+        return UnavailableRouteEstimator()
+        #endif
+    }
 
     /// Şarj ağı kataloğu. Backend hazır olana kadar Debug'da fixture (K-23); Release'de boş liste:
     /// uydurma veri dağıtıma girmez.
@@ -148,6 +163,13 @@ private struct EmptyVehicleCatalog: VehicleCatalog {
     func brands() async throws -> [VehicleBrand] { [] }
     func models(of brandID: VehicleBrand.ID) async throws -> [VehicleModel] { [] }
     func variants(of modelID: VehicleModel.ID) async throws -> [VehicleVariant] { [] }
+}
+
+/// Release'de, backend bağlanana kadar ön rota yoktur.
+private struct UnavailableRouteEstimator: RouteEstimating {
+    func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+        throw RouteEstimateError.unavailable
+    }
 }
 
 /// Release'de, backend bağlanana kadar şarj ağı kataloğu boştur; seçici "Sonuç bulunamadı" gösterir.

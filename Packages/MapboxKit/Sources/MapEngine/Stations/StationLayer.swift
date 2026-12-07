@@ -29,6 +29,9 @@ final class StationLayer {
         static let selectedPin = "onsarj-station-selected-pin"
     }
 
+    /// İstasyon katmanlarının en alttakinin kimliği; rota katmanları bunun altına eklenir (`RouteLayer`).
+    static let lowestLayerID = ID.pins
+
     private enum Property {
         static let stationID = "stationID"
         static let image = "image"

@@ -1,6 +1,8 @@
 import CoreGraphics
+import MapEngine
 import Observation
 import OnsarjDomain
+import RoutePlanningFeature
 import StationDetailFeature
 
 /// Özellikler arası tek geçiş noktası (CLAUDE.md 5.3 kural 1).
@@ -54,6 +56,7 @@ final class AppRouter {
     /// boş harita kapatır. Liste açıkken harita dokunmaya kapalıdır.
     func mapSelectionChanged(_ station: Station?) {
         if case .list = stationSheet { return }
+        guard !isRouteOpen else { return }
         selectedStation = station
         stationSheet = station == nil ? nil : .detail
     }
@@ -65,6 +68,7 @@ final class AppRouter {
 
     /// Şimşek düğmesi: yakındaki istasyonlar listesi. Haritadaki seçim kalkar.
     func openNearbyStations(from origin: StationListOrigin) {
+        guard !isRouteOpen else { return }
         selectedStation = nil
         stationSheet = .list(origin)
     }
@@ -74,6 +78,72 @@ final class AppRouter {
         stationSheet = nil
         selectedStation = nil
         stationSheetTop = nil
+    }
+
+    // MARK: - Rota (Hedefler)
+
+    /// Hedefler açıkken rota taslağı; `nil` ise Hedefler kapalı.
+    var routeDraft: RouteDraft?
+
+    /// Haritada önizlenen rota; Hedefler'den gelir, Hedefler kapanınca kalkar.
+    var routePreview: MapRoutePreview?
+
+    /// Hedefler'in aramadan istediği nokta; `nil` değilse arama seçim kipinde açıktır.
+    var routePick: RoutePickTarget?
+
+    /// Hedefler sayfasının üst kenarı (global); harita rotayı bunun üstüne sığdırır.
+    var routeSheetTop: CGFloat?
+
+    /// Kapanmakta olan sayfanın (arama, istasyon) ardından açılacak taslak. Aynı anda iki sayfa sunulamaz;
+    /// Hedefler, önceki sayfa kapandığında (`presentPendingRoute`) açılır.
+    private var pendingRouteDraft: RouteDraft?
+
+    /// Hedefler açık mı veya açılmak üzere mi. Açıkken haritanın ve ana sayfanın diğer sayfaları açılmaz.
+    var isRouteOpen: Bool {
+        routeDraft != nil || pendingRouteDraft != nil
+    }
+
+    /// Haritanın üstünde açık sayfanın üst kenarı: Hedefler veya istasyon sayfası.
+    var presentedSheetTop: CGFloat? {
+        if routeDraft != nil { return routeSheetTop }
+        return stationSheet == nil ? nil : stationSheetTop
+    }
+
+    /// Arama sayfasında bir satır seçildi: arama kapanır, ardından Hedefler "Benim konumum → nokta" ile açılır.
+    func searchSelected(_ point: RoutePoint) {
+        pendingRouteDraft = RouteDraft(fromCurrentLocationTo: point)
+        isSearchPresented = false
+    }
+
+    /// İstasyon sayfasında "Yol tarifi al": sayfa kapanır, ardından Hedefler "Benim konumum → istasyon" ile açılır.
+    func directionsRequested(to id: Station.ID) {
+        guard let station = selectedStation, station.id == id else { return }
+        pendingRouteDraft = RouteDraft(fromCurrentLocationTo: RoutePoint(kind: .station(station)))
+        closeStationSheet()
+    }
+
+    /// Önceki sayfa kapandı; bekleyen taslak varsa Hedefler açılır.
+    func presentPendingRoute() {
+        guard let pendingRouteDraft else { return }
+        self.pendingRouteDraft = nil
+        routeDraft = pendingRouteDraft
+    }
+
+    /// Arama seçim kipinde bir nokta seçildi: taslağa yazılır, arama kapanır.
+    func pickSelected(_ point: RoutePoint) {
+        if let routePick, var draft = routeDraft {
+            routePick.apply(point, to: &draft)
+            routeDraft = draft
+        }
+        routePick = nil
+    }
+
+    /// Hedefler kapandı (geri, aşağı çekme): taslak ve haritadaki rota kalkar; kameraya dokunulmaz.
+    func closeRoute() {
+        routeDraft = nil
+        routePreview = nil
+        routePick = nil
+        routeSheetTop = nil
     }
 
     /// Araç verisinin sürümü. Araç ayarları veya garaj modalı kapanınca artar; ana sayfadaki kart aracı

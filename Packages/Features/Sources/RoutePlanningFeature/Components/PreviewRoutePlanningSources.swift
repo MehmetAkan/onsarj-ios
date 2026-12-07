@@ -39,6 +39,13 @@ struct PreviewNetworkCatalog: ChargingNetworkCatalog {
     }
 }
 
+/// Önizleme için ön rota kaynağı: noktaları düz çizgiyle birleştirir.
+struct PreviewRouteEstimator: RouteEstimating {
+    func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+        RouteEstimate(geometry: coordinates, distanceKm: 0, durationMinutes: 0)
+    }
+}
+
 /// CLAUDE.md 6.7 test matrisi: boş ve dolu × iPhone SE ve Pro Max × `Large` ve `xxxLarge` × açık ve koyu.
 struct PreviewMatrix<Content: View>: View {
     private static var devices: [String] { ["iPhone SE (3rd generation)", "iPhone 17 Pro Max"] }

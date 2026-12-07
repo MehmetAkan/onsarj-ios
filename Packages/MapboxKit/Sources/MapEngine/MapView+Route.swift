@@ -1,0 +1,97 @@
+import DesignSystem
+import MapboxMaps
+import OnsarjDomain
+import SwiftUI
+import UIKit
+
+extension MapView.Coordinator {
+    /// Rotaya sığdırma geçişinin süresi (sn).
+    private static let routeFitDuration: TimeInterval = 0.6
+    /// Sığdırmada hesaba katılan en büyük kapanan oran; sayfa bundan büyükse rota bu oranın üstüne sığdırılır.
+    private static let maximumRouteObscuredFraction: CGFloat = 0.7
+    /// Kapanan alt kısımdaki, rotayı yeniden sığdıran en küçük değişiklik (pt); ölçüm titreşimini yok sayar.
+    private static let routeInsetChangeThreshold: CGFloat = 1
+
+    func attachRoute(to mapView: MapboxMaps.MapView, displayScale: CGFloat) {
+        routeLayer = RouteLayer(mapView: mapView, displayScale: displayScale)
+    }
+
+    /// Rota önizlemesini katmana verir. Çizgi değiştiyse ya da çizgi dururken haritanın kapanan alt kısmı
+    /// değiştiyse kamera rotayı sığdırır. Önizleme kalkınca kameraya dokunulmaz.
+    func apply(_ route: MapRoutePreview?, colorScheme: ColorScheme) {
+        let previous = self.route
+        self.route = route
+        routeLayer?.update(route, colorScheme: colorScheme)
+        guard let route, route.geometry.count >= 2 else { return }
+        let geometryChanged = route.geometry != previous?.geometry
+        let insetChanged =
+            abs(route.obscuredBottom - (previous?.obscuredBottom ?? 0)) >= Self.routeInsetChangeThreshold
+        guard geometryChanged || insetChanged else { return }
+        fit(route)
+    }
+
+    /// Rotanın tamamını, üst buton sırasının altında ve kapanan alt kısmın üstünde kalan bölgeye sığdırır.
+    ///
+    /// Yakınlaşma ve merkez Merkatör düzleminde hesaplanır. Mapbox'ın `camera(for:coordinatesPadding:)` hesabı
+    /// rota ekrandan genişken alt ve üst dolgu farkını merkeze yansıtmıyor; rota kapanan şeridin içine düşüyordu
+    /// (iOS 26.3'te ölçüldü).
+    private func fit(_ route: MapRoutePreview) {
+        guard let mapView, mapView.bounds.width > 0, mapView.bounds.height > 0 else { return }
+        let topRow = appliedControlsLayout.map { $0.top + $0.rowHeight } ?? 0
+        let bottom = min(route.obscuredBottom, mapView.bounds.height * Self.maximumRouteObscuredFraction)
+        let padding = UIEdgeInsets(
+            top: mapView.safeAreaInsets.top + topRow + Spacing.xl,
+            left: Spacing.xl,
+            bottom: bottom + Spacing.xl,
+            right: Spacing.xl
+        )
+        guard let camera = Self.camera(fitting: route.geometry, padding: padding, size: mapView.bounds.size) else {
+            return
+        }
+        mapView.viewport.idle()
+        mapView.camera.ease(to: camera, duration: Self.routeFitDuration)
+    }
+
+    /// Mapbox'ın bir karodaki nokta sayısı; dünyanın `zoom` düzeyindeki genişliği `tileSize * 2^zoom` noktadır.
+    private static let tileSize: Double = 512
+
+    /// Çizginin sınır kutusunu (Merkatör düzleminde) dolgulu alana sığdıran kamera: kutu alanın ortasına gelir.
+    /// Dolgulu alan boşsa `nil`.
+    static func camera(fitting line: [GeoCoordinate], padding: UIEdgeInsets, size: CGSize) -> CameraOptions? {
+        let availableWidth = Double(size.width - padding.left - padding.right)
+        let availableHeight = Double(size.height - padding.top - padding.bottom)
+        guard availableWidth > 0, availableHeight > 0, !line.isEmpty else { return nil }
+        // Dünya genişliğine oranla (0...1) koordinatlar.
+        let xs = line.map { ($0.longitude + 180) / 360 }
+        let ys = line.map { mercatorY(latitude: $0.latitude) }
+        let minX = xs.min() ?? 0
+        let maxX = xs.max() ?? 0
+        let minY = ys.min() ?? 0
+        let maxY = ys.max() ?? 0
+        let widthZoom = log2(availableWidth / max((maxX - minX) * tileSize, .ulpOfOne))
+        let heightZoom = log2(availableHeight / max((maxY - minY) * tileSize, .ulpOfOne))
+        let zoom = min(widthZoom, heightZoom, MapCamera.followZoom)
+        let worldSize = tileSize * pow(2, zoom)
+        // Dolgulu alanın ortası ile ekranın ortası arasındaki fark (nokta): kamera merkezi o kadar ters yöne kayar.
+        let shiftX = Double(padding.left - padding.right) / 2
+        let shiftY = Double(padding.top - padding.bottom) / 2
+        let centerX = (minX + maxX) / 2 - shiftX / worldSize
+        let centerY = (minY + maxY) / 2 - shiftY / worldSize
+        return CameraOptions(
+            center: CLLocationCoordinate2D(latitude: latitude(mercatorY: centerY), longitude: centerX * 360 - 180),
+            zoom: zoom,
+            bearing: 0,
+            pitch: 0
+        )
+    }
+
+    /// Enlemin Merkatör düzlemindeki yeri, 0 (kuzey ucu) ile 1 (güney ucu) arasında.
+    private static func mercatorY(latitude: Double) -> Double {
+        let radians = latitude * .pi / 180
+        return (1 - log(tan(radians) + 1 / cos(radians)) / .pi) / 2
+    }
+
+    private static func latitude(mercatorY: Double) -> Double {
+        atan(sinh(.pi * (1 - 2 * mercatorY))) * 180 / .pi
+    }
+}

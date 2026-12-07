@@ -1591,6 +1591,294 @@
         }
       }
     },
+    "routePlanning.accessibility.destination %@" : {
+      "comment" : "Hedefler, VoiceOver: hedef satırı. %@ noktanın adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destination: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedef: %@"
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.remove" : {
+      "comment" : "Hedefler, VoiceOver: satırdaki X düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durağı kaldır"
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.reorder" : {
+      "comment" : "Hedefler, VoiceOver: satırın solundaki sıralama tutamacı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to reorder"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sıralamak için sürükle"
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.reorderHint" : {
+      "comment" : "Hedefler, VoiceOver: sıralama tutamacının ipucu (ayarlanabilir öğe).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe up or down to move."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taşımak için yukarı veya aşağı kaydırın."
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.start %@" : {
+      "comment" : "Hedefler, VoiceOver: başlangıç satırı. %@ noktanın adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç: %@"
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.stop %@" : {
+      "comment" : "Hedefler, VoiceOver: ara durak satırı. %@ noktanın adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durak: %@"
+          }
+        }
+      }
+    },
+    "routePlanning.addStop" : {
+      "comment" : "Hedefler: hedeften önceye durak ekleyen düğme; arama seçim kipinin başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durak ekle"
+          }
+        }
+      }
+    },
+    "routePlanning.chooseDestination" : {
+      "comment" : "Arama seçim kipi: hedef seçilirken başlık.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose destination"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedef seç"
+          }
+        }
+      }
+    },
+    "routePlanning.chooseStart" : {
+      "comment" : "Arama seçim kipi: başlangıç noktası seçilirken başlık.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose start"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç seç"
+          }
+        }
+      }
+    },
+    "routePlanning.chooseStop" : {
+      "comment" : "Arama seçim kipi: bir ara durağın yerine yer seçilirken başlık.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durak seç"
+          }
+        }
+      }
+    },
+    "routePlanning.currentLocation" : {
+      "comment" : "Hedefler ve arama seçim kipi: kullanıcının konumu olan nokta.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My location"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benim konumum"
+          }
+        }
+      }
+    },
+    "routePlanning.estimateLabel" : {
+      "comment" : "Harita: Hedefler açıkken ön rota çizgisinin etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated route"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tahmini rota"
+          }
+        }
+      }
+    },
+    "routePlanning.locationUnavailable" : {
+      "comment" : "Hedefler: konum alınamadığında \"Benim konumum\" satırının alt başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location unavailable"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum alınamadı"
+          }
+        }
+      }
+    },
+    "routePlanning.plan" : {
+      "comment" : "Hedefler: planı oluşturan birincil düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        }
+      }
+    },
+    "routePlanning.reverse" : {
+      "comment" : "Hedefler: noktaların sırasını ters çeviren düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reverse plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planı ters çevir"
+          }
+        }
+      }
+    },
+    "routePlanning.title" : {
+      "comment" : "Hedefler ekranı: sayfa başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destinations"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedefler"
+          }
+        }
+      }
+    },
     "search.accessibility.kind.charger" : {
       "comment" : "Arama sayfası, VoiceOver: satır türü, şarj istasyonu.",
       "extractionState" : "manual",

@@ -20,12 +20,15 @@ import SwiftUI
 /// - **İstasyonlar:** `stations` (`MapStations`) stil katmanı olarak, kümelenerek çizilir (CLAUDE.md 5.4).
 ///   Seçim dışarıdan verilir; seçim değişince harita seçili pini, `obscuredBottom` ile kapanan alt şeridin
 ///   üstünde kalan alanın ortasına yumuşakça getirir.
+/// - **Rota:** `route` (`MapRoutePreview`) verilirse çizgi, nokta işaretleri ve etiket stil katmanı olarak çizilir
+///   (`RouteLayer`); çizgi değişince kamera rotanın tamamını kapanan alt şeridin üstüne sığdırır.
 public struct MapView: UIViewRepresentable {
     private let style: MapStyle
     private let camera: MapCamera
     private let userLocation: CLLocation?
     private let controlsLayout: MapControlsLayout?
     private let stations: MapStations
+    private let route: MapRoutePreview?
 
     /// - Parameters:
     ///   - style: Haritanın stili.
@@ -33,18 +36,21 @@ public struct MapView: UIViewRepresentable {
     ///   - userLocation: Kullanıcının son konumu; bilinmiyorsa veya izin yoksa `nil`.
     ///   - controlsLayout: Ekranın üst buton sırası; Mapbox öğeleri ona göre dizilir.
     ///   - stations: Haritadaki istasyonlar, seçim ve dokunma bildirimleri.
+    ///   - route: Önizlenen rota; `nil` ise rota çizilmez.
     public init(
         style: MapStyle = .standard,
         camera: MapCamera,
         userLocation: CLLocation?,
         controlsLayout: MapControlsLayout? = nil,
-        stations: MapStations = MapStations()
+        stations: MapStations = MapStations(),
+        route: MapRoutePreview? = nil
     ) {
         self.style = style
         self.camera = camera
         self.userLocation = userLocation
         self.controlsLayout = controlsLayout
         self.stations = stations
+        self.route = route
     }
 
     /// Haritanın erişilebilirlik kimliği; UI testleri haritaya yakınlaştırma ve kaydırma hareketlerini bununla
@@ -71,6 +77,7 @@ public struct MapView: UIViewRepresentable {
         coordinator.attach(to: mapView, displayScale: context.environment.displayScale)
         coordinator.apply(controlsLayout)
         coordinator.apply(stations)
+        coordinator.apply(route, colorScheme: context.environment.colorScheme)
         return container
     }
 
@@ -79,6 +86,7 @@ public struct MapView: UIViewRepresentable {
         context.coordinator.show(userLocation)
         context.coordinator.apply(controlsLayout)
         context.coordinator.apply(stations)
+        context.coordinator.apply(route, colorScheme: context.environment.colorScheme)
     }
 
     /// `MapView` ile harita arasındaki köprü. Dışarıdan kullanılmaz.
@@ -96,8 +104,11 @@ public struct MapView: UIViewRepresentable {
         var lastIdleBox: GeoBoundingBox?
         var lastFollowingReport: Date?
         var cancelables: [AnyCancelable] = []
+        /// Rota katmanı ve son verilen rota (`MapView+Route`).
+        var routeLayer: RouteLayer?
+        var route: MapRoutePreview?
         private var appliedStyle: MapboxMaps.MapStyle?
-        private var appliedControlsLayout: MapControlsLayout?
+        private(set) var appliedControlsLayout: MapControlsLayout?
 
         /// İlk kamera, harita boyutu belli olunca bir kez uygulanır. Bölgeyi ekrana sığdırmak
         /// için boyut gerekir; o ana kadar gelen kamera istekleri bekler.
@@ -113,6 +124,7 @@ public struct MapView: UIViewRepresentable {
             mapView.viewport.addStatusObserver(self)
             camera.driver = self
             attachStations(to: mapView, displayScale: displayScale)
+            attachRoute(to: mapView, displayScale: displayScale)
         }
 
         /// Kullanıcı izlenecekse kamera doğrudan konuma gider; bölgeye uğrayıp atlamaz.

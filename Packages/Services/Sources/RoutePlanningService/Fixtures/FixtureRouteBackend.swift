@@ -1,0 +1,164 @@
+// Geçici veri (K-23, K-26): backend hazır olana kadar ön rota bu dosyadan gelir; backend bağlanınca dosya
+// silinir.
+//
+// Değerler ÖRNEKTİR: hazır geometriler gerçek yolların kaba taslağıdır, diğer noktalar arasındaki çizgi yol ağını
+// bilmeyen yumuşak bir eğridir. Mesafe çizginin uzunluğu, süre sabit bir ortalama hızdır; ikisi de tahmin bile
+// sayılmaz, yalnızca ekranın tasarımı ve demo içindir.
+#if DEBUG
+import Foundation
+import OnsarjDomain
+
+/// `POST /routes/estimate` uç noktasının bellekteki karşılığı: istek gövdesini bir backend gibi çözer, doğrular
+/// ve yanıt gövdesini üretir.
+///
+/// - **Hazır rotalar** (`knownRoutesJSON`): istenen noktalar bir hazır rotanın duraklarıyla (sırasıyla veya ters
+///   sırayla) `matchRadiusKm` içinde örtüşürse o geometri döner; çizgi istenen uçlarda başlar ve biter.
+/// - **Diğerleri:** ardışık noktalar arasında ara noktalı, hafif kavisli bir çizgi üretilir.
+enum FixtureRouteBackend {
+    /// Hazır rotanın bir durağıyla istenen noktanın örtüşmesi için en büyük uzaklık (km).
+    static let matchRadiusKm: Double = 25
+    /// Sürenin hesaplandığı ortalama hız (km/sa).
+    static let averageSpeedKmh: Double = 80
+    /// Üretilen çizgide iki nokta arasındaki ara nokta sayısı.
+    static let pointsPerSegment = 32
+    /// Üretilen çizginin kavisi: kontrol noktasının, parçanın uzunluğuna oranla yana kayması.
+    static let bulgeRatio: Double = 0.08
+    /// Çizginin ucuna istenen noktanın eklenmesini gerektiren en küçük uzaklık (km).
+    private static let endpointToleranceKm: Double = 0.5
+
+    /// İstek gövdesini işler ve yanıt gövdesini döner.
+    static func respond(to body: Data) throws -> Data {
+        let request: RouteEstimateRequestDTO
+        do {
+            request = try JSONDecoder().decode(RouteEstimateRequestDTO.self, from: body)
+        } catch {
+            throw RouteEstimateError.invalidRequest
+        }
+        let coordinates = try validated(request)
+        let geometry = try knownGeometry(for: coordinates) ?? smoothLine(through: coordinates)
+        let distanceKm = length(of: geometry)
+        let response = RouteEstimateDTO(
+            geometry: LineStringDTO(
+                type: LineStringDTO.type, coordinates: geometry.map { [$0.longitude, $0.latitude] }),
+            distanceKm: distanceKm,
+            durationMinutes: distanceKm / averageSpeedKmh * 60
+        )
+        return try JSONEncoder().encode(response)
+    }
+
+    /// En az iki nokta, hepsi dolu ve aralıkta.
+    private static func validated(_ request: RouteEstimateRequestDTO) throws -> [GeoCoordinate] {
+        let coordinates = request.coordinates.compactMap { dto -> GeoCoordinate? in
+            guard let latitude = dto.latitude, let longitude = dto.longitude else { return nil }
+            let coordinate = GeoCoordinate(latitude: latitude, longitude: longitude)
+            return coordinate.isValid ? coordinate : nil
+        }
+        guard coordinates.count == request.coordinates.count, coordinates.count >= 2 else {
+            throw RouteEstimateError.invalidRequest
+        }
+        return coordinates
+    }
+
+    // MARK: - Hazır rotalar
+
+    private struct KnownRoutes: Decodable {
+        struct Route: Decodable {
+            let id: String
+            let stops: [RouteCoordinateDTO]
+            let geometry: LineStringDTO
+        }
+
+        let routes: [Route]
+    }
+
+    /// İstenen noktalarla örtüşen hazır rotanın geometrisi; yoksa `nil`.
+    static func knownGeometry(for coordinates: [GeoCoordinate]) throws -> [GeoCoordinate]? {
+        let known = try JSONDecoder().decode(KnownRoutes.self, from: Data(knownRoutesJSON.utf8))
+        for route in known.routes {
+            let stops = route.stops.compactMap { dto in
+                dto.latitude.flatMap { latitude in
+                    dto.longitude.map { GeoCoordinate(latitude: latitude, longitude: $0) }
+                }
+            }
+            let line =
+                try RouteEstimateMapper.estimate(
+                    from: RouteEstimateDTO(geometry: route.geometry, distanceKm: 0, durationMinutes: 0)
+                )
+                .geometry
+            if matches(coordinates, stops) {
+                return attaching(coordinates, to: line)
+            }
+            if matches(coordinates, stops.reversed()) {
+                return attaching(coordinates, to: line.reversed())
+            }
+        }
+        return nil
+    }
+
+    private static func matches(_ coordinates: [GeoCoordinate], _ stops: [GeoCoordinate]) -> Bool {
+        coordinates.count == stops.count
+            && zip(coordinates, stops).allSatisfy { GeoDistance.kilometers(from: $0, to: $1) <= matchRadiusKm }
+    }
+
+    /// Çizgi istenen uçlarda başlar ve biter: uca yakın köşe istenen noktaya taşınır, uzaksa istenen nokta
+    /// çizgiye eklenir.
+    private static func attaching(_ coordinates: [GeoCoordinate], to line: [GeoCoordinate]) -> [GeoCoordinate] {
+        guard let start = coordinates.first, let end = coordinates.last, let first = line.first, let last = line.last
+        else { return line }
+        var line = line
+        if GeoDistance.kilometers(from: start, to: first) > endpointToleranceKm {
+            line.insert(start, at: 0)
+        } else {
+            line[0] = start
+        }
+        if GeoDistance.kilometers(from: end, to: last) > endpointToleranceKm {
+            line.append(end)
+        } else {
+            line[line.count - 1] = end
+        }
+        return line
+    }
+
+    // MARK: - Üretilen çizgi
+
+    /// Ardışık noktalar arasında ikinci dereceden Bézier eğrileri. Kavis parçadan parçaya yön değiştirir; çizgi
+    /// her istenen noktadan geçer.
+    static func smoothLine(through coordinates: [GeoCoordinate]) -> [GeoCoordinate] {
+        guard let first = coordinates.first else { return [] }
+        var line = [first]
+        for (index, (start, end)) in zip(coordinates, coordinates.dropFirst()).enumerated() {
+            let side: Double = index.isMultiple(of: 2) ? 1 : -1
+            let deltaLat = end.latitude - start.latitude
+            let deltaLon = end.longitude - start.longitude
+            let control = GeoCoordinate(
+                latitude: (start.latitude + end.latitude) / 2 + side * bulgeRatio * deltaLon,
+                longitude: (start.longitude + end.longitude) / 2 - side * bulgeRatio * deltaLat
+            )
+            for step in 1...pointsPerSegment {
+                let progress = Double(step) / Double(pointsPerSegment)
+                line.append(bezierPoint(start: start, control: control, end: end, progress: progress))
+            }
+        }
+        return line
+    }
+
+    /// İkinci dereceden Bézier eğrisinin `progress` (0...1) noktası.
+    private static func bezierPoint(
+        start: GeoCoordinate, control: GeoCoordinate, end: GeoCoordinate, progress: Double
+    ) -> GeoCoordinate {
+        let inverse = 1 - progress
+        let startWeight = inverse * inverse
+        let controlWeight = 2 * inverse * progress
+        let endWeight = progress * progress
+        return GeoCoordinate(
+            latitude: startWeight * start.latitude + controlWeight * control.latitude + endWeight * end.latitude,
+            longitude: startWeight * start.longitude + controlWeight * control.longitude + endWeight * end.longitude
+        )
+    }
+
+    /// Çizginin uzunluğu (km): ardışık noktalar arasındaki büyük daire uzaklıklarının toplamı.
+    static func length(of line: [GeoCoordinate]) -> Double {
+        zip(line, line.dropFirst()).reduce(0) { $0 + GeoDistance.kilometers(from: $1.0, to: $1.1) }
+    }
+}
+#endif

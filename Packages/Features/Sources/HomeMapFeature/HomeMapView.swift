@@ -20,6 +20,9 @@ import UIKit
 /// onu alt sayfanın ve butonların üstünde kalan alanın ortasına getirir; seçim `selectedStation` bağına yazılır.
 /// Boş haritaya dokununca seçim kalkar. Seçimin ne açacağına uygulama katmanı karar verir.
 ///
+/// Uygulama katmanı bir rota önizlemesi verirse (`routePreview`, Hedefler açıkken) harita çizgiyi ve noktaları
+/// çizer ve rotayı üstteki sayfanın dışında kalan alana sığdırır. Ana sayfanın yerleşimi değişmez.
+///
 /// Ekran kendi geçişini yapmaz (CLAUDE.md 5.3 kural 1); kullanıcının isteklerini kapanışlarla
 /// dışarı bildirir. Harita stili cihazın temasını izler.
 public struct HomeMapView: View {
@@ -30,8 +33,8 @@ public struct HomeMapView: View {
     /// kapanan kısmıdır.
     @State private var mapBottom: CGFloat = 0
     @State private var bottomButtonsTop: CGFloat = 0
-    /// Üstte açık istasyon sayfasının yerleşmiş üst kenarı (global); ölçüm durulunca güncellenir.
-    @State private var settledStationSheetTop: CGFloat?
+    /// Üstte açık sayfanın (istasyon, Hedefler) yerleşmiş üst kenarı (global); ölçüm durulunca güncellenir.
+    @State private var settledSheetTop: CGFloat?
 
     private let onMenu: () -> Void
     private let onSearchTapped: () -> Void
@@ -46,7 +49,8 @@ public struct HomeMapView: View {
     private let vehicleRevision: Int
     private let onAddVehicle: () -> Void
     @Binding private var selectedStation: Station?
-    private let stationSheetTop: CGFloat?
+    private let presentedSheetTop: CGFloat?
+    private let routePreview: MapRoutePreview?
 
     /// - Parameters:
     ///   - locationSource: Uygulama boyunca paylaşılan konum kaynağı.
@@ -67,9 +71,10 @@ public struct HomeMapView: View {
     ///   - selectedStation: Haritada seçili istasyon. Pine dokununca yazılır, boş haritaya dokununca `nil` olur;
     ///     dışarıdan `nil` yapılınca pin seçimi kalkar. Dışarıdan verilen istasyon haritada yüklü olmasa da
     ///     harita ona gider.
-    ///   - stationSheetTop: Haritanın üstünde açık istasyon sayfasının (detay, liste) orta kademedeki üst kenarı,
-    ///     global koordinatta. Verilirse seçili pin bu kenarın üstünde kalan alanın ortasına getirilir; `nil` ise
-    ///     ana sayfanın alt sayfasına göre.
+    ///   - presentedSheetTop: Haritanın üstünde açık sayfanın (istasyon detayı ve listesi orta kademede, Hedefler)
+    ///     üst kenarı, global koordinatta. Verilirse seçili pin bu kenarın üstünde kalan alanın ortasına getirilir
+    ///     ve rota bu kenarın üstüne sığdırılır; `nil` ise ana sayfanın alt sayfasına göre.
+    ///   - routePreview: Haritada önizlenen rota (Hedefler açıkken); `nil` ise rota çizilmez.
     ///   - vehicleRevision: Araç verisinin sürümü. Değiştiğinde (ör. araç ayarları kapandığında) kart
     ///     aracı yeniden yükler; araç silindiyse "Araç ekle" haline geçer.
     public init(
@@ -89,7 +94,8 @@ public struct HomeMapView: View {
         onVehicleSettings: @escaping (Vehicle.ID) -> Void,
         onAddVehicle: @escaping () -> Void,
         selectedStation: Binding<Station?>,
-        stationSheetTop: CGFloat?,
+        presentedSheetTop: CGFloat?,
+        routePreview: MapRoutePreview?,
         vehicleRevision: Int
     ) {
         self.init(
@@ -107,7 +113,8 @@ public struct HomeMapView: View {
             onVehicleSettings: onVehicleSettings,
             onAddVehicle: onAddVehicle,
             selectedStation: selectedStation,
-            stationSheetTop: stationSheetTop,
+            presentedSheetTop: presentedSheetTop,
+            routePreview: routePreview,
             vehicleRevision: vehicleRevision
         )
     }
@@ -127,7 +134,8 @@ public struct HomeMapView: View {
         onVehicleSettings: @escaping (Vehicle.ID) -> Void = { _ in },
         onAddVehicle: @escaping () -> Void = {},
         selectedStation: Binding<Station?> = .constant(nil),
-        stationSheetTop: CGFloat? = nil,
+        presentedSheetTop: CGFloat? = nil,
+        routePreview: MapRoutePreview? = nil,
         vehicleRevision: Int = 0
     ) {
         _model = State(initialValue: model)
@@ -144,7 +152,8 @@ public struct HomeMapView: View {
         self.onVehicleSettings = onVehicleSettings
         self.onAddVehicle = onAddVehicle
         _selectedStation = selectedStation
-        self.stationSheetTop = stationSheetTop
+        self.presentedSheetTop = presentedSheetTop
+        self.routePreview = routePreview
         self.vehicleRevision = vehicleRevision
     }
 
@@ -154,7 +163,8 @@ public struct HomeMapView: View {
                 camera: model.camera,
                 userLocation: model.userLocation,
                 controlsLayout: Self.mapControlsLayout,
-                stations: mapStations
+                stations: mapStations,
+                route: mapRoute
             )
             .ignoresSafeArea()
             .onGeometryChange(for: CGFloat.self) {
@@ -177,7 +187,7 @@ public struct HomeMapView: View {
         .task { await model.observeAuthorization() }
         .task { await model.observeLocation() }
         .task { await vehicleCard.load() }
-        .task(id: stationSheetTop) { await settleStationSheetTop() }
+        .task(id: presentedSheetTop) { await settleSheetTop() }
         .onChange(of: vehicleRevision) {
             Task { await vehicleCard.refresh() }
         }
@@ -204,13 +214,27 @@ public struct HomeMapView: View {
             stations: stationsIncludingSelection,
             selectedID: selectedStation?.id,
             selectedCoordinate: selectedStation?.coordinate,
-            obscuredBottom: max(0, mapBottom - (settledStationSheetTop ?? bottomButtonsTop)),
+            obscuredBottom: obscuredBottom,
             onStationTapped: { id in
                 selectedStation = model.station(withID: id)
             },
             onMapTapped: { selectedStation = nil },
             onCameraIdle: model.cameraDidIdle
         )
+    }
+
+    /// Haritanın kapanan alt şeridi: ana sayfanın alt sayfası ve butonları ile üstte açık sayfadan (istasyon,
+    /// Hedefler) hangisi daha yukarı uzanıyorsa. Kısa bir sayfanın (ör. Hedefler) üstünde ana sayfanın butonları
+    /// görünür kalabilir; pin ve rota onların da üstünde tutulur.
+    private var obscuredBottom: CGFloat {
+        max(0, mapBottom - min(settledSheetTop ?? bottomButtonsTop, bottomButtonsTop))
+    }
+
+    /// Rota önizlemesi, kapanan alt şeritle; rota bu şeridin üstüne sığdırılır.
+    private var mapRoute: MapRoutePreview? {
+        guard var routePreview else { return nil }
+        routePreview.obscuredBottom = obscuredBottom
+        return routePreview
     }
 
     /// Haritadaki istasyonlar ve seçili istasyon. Listeden uzaktaki bir istasyon seçilince o bölge henüz
@@ -221,24 +245,24 @@ public struct HomeMapView: View {
         return stations + [selectedStation]
     }
 
-    /// İstasyon sayfasının üst kenarı, sayfa açılırken ve sürüklenirken sürekli değişir. Değer
-    /// `stationSheetSettleDelay` boyunca değişmeden kalınca kullanılır; böylece pin her ara değerde yeniden
-    /// ortalanmaz, yalnızca sayfa yerleşince bir kez ortalanır. Sayfa kapanınca (`nil`) hemen bırakılır.
-    private func settleStationSheetTop() async {
-        guard let stationSheetTop else {
-            settledStationSheetTop = nil
+    /// Üstteki sayfanın üst kenarı, sayfa açılırken ve sürüklenirken sürekli değişir. Değer `sheetSettleDelay`
+    /// boyunca değişmeden kalınca kullanılır; böylece pin veya rota her ara değerde yeniden ortalanmaz, yalnızca
+    /// sayfa yerleşince bir kez ortalanır. Sayfa kapanınca (`nil`) hemen bırakılır.
+    private func settleSheetTop() async {
+        guard let presentedSheetTop else {
+            settledSheetTop = nil
             return
         }
         do {
-            try await Task.sleep(for: Self.stationSheetSettleDelay)
+            try await Task.sleep(for: Self.sheetSettleDelay)
         } catch {
             return
         }
-        settledStationSheetTop = stationSheetTop
+        settledSheetTop = presentedSheetTop
     }
 
-    /// İstasyon sayfasının üst kenarının yerleşmiş sayılması için değişmeden kalması gereken süre.
-    private static let stationSheetSettleDelay: Duration = .milliseconds(300)
+    /// Üstteki sayfanın üst kenarının yerleşmiş sayılması için değişmeden kalması gereken süre.
+    private static let sheetSettleDelay: Duration = .milliseconds(300)
 
     // MARK: - Yüzen butonlar
 

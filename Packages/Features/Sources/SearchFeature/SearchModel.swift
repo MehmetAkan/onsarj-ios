@@ -4,7 +4,8 @@ import Observation
 /// Arama sayfasının durumu: sorgu, geçmiş ve öneriler.
 ///
 /// İki hal vardır: **başlangıç** (sorgu boş veya yalnızca boşluk) ve **yazma**. Geçmiş ve öneriler
-/// dışarıdan verilen kapanışlarla gelir; model kaynağını bilmez.
+/// dışarıdan verilen kapanışlarla gelir; model kaynağını bilmez. Seçim kipinde (`SearchMode.pick`) başlangıç
+/// halinde "Benim konumum" satırı da sunulabilir.
 @MainActor
 @Observable
 final class SearchModel {
@@ -13,6 +14,8 @@ final class SearchModel {
         case typing
     }
 
+    /// Sayfanın kipi.
+    let mode: SearchMode
     /// Arama alanındaki metin.
     var query = ""
     private(set) var history: [SearchRow] = []
@@ -23,19 +26,24 @@ final class SearchModel {
     @ObservationIgnored private let onSubmit: (String) -> Void
     @ObservationIgnored private let onSelect: (SearchRow.ID) -> Void
     @ObservationIgnored private let onDeleteHistory: (SearchRow.ID) -> Void
+    @ObservationIgnored private let onSelectCurrentLocation: () -> Void
 
     init(
+        mode: SearchMode = .browse,
         history: @escaping @Sendable () async -> [SearchRow],
         suggestions: @escaping @Sendable (String) async -> [SearchRow],
         onSubmit: @escaping (String) -> Void,
         onSelect: @escaping (SearchRow.ID) -> Void,
-        onDeleteHistory: @escaping (SearchRow.ID) -> Void
+        onDeleteHistory: @escaping (SearchRow.ID) -> Void,
+        onSelectCurrentLocation: @escaping () -> Void = {}
     ) {
+        self.mode = mode
         historySource = history
         suggestionSource = suggestions
         self.onSubmit = onSubmit
         self.onSelect = onSelect
         self.onDeleteHistory = onDeleteHistory
+        self.onSelectCurrentLocation = onSelectCurrentLocation
     }
 
     var phase: Phase {
@@ -77,6 +85,16 @@ final class SearchModel {
 
     func select(_ row: SearchRow) {
         onSelect(row.id)
+    }
+
+    /// "Benim konumum" satırı görünür mü: yalnızca seçim kipinde, sunuluyorsa ve başlangıç halinde.
+    var showsCurrentLocation: Bool {
+        guard case .pick(_, let offersCurrentLocation) = mode else { return false }
+        return offersCurrentLocation && phase == .initial
+    }
+
+    func selectCurrentLocation() {
+        onSelectCurrentLocation()
     }
 
     /// Geçmiş satırı silinir; satır listeden hemen kalkar.
