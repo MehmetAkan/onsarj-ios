@@ -100,6 +100,12 @@ public enum AppIcon: Sendable, Hashable {
     case settingsRouting
     /// Ekran ve görünüm. `laptopcomputer.and.iphone` (iOS 14)
     case settingsDisplay
+    /// Hesap. `person.crop.circle` (iOS 13)
+    case settingsAccount
+    /// Gizlilik ve veri. `checkmark.shield` (iOS 13)
+    case settingsPrivacy
+    /// Destek merkezi. `questionmark.circle` (iOS 13)
+    case settingsSupport
     /// Hakkında, bilgi. `info.circle` (iOS 13)
     case about
     /// Satırın uygulamadan çıkıp tarayıcıyı veya iOS Ayarlar'ı açtığını gösterir. `arrow.up.right.square` (iOS 13)
@@ -206,6 +212,9 @@ public enum AppIcon: Sendable, Hashable {
         case .settingsCharging: .symbol("bolt")
         case .settingsRouting: .symbol("arrow.triangle.branch")
         case .settingsDisplay: .symbol("laptopcomputer.and.iphone")
+        case .settingsAccount: .symbol("person.crop.circle")
+        case .settingsPrivacy: .symbol("checkmark.shield")
+        case .settingsSupport: .symbol("questionmark.circle")
         case .about: .symbol("info.circle")
         case .externalLink: .symbol("arrow.up.right.square")
         case .share: .symbol("square.and.arrow.up")

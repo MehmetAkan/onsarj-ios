@@ -1,22 +1,32 @@
 import DesignSystem
 import Localization
 import SwiftUI
+import UIKit
 
-/// Ayarlar listesi: gruplu kartlarda yalnızca sayfası olan satırlar.
+/// Ayarlar listesi: gruplu kartlarda yalnızca sayfası olan satırlar ve altta destek kimliği.
 ///
-/// - Araç, Şarj, Rotalama: başka özelliklerin sayfaları (`SettingsDestination`).
-/// - Ekran ve görünüm.
-/// - Hakkında.
+/// - Hesap; Araç, Şarj, Rotalama (başka özelliklerin sayfaları, `SettingsDestination`).
+/// - Ekran ve görünüm; Gizlilik ve veri.
+/// - Destek Merkezi (web sayfası; adresi tanımlı değilse satır yok); Hakkında.
+/// - Alt bilgi: hesabın destek kimliği ve kopyala düğmesi; hesap okunamadıysa yok.
 struct SettingsListPage: View {
     let model: SettingsModel
+    let account: AccountModel
+    let supportURL: URL?
     let onOpenPage: (SettingsPage) -> Void
     let onOpen: (SettingsDestination) -> Void
     let onClose: () -> Void
+
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
             VStack(spacing: Spacing.xl) {
                 SettingsCard {
+                    SettingsRow(title: Text("settings.account", bundle: .onsarj), icon: .settingsAccount) {
+                        onOpenPage(.account)
+                    }
+                    InsetDivider()
                     SettingsRow(
                         title: Text("settings.vehicle", bundle: .onsarj), icon: .settingsVehicle, action: openVehicle)
                     InsetDivider()
@@ -32,9 +42,25 @@ struct SettingsListPage: View {
                     SettingsRow(title: Text("settings.display", bundle: .onsarj), icon: .settingsDisplay) {
                         onOpenPage(.display)
                     }
+                    InsetDivider()
+                    SettingsRow(title: Text("settings.privacy", bundle: .onsarj), icon: .settingsPrivacy) {
+                        onOpenPage(.privacy)
+                    }
                 }
                 SettingsCard {
+                    if let supportURL {
+                        SettingsRow(
+                            title: Text("settings.support", bundle: .onsarj),
+                            icon: .settingsSupport,
+                            accessory: .external(hint: "settings.externalLink.hint"),
+                            action: { openURL(supportURL) }
+                        )
+                        InsetDivider()
+                    }
                     SettingsRow(title: Text("settings.about", bundle: .onsarj), icon: .about) { onOpenPage(.about) }
+                }
+                if let supportID = account.account?.supportID {
+                    supportFooter(supportID)
                 }
             }
             .settingsContent()
@@ -52,6 +78,25 @@ struct SettingsListPage: View {
                 Text("common.cancel", bundle: .onsarj)
             }
         }
+    }
+
+    /// "Destek için hesap kimliğiniz: 3052735" ve kopyala düğmesi.
+    private func supportFooter(_ supportID: String) -> some View {
+        HStack(spacing: Spacing.xs) {
+            Text(String(format: String(localized: "settings.supportID", bundle: .onsarj), supportID))
+                .font(Typography.secondary)
+                .monospacedDigit()
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .textSelection(.enabled)
+            CopyButton(
+                Text("settings.supportID.copy", bundle: .onsarj),
+                copiedLabel: Text("settings.supportID.copied", bundle: .onsarj)
+            ) {
+                UIPasteboard.general.string = supportID
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     /// Etkin aracın ayarları; araç yoksa "Araç ekle".

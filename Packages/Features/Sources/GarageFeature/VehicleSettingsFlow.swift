@@ -18,12 +18,15 @@ struct VehicleSettingsFlow {
     let push: (Destination) -> Void
     let pop: () -> Void
     let onClose: () -> Void
+    /// Araç silindi; kap ne yapacağına kendisi karar verir (modalı kapatır veya ev sahibinin listesine döner).
+    let onDeleted: () -> Void
 
     /// - Parameters:
     ///   - onBack: `nil` ise sayfa yığının köküdür, geri oku yoktur.
     ///   - onEdit: Bir değere dokunuldu; kap değer modalını açar.
     func settings(onBack: (() -> Void)?, onEdit: @escaping (ValueEditTarget) -> Void) -> some View {
-        VehicleSettingsPage(model: model, onEdit: onEdit, onOpen: push, onBack: onBack, onClose: onClose)
+        VehicleSettingsPage(
+            model: model, onEdit: onEdit, onOpen: push, onBack: onBack, onClose: onClose, onDeleted: onDeleted)
     }
 
     @ViewBuilder

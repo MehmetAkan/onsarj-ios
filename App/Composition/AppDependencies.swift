@@ -1,3 +1,4 @@
+import AuthService
 import Foundation
 import LocationKit
 import OnsarjDomain
@@ -24,6 +25,18 @@ final class AppDependencies {
     /// Debug'da kartın hali başlatma argümanıyla seçilir: `-onsarjFixtureScenario <değer>`
     /// (`default`, `noImage`, `noVehicles`, `failure`).
     private(set) lazy var vehicleRepository: any VehicleRepository = makeVehicleRepository()
+
+    /// Oturum açmış kullanıcının hesabı. Backend hazır olana kadar Debug'da fixture (K-23, K-26): değişiklikler
+    /// bellektedir, çıkış ve hesap silme yalnızca uygulama açık kaldıkça geçerlidir. Release'de oturum yoktur.
+    private(set) lazy var accountRepository: any AccountRepository = Self.makeAccountRepository()
+
+    private static func makeAccountRepository() -> any AccountRepository {
+        #if DEBUG
+        FixtureAccountRepository()
+        #else
+        SignedOutAccountRepository()
+        #endif
+    }
 
     /// Arama sayfasının geçmişi, önerileri ve bir satırın rota noktası (Hedefler'e geçiş, seçim kipi). Arama
     /// kaynağı henüz kararlaştırılmadı: Debug'da geçici tasarım verisi (`SearchDesignFixtures`), Release'de boş
@@ -144,6 +157,29 @@ private struct NoVehiclesRepository: VehicleRepository {
 
     func setDefaultVehicle(_ id: Vehicle.ID) async throws -> Vehicle {
         throw VehicleRepositoryError.vehicleNotFound
+    }
+}
+
+/// Release'de, backend bağlanana kadar oturum yoktur: hesap okunamaz, Hesap sayfası hata ve tekrar deneme gösterir.
+private struct SignedOutAccountRepository: AccountRepository {
+    func account() async throws -> UserAccount {
+        throw AccountRepositoryError.notSignedIn
+    }
+
+    func updateName(_ fullName: String) async throws -> UserAccount {
+        throw AccountRepositoryError.notSignedIn
+    }
+
+    func updateEmail(_ email: String?) async throws -> UserAccount {
+        throw AccountRepositoryError.notSignedIn
+    }
+
+    func signOut() async throws {
+        throw AccountRepositoryError.notSignedIn
+    }
+
+    func deleteAccount() async throws {
+        throw AccountRepositoryError.notSignedIn
     }
 }
 

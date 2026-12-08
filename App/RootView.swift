@@ -3,6 +3,7 @@ import DesignSystem
 import GarageFeature
 import HomeMapFeature
 import LocationKit
+import MapEngine
 import OnsarjDomain
 import ProfileFeature
 import RoutePlanningFeature
@@ -31,6 +32,9 @@ struct RootView: View {
     @State private var stationSheetDetent: PresentationDetent = .medium
     /// Görünüm tercihi (Ayarlar → Ekran ve görünüm); pencereye uygulanır, açık modallar dahil tüm uygulamayı etkiler.
     @AppStorage(AppearancePreference.storageKey) private var storedAppearance = AppearancePreference.system.rawValue
+    /// Harita tercihi (Ayarlar → Ekran ve görünüm → Harita); değişince harita anında geçer.
+    @AppStorage(MapPreference.kindStorageKey) private var storedMapKind = MapStyleKind.standard.rawValue
+    @AppStorage(MapPreference.simplifiedNightStorageKey) private var storedSimplifiedNight = false
 
     var body: some View {
         Group {
@@ -65,7 +69,8 @@ struct RootView: View {
                     selectedStation: Binding(get: { router.selectedStation }, set: router.mapSelectionChanged),
                     presentedSheetTop: router.presentedSheetTop,
                     routePreview: router.routePreview,
-                    vehicleRevision: router.vehicleRevision
+                    vehicleRevision: router.vehicleRevision,
+                    mapStyle: MapStyle(MapPreference(storedKind: storedMapKind, simplifiedNight: storedSimplifiedNight))
                 )
                 .sheet(isPresented: $router.isSearchPresented, onDismiss: router.presentPendingRoute) {
                     searchSheet
@@ -74,7 +79,11 @@ struct RootView: View {
                     planOptionsSheet
                 }
                 .sheet(isPresented: $router.isSettingsPresented, onDismiss: router.vehiclesDidChange) {
-                    SettingsSheet(dependencies: dependencies, onClose: { router.isSettingsPresented = false })
+                    SettingsSheet(
+                        dependencies: dependencies,
+                        onSignedOut: router.didSignOut,
+                        onClose: { router.isSettingsPresented = false }
+                    )
                 }
                 .sheet(item: $router.vehicleSettings, onDismiss: router.vehiclesDidChange) { presentation in
                     vehicleSettingsSheet(presentation)
@@ -358,6 +367,16 @@ struct RootView: View {
                 // gönderilmiyor. Kayıt akışı burada biter ve ana haritaya geçilir.
                 onContinue: { _, _ in router.completeSignUp() }
             )
+        }
+    }
+}
+
+extension MapStyle {
+    /// Ayarlar'daki harita tercihinin stili. Sade gece yalnızca Standart'ta uygulanır (`MapPreference`).
+    fileprivate init(_ preference: MapPreference) {
+        switch preference.kind {
+        case .standard: self = .standard(simplifiedNight: preference.appliesSimplifiedNight)
+        case .satellite: self = .satellite
         }
     }
 }

@@ -1,6 +1,402 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "account.delete" : {
+      "comment" : "Hesap: silme düğmesi ve silme sayfasının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete account"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesabı sil"
+          }
+        }
+      }
+    },
+    "account.delete.confirm" : {
+      "comment" : "Hesap silme: sistem onayının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete your account?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesabın kalıcı olarak silinsin mi?"
+          }
+        }
+      }
+    },
+    "account.delete.confirmButton" : {
+      "comment" : "Hesap silme sayfası: kırmızı düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete account"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesabı kalıcı olarak sil"
+          }
+        }
+      }
+    },
+    "account.delete.failed" : {
+      "comment" : "Hesap silme başarısız uyarısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete your account"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap silinemedi"
+          }
+        }
+      }
+    },
+    "account.delete.heading" : {
+      "comment" : "Hesap silme sayfası: başlık metni.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account will be permanently deleted"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesabın kalıcı olarak silinecek"
+          }
+        }
+      }
+    },
+    "account.delete.irreversible" : {
+      "comment" : "Hesap silme: uyarı; sayfada ve sistem onayında.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can't be undone."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu işlem geri alınamaz."
+          }
+        }
+      }
+    },
+    "account.delete.item.account" : {
+      "comment" : "Hesap silme sayfası: silinecek veri.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account details: name, phone, email"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap bilgilerin: ad, telefon, e-posta"
+          }
+        }
+      }
+    },
+    "account.delete.item.preferences" : {
+      "comment" : "Hesap silme sayfası: silinecek veri.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your route and app preferences"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota ve uygulama tercihlerin"
+          }
+        }
+      }
+    },
+    "account.delete.item.vehicles" : {
+      "comment" : "Hesap silme sayfası: silinecek veri.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your vehicles and driving profiles"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araçların ve sürüş profillerin"
+          }
+        }
+      }
+    },
+    "account.delete.listTitle" : {
+      "comment" : "Hesap silme sayfası: silinecekler listesinin başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What will be deleted"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silinecekler"
+          }
+        }
+      }
+    },
+    "account.email" : {
+      "comment" : "Hesap: e-posta satırı ve değer modalının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-posta"
+          }
+        }
+      }
+    },
+    "account.email.add" : {
+      "comment" : "Hesap: e-posta yokken satırın değeri.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekle"
+          }
+        }
+      }
+    },
+    "account.email.error" : {
+      "comment" : "Hesap: e-posta geçersiz.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a valid email address"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli bir e-posta adresi gir"
+          }
+        }
+      }
+    },
+    "account.failure.message" : {
+      "comment" : "Hesap: başarısız işlem uyarısının açıklaması.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "account.loadFailed" : {
+      "comment" : "Hesap: bilgiler okunamadı; altında Tekrar dene.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load your account details."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap bilgileri yüklenemedi."
+          }
+        }
+      }
+    },
+    "account.name" : {
+      "comment" : "Hesap: ad soyad satırı ve değer modalının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad soyad"
+          }
+        }
+      }
+    },
+    "account.name.error" : {
+      "comment" : "Hesap: ad soyad geçersiz. İlk sayı en az, ikinci en çok karakter.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name must be %1$lld–%2$lld characters"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad soyad %1$lld–%2$lld karakter olmalı"
+          }
+        }
+      }
+    },
+    "account.phone" : {
+      "comment" : "Hesap: telefon satırı (salt okunur).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon"
+          }
+        }
+      }
+    },
+    "account.phone.note" : {
+      "comment" : "Hesap: telefon satırının altındaki not.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact support to change your number"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numara değişikliği için destekle iletişime geç"
+          }
+        }
+      }
+    },
+    "account.signOut" : {
+      "comment" : "Hesap: çıkış düğmesi ve onaydaki eylem.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış yap"
+          }
+        }
+      }
+    },
+    "account.signOut.confirm" : {
+      "comment" : "Hesap: çıkış onayının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış yapılsın mı?"
+          }
+        }
+      }
+    },
+    "account.signOut.failed" : {
+      "comment" : "Hesap: çıkış başarısız uyarısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sign out"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış yapılamadı"
+          }
+        }
+      }
+    },
     "category.atm" : {
       "comment" : "Ana sayfa kategori şeridi: ATM'ler.",
       "extractionState" : "manual",
@@ -339,6 +735,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sonuç bulunamadı"
+          }
+        }
+      }
+    },
+    "common.ok" : {
+      "comment" : "Uyarıyı kapatan düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamam"
           }
         }
       }
@@ -1573,6 +1987,132 @@
         }
       }
     },
+    "privacy.location.denied" : {
+      "comment" : "Gizlilik ayarları satırının alt metni: konum izni kapalı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location access is off"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum izni kapalı"
+          }
+        }
+      }
+    },
+    "privacy.location.notDetermined" : {
+      "comment" : "Gizlilik ayarları satırının alt metni: konum izni sorulmadı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location access not requested yet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum izni henüz sorulmadı"
+          }
+        }
+      }
+    },
+    "privacy.location.whileUsing" : {
+      "comment" : "Gizlilik ayarları satırının alt metni: konum izni verildi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location: While using the app"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum: Uygulamayı kullanırken"
+          }
+        }
+      }
+    },
+    "privacy.policy" : {
+      "comment" : "Gizlilik ve veri: politika sayfası.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy policy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik politikası"
+          }
+        }
+      }
+    },
+    "privacy.section" : {
+      "comment" : "Gizlilik ve veri: bölüm başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik"
+          }
+        }
+      }
+    },
+    "privacy.settings" : {
+      "comment" : "Gizlilik ve veri: iOS Ayarlar'daki uygulama sayfasını açan satır.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy settings"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik ayarları"
+          }
+        }
+      }
+    },
+    "privacy.terms" : {
+      "comment" : "Gizlilik ve veri ile Hakkında: kullanım koşulları sayfası.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms of use"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanım koşulları"
+          }
+        }
+      }
+    },
     "routePlanning.accessibility.destination %@" : {
       "comment" : "Hedefler, VoiceOver: hedef satırı. %@ noktanın adı.",
       "extractionState" : "manual",
@@ -2041,6 +2581,42 @@
         }
       }
     },
+    "settings.account" : {
+      "comment" : "Ayarlar listesi ve Hesap sayfasının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap"
+          }
+        }
+      }
+    },
+    "settings.appSettings.hint" : {
+      "comment" : "Ayarlar: iOS Ayarlar'daki uygulama sayfasını açan satırların (Dil, Gizlilik ayarları) VoiceOver ipucu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the app's page in iOS Settings"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS Ayarlar'daki uygulama sayfasını açar"
+          }
+        }
+      }
+    },
     "settings.charging" : {
       "comment" : "Ayarlar: şarj ağları sayfasını açan satır.",
       "extractionState" : "manual",
@@ -2084,13 +2660,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens in your browser"
+            "value" : "Opens the web page in the app"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tarayıcıda açılır"
+            "value" : "Web sayfası uygulamanın içinde açılır"
           }
         }
       }
@@ -2113,24 +2689,6 @@
         }
       }
     },
-    "settings.language.hint" : {
-      "comment" : "VoiceOver ipucu: dil satırı iOS Ayarlar'daki uygulama sayfasını açar.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the app's page in iOS Settings"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS Ayarlar'daki uygulama sayfasını açar"
-          }
-        }
-      }
-    },
     "settings.licenses" : {
       "comment" : "Hakkında: açık kaynak lisansları satırı ve sayfa başlığı.",
       "extractionState" : "manual",
@@ -2145,6 +2703,132 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık kaynak lisansları"
+          }
+        }
+      }
+    },
+    "settings.map" : {
+      "comment" : "Ekran ve görünüm: harita bölümünün başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harita"
+          }
+        }
+      }
+    },
+    "settings.map.satellite" : {
+      "comment" : "Harita türü: uydu görüntüsü.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satellite"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uydu"
+          }
+        }
+      }
+    },
+    "settings.map.simplifiedNight" : {
+      "comment" : "Ekran ve görünüm: sade gece haritası anahtarının adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simplified night map"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sade gece haritası"
+          }
+        }
+      }
+    },
+    "settings.map.simplifiedNight.note" : {
+      "comment" : "Sade gece anahtarının açıklaması; yalnızca koyu temada etkili olduğunu söyler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colorless map without buildings in dark mode"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koyu temada renksiz ve binasız harita"
+          }
+        }
+      }
+    },
+    "settings.map.simplifiedNight.unavailable" : {
+      "comment" : "Uydu seçiliyken sade gece anahtarının açıklaması; anahtar pasif.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available with the satellite map"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uydu haritasında kullanılamaz"
+          }
+        }
+      }
+    },
+    "settings.map.standard" : {
+      "comment" : "Harita türü: standart harita (varsayılan).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standart"
+          }
+        }
+      }
+    },
+    "settings.map.type" : {
+      "comment" : "Ekran ve görünüm: harita türü seçicisinin adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map type"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harita türü"
           }
         }
       }
@@ -2167,6 +2851,24 @@
         }
       }
     },
+    "settings.privacy" : {
+      "comment" : "Ayarlar listesi ve Gizlilik ve veri sayfasının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy & data"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik ve veri"
+          }
+        }
+      }
+    },
     "settings.routing" : {
       "comment" : "Ayarlar: plan seçenekleri sayfasını açan satır.",
       "extractionState" : "manual",
@@ -2181,6 +2883,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rotalama"
+          }
+        }
+      }
+    },
+    "settings.support" : {
+      "comment" : "Ayarlar listesi: destek sayfasını açan satır.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support Center"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destek Merkezi"
+          }
+        }
+      }
+    },
+    "settings.supportID" : {
+      "comment" : "Ayarlar listesinin alt bilgisi. %@ hesabın destek kimliği (ör. 3052735).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account ID for support: %1$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destek için hesap kimliğiniz: %1$@"
+          }
+        }
+      }
+    },
+    "settings.supportID.copied" : {
+      "comment" : "Ayarlar: destek kimliği kopyalanınca kısa geri bildirim.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyalandı"
+          }
+        }
+      }
+    },
+    "settings.supportID.copy" : {
+      "comment" : "Ayarlar: destek kimliğinin kopyala düğmesinin VoiceOver etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy account ID"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesap kimliğini kopyala"
           }
         }
       }

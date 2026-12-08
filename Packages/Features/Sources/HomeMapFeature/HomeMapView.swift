@@ -26,7 +26,8 @@ import UIKit
 /// çizer ve rotayı üstteki sayfanın dışında kalan alana sığdırır. Ana sayfanın yerleşimi değişmez.
 ///
 /// Ekran kendi geçişini yapmaz (CLAUDE.md 5.3 kural 1); kullanıcının isteklerini kapanışlarla
-/// dışarı bildirir. Harita stili cihazın temasını izler.
+/// dışarı bildirir. Harita stilini (`mapStyle`, Ayarlar'daki harita türü ve sade gece) uygulama katmanı verir; stil
+/// uygulamanın temasını izler.
 public struct HomeMapView: View {
     @State private var model: HomeMapModel
     @State private var vehicleCard: VehicleCardModel
@@ -53,6 +54,7 @@ public struct HomeMapView: View {
     @Binding private var selectedStation: Station?
     private let presentedSheetTop: CGFloat?
     private let routePreview: MapRoutePreview?
+    private let mapStyle: MapStyle
 
     /// - Parameters:
     ///   - locationSource: Uygulama boyunca paylaşılan konum kaynağı.
@@ -78,6 +80,7 @@ public struct HomeMapView: View {
     ///   - routePreview: Haritada önizlenen rota (Hedefler açıkken); `nil` ise rota çizilmez.
     ///   - vehicleRevision: Araç verisinin sürümü. Değiştiğinde (ör. araç ayarları kapandığında) kart
     ///     aracı yeniden yükler; araç silindiyse "Araç ekle" haline geçer.
+    ///   - mapStyle: Haritanın stili; değişince harita anında geçer, istasyonlar ve rota korunur.
     public init(
         locationSource: any LocationSource,
         vehicleRepository: any VehicleRepository,
@@ -96,7 +99,8 @@ public struct HomeMapView: View {
         selectedStation: Binding<Station?>,
         presentedSheetTop: CGFloat?,
         routePreview: MapRoutePreview?,
-        vehicleRevision: Int
+        vehicleRevision: Int,
+        mapStyle: MapStyle
     ) {
         self.init(
             model: HomeMapModel(locationSource: locationSource, stationRepository: stationRepository),
@@ -114,7 +118,8 @@ public struct HomeMapView: View {
             selectedStation: selectedStation,
             presentedSheetTop: presentedSheetTop,
             routePreview: routePreview,
-            vehicleRevision: vehicleRevision
+            vehicleRevision: vehicleRevision,
+            mapStyle: mapStyle
         )
     }
 
@@ -134,7 +139,8 @@ public struct HomeMapView: View {
         selectedStation: Binding<Station?> = .constant(nil),
         presentedSheetTop: CGFloat? = nil,
         routePreview: MapRoutePreview? = nil,
-        vehicleRevision: Int = 0
+        vehicleRevision: Int = 0,
+        mapStyle: MapStyle = .standard
     ) {
         _model = State(initialValue: model)
         _vehicleCard = State(initialValue: vehicleCard)
@@ -152,11 +158,13 @@ public struct HomeMapView: View {
         self.presentedSheetTop = presentedSheetTop
         self.routePreview = routePreview
         self.vehicleRevision = vehicleRevision
+        self.mapStyle = mapStyle
     }
 
     public var body: some View {
         ZStack {
             MapView(
+                style: mapStyle,
                 camera: model.camera,
                 userLocation: model.userLocation,
                 controlsLayout: mapControlsLayout,

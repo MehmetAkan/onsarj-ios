@@ -2,8 +2,8 @@ import DesignSystem
 import Localization
 import SwiftUI
 
-/// Ayarlar kartındaki satır: solda isteğe bağlı çizgi simge, ad, isteğe bağlı değer ve sağda ok ya da dış bağlantı
-/// simgesi. Satırın tamamı dokunulabilir.
+/// Ayarlar kartındaki satır: solda isteğe bağlı çizgi simge, ad, adın altında isteğe bağlı açıklama, isteğe bağlı değer
+/// ve sağda ok ya da dış bağlantı simgesi. Satırın tamamı dokunulabilir.
 ///
 /// Büyük yazıda değer adın altına iner; taşmaz. VoiceOver adı etiket, değeri değer olarak okur; dış bağlantı satırı
 /// uygulamadan çıkıldığını ipucuyla söyler.
@@ -17,6 +17,8 @@ struct SettingsRow: View {
 
     let title: Text
     var icon: AppIcon?
+    /// Adın altındaki ikincil satır (ör. konum izninin durumu).
+    var subtitle: Text?
     var value: Text?
     var accessory = Accessory.disclosure
     let action: () -> Void
@@ -31,7 +33,15 @@ struct SettingsRow: View {
                 if let icon {
                     icon.frame(width: iconWidth)
                 }
-                label
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    label
+                    if let subtitle {
+                        subtitle
+                            .font(Typography.secondary)
+                            .foregroundStyle(Theme.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
                 accessoryIcon
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textSecondary)
@@ -46,7 +56,7 @@ struct SettingsRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityValue(value ?? Text(verbatim: ""))
+        .accessibilityValue(value ?? subtitle ?? Text(verbatim: ""))
         .accessibilityHint(hint)
     }
 
@@ -81,6 +91,40 @@ struct SettingsRow: View {
         case .disclosure: Text(verbatim: "")
         case .external(let hint): Text(hint, bundle: .onsarj)
         }
+    }
+}
+
+/// Ayarlar kartındaki salt okunur satır: ad, değer ve altında isteğe bağlı not. Dokunulamaz, ok taşımaz.
+struct SettingsInfoRow: View {
+    let title: Text
+    let value: Text
+    var note: Text?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.sm) {
+                    title.foregroundStyle(Theme.textPrimary)
+                    Spacer(minLength: Spacing.sm)
+                    value.foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    title.foregroundStyle(Theme.textPrimary)
+                    value.foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .font(Typography.body)
+            if let note {
+                note
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: Spacing.minTapTarget, alignment: .leading)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
+        .accessibilityElement(children: .combine)
     }
 }
 

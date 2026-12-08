@@ -33,6 +33,51 @@ struct AppearancePreferenceTests {
     }
 }
 
+@Suite("Ayarlar: harita tercihi")
+struct MapPreferenceTests {
+    @Test("Saklanan her tür ve sade gece seçimi geri okunur")
+    func roundTrip() throws {
+        let suiteName = "MapPreferenceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        for kind in MapStyleKind.allCases {
+            for simplifiedNight in [false, true] {
+                defaults.set(kind.rawValue, forKey: MapPreference.kindStorageKey)
+                defaults.set(simplifiedNight, forKey: MapPreference.simplifiedNightStorageKey)
+                let preference = MapPreference(
+                    storedKind: defaults.string(forKey: MapPreference.kindStorageKey),
+                    simplifiedNight: defaults.bool(forKey: MapPreference.simplifiedNightStorageKey)
+                )
+                #expect(preference == MapPreference(kind: kind, simplifiedNight: simplifiedNight))
+            }
+        }
+    }
+
+    @Test("Tür yoksa veya bozuksa Standart", arguments: [nil, "", "hybrid", "Satellite"])
+    func invalidKindFallsBackToStandard(_ stored: String?) {
+        #expect(MapPreference(storedKind: stored, simplifiedNight: false).kind == .standard)
+    }
+
+    @Test("Standart'ta sade gece anahtarı kullanılabilir ve seçim uygulanır")
+    func standardAppliesSimplifiedNight() {
+        let preference = MapPreference(kind: .standard, simplifiedNight: true)
+
+        #expect(preference.isSimplifiedNightAvailable)
+        #expect(preference.appliesSimplifiedNight)
+        #expect(!MapPreference(kind: .standard, simplifiedNight: false).appliesSimplifiedNight)
+    }
+
+    @Test("Uydu seçiliyken sade gece anahtarı pasiftir; seçim saklı kalır ama uygulanmaz")
+    func satelliteDisablesSimplifiedNight() {
+        let preference = MapPreference(kind: .satellite, simplifiedNight: true)
+
+        #expect(!preference.isSimplifiedNightAvailable)
+        #expect(!preference.appliesSimplifiedNight)
+        #expect(preference.simplifiedNight)
+    }
+}
+
 @Suite("Ayarlar: Araç satırının hedefi")
 @MainActor
 struct SettingsModelTests {
@@ -73,6 +118,19 @@ struct SettingsModelTests {
         model.isVehicleLoadFailed = false
         #expect(await model.vehicleDestination() == .addVehicle)
         #expect(!model.isVehicleLoadFailed)
+    }
+
+    @Test("Araç eklenince veya silinince hedef yeniden okunur")
+    func vehiclesDidChangeReloads() async {
+        let repository = FakeVehicleRepository(result: .success([]))
+        let model = SettingsModel(vehicleRepository: repository)
+        await model.load()
+        #expect(await model.vehicleDestination() == .addVehicle)
+
+        await repository.setResult(.success([TestVehicles.dolphin()]))
+        await model.vehiclesDidChange()
+        #expect(await model.vehicleDestination() == .vehicleSettings(TestVehicles.dolphin().id))
+        #expect(await repository.callCount == 2)
     }
 }
 

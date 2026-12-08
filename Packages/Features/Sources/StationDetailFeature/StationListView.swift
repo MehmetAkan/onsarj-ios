@@ -157,9 +157,7 @@ public struct StationListView: View {
 
     private func detail(_ station: Station) -> some View {
         StationDetailView(
-            model: StationDetailModel(
-                station: station, repository: stationRepository,
-                copyToPasteboard: StationDetailView.copyToPasteboard),
+            model: StationDetailModel(station: station, repository: stationRepository),
             onBack: { model.path.removeLast() },
             onClose: onClose,
             onDirections: onDirections,

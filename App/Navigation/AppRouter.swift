@@ -159,6 +159,11 @@ final class AppRouter {
         vehicleRevision += 1
     }
 
+    /// Çıkış yapıldı veya hesap silindi. Giriş akışı henüz yok: Ayarlar kapanır ve ana sayfaya dönülür.
+    func didSignOut() {
+        isSettingsPresented = false
+    }
+
     /// - Parameter flow: Açılıştaki akış.
     init(flow: Flow = .signUp) {
         self.flow = flow

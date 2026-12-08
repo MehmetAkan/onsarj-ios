@@ -2,10 +2,13 @@ import DesignSystem
 import Localization
 import SwiftUI
 
-/// Hakkında: logo, uygulamanın adı, sürüm ve derleme numarası; açık kaynak lisansları ve Mapbox'ın koşulları.
+/// Hakkında: logo, uygulamanın adı, sürüm ve derleme numarası; kullanım koşulları, açık kaynak lisansları ve Mapbox'ın
+/// koşulları.
 ///
-/// Kullanım koşulları ve gizlilik politikası bağlantıları adresleri belli olunca eklenecek.
+/// Kullanım koşullarının adresi tanımlı değilse o satır gösterilmez (`SettingsLinks`). Web sayfaları uygulama içinde
+/// Safari görünümüyle açılır.
 struct AboutPage: View {
+    let termsURL: URL?
     let onOpenLicenses: () -> Void
     let onBack: () -> Void
     let onClose: () -> Void
@@ -21,6 +24,14 @@ struct AboutPage: View {
             VStack(spacing: Spacing.xl) {
                 identity
                 SettingsCard {
+                    if let termsURL {
+                        SettingsRow(
+                            title: Text("privacy.terms", bundle: .onsarj),
+                            accessory: .external(hint: "settings.externalLink.hint"),
+                            action: { openURL(termsURL) }
+                        )
+                        InsetDivider()
+                    }
                     SettingsRow(title: Text("settings.licenses", bundle: .onsarj), action: onOpenLicenses)
                     InsetDivider()
                     SettingsRow(

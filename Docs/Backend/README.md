@@ -9,6 +9,7 @@ göre güncellenir.
 
 | Belge | Kapsam | İstemcideki durum |
 |---|---|---|
+| [account.md](account.md) | Hesap: `GET /me`, `PATCH /me` (ad, e-posta), çıkış, hesap silme | Debug'da fixture, Release'de oturum yok (hata) |
 | [vehicles.md](vehicles.md) | Araç listesi, araç oluşturma, varsayılan araç, sürüş profilleri, yazma istekleri | Debug'da fixture, Release'de boş |
 | [vehicle-catalog.md](vehicle-catalog.md) | Araç kataloğu: marka → model → varyant | Debug'da fixture, Release'de boş |
 | [route-preferences.md](route-preferences.md) | Rota planlama tercihleri | Şimdilik cihazda (`UserDefaults`) |

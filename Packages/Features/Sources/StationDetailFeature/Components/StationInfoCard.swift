@@ -6,7 +6,7 @@ import SwiftUI
 struct StationInfoCard: View {
     let detail: StationDetail
     let now: Date
-    let isAddressCopied: Bool
+    /// Adresi panoya yazar.
     let onCopyAddress: () -> Void
     @Environment(\.locale) private var locale
 
@@ -68,26 +68,11 @@ struct StationInfoCard: View {
                 .foregroundStyle(Theme.textPrimary)
                 .textSelection(.enabled)
             Spacer(minLength: Spacing.sm)
-            if isAddressCopied {
-                Label {
-                    Text(StationDetailText.localized("stationDetail.addressCopied"))
-                } icon: {
-                    AppIcon.checkmark
-                }
-                .font(Typography.caption)
-                .foregroundStyle(Theme.availabilityAvailable)
-                .transition(.opacity)
-            } else {
-                Button(action: onCopyAddress) {
-                    AppIcon.copy
-                        .foregroundStyle(Theme.brandPrimary)
-                        .frame(minWidth: Spacing.minTapTarget, minHeight: Spacing.minTapTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(StationDetailText.localized("stationDetail.copyAddress"))
-            }
+            CopyButton(
+                Text(StationDetailText.localized("stationDetail.copyAddress")),
+                copiedLabel: Text(StationDetailText.localized("stationDetail.addressCopied")),
+                onCopy: onCopyAddress
+            )
         }
-        .animation(.default, value: isAddressCopied)
     }
 }

@@ -11,6 +11,8 @@ struct VehicleSettingsPage: View {
     /// `nil`: yığının kökü (ana sayfadan açılan modal), geri oku yok.
     var onBack: (() -> Void)?
     let onClose: () -> Void
+    /// Araç silindi.
+    let onDeleted: () -> Void
 
     @Environment(\.locale) private var locale
     @State private var isDeleteConfirmationPresented = false
@@ -34,7 +36,7 @@ struct VehicleSettingsPage: View {
             isPresented: $isDeleteConfirmationPresented
         ) {
             Button(role: .destructive) {
-                Task { if await model.deleteVehicle() { onClose() } }
+                Task { if await model.deleteVehicle() { onDeleted() } }
             } label: {
                 Text("common.delete", bundle: .onsarj)
             }

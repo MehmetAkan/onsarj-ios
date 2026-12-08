@@ -1,13 +1,14 @@
 import CoreLocation
 import XCTest
 
-/// İstasyon detay sayfasının sunumu (2.9): pine dokununca sistem sayfası orta kademede açılır; sayfa açıkken
-/// başka bir pine dokununca sayfa kapanmadan o istasyonla yenilenir; büyük kademeye çekilir; kapatılınca
-/// pin seçimi kalkar. Her adımda ekran görüntüsü eklenir.
+/// İstasyon detay sayfasının sunumu (2.9): istasyon yakındaki istasyonlar listesinden (şimşek) açılır; detay aynı
+/// sistem sayfasında itilir ve harita o pine gider; geri ile listeye dönülüp başka bir istasyon açılınca sayfa o
+/// istasyonla yenilenir; büyük kademeye çekilir; kapatılınca sayfa ve detay kalkar. Her adımda ekran görüntüsü eklenir.
 ///
-/// `dense` senaryosunda 85 m arayla duran iki ZES istasyonu (`st_dense_0745`, `st_dense_0313`) kullanılır;
-/// konum ikisinin ~480 m güneyine ayarlanır, harita sokak düzeyinde ikisini de sayfanın üstünde gösterir.
-/// Dokunma noktaları 440×956 pt ekran içindir (iPhone 16/17 Pro Max).
+/// İstasyonlar listede adlarıyla bulunur; haritaya koordinatla dokunulmaz (pin konumu yakınlaşmaya ve yüklemeye göre
+/// değiştiği için kırılgandı). `dense` senaryosunda 85 m arayla duran iki ZES istasyonu (`st_dense_0745`,
+/// `st_dense_0313`) kullanılır; konum ikisinin ~480 m güneyindedir. Büyük kademeye sürükleme, ekran boyutuna göre
+/// oranla verilir: orta kademedeki sayfanın üst kenarı (ekranın ~yarısı) ekranın üstüne çekilir.
 ///
 /// **Ön koşul:** konum izni verilmiş olmalı (`xcrun simctl privacy <cihaz> grant location com.onsarj.Onsarj`);
 /// test `-parallel-testing-enabled NO` ile koşulur.
@@ -25,31 +26,35 @@ final class StationDetailPresentationTests: XCTestCase {
     }
 
     @MainActor
-    func testOpensUpdatesExpandsAndCloses() {
+    func testOpensFromListUpdatesExpandsAndCloses() {
         XCUIDevice.shared.location = XCUILocation(location: location)
         app.launch()
-        XCTAssertTrue(app.buttons["Nereye gitmek istiyorsun?"].waitForExistence(timeout: 15))
-        pause(5)
+        let nearby = app.buttons["Yakındaki şarj istasyonları"]
+        XCTAssertTrue(nearby.waitForExistence(timeout: 15))
+        pause(3)
+        nearby.tap()
+        XCTAssertTrue(app.staticTexts["Şarj istasyonları"].waitForExistence(timeout: 10))
 
-        tap(x: 234, y: 171)
+        open("ZES 0745")
         XCTAssertTrue(app.staticTexts["ZES 0745"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Yol tarifi al"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Yol tarifi al"].firstMatch.waitForExistence(timeout: 10))
         pause(2)
-        attachScreenshot("1-orta")
+        attachScreenshot("1-detay")
 
-        // Sayfa orta kademedeyken harita etkileşime açık: diğer pine dokunulur.
-        tap(x: 265, y: 150)
+        // Listeye dönülüp diğer istasyon açılınca sayfa o istasyonla yenilenir.
+        app.buttons["Geri"].tap()
+        XCTAssertTrue(app.staticTexts["Şarj istasyonları"].waitForExistence(timeout: 5))
+        open("ZES 0313")
         XCTAssertTrue(app.staticTexts["ZES 0313"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["ZES 0745"].exists)
         pause(2)
-        attachScreenshot("2-baska-pin")
+        attachScreenshot("2-baska-istasyon")
 
         // Sürükleme göstergesinden ekranın üstüne çekilir: büyük kademe.
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        origin.withOffset(CGVector(dx: 220, dy: 454))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.475))
             .press(
                 forDuration: 0.2,
-                thenDragTo: origin.withOffset(CGVector(dx: 220, dy: 40)),
+                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)),
                 withVelocity: .slow,
                 thenHoldForDuration: 0.3
             )
@@ -57,15 +62,23 @@ final class StationDetailPresentationTests: XCTestCase {
         attachScreenshot("3-buyuk")
 
         app.buttons["Kapat"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Yol tarifi al"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["ZES 0313"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Şarj istasyonları"].exists)
         pause(2)
         attachScreenshot("4-kapandi")
     }
 
-    /// Ekranın sol üst köşesine göre bir noktaya (pt) dokunur.
+    /// Listedeki, adı verilen istasyonun kartına dokunur; kart görünmüyorsa listeyi kaydırır.
     @MainActor
-    private func tap(x: CGFloat, y: CGFloat) {
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap()
+    private func open(_ name: String) {
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", \(name),")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "\(name) listede yok")
+        var swipes = 0
+        while !card.isHittable && swipes < 5 {
+            app.swipeUp()
+            swipes += 1
+        }
+        card.tap()
     }
 
     /// Animasyon ve yükleme için bekler; beklenen bir öğe olmadığı için ters beklenti kullanılır.

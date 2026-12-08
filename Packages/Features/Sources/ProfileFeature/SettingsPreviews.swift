@@ -3,8 +3,9 @@ import DesignSystem
 import OnsarjDomain
 import SwiftUI
 
-/// CLAUDE.md 6.7 test matrisi: Ayarlar listesi, Ekran ve görünüm, Hakkında; iPhone SE ve Pro Max × `Large` ve
-/// `xxxLarge` × açık ve koyu. Başka özelliklerin sayfaları önizlemede boştur; onları uygulama katmanı verir.
+/// CLAUDE.md 6.7 test matrisi: Ayarlar listesi, Hesap, hesap silme, Ekran ve görünüm, Gizlilik ve veri, Hakkında;
+/// iPhone SE ve Pro Max × `Large` ve `xxxLarge` × açık ve koyu. Başka özelliklerin sayfaları önizlemede boştur; onları
+/// uygulama katmanı verir.
 struct SettingsPreviews: PreviewProvider {
     private static let devices = ["iPhone SE (3rd generation)", "iPhone 17 Pro Max"]
     private static let typeSizes: [DynamicTypeSize] = [.large, .xxxLarge]
@@ -12,7 +13,10 @@ struct SettingsPreviews: PreviewProvider {
 
     private enum Screen: String, CaseIterable {
         case list = "Liste"
+        case account = "Hesap"
+        case accountDeletion = "Hesabı sil"
         case display = "Ekran ve görünüm"
+        case privacy = "Gizlilik ve veri"
         case about = "Hakkında"
     }
 
@@ -40,15 +44,82 @@ struct SettingsPreviews: PreviewProvider {
         case .list:
             SettingsView(
                 vehicleRepository: PreviewSettingsVehicles(),
+                accountRepository: PreviewSettingsAccount(),
+                links: links,
+                locationAccess: .whileUsing,
+                formatPhoneNumber: { _ in PreviewSettingsAccount.formattedPhone },
+                onSignedOut: {},
                 onClose: {},
-                destination: { _, _ in EmptyView() }
+                destination: { _, _, _ in EmptyView() }
             )
+        case .account:
+            PreviewAccountPages(showsDeletion: false)
+        case .accountDeletion:
+            PreviewAccountPages(showsDeletion: true)
         case .display:
             NavigationStack { DisplaySettingsPage(onBack: {}, onClose: {}) }
+        case .privacy:
+            NavigationStack { PrivacyPage(links: links, locationAccess: .denied, onBack: {}, onClose: {}) }
         case .about:
-            NavigationStack { AboutPage(onOpenLicenses: {}, onBack: {}, onClose: {}) }
+            NavigationStack {
+                AboutPage(termsURL: links.termsOfUse, onOpenLicenses: {}, onBack: {}, onClose: {})
+            }
         }
     }
+}
+
+/// Önizleme adresleri.
+private let links = SettingsLinks(infoDictionary: [
+    SettingsLinks.Key.support: "https://example.com/support",
+    SettingsLinks.Key.privacyPolicy: "https://example.com/privacy",
+    SettingsLinks.Key.termsOfUse: "https://example.com/terms",
+])
+
+/// Hesap sayfası veya hesap silme sayfası; model önizleme deposundan yüklenir.
+private struct PreviewAccountPages: View {
+    let showsDeletion: Bool
+    @State private var model = AccountModel(repository: PreviewSettingsAccount())
+
+    var body: some View {
+        NavigationStack {
+            if showsDeletion {
+                AccountDeletionPage(model: model, onDeleted: {}, onBack: {}, onClose: {})
+            } else {
+                AccountPage(
+                    model: model,
+                    formatPhoneNumber: { _ in PreviewSettingsAccount.formattedPhone },
+                    onOpenDeletion: {},
+                    onSignedOut: {},
+                    onBack: {},
+                    onClose: {}
+                )
+            }
+        }
+        .task { await model.load() }
+    }
+}
+
+/// Önizleme için hesap deposu: hesabı okur, yazma işlemleri desteklenmez (CLAUDE.md 2.3).
+private struct PreviewSettingsAccount: AccountRepository {
+    struct Unsupported: Error {}
+
+    static let formattedPhone = "+90 532 123 45 67"
+
+    func account() async throws -> UserAccount {
+        UserAccount(
+            id: UserAccount.ID("usr_preview"),
+            supportID: "3052735",
+            fullName: "İlknur Yılmaz Karaosmanoğlu",
+            phoneNumber: "+905321234567",
+            email: nil,
+            createdAt: Date(timeIntervalSince1970: 0)
+        )
+    }
+
+    func updateName(_ fullName: String) async throws -> UserAccount { throw Unsupported() }
+    func updateEmail(_ email: String?) async throws -> UserAccount { throw Unsupported() }
+    func signOut() async throws { throw Unsupported() }
+    func deleteAccount() async throws { throw Unsupported() }
 }
 
 /// Önizleme için araç deposu: araç yoktur, yazma işlemleri desteklenmez (CLAUDE.md 2.3).

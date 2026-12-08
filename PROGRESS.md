@@ -58,10 +58,14 @@ dokununca Hedefler açılıyor (sistem `.sheet`, içerik yüksekliğinde, harita
 sürükleyerek sıralanıyor, durak ekleniyor (arama seçim kipinde), plan ters çevriliyor, durak X ile kalkıyor; haritada
 tahmini rota (Debug'da fixture) çiziliyor ve kamera rotayı sayfaların üstüne sığdırıyor. "Plan" R2'yi bekliyor.
 
-**Ayarlar (Adım 47):** Ana sayfadaki menü düğmesi Ayarlar'ı açıyor (tam yükseklik, yığınlı). Araç, Şarj ve Rotalama
-Garaj ve Rota planlama sayfalarını Ayarlar'ın yığınında açıyor (yığınsız giriş, CLAUDE.md 5.3 notu). Ekran ve görünüm:
-tema (Sistem/Açık/Koyu, cihazda) ve dil (iOS Ayarlar). Hakkında: sürüm ve açık kaynak lisansları. Hesap ve Gizlilik
-sonraki görevde.
+**Ayarlar (Adım 47, 48):** Ana sayfadaki menü düğmesi Ayarlar'ı açıyor (tam yükseklik, yığınlı). Liste: Hesap, Araç,
+Şarj, Rotalama / Ekran ve görünüm, Gizlilik ve veri / Destek Merkezi, Hakkında; altta kopyalanabilen destek kimliği.
+Araç, Şarj ve Rotalama Garaj ve Rota planlama sayfalarını Ayarlar'ın yığınında açıyor (yığınsız giriş, CLAUDE.md 5.3
+notu); araç eklenince/silinince listeye dönülüyor. Hesap (ad, e-posta, çıkış, hesap silme) Debug'da fixture'dan
+(`FixtureAccountRepository`, K-26). Web bağlantıları uygulama içinde Safari görünümüyle açılıyor; adresleri
+`Config/App.xcconfig`'ten gelecek (proje sahibi ekleyecek, tanımsızken satırlar gizli). **Açık:** giriş akışı
+olmadığı için çıkış ve silme şimdilik yalnızca Ayarlar'ı kapatıyor. Ekran ve görünüm'de harita türü (Standart / Uydu)
+ve sade gece haritası (Adım 49); seçim anında haritaya uygulanıyor, cihazda saklanıyor (`MapPreference`).
 
 **Sırada:** R2 — plan sonucu (alternatifler, harita balonları); oylar.
 Kayıt akışının ekranları tamam ve ana haritaya bağlı. Kodun doğrulanması,
@@ -74,8 +78,206 @@ Ana harita (`HomeMapView`, Adım 25; yüzen butonlar ve alt sayfa Adım 27). Dol
 `PhoneNumbers`, `LocationKit`, `MapEngine`, `AuthFeature`, `HomeMapFeature`, `ProfileFeature`, `App/Navigation`;
 diğerleri boş.
 
-**Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 3 —
-`UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`.
+**Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
+`UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
+Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 49 — Ayarlar, 3. bölüm: harita türü ve sade gece haritası
+
+**Tarih:** 2026-12-08
+
+**Ne yapıldı**
+- **İstasyon detayı UI testi** (0. madde): `StationDetailPresentationTests` istasyonu artık yakındaki istasyonlar
+  listesinden açıyor (şimşek → adıyla bulunan kart → detay; geri → diğer istasyon → detay yenilenir; büyük kademe;
+  kapat). Haritaya koordinatla dokunma kalmadı; büyük kademeye sürükleme ekran boyutuna göre oranla veriliyor.
+  İki koşuda da geçti.
+- **Ekran ve görünüm → Harita** (Tema'nın altında): "Harita türü" Standart (varsayılan) / Uydu, Tema ile aynı
+  `SegmentedControl`; "Sade gece haritası" anahtarı, altında "Koyu temada renksiz ve binasız harita". Uydu seçiliyken
+  anahtar pasif ve kapalı görünür, açıklama "Uydu haritasında kullanılamaz" olur; saklanan seçim korunur, Standart'a
+  dönülünce geri gelir. Anahtar satırı için `SettingsToggleRow` (ProfileFeature içinde).
+- **Tercih tipi** `MapPreference` + `MapStyleKind` (ProfileFeature): iki `UserDefaults` anahtarı (`mapStyleKind`,
+  `simplifiedNightMap`), `AppearancePreference` ile aynı yaklaşım; bozuk tür → Standart. Mapbox türü içermez.
+- **MapEngine `MapStyle`**: `standard`, `standard(simplifiedNight:)`, `satellite`. Mapbox'a çeviri yalnızca burada.
+  `HomeMapView` stili `mapStyle` parametresiyle alıyor; `App/RootView` tercihi `@AppStorage` ile okuyup
+  `MapStyle`'a çeviriyor. Seçim ve görünüm (açık/koyu) değişimi anında haritaya geçiyor.
+- **Stil değişince katmanlar korunuyor:** istasyon ve rota katmanları stil her yüklendiğinde yeniden kuruluyordu
+  (`StationLayer.install`, `RouteLayer.install`, eksik görseller `onStyleImageMissing`); Standart ↔ Uydu geçişi bunu
+  kullanıyor, kodda değişiklik gerekmedi. Ekran görüntüleriyle doğrulandı (aşağıda).
+
+**Dosyalar**
+- Eklenen: `Packages/Features/Sources/ProfileFeature/MapPreference.swift`,
+  `Packages/Features/Sources/ProfileFeature/Components/SettingsToggleRow.swift`,
+  `OnsarjUITests/MapStylePresentationTests.swift`
+- Değişen: `Packages/MapboxKit/Sources/MapEngine/MapStyle.swift`,
+  `Packages/MapboxKit/Tests/MapboxKitTests/MapStyleTests.swift`,
+  `Packages/Features/Sources/HomeMapFeature/HomeMapView.swift`,
+  `Packages/Features/Sources/ProfileFeature/DisplaySettingsPage.swift`,
+  `Packages/Features/Tests/FeaturesTests/SettingsTests.swift`, `App/RootView.swift`,
+  `Packages/Core/Sources/Localization/Resources/Localizable.xcstrings` (`settings.map*`, 7 anahtar, TR+EN),
+  `OnsarjUITests/StationDetailPresentationTests.swift`
+- Silinen: yok
+
+**Kararlar**
+- **Mapbox özellikleri** (Maps SDK 11.33.1 kaynağı: `Style/Generated/MapStyle+Standard.swift`,
+  `MapStyle+StandardSatellite.swift`, `Style/MapStyle.swift`):
+  - Uydu: `StyleURI.standardSatellite` (`mapbox://styles/mapbox/standard-satellite`), yalnızca `lightPreset`.
+  - Sade gece (koyu temada): Standard yapılandırması `theme: monochrome`, `show3dObjects: false` (3B binalar, simge
+    yapılar, ağaçlar), `lightPreset: night`.
+  - Standard'ın anahtarları (`theme`, `show3dObjects`, `lightPreset`) her görünümde açıkça yazılıyor: SDK belgesine
+    göre verilmeyen anahtar önceki değerini korur; sade geceden çıkınca renk ve binalar ancak böyle geri gelir.
+  - Standart içinde tema ve sade gece değişimi stili yeniden yüklemez (yalnızca yapılandırma); Standart ↔ Uydu yükler.
+- **Tercih tipinin yeri: ProfileFeature.** Yazan Ayarlar sayfası; okuyan `App/`. `HomeMapFeature` tercihi görmez,
+  yalnızca `MapEngine.MapStyle` alır. Domain'e (iki platformu etkileyen model) ve Core'a koymak gereksiz geniş olurdu;
+  `MapEngine`'e koymak ProfileFeature'a yeni bağımlılık (`Package.swift`) gerektirirdi. `AppearancePreference` ile
+  aynı yer ve aynı depo yaklaşımı.
+- **Varsayım:** Uydu da temayı izler (koyu temada `lightPreset: night`, görüntü kararır). Yanlışsa uydu her zaman
+  gündüz yapılabilir.
+- **Ayarlar yalnızca ana sayfadan açıldığı** için stil, istasyon sayfası veya Hedefler açıkken değişmez; seçili pin ve
+  rotanın yeni stilde çizildiği, stil değiştikten sonra açılarak gösterildi.
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:02 · build 0:03 · toplam 0:05` (son koşu; testler önceki koşuda aynı içerikle geçti:
+  `lint 0:01 · build 0:04 · tests(Core) 0:04 · tests(Features) 0:18 · tests(MapboxKit) 0:12 · toplam 0:40`).
+  Yeni birim testleri: `MapStyleTests` (6), `MapPreferenceTests` (4).
+- `verify.sh ui MapStylePresentationTests` ✓ (iOS 27, 2 test) — `build 0:05 · ui 2:23 · toplam 2:29`. Harita stili
+  ekran görüntüsünün harita şeridinden ölçülerek doğrulanıyor: Standart açık parlaklık 0,88; Uydu 0,41; Standart koyu
+  doygunluk 0,30; Sade gece doygunluk 0,005; geri dönüşte 0,88.
+- `verify.sh ui StationDetailPresentationTests` ✓ (iOS 27) — `build 0:04 · ui 0:42 · toplam 0:46`.
+- iOS 18 denetimi atlandı (çalışma zamanı kurulu değil).
+
+**Bilinen eksikler**
+- İstasyon seçiminin harita davranışları (pin seçili kalır, sayfa kapanınca seçim kalkar; `AppRouter.mapSelectionChanged`,
+  `closeStationSheet`) için birim testi yok; `AppRouterTests` yalnızca kayıt akışını kapsıyor.
+- Kümeler uydu üzerinde yalnızca ülke düzeyinde gösterildi: çok parmaklı hareket iOS 26 ve sonrasında haritaya
+  ulaşmadığı için test haritayı uzaklaştıramıyor (`StationLayerPresentationTests` ile aynı kısıt).
+- Sade gece haritasında harita düğmelerinin yuvarlak zemini haritayla neredeyse aynı tonda; simgeler görünür ama
+  düğmelerin sınırı belirsiz.
+
+**Sıradaki adım:** R2 — plan sonucu (alternatifler, harita balonları); oylar.
+
+---
+
+## Adım 48 — Ayarlar sayfası, 2. bölüm: Hesap, Gizlilik ve veri, Destek (ProfileFeature)
+
+**Tarih:** 2026-12-08
+
+**Ne yapıldı**
+- **Araç ekleme/silme Ayarlar'da listeye döner** (0. madde): `GarageHostedFlow`'a `onVehiclesChanged` eklendi. Araç
+  silinince veya eklenince Ayarlar kapanmıyor; yığın listeye dönüyor ve "Araç" satırının hedefi yeniden okunuyor
+  (`SettingsModel.vehiclesDidChange`). Ana sayfadan açılan araç ayarları ve garaj eskisi gibi kapanıyor
+  (`VehicleSettingsFlow.onDeleted`).
+- **Liste** üç grup: Hesap, Araç, Şarj, Rotalama / Ekran ve görünüm, Gizlilik ve veri / Destek Merkezi (dış bağlantı
+  simgesi; adres tanımlı değilse satır yok), Hakkında. Altta "Destek için hesap kimliğiniz: 3052735" ve kopyala
+  düğmesi (istasyon detayındaki adresle aynı "Kopyalandı" ve titreşim).
+- **Hesap (K-26):**
+  - Domain: `UserAccount` (tip güvenli `ID`, `supportID`, `fullName`, E.164 `phoneNumber`, `email?`, `createdAt`),
+    doğrulama sabitleri `nameLengthRange` (2…60) ve `isValidEmail`; `AccountRepository` ve `AccountRepositoryError`.
+  - AuthService: `AccountDTO`, `AccountMapper`, `UpdateAccountRequestDTO` (`email: null` kaldırma), `#if DEBUG`
+    `FixtureAccountRepository` + `FixtureAccountBackend` (bellekte, backend gibi doğrular). Release:
+    `SignedOutAccountRepository` (her istek `notSignedIn`). `Docs/Backend/account.md` yazıldı.
+  - Sayfa: baş harf rozeti, ad, biçimli telefon; ad soyad (değer modalı, metin), telefon (salt okunur, not), e-posta
+    (değer modalı; yokken "Ekle", boş kayıt kaldırır); "Çıkış yap" (onay → `signOut` → `onSignedOut`); en altta
+    "Hesabı sil" → açıklama sayfası (silinecekler, geri alınamaz) → "Hesabı kalıcı olarak sil" → sistem onayı →
+    `deleteAccount` → `onSignedOut`. Hata olursa sayfada kalınır, uyarı gösterilir.
+- **Gizlilik ve veri:** "Gizlilik ayarları" iOS Ayarlar'daki uygulama sayfasını açıyor; altında konum izninin durumu
+  (`LocationAccess`; `App/` LocationKit'ten çevirip canlı veriyor). "Gizlilik politikası" ve "Kullanım koşulları" web
+  bağlantısı; Kullanım koşulları Hakkında'ya da eklendi. Adresler Info.plist'ten tek tipte okunuyor (`SettingsLinks`);
+  boş/geçersiz adresin satırı gizli.
+- **Web bağlantıları uygulama içinde `SFSafariViewController` ile** açılıyor (`opensWebLinksInApp`, Ayarlar kökünde
+  `openURL` ortamı): Destek, politika, koşullar ve Hakkında'daki Mapbox koşulları. iOS Ayarlar bağlantıları sistemde.
+- **İki bileşen DesignSystem'e taşındı** (aşağıda kararlar): `ValueEditSheet` + `ValueField` (değer modalı kabuğu) ve
+  `CopyButton` (kopyala düğmesi). Garaj ve istasyon detayı bunlara geçti; görünümleri değişmedi.
+
+**Dosyalar**
+- Eklenen:
+  - `Packages/Core/Sources/DesignSystem/Components/ValueEditSheet.swift`, `ValueField.swift`, `CopyButton.swift`.
+  - `Packages/Core/Tests/CoreTests/CopyFeedbackTests.swift`.
+  - `Packages/Domain/Sources/OnsarjDomain/Models/UserAccount.swift`, `Models/AccountRepositoryError.swift`,
+    `Protocols/AccountRepository.swift`; `Packages/Domain/Tests/DomainTests/UserAccountTests.swift`.
+  - `Packages/Services/Sources/AuthService/DTO/AccountDTO.swift`, `AccountMapper.swift`, `AccountRequestDTOs.swift`;
+    `Fixtures/FixtureAccountJSON.swift`, `FixtureAccountBackend.swift`, `FixtureAccountRepository.swift`;
+    `Packages/Services/Tests/ServicesTests/AccountTests.swift`.
+  - `Packages/Features/Sources/ProfileFeature/`: `AccountModel.swift`, `AccountField.swift`, `AccountInitials.swift`,
+    `AccountValueSheet.swift`, `AccountPage.swift`, `AccountDeletionPage.swift`, `PrivacyPage.swift`,
+    `SettingsLinks.swift`, `LocationAccess.swift`, `Components/SafariView.swift`, `Components/SettingsActionButton.swift`,
+    `Components/OpenURLAction+AppSettings.swift`.
+  - `Packages/Features/Tests/FeaturesTests/AccountSettingsTests.swift`;
+    `OnsarjUITests/AccountSettingsPresentationTests.swift`; `Docs/Backend/account.md`.
+- Değişen:
+  - `Packages/Core/Sources/DesignSystem/AppIcon.swift` (`settingsAccount` `person.crop.circle`, `settingsPrivacy`
+    `checkmark.shield`, `settingsSupport` `questionmark.circle`; hepsi iOS 13).
+  - `Packages/Core/Sources/Localization/Resources/Localizable.xcstrings` (36 yeni anahtar `settings.*`, `account.*`,
+    `privacy.*`, `common.ok`; `settings.language.hint` → `settings.appSettings.hint`; `settings.externalLink.hint` metni
+    "Web sayfası uygulamanın içinde açılır").
+  - GarageFeature: `GarageHostedFlow.swift`, `VehicleSettingsFlow.swift`, `VehicleSettingsPage.swift`,
+    `VehicleSettingsView.swift`, `ValueEditorSheet.swift`, `ValueEditor.swift` (`Kind.fieldContent`),
+    `DrivingProfileFormView.swift`.
+  - StationDetailFeature: `StationDetailModel.swift` (kopyalama durumu kaldırıldı), `StationDetailView.swift`,
+    `StationListView.swift`, `StationDetailPreviews.swift`, `Components/StationInfoCard.swift`;
+    `Packages/Features/Tests/FeaturesTests/StationDetailModelTests.swift` (kopyalama testi Core'a taşındı).
+  - ProfileFeature: `SettingsView.swift`, `SettingsModel.swift`, `SettingsListPage.swift`, `AboutPage.swift`,
+    `DisplaySettingsPage.swift`, `SettingsPreviews.swift`, `Components/SettingsRow.swift` (alt metin,
+    `SettingsInfoRow`), `Components/SettingsPageChrome.swift` (`SettingsSection`);
+    `Packages/Features/Tests/FeaturesTests/SettingsTests.swift`.
+  - `App/Composition/AppDependencies.swift` (`accountRepository`), `App/Navigation/SettingsSheet.swift`,
+    `App/Navigation/AppRouter.swift` (`didSignOut`), `App/RootView.swift`, `App/Support/Info.plist`
+    (`ONSARJ_SUPPORT_URL`, `ONSARJ_PRIVACY_URL`, `ONSARJ_TERMS_URL` = `$(…)`), `Docs/Backend/README.md`.
+- Silinen: `Packages/Features/Sources/GarageFeature/Components/ValueInputField.swift`,
+  `Packages/Services/Sources/AuthService/AuthService.swift` (yer tutucu).
+
+**Kararlar**
+- **Değer modalının kabuğu DesignSystem'de** (proje sahibinin kararı, 2026-12-08): `ValueEditSheet` başlık, giriş
+  alanı (`ValueField`, birimli/birimsiz), hata satırı, "Kaydet" ve içerik yüksekliğini taşır; yalnızca metni,
+  "kaydedilebilir mi" bilgisini ve hata metnini dışarıdan alır. Doğrulama kuralları ve hedefler (`ValueEditTarget`,
+  `AccountField`) özelliklerde kalır.
+- **Kopyala düğmesi DesignSystem'de** (proje sahibinin kararı, 2026-12-08): `CopyButton` geri bildirimin süresini
+  (2 sn) ve titreşimi içinde tutar (`CopyFeedback`); panoya yazma kapanışla dışarıdan verilir. İstasyon detayından bu
+  sorumluluk kaldırıldı, `StationDetailModel` yalnızca yükleme ve paylaşım metnini taşıyor.
+- **Safari görünümü:** web sayfaları `SFSafariViewController` ile açılıyor; kullanıcı Ayarlar'dan çıkmıyor, "Bitti" ile
+  dönüyor, uygulama sayfanın içeriğini görmüyor. Tutarlılık için Hakkında'daki Mapbox koşulları da buna geçti.
+- Konum izni ve telefon biçimi `App/`'te çevriliyor (ProfileFeature LocationKit ve PhoneNumbers'ı tanımıyor; onaylı).
+- **Proje sahibinin eklemesi gereken satırlar** (`Config/App.xcconfig`; `//` xcconfig'te yorum başlattığı için
+  `/$()/` ile yazılır):
+  ```
+  ONSARJ_SUPPORT_URL = https:/$()/…
+  ONSARJ_PRIVACY_URL = https:/$()/…
+  ONSARJ_TERMS_URL = https:/$()/…
+  ```
+
+**Doğrulama**
+- `verify.sh quick` ✓ (lint, derleme; Core, Domain, Services ve Features birim testleri görev içinde koşuldu ve geçti:
+  Core `CopyFeedbackTests`, Domain `UserAccountTests`, Services `AccountMapperTests` + `FixtureAccountWriteTests`,
+  Features `AccountSettingsTests` + `SettingsModelTests`). Son koşu: `lint 0:02 · build 0:05 · tests(Features) 0:11 ·
+  toplam 0:18`.
+- `verify.sh ui AccountSettingsPresentationTests` (iOS 27, 2 test) ✓: liste (gruplar, destek kimliği, "Kopyalandı")
+  → Hesap → ad soyad modalı → yeni ad kaydedildi → geri → Gizlilik ve veri (konum durumu) → X; Ayarlar'da araç
+  silinince listeye dönüş → Araç → markalar → Togg ekle → listeye dönüş → Araç yeni aracı açar.
+  `build 0:05 · ui 0:57 · toplam 1:03`.
+- Taşımaların etkisi: `VehicleSettingsPresentationTests` (2) ✓ ve `GaragePresentationTests` (2) ✓; değer modalının
+  ekran görüntüsü öncekiyle aynı (başlık, birim, kırmızı kenarlık, hata satırı, pasif Kaydet).
+  `StationDetailPresentationTests` ✗ (iki koşuda da): haritada sabit koordinattaki dokunuş ZES 0745 yerine ZES 0313'ü
+  açıyor; detay açılıyor ve adres satırındaki kopyala düğmesi eskisiyle aynı yerde ve görünümde. Hata pin konumuyla
+  ilgili, bu görevin değişikliğiyle ilgisiz; ayrıca bakılmalı.
+- Release fixture denetimi (`xcodebuild build -configuration Release`, genel iOS simülatörü, 96 sn ✓): ikilide
+  `FixtureAccountRepository`, `FixtureAccountBackend`, `fixtureAccountJSON`, `PreviewSettingsAccount` sembolleri ve
+  fixture hesap dizgeleri 0; `SignedOutAccountRepository` ve `SettingsLinks` mevcut.
+- iOS 18 denetimi atlandı (çalışma zamanı kurulu değil, görev metni gereği).
+
+**Bilinen eksikler ve açık noktalar**
+- **Giriş akışı yok:** çıkış ve hesap silme yalnızca Ayarlar'ı kapatıyor. Fixture'da oturum uygulama açık kaldıkça
+  kapalı kalıyor (Hesap sayfası "yüklenemedi" gösterir), yeniden açılınca geri geliyor. Keychain'deki token'ların
+  silinmesi giriş akışıyla gelecek.
+- Hesap silinince cihazdaki tercihler (rota tercihleri, tema, batarya seviyesi) silinmiyor; açıklama sayfası
+  "tercihlerin silinir" diyor. Sunucudaki tercihler backend'de silinecek; cihazdakilerin de silinip silinmeyeceği
+  karara bağlanmalı.
+- Destek Merkezi, Gizlilik politikası ve Kullanım koşulları satırları `App.xcconfig` satırları eklenene kadar görünmez.
+- DesignSystem'in tüm dosya koruması sayısı eşikte (5).
+- `StationDetailPresentationTests` pin dokunuşu (yukarıda).
+
+**Sıradaki adım:** R2 — plan sonucu (alternatifler, harita balonları); ya da giriş akışının backend'e bağlanması
+(oturum, Keychain, çıkış sonrası giriş ekranı).
 
 ---
 

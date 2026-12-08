@@ -33,8 +33,7 @@ public struct StationDetailView: View {
         onShowReviews: @escaping (Station.ID) -> Void
     ) {
         self.init(
-            model: StationDetailModel(
-                station: station, repository: repository, copyToPasteboard: Self.copyToPasteboard),
+            model: StationDetailModel(station: station, repository: repository),
             onClose: onClose,
             onDirections: onDirections,
             onShowReviews: onShowReviews
@@ -42,7 +41,9 @@ public struct StationDetailView: View {
     }
 
     /// Sistem panosuna yazar.
-    static let copyToPasteboard: @MainActor (String) -> Void = { UIPasteboard.general.string = $0 }
+    private static func copyToPasteboard(_ text: String) {
+        UIPasteboard.general.string = text
+    }
 
     /// - Parameter onBack: Verilirse solda geri düğmesi çıkar (listeden itilen detay).
     init(
@@ -70,7 +71,6 @@ public struct StationDetailView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { topButtons }
         .background(Theme.backgroundSheet)
-        .sensoryFeedback(.success, trigger: model.copyCount)
         .task { await model.load() }
     }
 
@@ -130,9 +130,7 @@ public struct StationDetailView: View {
                 onDirections(model.station.id)
             }
             TimelineView(.periodic(from: .now, by: 60)) { context in
-                StationInfoCard(
-                    detail: detail, now: context.date, isAddressCopied: model.isAddressCopied,
-                    onCopyAddress: model.copyAddress)
+                StationInfoCard(detail: detail, now: context.date) { Self.copyToPasteboard(detail.address) }
             }
             if !detail.connectorGroups.isEmpty {
                 ConnectorsSection(groups: detail.connectorGroups)

@@ -39,7 +39,7 @@ public struct VehicleSettingsView: View {
     }
 
     private var flow: VehicleSettingsFlow {
-        VehicleSettingsFlow(model: model, push: { path.append($0) }, pop: pop, onClose: onClose)
+        VehicleSettingsFlow(model: model, push: { path.append($0) }, pop: pop, onClose: onClose, onDeleted: onClose)
     }
 
     private func pop() {

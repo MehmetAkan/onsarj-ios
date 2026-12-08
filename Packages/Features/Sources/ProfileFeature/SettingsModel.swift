@@ -23,6 +23,12 @@ final class SettingsModel {
         resolvedVehicleDestination = try? await Self.destination(for: vehicleRepository.vehicles())
     }
 
+    /// Araç eklendi veya silindi: önceden okunan hedef geçersizdir, yeniden okunur.
+    func vehiclesDidChange() async {
+        resolvedVehicleDestination = nil
+        await load()
+    }
+
     /// "Araç" satırının hedefi. Önceden okunmadıysa depodan okunur; okunamazsa `nil` döner ve
     /// `isVehicleLoadFailed` açılır.
     func vehicleDestination() async -> SettingsDestination? {

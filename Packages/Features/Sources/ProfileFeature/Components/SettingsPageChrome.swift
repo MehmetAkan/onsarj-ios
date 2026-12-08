@@ -31,3 +31,24 @@ extension View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// Ayarlar sayfasında başlıklı bölüm: başlık ve altında içerik (ör. kart).
+struct SettingsSection<Content: View>: View {
+    let titleKey: LocalizedStringKey
+    @ViewBuilder let content: () -> Content
+
+    init(_ titleKey: LocalizedStringKey, @ViewBuilder content: @escaping () -> Content) {
+        self.titleKey = titleKey
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            Text(titleKey, bundle: .onsarj)
+                .font(Typography.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+}
