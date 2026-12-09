@@ -12,11 +12,13 @@ import UIKit
 ///
 /// Sayfa kendi sunumunu yapmaz (CLAUDE.md 5.3 kural 1): kapatma, yol tarifi ve oylar kapanışlarla dışarı
 /// bildirilir. Yakındaki istasyonlar listesinden itildiğinde solda geri düğmesi, sağda paylaş ve kapat durur.
+/// Başka bir özelliğin yığınında itildiğinde (plan sonucundaki şarj durağı) de öyledir ve "Yol tarifi al" çizilmez:
+/// sayfa zaten bir rotanın içinden açılmıştır (proje sahibinin kararı, R2).
 public struct StationDetailView: View {
     @State private var model: StationDetailModel
     private let onBack: (() -> Void)?
     private let onClose: () -> Void
-    private let onDirections: (Station.ID) -> Void
+    private let onDirections: ((Station.ID) -> Void)?
     private let onShowReviews: (Station.ID) -> Void
 
     /// - Parameters:
@@ -40,17 +42,43 @@ public struct StationDetailView: View {
         )
     }
 
+    /// Başka bir özelliğin yığınında itilen detay: solda geri, sağda paylaş ve kapat; "Yol tarifi al" yok.
+    ///
+    /// - Parameters:
+    ///   - station: Bilinen özet; başlık bununla hemen çizilir.
+    ///   - repository: Detayın kaynağı.
+    ///   - onBack: Geri düğmesi; ev sahibi yığından bu sayfayı çıkarır.
+    ///   - onClose: Kapat (X) düğmesi; ev sahibinin modalını kapatır.
+    ///   - onShowReviews: "Oyları göster".
+    public init(
+        station: Station,
+        repository: any StationRepository,
+        onBack: @escaping () -> Void,
+        onClose: @escaping () -> Void,
+        onShowReviews: @escaping (Station.ID) -> Void
+    ) {
+        self.init(
+            model: StationDetailModel(station: station, repository: repository),
+            onBack: onBack,
+            onClose: onClose,
+            onDirections: nil,
+            onShowReviews: onShowReviews
+        )
+    }
+
     /// Sistem panosuna yazar.
     private static func copyToPasteboard(_ text: String) {
         UIPasteboard.general.string = text
     }
 
-    /// - Parameter onBack: Verilirse solda geri düğmesi çıkar (listeden itilen detay).
+    /// - Parameters:
+    ///   - onBack: Verilirse solda geri düğmesi çıkar (listeden veya başka bir yığında itilen detay).
+    ///   - onDirections: `nil` ise "Yol tarifi al" çizilmez.
     init(
         model: StationDetailModel,
         onBack: (() -> Void)? = nil,
         onClose: @escaping () -> Void = {},
-        onDirections: @escaping (Station.ID) -> Void = { _ in },
+        onDirections: ((Station.ID) -> Void)? = { _ in },
         onShowReviews: @escaping (Station.ID) -> Void = { _ in }
     ) {
         _model = State(initialValue: model)
@@ -126,8 +154,10 @@ public struct StationDetailView: View {
     private func sections(for detail: StationDetail) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xl) {
             StationSummaryRow(detail: detail)
-            PrimaryButton("stationDetail.directions", icon: .directions, bundle: .onsarj) {
-                onDirections(model.station.id)
+            if let onDirections {
+                PrimaryButton("stationDetail.directions", icon: .directions, bundle: .onsarj) {
+                    onDirections(model.station.id)
+                }
             }
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 StationInfoCard(detail: detail, now: context.date) { Self.copyToPasteboard(detail.address) }

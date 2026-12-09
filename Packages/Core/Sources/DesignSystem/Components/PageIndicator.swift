@@ -1,13 +1,22 @@
-import DesignSystem
 import SwiftUI
 
 /// Sayfa göstergesi: aktif sayfa uzun kapsül, diğerleri yuvarlak nokta.
 ///
 /// Yerleşik `.indexViewStyle` bu biçimi vermediği için elle çizilir. Ekran okuyucudan
 /// gizlidir; sayfalar arasında gezinme kaydırmalı alanın kendisinden yapılır.
-struct PageIndicator: View {
-    let count: Int
-    let currentIndex: Int
+///
+/// Kullananlar: karşılama ekranının tanıtım sayfaları, plan sonucunun alternatifleri.
+public struct PageIndicator: View {
+    private let count: Int
+    private let currentIndex: Int
+
+    /// - Parameters:
+    ///   - count: Sayfa sayısı.
+    ///   - currentIndex: Görünen sayfanın sırası (0'dan).
+    public init(count: Int, currentIndex: Int) {
+        self.count = count
+        self.currentIndex = currentIndex
+    }
 
     /// Noktanın çapı; aktif kapsülün yüksekliği de budur.
     private static let dotDiameter: CGFloat = 8
@@ -15,7 +24,7 @@ struct PageIndicator: View {
     /// Aktif sayfayı gösteren kapsülün genişliği.
     private static let activeDotWidth: CGFloat = 24
 
-    var body: some View {
+    public var body: some View {
         HStack(spacing: Spacing.sm) {
             ForEach(0..<count, id: \.self) { index in
                 let isActive = index == currentIndex

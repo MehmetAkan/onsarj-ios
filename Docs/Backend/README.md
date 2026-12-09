@@ -15,7 +15,7 @@ göre güncellenir.
 | [route-preferences.md](route-preferences.md) | Rota planlama tercihleri | Şimdilik cihazda (`UserDefaults`) |
 | [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu: arama ve kimlikle getirme | Debug'da fixture, Release'de boş |
 | [stations.md](stations.md) | Şarj istasyonları: bölgeye göre liste, müsaitlik, istasyon detayı (saatler, soketler, tarifeler, olanaklar), yakındakiler (süzgeç ve sıralama) | Debug'da fixture, Release'de boş |
-| [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota): `POST /routes/estimate`. **Açık karar:** kaynak backend mi, doğrudan Mapbox Directions mı | Debug'da fixture, Release'de hata (çizgi yok) |
+| [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota, K-28: Mapbox Directions) ve şarj duraklı plan: `POST /routes/plan` (alternatifler, duraklar, varış yüzdeleri) | Debug'da fixture; Release'de ön rota ve plan hata verir |
 
 ## K-26 özeti
 

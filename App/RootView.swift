@@ -99,8 +99,8 @@ struct RootView: View {
                     },
                     content: { stationSheet }
                 )
-                .sheet(isPresented: isRouteSheetPresented) {
-                    routeSheet
+                .sheet(isPresented: isRouteSheetPresented, onDismiss: router.presentPendingGarage) {
+                    RouteSheet(dependencies: dependencies, router: router)
                 }
             }
         }
@@ -211,79 +211,6 @@ struct RootView: View {
                 if !isPresented { router.closeRoute() }
             }
         )
-    }
-
-    /// Hedefler (2.9: sistem `.sheet`, içerik yüksekliğinde; kademeleri ve arkadaki haritanın dokunmaya açık
-    /// olması `DestinationsView`'dadır). Sayfanın üst kenarı haritaya bildirilir; rota onun üstüne sığdırılır.
-    /// Nokta seçimi için arama, bu sayfanın üstünde seçim kipinde açılır. "Plan" R2'de bağlanacak; istek boş.
-    @ViewBuilder private var routeSheet: some View {
-        if let current = router.routeDraft {
-            DestinationsView(
-                draft: routeDraftBinding(fallback: current),
-                estimator: dependencies.routeEstimator,
-                locationUpdates: { [locationSource = dependencies.locationSource] in locationSource.locationUpdates() },
-                preferencesStore: dependencies.routePreferencesStore,
-                networkCatalog: dependencies.chargingNetworkCatalog,
-                onBack: router.closeRoute,
-                onPick: { router.routePick = $0 },
-                onPlan: { _ in },
-                onPreviewChange: { router.routePreview = $0 }
-            )
-            .onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .global).minY
-            } action: {
-                router.routeSheetTop = $0
-            }
-            .presentationDragIndicator(.visible)
-            .sheet(item: $router.routePick) { target in
-                routePickSheet(target, in: router.routeDraft ?? current)
-            }
-            .onsarjDynamicTypeRange()
-        }
-    }
-
-    /// Taslağın bağı. Sayfa kapanırken taslak `nil` olur ama içerik kapanış hareketi boyunca bir süre daha çizilir;
-    /// o sırada son değer okunur ve yazma yok sayılır (kapanan taslak geri gelmez).
-    private func routeDraftBinding(fallback: RouteDraft) -> Binding<RouteDraft> {
-        Binding(
-            get: { router.routeDraft ?? fallback },
-            set: { draft in
-                if router.routeDraft != nil { router.routeDraft = draft }
-            }
-        )
-    }
-
-    /// Arama, seçim kipinde: seçilen satır taslağa yazılır. "Benim konumum" yalnızca taslağı bozmayacaksa sunulur.
-    private func routePickSheet(_ target: RoutePickTarget, in draft: RouteDraft) -> some View {
-        SearchView(
-            history: dependencies.searchHistory,
-            suggestions: dependencies.searchSuggestions,
-            onClose: { router.routePick = nil },
-            onSubmit: { _ in },
-            onSelect: { id in
-                if let point = dependencies.searchRoutePoint(id) { router.pickSelected(point) }
-            },
-            onSetHome: {},
-            onSetWork: {},
-            onAddSaved: {},
-            onDeleteHistory: { _ in },
-            mode: .pick(
-                title: Self.pickTitle(target.purpose(in: draft)),
-                offersCurrentLocation: target.offersCurrentLocation(in: draft)
-            ),
-            onSelectCurrentLocation: { router.pickSelected(RoutePoint(kind: .currentLocation)) }
-        )
-        .presentationDragIndicator(.visible)
-        .onsarjDynamicTypeRange()
-    }
-
-    private static func pickTitle(_ purpose: RoutePickTarget.Purpose) -> SearchPickTitle {
-        switch purpose {
-        case .addStop: .addStop
-        case .start: .chooseStart
-        case .stop: .chooseStop
-        case .destination: .chooseDestination
-        }
     }
 
     /// Plan seçenekleri; arama sayfasıyla aynı sunum. Değişiklikler anında kaydedildiği için aşağı

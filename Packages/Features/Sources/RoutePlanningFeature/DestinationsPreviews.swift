@@ -70,20 +70,24 @@ private struct DestinationsPreviewHost: View {
     private func destinations(draft: Binding<RouteDraft>, hasLocation: Bool) -> some View {
         DestinationsView(
             draft: draft,
-            estimator: PreviewRouteEstimator(),
-            locationUpdates: {
-                AsyncStream { continuation in
-                    if hasLocation {
-                        continuation.yield(CLLocation(latitude: 36.8849, longitude: 30.7046))
+            sources: DestinationsSources(
+                estimator: PreviewRouteEstimator(),
+                planner: PreviewRoutePlanner(content: .plans),
+                vehicleRepository: PreviewPlanVehicles(hasVehicle: true),
+                batteryStore: PreviewPlanBattery(),
+                locationUpdates: {
+                    AsyncStream { continuation in
+                        if hasLocation {
+                            continuation.yield(CLLocation(latitude: 36.8849, longitude: 30.7046))
+                        }
                     }
-                }
-            },
-            preferencesStore: PreviewPreferencesStore.empty,
-            networkCatalog: PreviewNetworkCatalog(),
-            onBack: {},
-            onPick: { _ in },
-            onPlan: { _ in },
-            onPreviewChange: { _ in }
+                },
+                preferencesStore: PreviewPreferencesStore.empty,
+                networkCatalog: PreviewNetworkCatalog()
+            ),
+            actions: DestinationsActions(
+                onBack: {}, onPick: { _ in }, onAddVehicle: {}, onStartDriving: { _ in }, onPreviewChange: { _ in }),
+            stationDetail: { _, _ in EmptyView() }
         )
     }
 }

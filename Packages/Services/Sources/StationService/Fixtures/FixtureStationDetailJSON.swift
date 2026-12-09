@@ -123,6 +123,188 @@ enum FixtureStationDetailJSON {
             ],
             "amenities": ["playground", "parking"],
             "rating": { "average": 4.2, "count": 5 }
+          },
+          "st_050": {
+            "address": "Manavgat Otogarı Karşısı, D400, Manavgat/Antalya",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 180, "total": 4, "available": 4 } ],
+            "tariffs": [
+              { "name": "ZES", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["food", "restroom", "cafe"],
+            "rating": { "average": 4.4, "count": 37 }
+          },
+          "st_051": {
+            "address": "Konya-Antalya Yolu Üzeri, Hadim/Konya",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 120, "total": 2, "available": 1 } ],
+            "tariffs": [
+              { "name": "Trugo", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["restroom"],
+            "rating": null
+          },
+          "st_052": {
+            "address": "Konya Yolu 4. km, Ereğli/Konya",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 300, "total": 6, "available": 6 } ],
+            "tariffs": [
+              { "name": "Shell Recharge", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["food", "cafe", "restroom", "shopping", "wifi"],
+            "rating": { "average": 4.6, "count": 112 }
+          },
+          "st_053": {
+            "address": "O-21 Pozantı Dinlenme Tesisi, Pozantı/Adana",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 180, "total": 4, "available": 2 } ],
+            "tariffs": [
+              { "name": "ZES", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["food", "restroom", "cafe", "parking"],
+            "rating": { "average": 4.1, "count": 58 }
+          },
+          "st_054": {
+            "address": "Kuzey Çevre Yolu, Sarıçam/Adana",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 160, "total": 4, "available": 4 } ],
+            "tariffs": [
+              { "name": "Trugo", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["food", "shopping", "wifi"],
+            "rating": { "average": 4.5, "count": 89 }
+          },
+          "st_055": {
+            "address": "TEM Otoyolu Toprakkale Kavşağı, Toprakkale/Osmaniye",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 120, "total": 3, "available": 3 } ],
+            "tariffs": [
+              { "name": "Eşarj", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["restroom", "parking"],
+            "rating": { "average": 3.8, "count": 14 }
+          },
+          "st_056": {
+            "address": "Ceyhan Gişeleri Yanı, Ceyhan/Adana",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 60, "total": 2, "available": null } ],
+            "tariffs": [
+              { "name": "Voltrun", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["parking"],
+            "rating": null
+          },
+          "st_057": {
+            "address": "Kestel Mahallesi, D400, Alanya/Antalya",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 120, "total": 4, "available": 3 } ],
+            "tariffs": [
+              { "name": "ZES", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["food", "cafe", "restroom", "wifi"],
+            "rating": { "average": 4.2, "count": 46 }
+          },
+          "st_058": {
+            "address": "İskele Mahallesi, Anamur/Mersin",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 160, "total": 2, "available": 2 } ],
+            "tariffs": [
+              { "name": "Trugo", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["cafe", "parking"],
+            "rating": { "average": 4.7, "count": 21 }
+          },
+          "st_059": {
+            "address": "Taşucu Yolu, Silifke/Mersin",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 150, "total": 2, "available": 0 } ],
+            "tariffs": [
+              { "name": "Shell Recharge", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["food", "restroom", "shopping"],
+            "rating": { "average": 3.5, "count": 19 }
+          },
+          "st_060": {
+            "address": "GMK Bulvarı, Mezitli/Mersin",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 180, "total": 4, "available": 4 } ],
+            "tariffs": [
+              { "name": "Eşarj", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["food", "cafe", "restroom", "shopping", "wifi"],
+            "rating": { "average": 4.3, "count": 64 }
+          },
+          "st_061": {
+            "address": "Larende Mahallesi, Konya Yolu, Merkez/Karaman",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 150, "total": 4, "available": 4 } ],
+            "tariffs": [
+              { "name": "Eşarj", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["food", "cafe", "restroom"],
+            "rating": { "average": 4.0, "count": 23 }
+          },
+          "st_062": {
+            "address": "D400 Karayolu, Aksu/Antalya",
+            "timeZone": "Europe/Istanbul",
+            "openingHours": { "alwaysOpen": true },
+            "access": { "type": "public" },
+            "lastSuccessfulChargeAt": "2026-11-17T07:30:00Z",
+            "connectors": [ { "type": "ccs2", "maxPowerKw": 180, "total": 4, "available": 4 } ],
+            "tariffs": [
+              { "name": "ZES", "paymentMethods": ["contactless", "card", "app"], "pricePerKwh": "15.40",
+                "pricePerMinute": null, "currency": "TRY" }
+            ],
+            "amenities": ["cafe", "restroom"],
+            "rating": { "average": 4.4, "count": 31 }
           }
         }
         """

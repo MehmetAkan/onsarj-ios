@@ -1,8 +1,8 @@
 import CoreGraphics
 import OnsarjDomain
 
-/// Haritada önizlenen rota: çizgi, nokta işaretleri ve çizginin ortasındaki etiket. Dışarıya yalnızca Domain
-/// tipleri açılır (CLAUDE.md 5.3 kural 3).
+/// Haritada önizlenen rota: çizgi, nokta işaretleri, çizginin ortasındaki etiket ve (varsa) plan sonucu.
+/// Dışarıya yalnızca Domain tipleri açılır (CLAUDE.md 5.3 kural 3).
 public struct MapRoutePreview: Equatable {
     /// Bir noktanın haritadaki işareti.
     public struct Marker: Equatable, Sendable {
@@ -32,11 +32,26 @@ public struct MapRoutePreview: Equatable {
     /// Haritanın altını kapatan alanın yüksekliği (ör. Hedefler sayfası). Kamera rotayı bu alanın üstünde
     /// kalan bölgeye sığdırır; değer değişirse yeniden sığdırır.
     public var obscuredBottom: CGFloat
+    /// Plan sonucu (alternatifler, balonlar, şarj durakları); `nil` ise yalnızca ön rota. Plan varken kamera
+    /// tüm alternatifleri sığdırır.
+    public var plan: MapRoutePlan?
 
-    public init(geometry: [GeoCoordinate], markers: [Marker], label: String? = nil, obscuredBottom: CGFloat = 0) {
+    public init(
+        geometry: [GeoCoordinate],
+        markers: [Marker],
+        label: String? = nil,
+        obscuredBottom: CGFloat = 0,
+        plan: MapRoutePlan? = nil
+    ) {
         self.geometry = geometry
         self.markers = markers
         self.label = label
         self.obscuredBottom = obscuredBottom
+        self.plan = plan
+    }
+
+    /// Kameranın sığdırdığı çizgi: plan varsa tüm alternatifler, yoksa ön rota.
+    var fittedGeometry: [GeoCoordinate] {
+        plan?.fittedGeometry ?? geometry
     }
 }

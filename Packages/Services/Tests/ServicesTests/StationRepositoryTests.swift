@@ -44,8 +44,8 @@ struct StationRepositoryTests {
         let repository = FixtureStationRepository()
         let all = try await repository.stations(in: world)
         let inAntalya = try await repository.stations(in: antalya)
-        #expect(all.count == 49)
-        #expect(inAntalya.count == 40)
+        #expect(all.count == 62)
+        #expect(inAntalya.count == 41)
         #expect(inAntalya.allSatisfy { antalya.contains($0.coordinate) })
         #expect(Set(all.map(\.availability)) == Set(StationAvailability.allCases))
     }

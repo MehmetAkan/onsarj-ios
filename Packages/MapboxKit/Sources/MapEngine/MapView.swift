@@ -21,7 +21,8 @@ import SwiftUI
 ///   Seçim dışarıdan verilir; seçim değişince harita seçili pini, `obscuredBottom` ile kapanan alt şeridin
 ///   üstünde kalan alanın ortasına yumuşakça getirir.
 /// - **Rota:** `route` (`MapRoutePreview`) verilirse çizgi, nokta işaretleri ve etiket stil katmanı olarak çizilir
-///   (`RouteLayer`); çizgi değişince kamera rotanın tamamını kapanan alt şeridin üstüne sığdırır.
+///   (`RouteLayer`); çizgi değişince kamera rotanın tamamını kapanan alt şeridin üstüne sığdırır. Plan sonucu
+///   (`MapRoutePlan`) alternatif çizgileri, şarj durakları ve balonlarla çizilir (`RoutePlanLayer`).
 public struct MapView: UIViewRepresentable {
     private let style: MapStyle
     private let camera: MapCamera
@@ -109,6 +110,7 @@ public struct MapView: UIViewRepresentable {
         var cancelables: [AnyCancelable] = []
         /// Rota katmanı ve son verilen rota (`MapView+Route`).
         var routeLayer: RouteLayer?
+        var routePlanLayer: RoutePlanLayer?
         var route: MapRoutePreview?
         private var appliedStyle: MapboxMaps.MapStyle?
         private(set) var appliedControlsLayout: MapControlsLayout?

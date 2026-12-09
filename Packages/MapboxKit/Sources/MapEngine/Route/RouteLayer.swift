@@ -33,6 +33,9 @@ final class RouteLayer {
         }
     }
 
+    /// Rota katmanlarının en alttakinin kimliği; plan çizgileri bunun altına eklenir (`RoutePlanLayer`).
+    static let lowestLayerID = ID.casing
+
     private enum Property {
         static let image = "image"
     }

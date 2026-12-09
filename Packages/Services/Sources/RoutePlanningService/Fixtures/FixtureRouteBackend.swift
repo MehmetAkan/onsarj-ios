@@ -73,8 +73,43 @@ enum FixtureRouteBackend {
 
     /// İstenen noktalarla örtüşen hazır rotanın geometrisi; yoksa `nil`.
     static func knownGeometry(for coordinates: [GeoCoordinate]) throws -> [GeoCoordinate]? {
+        try knownRoute(for: coordinates)?.geometry
+    }
+
+    /// İstenen noktalarla örtüşen hazır rota: kimliği ve uçları istenen noktalara bağlanmış çizgisi. Ters sırayla
+    /// örtüşürse çizgi de ters çevrilir. Yoksa `nil`.
+    static func knownRoute(for coordinates: [GeoCoordinate]) throws -> (id: String, geometry: [GeoCoordinate])? {
+        for route in try knownRoutes() {
+            if matches(coordinates, route.stops) {
+                return (route.id, attaching(coordinates, to: route.line))
+            }
+            if matches(coordinates, route.stops.reversed()) {
+                return (route.id, attaching(coordinates, to: route.line.reversed()))
+            }
+        }
+        return nil
+    }
+
+    /// Kimliği verilen hazır rotanın çizgisi, `from` noktasından başlayacak yönde ve uçları istenen noktalara
+    /// bağlanmış. Rota yoksa `nil`.
+    static func knownRoute(id: String, from start: GeoCoordinate, to end: GeoCoordinate) throws -> [GeoCoordinate]? {
+        guard let route = try knownRoutes().first(where: { $0.id == id }), let first = route.line.first,
+            let last = route.line.last
+        else { return nil }
+        let forward = GeoDistance.kilometers(from: start, to: first) <= GeoDistance.kilometers(from: start, to: last)
+        return attaching([start, end], to: forward ? route.line : route.line.reversed())
+    }
+
+    /// Hazır rota: kimlik, istenen noktalar ve çizgi.
+    private struct ResolvedRoute {
+        let id: String
+        let stops: [GeoCoordinate]
+        let line: [GeoCoordinate]
+    }
+
+    private static func knownRoutes() throws -> [ResolvedRoute] {
         let known = try JSONDecoder().decode(KnownRoutes.self, from: Data(knownRoutesJSON.utf8))
-        for route in known.routes {
+        return try known.routes.map { route in
             let stops = route.stops.compactMap { dto in
                 dto.latitude.flatMap { latitude in
                     dto.longitude.map { GeoCoordinate(latitude: latitude, longitude: $0) }
@@ -85,14 +120,8 @@ enum FixtureRouteBackend {
                     from: RouteEstimateDTO(geometry: route.geometry, distanceKm: 0, durationMinutes: 0)
                 )
                 .geometry
-            if matches(coordinates, stops) {
-                return attaching(coordinates, to: line)
-            }
-            if matches(coordinates, stops.reversed()) {
-                return attaching(coordinates, to: line.reversed())
-            }
+            return ResolvedRoute(id: route.id, stops: stops, line: line)
         }
-        return nil
     }
 
     private static func matches(_ coordinates: [GeoCoordinate], _ stops: [GeoCoordinate]) -> Bool {

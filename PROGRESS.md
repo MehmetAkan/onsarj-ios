@@ -56,7 +56,13 @@ istasyon bulma yoludur. Liste ve detay aynı modülde (`StationDetailFeature`, a
 **Hedefler ve tahmini rota (Adım 44, R1):** Aramadan bir yer seçilince veya istasyon detayında "Yol tarifi al"a
 dokununca Hedefler açılıyor (sistem `.sheet`, içerik yüksekliğinde, harita arkada dokunmaya açık). Noktalar
 sürükleyerek sıralanıyor, durak ekleniyor (arama seçim kipinde), plan ters çevriliyor, durak X ile kalkıyor; haritada
-tahmini rota (Debug'da fixture) çiziliyor ve kamera rotayı sayfaların üstüne sığdırıyor. "Plan" R2'yi bekliyor.
+tahmini rota (Debug'da fixture) çiziliyor ve kamera rotayı sayfaların üstüne sığdırıyor.
+
+**Plan sonucu (Adım 50, R2):** "Plan" aynı modalın yığınına plan sonucunu itiyor: özet kartları yatay kayar
+(en çok 3 alternatif, sayfa göstergesi), "Sürüş" boş (navigasyon yazılmadı). Haritada seçili rota koyu mavi,
+diğerleri açık mavi; şarj durakları yeşil nokta, balonlar (şarj süresi, ara durak ve hedef yüzdesi, karşılaştırma).
+Şarj durağına dokununca istasyon detayı aynı yığında açılıyor. Plan Debug'da fixture'dan (`FixtureRoutePlanner`,
+`-onsarjRouteScenario unreachable|slow`), Release'de hata. Durak listesi R3.
 
 **Ayarlar (Adım 47, 48):** Ana sayfadaki menü düğmesi Ayarlar'ı açıyor (tam yükseklik, yığınlı). Liste: Hesap, Araç,
 Şarj, Rotalama / Ekran ve görünüm, Gizlilik ve veri / Destek Merkezi, Hakkında; altta kopyalanabilen destek kimliği.
@@ -67,7 +73,7 @@ notu); araç eklenince/silinince listeye dönülüyor. Hesap (ad, e-posta, çık
 olmadığı için çıkış ve silme şimdilik yalnızca Ayarlar'ı kapatıyor. Ekran ve görünüm'de harita türü (Standart / Uydu)
 ve sade gece haritası (Adım 49); seçim anında haritaya uygulanıyor, cihazda saklanıyor (`MapPreference`).
 
-**Sırada:** R2 — plan sonucu (alternatifler, harita balonları); oylar.
+**Sırada:** R3 — durak listesi (plan modelinde alanlar hazır); oylar.
 Kayıt akışının ekranları tamam ve ana haritaya bağlı. Kodun doğrulanması,
 tekrar gönderilmesi, kayıtlı kullanıcının ayrılması ve ad-soyadın kaydı backend sözleşmesini
 (K-10) bekliyor. `WelcomeModel` ve `PhoneEntryModel` birim testleri ayrı görev olarak bekliyor.
@@ -81,6 +87,80 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 50 — Plan sonucu: alternatifler ve harita balonları (R2, RoutePlanningFeature)
+
+**Tarih:** 2026-12-09
+
+**Ne yapıldı**
+- Domain: `RoutePlanRequest`, `RoutePlan` (+ `RoutePlanLabel`, `PlanAdvantage`, `chargeStopCount`, `dayIndex(of:calendar:)`),
+  `RoutePlanStop` (+ `RoutePlanCharging`, `RouteLeg`; R3 alanları: saatler, yüzdeler, güç, soket, olanak, puan, bacak),
+  `RoutePlanError` (`unreachable`, `noRoute`, `unavailable`), `RoutePlanning` protokolü.
+- Servis: istek/yanıt DTO'ları ve `RoutePlanMapper` (ISO 8601 saat dilimli zamanlar, tamsayı yüzdeler, tanınmayan
+  etiket/avantaj `nil`, geçersiz yanıt `unavailable`); Debug fixture'ı `FixtureRoutePlanBackend` (açgözlü hesap,
+  başlangıç yüzdesi ve profil tüketimi etkiler, `fewer`/`fewest` alternatiflerin sırasını ve sayısını değiştirir,
+  `unreachable` ve `slow` senaryoları). İstasyon fixture'ına yol istasyonları `st_050`–`st_062` (detayları elle).
+  Plan seçenekleri kaydı `RoutePreferencesDTO`'ya taşındı (istekte de aynı biçim).
+- Harita (`MapEngine`): `MapRoutePlan` ve `RoutePlanLayer` (alternatif çizgileri, seçili rota ve çerçevesi, görünmez
+  dokunma şeridi, şarj durağı noktaları, balonlar, hedef balonu); `MapRoutePreview.plan`; kamera tüm alternatifleri
+  sayfanın üstüne sığdırır; plan gelince tahmini rota çizgisi kalkar; stil değişiminde yeniden kurulur.
+- Özellik: `PlanResultModel` (istek, seçenek değişikliği başına bir yeniden istek, hata halleri, seçim),
+  `PlanResultPage`, `PlanSummaryCard`, `PlanFormat`, `MapRoutePlan+Plans`; `DestinationsView` plan sonucunu ve istasyon
+  detayını yığına iter, `DestinationsSources` / `DestinationsActions` ile kurulur (genel parametre: istasyon detayı).
+- DesignSystem: `PageIndicator` AuthFeature'dan taşındı (public); `Theme.routePlanned`, `routePlannedCasing`,
+  `infoSubtle`, `onInfoSubtle`; `AppIcon.planDriving`, `planCharging`, `planDistance`, `planChargeStops`, `planEnergy`,
+  `planEnergySaving`, `planFaster`. İstasyon detayına başka yığında itilen hal için genel başlatıcı ("Yol tarifi al" yok).
+- App: `routePlanner` (Debug fixture / Release `UnavailableRoutePlanner`), Hedefler sayfası `App/Navigation/RouteSheet.swift`'e
+  taşındı (RootView 300 satır sınırı); araç yoksa "Araç ekle" Hedefler'i kapatıp garajı açar (`addVehicleFromRoute`).
+
+**Dosyalar**
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/{RoutePlan,RoutePlanStop,RoutePlanRequest,RoutePlanError}.swift`,
+  `Protocols/RoutePlanning.swift`, `Tests/DomainTests/RoutePlanTests.swift`;
+  `Packages/Services/Sources/RoutePlanningService/DTO/{RoutePlanDTOs,RoutePlanMapper,RoutePlanRequestDTO,RoutePreferencesDTO}.swift`,
+  `Fixtures/{FixtureRoutePlanner,FixtureRoutePlanScenario,FixtureRoutePlanCalculator,FixtureRoutePlanBackend,FixtureRoutePlanBackend+Response,FixtureRoutePlanBackend+Routes,FixtureRoutePlanChargersJSON}.swift`,
+  `Tests/ServicesTests/{RoutePlanTests,RoutePlanFixtureTests}.swift`;
+  `Packages/MapboxKit/Sources/MapEngine/MapRoutePlan.swift`, `Route/{RoutePlanLayer,RouteBalloonView}.swift`;
+  `Packages/Features/Sources/RoutePlanningFeature/{PlanResultModel,PlanResultPage,PlanResultPreviews,PlanFormat,MapRoutePlan+Plans,DestinationsSources}.swift`,
+  `Components/{PlanSummaryCard,PreviewPlanSources}.swift`, `Tests/FeaturesTests/PlanResultModelTests.swift`;
+  `Packages/Core/Sources/DesignSystem/Components/PageIndicator.swift` (taşındı); `App/Navigation/RouteSheet.swift`;
+  `OnsarjUITests/RoutePlanPresentationTests.swift`.
+- Değişen: `SemanticColors.swift`, `AppIcon.swift`, `Localizable.xcstrings` (22 `routePlanning.*` anahtarı, TR/EN);
+  `FixtureStationJSON.swift`, `FixtureStationDetailJSON.swift`, `StationRepositoryTests.swift` (49 → 62 istasyon);
+  `FixtureRouteBackend.swift`, `UserDefaultsRoutePreferencesStore.swift`; `MapRoutePreview.swift`, `MapView.swift`,
+  `MapView+Route.swift`, `Route/RouteLayer.swift`; `DestinationsView.swift`, `DestinationsPreviews.swift`;
+  `StationDetailView.swift`; `App/RootView.swift`, `App/Navigation/AppRouter.swift`, `App/Composition/AppDependencies.swift`;
+  `Docs/Backend/{routes,stations,README}.md`.
+- Silinen: `Packages/Features/Sources/AuthFeature/Components/PageIndicator.swift` (DesignSystem'e taşındı).
+
+**Kararlar**
+- Proje sahibinin yanıtları (2026-12-09): `PageIndicator` DesignSystem'e taşınır; plan fixture'ı gerçek istasyon
+  kayıtlarını kullanır (`st_050`–`st_062`); araç yoksa hata + "Araç ekle" (Hedefler kapanır, garaj açılır); plandan
+  açılan istasyon detayında "Yol tarifi al" gizlenir.
+- Diğer alternatiflerin rengi için yeni token açılmadı: `routeEstimate` (açık mavi) birebir uyuyor.
+- Balon çakışmaları Mapbox yerleşimine bırakıldı (`icon-allow-overlap: false`); hedef balonu ayrı katmanda, her zaman
+  görünür. Balon ve noktalar istasyon pinleri gibi `ImageRenderer` ile görsel olarak eklenir (CLAUDE.md 5.4).
+- Fixture'a yükleniyor halini görmek için `slow` senaryosu eklendi (yalnızca Debug).
+
+**Doğrulama**
+- `verify.sh quick`: geçti — `lint 0:02 · build 0:21 · tests(Features) 0:21 · toplam 0:44` (son koşu; önceki tam
+  koşuda Core, Domain, MapboxKit, Services testleri de geçti).
+- `verify.sh ui RoutePlanPresentationTests` (iOS 27, iPhone 17): 3 test geçti — açık temada `ui 1:26 · toplam 1:31`,
+  koyu temada `ui 1:54 · toplam 2:05`. Ekran görüntüleri: plan sonucu, ikinci alternatif, yükleniyor, ulaşılamıyor,
+  plan seçenekleri, Hedefler'e dönüş (açık ve koyu).
+- iOS 18 denetimi yapılmadı (görev metni: iOS 18 simülatörü kurulu değil).
+
+**Bilinen eksikler**
+- "Sürüş" `App/`'te boş (navigasyon yazılmadı). Durak listesi R3'te.
+- Kamera çizgiyi sığdırır, balonları değil: hedef balonu ekran kenarında kısmen kesilebiliyor.
+- Antalya → Karaman → Gaziantep'te alternatifler aynı çizgiyi paylaşır (yalnızca duraklar değişir); açık mavi
+  çizgi ve karşılaştırma balonu yalnızca farklı çizgili alternatifte (Antalya → Gaziantep) görünür.
+- Uzak zoomda şarj balonlarının çoğu çakışma kuralıyla gizlenir; yaklaştıkça açılır.
+- Ana haritanın istasyon pinleri plan sırasında da görünür (gizlenmedi).
+- `RoutePlanMapper.station(from:)` istasyon eşlemesinin küçük bir benzerini içerir (`StationMapper` başka modülde).
+
+**Sıradaki adım:** R3 — plan duraklarının listesi.
 
 ---
 

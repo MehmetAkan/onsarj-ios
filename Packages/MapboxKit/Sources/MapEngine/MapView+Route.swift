@@ -14,16 +14,22 @@ extension MapView.Coordinator {
 
     func attachRoute(to mapView: MapboxMaps.MapView, displayScale: CGFloat) {
         routeLayer = RouteLayer(mapView: mapView, displayScale: displayScale)
+        let planLayer = RoutePlanLayer(mapView: mapView, displayScale: displayScale)
+        planLayer.onAlternativeTapped = { [weak self] id in self?.route?.plan?.onAlternativeTapped(id) }
+        planLayer.onChargeStopTapped = { [weak self] station in self?.route?.plan?.onChargeStopTapped(station) }
+        routePlanLayer = planLayer
     }
 
-    /// Rota önizlemesini katmana verir. Çizgi değiştiyse ya da çizgi dururken haritanın kapanan alt kısmı
-    /// değiştiyse kamera rotayı sığdırır. Önizleme kalkınca kameraya dokunulmaz.
+    /// Rota önizlemesini katmanlara verir. Sığdırılan çizgi (ön rota ya da planın tüm alternatifleri) değiştiyse
+    /// ya da çizgi dururken haritanın kapanan alt kısmı değiştiyse kamera rotayı sığdırır. Alternatif seçimi
+    /// kamerayı oynatmaz. Önizleme kalkınca kameraya dokunulmaz.
     func apply(_ route: MapRoutePreview?, colorScheme: ColorScheme) {
         let previous = self.route
         self.route = route
         routeLayer?.update(route, colorScheme: colorScheme)
-        guard let route, route.geometry.count >= 2 else { return }
-        let geometryChanged = route.geometry != previous?.geometry
+        routePlanLayer?.update(route?.plan, colorScheme: colorScheme)
+        guard let route, route.fittedGeometry.count >= 2 else { return }
+        let geometryChanged = route.fittedGeometry != previous?.fittedGeometry
         let insetChanged =
             abs(route.obscuredBottom - (previous?.obscuredBottom ?? 0)) >= Self.routeInsetChangeThreshold
         guard geometryChanged || insetChanged else { return }
@@ -45,7 +51,8 @@ extension MapView.Coordinator {
             bottom: bottom + Spacing.xl,
             right: Spacing.xl
         )
-        guard let camera = Self.camera(fitting: route.geometry, padding: padding, size: mapView.bounds.size) else {
+        guard let camera = Self.camera(fitting: route.fittedGeometry, padding: padding, size: mapView.bounds.size)
+        else {
             return
         }
         mapView.viewport.idle()

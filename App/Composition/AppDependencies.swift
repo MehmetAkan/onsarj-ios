@@ -69,6 +69,22 @@ final class AppDependencies {
         #endif
     }
 
+    /// Şarj duraklı plan (R2). Debug'da fixture (K-23, K-26): istekler bellekteki bir backend gibi yanıtlanır, araç
+    /// ve profil araç deposundan okunur. Senaryo başlatma argümanıyla seçilir: `-onsarjRouteScenario unreachable`
+    /// (her istek "ulaşılamıyor"); varsayılan hesaplanan plan. Release'de hata: backend bağlanana kadar uydurma plan
+    /// dağıtıma girmez; plan sonucu "Rota planlanamadı" gösterir.
+    private(set) lazy var routePlanner: any RoutePlanning = makeRoutePlanner()
+
+    private func makeRoutePlanner() -> any RoutePlanning {
+        #if DEBUG
+        let value = UserDefaults.standard.string(forKey: FixtureRoutePlanScenario.userDefaultsKey)
+        let scenario = FixtureRoutePlanScenario(value: value)
+        return FixtureRoutePlanner(vehicleRepository: vehicleRepository, scenario: scenario)
+        #else
+        return UnavailableRoutePlanner()
+        #endif
+    }
+
     /// Şarj ağı kataloğu. Backend hazır olana kadar Debug'da fixture (K-23); Release'de boş liste:
     /// uydurma veri dağıtıma girmez.
     private(set) lazy var chargingNetworkCatalog: any ChargingNetworkCatalog = Self.makeChargingNetworkCatalog()
@@ -205,6 +221,13 @@ private struct EmptyVehicleCatalog: VehicleCatalog {
 private struct UnavailableRouteEstimator: RouteEstimating {
     func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
         throw RouteEstimateError.unavailable
+    }
+}
+
+/// Release'de, backend bağlanana kadar plan yoktur.
+private struct UnavailableRoutePlanner: RoutePlanning {
+    func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
+        throw RoutePlanError.unavailable
     }
 }
 

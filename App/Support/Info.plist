@@ -4,10 +4,10 @@
 <dict>
 	<key>MBXAccessToken</key>
 	<string>$(MAPBOX_PUBLIC_TOKEN)</string>
-	<key>ONSARJ_SUPPORT_URL</key>
-	<string>$(ONSARJ_SUPPORT_URL)</string>
 	<key>ONSARJ_PRIVACY_URL</key>
 	<string>$(ONSARJ_PRIVACY_URL)</string>
+	<key>ONSARJ_SUPPORT_URL</key>
+	<string>$(ONSARJ_SUPPORT_URL)</string>
 	<key>ONSARJ_TERMS_URL</key>
 	<string>$(ONSARJ_TERMS_URL)</string>
 </dict>

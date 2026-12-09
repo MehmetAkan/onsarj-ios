@@ -142,6 +142,23 @@ final class AppRouter {
         routePick = nil
     }
 
+    /// Hedefler kapandıktan sonra açılacak garaj modalı. Aynı anda iki sayfa sunulamaz; garaj, Hedefler kapandığında
+    /// (`presentPendingGarage`) açılır.
+    private var pendingGarage: GaragePresentation?
+
+    /// Plan sonucunda araç olmadığı için "Araç ekle"ye dokunuldu: Hedefler kapanır, ardından "Araç ekle" açılır.
+    func addVehicleFromRoute() {
+        pendingGarage = .addVehicle
+        closeRoute()
+    }
+
+    /// Hedefler kapandı; bekleyen garaj modalı varsa açılır.
+    func presentPendingGarage() {
+        guard let pendingGarage else { return }
+        self.pendingGarage = nil
+        garage = pendingGarage
+    }
+
     /// Hedefler kapandı (geri, aşağı çekme): taslak ve haritadaki rota kalkar; kameraya dokunulmaz.
     func closeRoute() {
         routeDraft = nil

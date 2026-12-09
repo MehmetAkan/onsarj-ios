@@ -1,4 +1,4 @@
-# Rotalar: ön rota (tahmini rota)
+# Rotalar: ön rota (tahmini rota) ve plan
 
 İstemci: `RouteEstimating` (Domain), `RouteEstimateRequestDTO`, `RouteEstimateDTO` ve `RouteEstimateMapper`
 (`Packages/Services/Sources/RoutePlanningService`). Fixture: `FixtureRouteEstimator` ve `FixtureRouteBackend`
@@ -96,3 +96,161 @@ kodlar, yanıt JSON'unu `RouteEstimateDTO`'ya çözer ve eşler.
 - Değerler örnektir; gerçek rota değildir.
 
 Release derlemesinde ön rota kaynağı hata fırlatır (`RouteEstimateError.unavailable`); Hedefler çizgisiz çalışır.
+
+---
+
+# Plan: `POST /routes/plan` (R2)
+
+İstemci: `RoutePlanning` (Domain), `RoutePlanRequestDTO`, `RoutePlanResponseDTO` ve `RoutePlanMapper`
+(`Packages/Services/Sources/RoutePlanningService/DTO`). Fixture: `FixtureRoutePlanner` ve `FixtureRoutePlanBackend`
+(yalnızca Debug).
+
+Hedefler'de "Plan"a dokunulunca istemci planı ister. Planlama ve batarya tahmini **backend'dedir** (CLAUDE.md 3);
+istemci yalnızca isteği taşır ve sonucu çizer. Yanıt en çok **üç alternatif** taşır; ilki önerilen (seçili gelen)
+plandır. Plan seçenekleri değişince plan bir kez yeniden istenir.
+
+| Yöntem | Yol | Gövde | Yanıt |
+|---|---|---|---|
+| `POST` | `/routes/plan` | Noktalar, araç, profil, başlangıç yüzdesi, kalkış, tercihler | `200` Alternatifler |
+
+## İstek
+
+```json
+{
+  "points": [
+    { "type": "currentLocation", "name": null, "stationId": null, "latitude": 36.8849, "longitude": 30.7046 },
+    { "type": "place", "name": "Karaman", "stationId": null, "latitude": 37.1811, "longitude": 33.2150 },
+    { "type": "station", "name": "ZES Gaziantep", "stationId": "st_070", "latitude": 37.0662, "longitude": 37.3833 }
+  ],
+  "vehicleId": "veh_fixture_01",
+  "drivingProfileId": "prof_fixture_standard",
+  "startBatteryPercent": 80,
+  "departureTime": "2026-12-09T15:00:00+03:00",
+  "preferences": { "chargeStops": "optimal", "avoid": ["tolls"], "preferredNetworks": ["net_zes"], "avoidedNetworks": [] }
+}
+```
+
+| Alan | Tür | Not |
+|---|---|---|
+| `points` | dizi, ≥ 2 | Sıralı: başlangıç, ara duraklar, hedef. "Benim konumum" isteğin anındaki koordinatla gider. |
+| `points[].type` | `currentLocation` \| `place` \| `station` | `station` ise `stationId` dolu. |
+| `vehicleId`, `drivingProfileId` | dizge | Etkin araç ve etkin sürüş profili ([vehicles.md](vehicles.md)). |
+| `startBatteryPercent` | tamsayı 0–100 | Ana sayfadaki araç kartının yüzdesi. |
+| `departureTime` | ISO 8601, saat dilimi farkıyla | Cihazın saat dilimi; yanıttaki saatler buna göre hesaplanır. |
+| `preferences` | nesne | [route-preferences.md](route-preferences.md) ile aynı biçim. `chargeStops`: `optimal` \| `fewer` \| `fewest`. |
+
+## Yanıt
+
+```json
+{
+  "plans": [
+    {
+      "id": "plan_1",
+      "label": "recommended",
+      "totalDurationMinutes": 861,
+      "drivingMinutes": 716,
+      "chargingMinutes": 126,
+      "distanceKm": 968.2,
+      "energyKwh": 171.3,
+      "deltaMinutes": null,
+      "advantage": null,
+      "geometry": { "type": "LineString", "coordinates": [[30.7046, 36.8849], [33.2150, 37.1811], [37.3833, 37.0662]] },
+      "stops": [
+        { "id": "plan_1_s0", "type": "origin", "pointIndex": 0,
+          "coordinate": { "latitude": 36.8849, "longitude": 30.7046 },
+          "arrivalTime": null, "departureTime": "2026-12-09T15:00:00+03:00",
+          "arrivalBatteryPercent": null, "departureBatteryPercent": 80, "charge": null,
+          "legToNext": { "durationMinutes": 76, "distanceKm": 103.4 } },
+        { "id": "plan_1_s1", "type": "charge",
+          "station": { "id": "st_050", "name": "ZES Manavgat Otogar", "availability": "available",
+                       "network": { "id": "net_zes", "name": "ZES", "logoUrl": "https://…/zes.png" },
+                       "coordinate": { "latitude": 36.7870, "longitude": 31.4430 } },
+          "coordinate": { "latitude": 36.7870, "longitude": 31.4430 },
+          "arrivalTime": "2026-12-09T16:16:00+03:00", "departureTime": "2026-12-09T16:37:00+03:00",
+          "arrivalBatteryPercent": 52, "departureBatteryPercent": 80,
+          "charge": { "chargeMinutes": 21, "chargerPowerKw": 180, "availableCount": 3, "totalCount": 4,
+                      "amenities": ["food", "restroom"], "rating": { "average": 4.4, "count": 37 } },
+          "legToNext": { "durationMinutes": 118, "distanceKm": 161.0 } },
+        { "id": "plan_1_s2", "type": "waypoint", "pointIndex": 1, "coordinate": { "latitude": 37.1811, "longitude": 33.2150 },
+          "arrivalTime": "2026-12-09T18:35:00+03:00", "departureTime": "2026-12-09T18:35:00+03:00",
+          "arrivalBatteryPercent": 41, "departureBatteryPercent": 41, "charge": null,
+          "legToNext": { "durationMinutes": 95, "distanceKm": 130.2 } },
+        { "id": "plan_1_s9", "type": "destination", "pointIndex": 2,
+          "coordinate": { "latitude": 37.0662, "longitude": 37.3833 },
+          "arrivalTime": "2026-12-10T05:21:00+03:00", "departureTime": null,
+          "arrivalBatteryPercent": 13, "departureBatteryPercent": null, "charge": null, "legToNext": null }
+      ]
+    },
+    { "id": "plan_2", "label": "fastest", "deltaMinutes": -14, "advantage": "fewer_stops", "…": "…" }
+  ]
+}
+```
+
+### Plan
+
+| Alan | Tür | Not |
+|---|---|---|
+| `label` | `recommended` \| `fastest` \| `fewest_stops` \| `null` | Kartın rozeti. Tanınmayan değer rozetsiz gösterilir. |
+| `totalDurationMinutes` | tamsayı | Kalkıştan varışa (sürüş + şarj + bekleme). |
+| `drivingMinutes`, `chargingMinutes` | tamsayı | |
+| `distanceKm`, `energyKwh` | ondalık | |
+| `deltaMinutes` | tamsayı \| `null` | Önerilen plana göre fark (negatif: daha kısa). Önerilen planda `null`. |
+| `advantage` | `energy_saving` \| `fewer_stops` \| `faster` \| `null` | Haritadaki karşılaştırma balonu. Metni ("−14 dk · Enerji tasarrufu") istemci yerelleştirir; backend metin göndermez. Tanınmayan değer yok sayılır. |
+| `geometry` | GeoJSON `LineString` | Ön rotayla aynı biçim; boylam, enlem sırası. |
+| `stops` | dizi | Başlangıç ve hedef dahil sıralı. Şarj durağı sayısı istemcide `type == "charge"` sayılarak bulunur. |
+
+### Durak
+
+| Alan | Tür | Not |
+|---|---|---|
+| `type` | `origin` \| `waypoint` \| `charge` \| `destination` | |
+| `pointIndex` | tamsayı \| `null` | `origin`, `waypoint`, `destination` için istekteki `points` sırası. |
+| `station` | nesne \| `null` | Yalnızca `charge`; [stations.md](stations.md)'deki liste öğesiyle aynı biçim, aynı kimlikler. |
+| `arrivalTime`, `departureTime` | ISO 8601, saat dilimi farkıyla \| `null` | Başlangıçta varış, hedefte ayrılış yok. Gün değişimi (gece yarısı) istemcide saat diliminden hesaplanır. |
+| `arrivalBatteryPercent`, `departureBatteryPercent` | tamsayı 0–100 \| `null` | |
+| `charge` | nesne \| `null` | Yalnızca `charge` durağında zorunlu: `chargeMinutes`, `chargerPowerKw`, `availableCount` (canlı veri yoksa `null`), `totalCount`, `amenities`, `rating` (`null` olabilir). |
+| `legToNext` | `{durationMinutes, distanceKm}` \| `null` | Bir sonraki durağa bacak; hedefte `null`. |
+
+### İstemcinin doğrulaması
+
+Plan veya durak alanlarından biri geçersizse (yüzde aralık dışı, `charge` durağında `charge` yok, `pointIndex`
+istekte yok, çizgi 2 noktadan az, plan listesi boş) yanıt **kullanılmaz** ve "Rota planlanamadı" gösterilir.
+Tanınmayan `label`, `advantage`, olanak ve müsaitlik değerleri hata değildir (yok sayılır / `unknown`). Üçten
+fazla plan gelirse ilk üçü kullanılır.
+
+## Hatalar
+
+| HTTP | `code` | İstemcide |
+|---|---|---|
+| 422 | `unreachable` | "Bu hedefe mevcut şarj durumuyla ulaşılamıyor" + "Plan seçenekleri" |
+| 422 | `no_route` | "Rota planlanamadı" + "Tekrar dene" |
+| 422 | `invalid_value` | Aynı (`field` ile) |
+| 404 | `vehicle_not_found` | Aynı |
+| 5xx, ağ | — | Aynı |
+
+Etkin araç yoksa istek atılmaz; ekran "Rota planlamak için bir araç ekleyin" + "Araç ekle" gösterir.
+
+## Fixture (Debug)
+
+`FixtureRoutePlanBackend` bu uç noktayı bellekte taklit eder: istek DTO'su JSON'a kodlanır, yanıt JSON'u
+`RoutePlanResponseDTO`'ya çözülür ve gerçek eşleme kodundan geçer. Araç ve profil araç deposundan okunur.
+
+- **Hazır rotalar:** Antalya → Karaman → Gaziantep (iç yol) ve Antalya → Gaziantep (kıyı yolu; iç yol alternatif
+  rota olarak denenir, iki alternatif). Şarj adayları istasyon fixture'ındaki `st_050`–`st_062` kayıtlarıdır
+  (`FixtureRoutePlanChargersJSON`); kimlik, ad, koordinat, müsaitlik, güç, soket sayısı, olanak ve puan aynıdır
+  (birim testiyle korunur). Hiç boş soketi olmayan (`availableCount: 0`) aday seçilmez.
+- **Diğer noktalar:** ön rotanın çizgisi; her 70 km'de koordinatlardan türetilen tohumla aday üretilir.
+- **Hesap:** yol = çizgi uzunluğu × rota katsayısı; tüketim = profilin kWh/100 km × rota enerji katsayısı;
+  kullanılabilir enerji = kapasite × sağlık. Açgözlü: hedefe yedekle varılamıyorsa yedekle varılabilen en uzak
+  müsait adayda şarj; şarj hedefi seçeneğin hedef yüzdesi veya hedefe yetecek kadarı. Güç = min(istasyon, aracın
+  DC'si) × 0,85; %80 üstü × 0,4. Başlangıç yüzdesi ve profil tüketimi tüm yüzdeleri değiştirir; çok düşük
+  başlangıçta `unreachable`.
+- **Alternatifler:** `optimal` → önerilen (%80 hedef, %10 yedek) + hızlı (%70, %5) + dolu (%100, %10);
+  `fewer` → önerilen %90; `fewest` → önerilen dolu + bir alternatif (iki plan). Aynı duraklı sonuçlar tekilleşir;
+  etiketler `fastest` / `fewest_stops`, avantaj önceliği: daha az durak > enerji > daha hızlı.
+- **Senaryo** (`-onsarjRouteScenario`): `unreachable` (her istek ulaşılamıyor), `slow` (yanıt 4 sn gecikir;
+  yükleniyor hali). Varsayılan hesaplanan plan.
+- Değerler örnektir; gerçek rota veya gerçek şarj süresi değildir.
+
+Release derlemesinde plan kaynağı `RoutePlanError.unavailable` fırlatır; plan sonucu "Rota planlanamadı" gösterir.
+

@@ -136,6 +136,20 @@ public enum AppIcon: Sendable, Hashable {
     case reorder
     /// Rotayı ters çevirme. `arrow.up.arrow.down` (iOS 13)
     case reverseRoute
+    /// Plan özeti: sürüş süresi. `car` (iOS 13.1)
+    case planDriving
+    /// Plan özeti: şarj süresi. `battery.100.bolt` (iOS 14)
+    case planCharging
+    /// Plan özeti: mesafe. `point.topleft.down.to.point.bottomright.curvepath` (iOS 17)
+    case planDistance
+    /// Plan özeti: şarj durağı sayısı; "daha az durak" avantajı. `ev.charger` (iOS 17)
+    case planChargeStops
+    /// Plan özeti: enerji. `bolt` (iOS 13)
+    case planEnergy
+    /// Plan karşılaştırması: enerji tasarrufu. `leaf` (iOS 14)
+    case planEnergySaving
+    /// Plan karşılaştırması: daha hızlı. `hare` (iOS 13)
+    case planFaster
 
     /// Type 1 soketi. `ev.plug.ac.type.1` (iOS 17)
     case connectorType1
@@ -229,6 +243,13 @@ public enum AppIcon: Sendable, Hashable {
         case .routeDestination: .symbol("flag.fill")
         case .reorder: .symbol("line.3.horizontal")
         case .reverseRoute: .symbol("arrow.up.arrow.down")
+        case .planDriving: .symbol("car")
+        case .planCharging: .symbol("battery.100.bolt")
+        case .planDistance: .symbol("point.topleft.down.to.point.bottomright.curvepath")
+        case .planChargeStops: .symbol("ev.charger")
+        case .planEnergy: .symbol("bolt")
+        case .planEnergySaving: .symbol("leaf")
+        case .planFaster: .symbol("hare")
         case .connectorType1: .symbol("ev.plug.ac.type.1")
         case .connectorType2: .symbol("ev.plug.ac.type.2")
         case .connectorCCS1: .symbol("ev.plug.dc.ccs1")
@@ -296,7 +317,8 @@ private struct AssetIcon: View {
         .categoryPharmacy, .categoryHotel, .categoryATM,
         .menu, .nearbyChargers, .recenter, .settingsVehicle, .settingsCharging, .settingsRouting, .settingsDisplay,
         .about, .externalLink, .share, .copy, .time, .address, .directions, .warning,
-        .rating, .currentLocation, .routeStop, .routeDestination, .reorder, .reverseRoute, .connectorType1,
+        .rating, .currentLocation, .routeStop, .routeDestination, .reorder, .reverseRoute, .planDriving, .planCharging,
+        .planDistance, .planChargeStops, .planEnergy, .planEnergySaving, .planFaster, .connectorType1,
         .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
         .connectorNACS, .paymentContactless, .paymentCard, .paymentApp, .paymentRFID, .amenityRestroom,
         .amenityWifi, .amenityParking, .amenityPlayground,

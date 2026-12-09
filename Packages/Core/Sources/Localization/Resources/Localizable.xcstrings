@@ -2113,6 +2113,42 @@
         }
       }
     },
+    "routePlanning.accessibility.chargeStops %@" : {
+      "comment" : "VoiceOver, plan kartı: şarj durağı sayısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging stops: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj durağı: %@"
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.charging %@" : {
+      "comment" : "VoiceOver, plan kartı: şarj süresi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj %@"
+          }
+        }
+      }
+    },
     "routePlanning.accessibility.destination %@" : {
       "comment" : "Hedefler, VoiceOver: hedef satırı. %@ noktanın adı.",
       "extractionState" : "manual",
@@ -2127,6 +2163,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hedef: %@"
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.distance %@" : {
+      "comment" : "VoiceOver, plan kartı: mesafe.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesafe %@"
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.driving %@" : {
+      "comment" : "VoiceOver, plan kartı: sürüş süresi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Driving %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürüş %@"
+          }
+        }
+      }
+    },
+    "routePlanning.accessibility.energy %@" : {
+      "comment" : "VoiceOver, plan kartı: harcanan enerji.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enerji %@"
           }
         }
       }
@@ -2221,6 +2311,24 @@
         }
       }
     },
+    "routePlanning.accessibility.total %@" : {
+      "comment" : "VoiceOver, plan kartı: toplam süre.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total time %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toplam süre %@"
+          }
+        }
+      }
+    },
     "routePlanning.addStop" : {
       "comment" : "Hedefler: hedeften önceye durak ekleyen düğme; arama seçim kipinin başlığı.",
       "extractionState" : "manual",
@@ -2235,6 +2343,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Durak ekle"
+          }
+        }
+      }
+    },
+    "routePlanning.addVehicle" : {
+      "comment" : "Plan sonucu: araç yokken garajı açan düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add vehicle"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç ekle"
+          }
+        }
+      }
+    },
+    "routePlanning.advantage.energySaving" : {
+      "comment" : "Harita karşılaştırma balonu: alternatifin avantajı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy saving"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enerji tasarrufu"
+          }
+        }
+      }
+    },
+    "routePlanning.advantage.faster" : {
+      "comment" : "Harita karşılaştırma balonu: alternatifin avantajı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faster"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha hızlı"
+          }
+        }
+      }
+    },
+    "routePlanning.advantage.fewerStops" : {
+      "comment" : "Harita karşılaştırma balonu: alternatifin avantajı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fewer stops"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha az durak"
+          }
+        }
+      }
+    },
+    "routePlanning.arrival" : {
+      "comment" : "Plan kartı: hedefe varış yüzdesinin önündeki etiket.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varış"
           }
         }
       }
@@ -2311,6 +2509,132 @@
         }
       }
     },
+    "routePlanning.delta.longer %@" : {
+      "comment" : "Harita karşılaştırma balonu: önerilenden uzun süre. %@ yerelleştirilmiş süredir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%@"
+          }
+        }
+      }
+    },
+    "routePlanning.delta.same %@" : {
+      "comment" : "Harita karşılaştırma balonu: önerilenle aynı süre. %@ yerelleştirilmiş süredir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "±%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "±%@"
+          }
+        }
+      }
+    },
+    "routePlanning.delta.shorter %@" : {
+      "comment" : "Harita karşılaştırma balonu: önerilenden kısa süre. %@ yerelleştirilmiş süredir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%@"
+          }
+        }
+      }
+    },
+    "routePlanning.drive" : {
+      "comment" : "Plan sonucu: seçili alternatifle sürüşü başlatan düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drive"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürüş"
+          }
+        }
+      }
+    },
+    "routePlanning.error.failed" : {
+      "comment" : "Plan sonucu: plan alınamadığında (ağ, sunucu).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route couldn't be planned"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota planlanamadı"
+          }
+        }
+      }
+    },
+    "routePlanning.error.noVehicle" : {
+      "comment" : "Plan sonucu: etkin araç yokken.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a vehicle to plan a route"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota planlamak için bir araç ekleyin"
+          }
+        }
+      }
+    },
+    "routePlanning.error.unreachable" : {
+      "comment" : "Plan sonucu: başlangıç yüzdesiyle hedefe ulaşılamadığında.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This destination can't be reached with the current charge"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu hedefe mevcut şarj durumuyla ulaşılamıyor"
+          }
+        }
+      }
+    },
     "routePlanning.estimateLabel" : {
       "comment" : "Harita: Hedefler açıkken ön rota çizgisinin etiketi.",
       "extractionState" : "manual",
@@ -2325,6 +2649,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tahmini rota"
+          }
+        }
+      }
+    },
+    "routePlanning.label.fastest" : {
+      "comment" : "Plan kartı: en kısa süreli alternatifin rozeti.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fastest"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En hızlı"
+          }
+        }
+      }
+    },
+    "routePlanning.label.fewestStops" : {
+      "comment" : "Plan kartı: en az şarj duraklı alternatifin rozeti.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fewest stops"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En az durak"
+          }
+        }
+      }
+    },
+    "routePlanning.label.recommended" : {
+      "comment" : "Plan kartı: önerilen alternatifin rozeti.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önerilen"
           }
         }
       }
@@ -2361,6 +2739,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plan"
+          }
+        }
+      }
+    },
+    "routePlanning.planning" : {
+      "comment" : "Plan sonucu: plan beklenirken iskelet kartın altındaki metin.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planning route…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota planlanıyor…"
           }
         }
       }
