@@ -25,9 +25,49 @@ enum FixtureRoutePlanBackend {
     private static let energySavingThresholdKwh: Double = 0.5
 
     /// İstek gövdesini işler ve yanıt gövdesini döner.
-    /// - Parameter vehicles: Kullanıcının araçları (backend'in araç kaydı).
-    static func respond(to body: Data, vehicles: [Vehicle], scenario: FixtureRoutePlanScenario) throws -> Data {
+    /// - Parameters:
+    ///   - vehicles: Kullanıcının araçları (backend'in araç kaydı).
+    ///   - legs: Gerçek bacaklar (`legs(for:vehicles:scenario:)` ile istenenler). Bir planın bütün bacakları varsa
+    ///     plan bunlarla yeniden hesaplanır ve çizgisi bacakların çizgisidir; yoksa fixture çizgisi kalır.
+    static func respond(
+        to body: Data,
+        vehicles: [Vehicle],
+        scenario: FixtureRoutePlanScenario,
+        legs: [FixtureRoutePlanReplay.Leg: RouteEstimate] = [:]
+    ) throws -> Data {
         let request = try validated(body, vehicles: vehicles)
+        let (computed, count) = try candidates(for: request, scenario: scenario)
+        let candidates = computed.map { $0.replayed(with: legs, vehicle: request.vehicle) ?? $0 }
+        guard let recommended = candidates.first else { throw RoutePlanError.unreachable }
+        let others = Array(candidates.dropFirst().sorted { $0.totalMinutes < $1.totalMinutes }.prefix(count - 1))
+        let plans =
+            [planDTO(recommended, index: 0, label: "recommended", comparedTo: nil, request: request)]
+            + others.enumerated()
+            .map { offset, candidate in
+                planDTO(
+                    candidate, index: offset + 1, label: label(for: candidate, among: others, recommended: recommended),
+                    comparedTo: recommended, request: request)
+            }
+        return try JSONEncoder().encode(RoutePlanResponseDTO(plans: plans))
+    }
+
+    /// Yanıttaki planların gerçek bacak olarak istenecek durak çiftleri (tekrarsız).
+    static func legs(
+        for body: Data, vehicles: [Vehicle], scenario: FixtureRoutePlanScenario
+    ) throws
+        -> Set<FixtureRoutePlanReplay.Leg>
+    {
+        let request = try validated(body, vehicles: vehicles)
+        let (candidates, _) = try candidates(for: request, scenario: scenario)
+        return Set(candidates.flatMap { FixtureRoutePlanReplay.legs(of: $0.stops) }.filter { $0.from != $0.to })
+    }
+
+    /// Hesaplanan seçenekler (ilki önerilen) ve en çok alternatif sayısı.
+    private static func candidates(
+        for request: ValidRequest, scenario: FixtureRoutePlanScenario
+    ) throws
+        -> (candidates: [Candidate], count: Int)
+    {
         if scenario == .unreachable { throw RoutePlanError.unreachable }
         let routes = try routes(for: request.coordinates)
         let targets = targets(for: request.chargeStops)
@@ -40,23 +80,14 @@ enum FixtureRoutePlanBackend {
                 let calculator = FixtureRoutePlanCalculator(
                     route: route, vehicle: request.vehicle, startPercent: request.startPercent, option: option)
                 guard let stops = try? calculator.stops() else { continue }
-                let candidate = Candidate(routeID: route.id, stops: stops, energyKwh: calculator.energyKwh)
+                let candidate = Candidate(
+                    routeID: route.id, stops: stops, energyKwh: calculator.energyKwh, kwhPerKm: calculator.kwhPerKm)
                 if !candidates.contains(where: { $0.signature == candidate.signature }) {
                     candidates.append(candidate)
                 }
             }
         }
-        guard let recommended = candidates.first else { throw RoutePlanError.unreachable }
-        let others = Array(candidates.dropFirst().sorted { $0.totalMinutes < $1.totalMinutes }.prefix(count - 1))
-        let plans =
-            [planDTO(recommended, index: 0, label: "recommended", comparedTo: nil, request: request)]
-            + others.enumerated()
-            .map { offset, candidate in
-                planDTO(
-                    candidate, index: offset + 1, label: label(for: candidate, among: others, recommended: recommended),
-                    comparedTo: recommended, request: request)
-            }
-        return try JSONEncoder().encode(RoutePlanResponseDTO(plans: plans))
+        return (candidates, count)
     }
 
     // MARK: - İstek
@@ -122,6 +153,23 @@ enum FixtureRoutePlanBackend {
         let routeID: String
         let stops: [FixtureRoutePlanCalculator.Stop]
         let energyKwh: Double
+        let kwhPerKm: Double
+        /// Gerçek bacakların çizgisi; `nil` ise fixture rotasının çizgisi kullanılır.
+        var geometry: [GeoCoordinate]?
+
+        /// Aynı seçenek, gerçek bacaklarla; bacaklar eksikse veya batarya yetmiyorsa `nil`.
+        func replayed(
+            with legs: [FixtureRoutePlanReplay.Leg: RouteEstimate],
+            vehicle: FixtureRoutePlanCalculator.Vehicle
+        ) -> Candidate? {
+            guard !legs.isEmpty,
+                let replayed = FixtureRoutePlanReplay.replay(stops, legs: legs, vehicle: vehicle, kwhPerKm: kwhPerKm)
+            else { return nil }
+            let distance = replayed.last?.km ?? 0
+            return Candidate(
+                routeID: routeID, stops: replayed, energyKwh: distance * kwhPerKm, kwhPerKm: kwhPerKm,
+                geometry: FixtureRoutePlanReplay.geometry(of: stops, legs: legs))
+        }
 
         var chargeStopCount: Int {
             stops.filter { if case .charge = $0.kind { true } else { false } }.count

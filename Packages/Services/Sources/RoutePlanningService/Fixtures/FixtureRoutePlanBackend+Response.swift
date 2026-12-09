@@ -17,7 +17,8 @@ extension FixtureRoutePlanBackend {
                     next: route.indices.contains(offset + 1) ? route[offset + 1] : nil,
                     departure: request.departure)
             }
-        let line = (try? Self.line(for: candidate.routeID, coordinates: request.coordinates)) ?? []
+        let fixtureLine = { (try? Self.line(for: candidate.routeID, coordinates: request.coordinates)) ?? [] }
+        let line = candidate.geometry ?? fixtureLine()
         return RoutePlanDTO(
             id: planID, label: label, totalDurationMinutes: candidate.totalMinutes,
             drivingMinutes: candidate.drivingMinutes, chargingMinutes: candidate.chargingMinutes,

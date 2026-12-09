@@ -53,6 +53,7 @@ public struct HomeMapView: View {
     private let onAddVehicle: () -> Void
     @Binding private var selectedStation: Station?
     private let presentedSheetTop: CGFloat?
+    private let hidesSheet: Bool
     private let routePreview: MapRoutePreview?
     private let mapStyle: MapStyle
 
@@ -77,6 +78,8 @@ public struct HomeMapView: View {
     ///   - presentedSheetTop: Haritanın üstünde açık sayfanın (istasyon detayı ve listesi orta kademede, Hedefler)
     ///     üst kenarı, global koordinatta. Verilirse seçili pin bu kenarın üstünde kalan alanın ortasına getirilir
     ///     ve rota bu kenarın üstüne sığdırılır; `nil` ise ana sayfanın alt sayfasına göre.
+    ///   - hidesSheet: Ana sayfanın alt sayfası (yüzen butonlarıyla) aşağı kayıp gizlenir; üstte başka bir sayfa
+    ///     açıkken (Hedefler) iki sayfa üst üste görünmesin diye. Kapanan alt şerit yalnızca üstteki sayfadır.
     ///   - routePreview: Haritada önizlenen rota (Hedefler açıkken); `nil` ise rota çizilmez.
     ///   - vehicleRevision: Araç verisinin sürümü. Değiştiğinde (ör. araç ayarları kapandığında) kart
     ///     aracı yeniden yükler; araç silindiyse "Araç ekle" haline geçer.
@@ -98,6 +101,7 @@ public struct HomeMapView: View {
         onAddVehicle: @escaping () -> Void,
         selectedStation: Binding<Station?>,
         presentedSheetTop: CGFloat?,
+        hidesSheet: Bool,
         routePreview: MapRoutePreview?,
         vehicleRevision: Int,
         mapStyle: MapStyle
@@ -117,6 +121,7 @@ public struct HomeMapView: View {
             onAddVehicle: onAddVehicle,
             selectedStation: selectedStation,
             presentedSheetTop: presentedSheetTop,
+            hidesSheet: hidesSheet,
             routePreview: routePreview,
             vehicleRevision: vehicleRevision,
             mapStyle: mapStyle
@@ -138,6 +143,7 @@ public struct HomeMapView: View {
         onAddVehicle: @escaping () -> Void = {},
         selectedStation: Binding<Station?> = .constant(nil),
         presentedSheetTop: CGFloat? = nil,
+        hidesSheet: Bool = false,
         routePreview: MapRoutePreview? = nil,
         vehicleRevision: Int = 0,
         mapStyle: MapStyle = .standard
@@ -156,6 +162,7 @@ public struct HomeMapView: View {
         self.onAddVehicle = onAddVehicle
         _selectedStation = selectedStation
         self.presentedSheetTop = presentedSheetTop
+        self.hidesSheet = hidesSheet
         self.routePreview = routePreview
         self.vehicleRevision = vehicleRevision
         self.mapStyle = mapStyle
@@ -180,16 +187,20 @@ public struct HomeMapView: View {
 
             menuButton
 
-            HomeBottomSheet(detent: $model.sheetDetent, actions: sheetActions, vehicleCard: vehicleCard) {
-                bottomButtons
-                    .onGeometryChange(for: CGRect.self) {
-                        $0.frame(in: .global)
-                    } action: {
-                        bottomButtonsTop = $0.minY
-                        bottomButtonsBottom = $0.maxY
-                    }
+            if !hidesSheet {
+                HomeBottomSheet(detent: $model.sheetDetent, actions: sheetActions, vehicleCard: vehicleCard) {
+                    bottomButtons
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .global)
+                        } action: {
+                            bottomButtonsTop = $0.minY
+                            bottomButtonsBottom = $0.maxY
+                        }
+                }
+                .transition(.move(edge: .bottom))
             }
         }
+        .animation(.default, value: hidesSheet)
         .task { await model.observeAuthorization() }
         .task { await model.observeLocation() }
         .task { await vehicleCard.load() }
@@ -233,7 +244,8 @@ public struct HomeMapView: View {
     /// Hedefler) hangisi daha yukarı uzanıyorsa. Kısa bir sayfanın (ör. Hedefler) üstünde ana sayfanın butonları
     /// görünür kalabilir; pin ve rota onların da üstünde tutulur.
     private var obscuredBottom: CGFloat {
-        max(0, mapBottom - min(settledSheetTop ?? bottomButtonsTop, bottomButtonsTop))
+        guard !hidesSheet else { return max(0, mapBottom - (settledSheetTop ?? mapBottom)) }
+        return max(0, mapBottom - min(settledSheetTop ?? bottomButtonsTop, bottomButtonsTop))
     }
 
     /// Rota önizlemesi, kapanan alt şeritle; rota bu şeridin üstüne sığdırılır.

@@ -1,6 +1,7 @@
 import AuthService
 import Foundation
 import LocationKit
+import MapEngine
 import OnsarjDomain
 import PhoneNumbers
 import RoutePlanningService
@@ -57,16 +58,24 @@ final class AppDependencies {
     /// Kullanıcının rota planlama tercihleri; cihazda saklanır. İleride backend'e taşınır.
     private(set) lazy var routePreferencesStore: any RoutePreferencesStoring = UserDefaultsRoutePreferencesStore()
 
-    /// Hedefler'deki ön rota (tahmini rota). Debug'da fixture (K-23, K-26), Release'de hata: backend bağlanana
-    /// kadar uydurma rota dağıtıma girmez; Hedefler çizgisiz açılır.
+    /// Hedefler'deki ön rota (tahmini rota): Debug'da ve Release'de Mapbox Directions (K-28), erişim belirteci
+    /// Info.plist'teki `MBXAccessToken`'dan (genel `pk.` belirteci). Debug'da başlatma argümanıyla fixture seçilir:
+    /// `-onsarjRouteEstimator fixture` (UI testleri internete bağlı kalmasın diye). Alınamazsa Hedefler çizgisiz
+    /// çalışır, Plan düğmesi etkilenmez.
     private(set) lazy var routeEstimator: any RouteEstimating = Self.makeRouteEstimator()
+
+    /// `-onsarjRouteEstimator` argümanının `UserDefaults` anahtarı ve fixture değeri.
+    private static let routeEstimatorKey = "onsarjRouteEstimator"
+    private static let fixtureRouteEstimatorValue = "fixture"
 
     private static func makeRouteEstimator() -> any RouteEstimating {
         #if DEBUG
-        return FixtureRouteEstimator()
-        #else
-        return UnavailableRouteEstimator()
+        if UserDefaults.standard.string(forKey: routeEstimatorKey) == fixtureRouteEstimatorValue {
+            return FixtureRouteEstimator()
+        }
         #endif
+        let token = Bundle.main.object(forInfoDictionaryKey: "MBXAccessToken") as? String ?? ""
+        return MapboxRouteEstimator(accessToken: token)
     }
 
     /// Şarj duraklı plan (R2). Debug'da fixture (K-23, K-26): istekler bellekteki bir backend gibi yanıtlanır, araç
@@ -79,7 +88,7 @@ final class AppDependencies {
         #if DEBUG
         let value = UserDefaults.standard.string(forKey: FixtureRoutePlanScenario.userDefaultsKey)
         let scenario = FixtureRoutePlanScenario(value: value)
-        return FixtureRoutePlanner(vehicleRepository: vehicleRepository, scenario: scenario)
+        return FixtureRoutePlanner(vehicleRepository: vehicleRepository, estimator: routeEstimator, scenario: scenario)
         #else
         return UnavailableRoutePlanner()
         #endif
@@ -215,13 +224,6 @@ private struct EmptyVehicleCatalog: VehicleCatalog {
     func brands() async throws -> [VehicleBrand] { [] }
     func models(of brandID: VehicleBrand.ID) async throws -> [VehicleModel] { [] }
     func variants(of modelID: VehicleModel.ID) async throws -> [VehicleVariant] { [] }
-}
-
-/// Release'de, backend bağlanana kadar ön rota yoktur.
-private struct UnavailableRouteEstimator: RouteEstimating {
-    func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
-        throw RouteEstimateError.unavailable
-    }
 }
 
 /// Release'de, backend bağlanana kadar plan yoktur.

@@ -79,6 +79,23 @@ final class StationLayer {
         }
     }
 
+    /// Pinleri ve kümeleri gizler ya da gösterir (plan sonucunda yalnızca rota ve şarj durakları görünür).
+    func setHidden(_ hidden: Bool) {
+        guard hidden != isHidden else { return }
+        isHidden = hidden
+        applyVisibility()
+    }
+
+    private var isHidden = false
+
+    private func applyVisibility() {
+        guard let map = mapView?.mapboxMap else { return }
+        let visibility: Visibility = isHidden ? .none : .visible
+        for id in [ID.pins, ID.clusters, ID.selectedPin] where map.layerExists(withId: id) {
+            try? map.setLayerProperty(for: id, property: "visibility", value: visibility.rawValue)
+        }
+    }
+
     // MARK: - Stil
 
     private func observe(_ map: MapboxMap) {
@@ -116,6 +133,7 @@ final class StationLayer {
             pinLayer(id: ID.selectedPin, source: ID.selectedSource, isSelected: true), layerPosition: position)
         pushStations()
         pushSelection()
+        applyVisibility()
     }
 
     private func pinLayer(id: String, source: String, isSelected: Bool) -> SymbolLayer {

@@ -64,6 +64,11 @@ diğerleri açık mavi; şarj durakları yeşil nokta, balonlar (şarj süresi, 
 Şarj durağına dokununca istasyon detayı aynı yığında açılıyor. Plan Debug'da fixture'dan (`FixtureRoutePlanner`,
 `-onsarjRouteScenario unreachable|slow`), Release'de hata. Durak listesi R3.
 
+**Gerçek yollar (Adım 51, K-28):** Tahmini rota Debug ve Release'de Mapbox Directions REST API'den geliyor
+(`MapEngine/Directions/MapboxRouteEstimator`, `URLSession`, genel `pk.` belirteci Info.plist'ten). UI testleri
+`-onsarjRouteEstimator fixture` ile internetsiz. Debug'da plan fixture'ı bacakları da Directions'tan alıp yüzdeleri
+yeniden hesaplıyor. Rota sayfası açıkken ana sayfanın alt sayfası gizleniyor; plan ekranında istasyon pinleri gizli.
+
 **Ayarlar (Adım 47, 48):** Ana sayfadaki menü düğmesi Ayarlar'ı açıyor (tam yükseklik, yığınlı). Liste: Hesap, Araç,
 Şarj, Rotalama / Ekran ve görünüm, Gizlilik ve veri / Destek Merkezi, Hakkında; altta kopyalanabilen destek kimliği.
 Araç, Şarj ve Rotalama Garaj ve Rota planlama sayfalarını Ayarlar'ın yığınında açıyor (yığınsız giriş, CLAUDE.md 5.3
@@ -87,6 +92,69 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 51 — Gerçek yollar: Mapbox Directions (K-28) ve R2 düzeltmeleri
+
+**Tarih:** 2026-12-09
+
+**Ne yapıldı**
+- `MapboxRouteEstimator` (MapEngine): Directions REST API'yi `URLSession` ile çağırıyor. Profil `mapbox/driving`,
+  `geometries=geojson`, `overview=full`, `alternatives=false`, `steps=false`. Sınır 2–25 nokta (fazlası istek atılmadan
+  `tooManyPoints`), zaman aşımı `requestTimeout = 10` sn, son 20 sonuç bellek önbelleğinde (`RouteEstimateCache`, LRU;
+  hata saklanmaz). Mesafe m → km, süre sn → dk (`DirectionsResponseMapper`). Kaynak:
+  https://docs.mapbox.com/api/navigation/directions/ ve https://www.mapbox.com/pricing.
+- `RouteEstimateError`'a `tooManyPoints`, `offline`, `timedOut`, `unauthorized` (401/403), `rateLimited` (429) eklendi
+  (Domain; görev metni izin verdi). Hiçbiri ekranda hata göstermez: çizgi çizilmez, Plan düğmesi çalışır.
+- Kompozisyon: ön rota Debug ve Release'de Directions'tan; belirteç `MBXAccessToken`'dan okunuyor (koda yazılmadı,
+  `sk.` belirteci kullanılmıyor). Debug'da `-onsarjRouteEstimator fixture` fixture'ı seçer; iki rota UI testi bununla
+  koşar. `UnavailableRouteEstimator` silindi.
+- Plan fixture'ı (`#if DEBUG`): `FixtureRoutePlanner` `RouteEstimating` alıyor. Duraklar seçilince her bacak bir kez
+  (eşzamanlı) isteniyor; `FixtureRoutePlanReplay` aynı durak ve şarj hedefleriyle mesafe, süre, yüzde ve şarj sürelerini
+  gerçek bacaklardan yeniden hesaplıyor, çizgi bacakların çizgisi. Bacak alınamazsa o plan hazır çizgiyle kalıyor.
+- R2 düzeltmeleri: rota sığdırmada plan balonları için ek pay (`balloonClearance`: üst ve yanlarda `Spacing.xxxl`);
+  plan sonucunda istasyon pinleri ve kümeleri gizli (`StationLayer.setHidden`), çıkınca geri geliyor.
+- Proje sahibinin bildirdiği hata: Hedefler / plan sonucu açıkken ana sayfanın alt sayfası arkadan görünüyordu.
+  `HomeMapView` `hidesSheet` alıyor (App: `router.isRouteOpen`); alt sayfa yüzen butonlarıyla aşağı kayıp gizleniyor,
+  rota kapanınca geri geliyor. Kapanan alt şerit o sırada yalnızca rota sayfası.
+
+**Dosyalar**
+- Eklenen: `Packages/MapboxKit/Sources/MapEngine/Directions/MapboxRouteEstimator.swift`, `DirectionsResponseMapper.swift`,
+  `RouteEstimateCache.swift`; `Packages/MapboxKit/Tests/MapboxKitTests/MapboxRouteEstimatorTests.swift`;
+  `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanReplay.swift`.
+- Değişen: `Packages/Domain/Sources/OnsarjDomain/Models/RouteEstimateError.swift`;
+  `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanner.swift`, `FixtureRoutePlanBackend.swift`,
+  `FixtureRoutePlanBackend+Response.swift`, `FixtureRoutePlanCalculator.swift`;
+  `Packages/Services/Tests/ServicesTests/RoutePlanFixtureTests.swift`;
+  `Packages/MapboxKit/Sources/MapEngine/MapView+Route.swift`, `Stations/StationLayer.swift`;
+  `Packages/Features/Sources/HomeMapFeature/HomeMapView.swift`; `App/Composition/AppDependencies.swift`, `App/RootView.swift`;
+  `OnsarjUITests/RouteDestinationsPresentationTests.swift`, `OnsarjUITests/RoutePlanPresentationTests.swift`;
+  `Docs/Backend/routes.md`.
+
+**Kararlar ve açık noktalar**
+- Profil `driving` (önizleme kararlı olsun diye; `driving-traffic` aynı fiyatta). 429 belgede açıkça bulunamadı;
+  yine de `rateLimited` olarak ele alınıyor.
+- Çift istasyon eşlemesi (`RoutePlanMapper.station(from:)` ↔ `StationMapper`): ortaklaştırmak `Package.swift`
+  değişikliği gerektiriyor; uygulanmadı, öneri raporda. Proje sahibinin kararı bekleniyor.
+- Gerçek bacaklarla A→K→G planı 854 km / 15 sa sürüş veriyor (fixture: 633 km). Fixture şarj durakları gerçek yoldan
+  sapınca bacaklar dolanıyor. Yalnızca Debug görselliği; gerçek backend çizgi ve süreleri kendisi verir.
+
+**Doğrulama**
+- `verify.sh quick`: `lint 0:02 · build 0:03 · tests(MapboxKit) 0:08 · toplam 0:13` (önceki koşuda Domain 69,
+  Features 25, Services 113 test geçti; son koşuda MapboxKit 18 test).
+- `verify.sh ui RouteDestinationsPresentationTests`: geçti, `build 0:06 · ui 1:30 · toplam 1:36`.
+- `verify.sh ui RoutePlanPresentationTests`: geçti, `build 0:03 · ui 1:29 · toplam 1:33`.
+- Elle (gerçek ağ, iOS 27): plan UI testi argüman geçici olarak `mapbox` yapılarak koşuldu (geçti), dosya geri
+  alındı. A→G ve A→K→G tahmini rotası ile A→K→G plan çizgisi yollardan geçiyor.
+
+**Bilinen eksikler**
+- Directions istek sayısı simülatörde ölçülmedi (uygulama istekleri saymıyor; sayım için kod eklenmedi). Önbellek ve
+  tekrar istememe birim testiyle, 300 ms gecikme mevcut `DestinationsModel` testleriyle korunuyor.
+- A→G planının gerçek ağ ekran görüntüsü alınmadı (yalnızca yükleniyor hali ve tahmini rota).
+- iOS 18 denetimi yapılmadı.
+
+**Sıradaki adım:** Proje sahibinin eşleme kararı; R3 — durak listesi.
 
 ---
 

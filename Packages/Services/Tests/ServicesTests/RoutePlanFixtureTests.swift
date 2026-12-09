@@ -35,12 +35,69 @@ struct RoutePlanFixtureTests {
     }
 
     private func plans(
-        _ request: RoutePlanRequest, scenario: FixtureRoutePlanScenario = .default
-    ) async throws
-        -> [RoutePlan]
-    {
-        try await FixtureRoutePlanner(vehicleRepository: vehicles, scenario: scenario, timeZone: Self.istanbul)
-            .plan(request)
+        _ request: RoutePlanRequest,
+        scenario: FixtureRoutePlanScenario = .default,
+        estimator: any RouteEstimating = FailingEstimator()
+    ) async throws -> [RoutePlan] {
+        try await FixtureRoutePlanner(
+            vehicleRepository: vehicles, estimator: estimator, scenario: scenario, timeZone: Self.istanbul
+        )
+        .plan(request)
+    }
+
+    /// Her bacakta hata veren kaynak: plan fixture çizgisiyle kalır (önceki davranış).
+    private struct FailingEstimator: RouteEstimating {
+        func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+            throw RouteEstimateError.offline
+        }
+    }
+
+    /// Bacakları düz çizgi olarak veren kaynak: mesafe = kuş uçuşu × `factor`, hız 90 km/sa. İstekleri sayar.
+    private actor StraightEstimator: RouteEstimating {
+        let factor: Double
+        private(set) var requests: [[GeoCoordinate]] = []
+
+        init(factor: Double) {
+            self.factor = factor
+        }
+
+        func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+            requests.append(coordinates)
+            let km = GeoDistance.kilometers(from: coordinates[0], to: coordinates[1]) * factor
+            return RouteEstimate(geometry: coordinates, distanceKm: km, durationMinutes: km / 90 * 60)
+        }
+    }
+
+    @Test("Bacaklar kaynaktan gelir: çizgi bacakların, mesafe ve yüzdeler gerçek bacaklarla hesaplanır")
+    func legsFromEstimator() async throws {
+        let request = try await request([Self.antalya, Self.karaman, Self.gaziantep])
+        let fixture = try await plans(request)
+        let short = StraightEstimator(factor: 1.1)
+        let shortPlans = try await plans(request, estimator: short)
+        let long = try await plans(request, estimator: StraightEstimator(factor: 1.3))
+
+        let recommended = try #require(shortPlans.first)
+        // Düz bacaklar: çizgi yalnızca durak koordinatlarından geçer.
+        #expect(recommended.geometry.count == recommended.stops.count)
+        #expect(recommended.geometry != fixture[0].geometry)
+        let legKm = recommended.stops.compactMap(\.legToNext?.distanceKm).reduce(0, +)
+        #expect(abs(recommended.distanceKm - legKm) < 1)
+        let legMinutes = recommended.stops.compactMap(\.legToNext?.durationMinutes).reduce(0, +)
+        #expect(abs(recommended.drivingMinutes - legMinutes) <= recommended.stops.count)
+        // Daha uzun bacaklar daha düşük varış yüzdesi verir.
+        let shortArrival = try #require(recommended.destination?.arrivalBatteryPercent)
+        let longArrival = try #require(long.first?.destination?.arrivalBatteryPercent)
+        #expect(longArrival < shortArrival)
+        // Aynı bacak bir kez istenir (planlar durak paylaşır).
+        let requests = await short.requests
+        #expect(Set(requests).count == requests.count)
+    }
+
+    @Test("Kaynak hata verirse fixture çizgisine düşülür")
+    func estimatorFailureFallsBack() async throws {
+        let plans = try await plans(try await request([Self.antalya, Self.gaziantep]))
+        #expect(plans.count == 2)
+        #expect(plans[0].geometry.count > plans[0].stops.count)
     }
 
     @Test("Antalya → Karaman → Gaziantep: üç alternatif, Karaman ara durak, gece yarısını geçer")

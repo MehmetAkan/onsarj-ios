@@ -88,7 +88,8 @@ struct FixtureRoutePlanCalculator {
 
     private var reserveFraction: Double { Double(option.reservePercent) / 100 }
 
-    private var kwhPerKm: Double { vehicle.kwhPer100Km / 100 * route.energyFactor }
+    /// Km başına tüketim (kWh): profilin tüketimi × rotanın enerji katsayısı.
+    var kwhPerKm: Double { vehicle.kwhPer100Km / 100 * route.energyFactor }
 
     /// Duraklar; başlangıç dahil, hedef son eleman. Hedefe hiçbir şarjla varılamıyorsa `RoutePlanError.unreachable`.
     func stops() throws -> [Stop] {
@@ -172,6 +173,10 @@ struct FixtureRoutePlanCalculator {
 
     /// İki enerji düzeyi arasında şarj süresi (dk); %80'in üstü yavaşlar.
     func chargingMinutes(from start: Double, to end: Double, powerKw: Double) -> Double {
+        Self.chargingMinutes(from: start, to: end, powerKw: powerKw, vehicle: vehicle)
+    }
+
+    static func chargingMinutes(from start: Double, to end: Double, powerKw: Double, vehicle: Vehicle) -> Double {
         let power = min(powerKw, vehicle.maxDcPowerKw ?? Self.defaultDcPowerKw) * Self.chargeEfficiency
         let taper = vehicle.usableKwh * Self.taperStartFraction
         let fast = max(0, min(end, taper) - start)
@@ -180,6 +185,10 @@ struct FixtureRoutePlanCalculator {
     }
 
     private func percent(_ soc: Double) -> Int {
+        Self.percent(soc, of: vehicle)
+    }
+
+    static func percent(_ soc: Double, of vehicle: Vehicle) -> Int {
         min(100, max(0, Int((soc / vehicle.usableKwh * 100).rounded())))
     }
 

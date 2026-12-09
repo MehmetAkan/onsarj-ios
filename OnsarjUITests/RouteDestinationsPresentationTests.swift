@@ -21,7 +21,10 @@ final class RouteDestinationsPresentationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        // Tahmini rota fixture'tan: test internete bağlı kalmaz.
+        app.launchArguments = [
+            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjRouteEstimator", "fixture",
+        ]
     }
 
     @MainActor

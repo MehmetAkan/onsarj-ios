@@ -11,8 +11,16 @@ rota" olarak çizilir. **Şarj hesabı içermez:** şarj durakları, batarya tah
 
 > **Karar verildi — K-28 (2026-12-07): ön rota istemciden doğrudan Mapbox Directions API'den gelir.**
 > Kod yalnızca `MapboxKit`'te durur; K-26'ya tek istisnadır. Şarj duraklı EV planı (R2 ve sonrası) backend'den
-> gelir. Uygulama zamanı backend bağlantı aşamasıdır; o zamana kadar fixture kalır. Bağlantı aşamasında yalnızca
-> `RouteEstimating` uygulaması değişir, ekranlar etkilenmez.
+> gelir.
+>
+> **Uygulandı (2026-12-09):** `MapEngine/Directions/MapboxRouteEstimator`, Debug ve Release'de ön rotanın
+> kaynağıdır. İstek: `GET https://api.mapbox.com/directions/v5/mapbox/driving/{boylam,enlem;…}` ve
+> `geometries=geojson&overview=full&alternatives=false&steps=false&access_token=<pk.>`
+> (https://docs.mapbox.com/api/navigation/directions/). 2–25 nokta; zaman aşımı 10 sn; aynı nokta dizisinin
+> son 20 sonucu bellekte. Hatalar: bağlantı yok `offline`, zaman aşımı `timedOut`, 401/403 `unauthorized`,
+> 429 `rateLimited`, 422/`InvalidInput` `invalidRequest`, `NoRoute`/`NoSegment` `noRoute`, diğerleri
+> `unavailable`. Hiçbiri ekranda hata göstermez: çizgi çizilmez, Plan düğmesi çalışır. Debug'da
+> `-onsarjRouteEstimator fixture` başlatma argümanı aşağıdaki fixture'ı seçer (UI testleri).
 >
 > **Backend için sonucu:** aşağıdaki `POST /routes/estimate` önerisi **backend'den istenmez.** İstek ve yanıt
 > biçimi, fixture'ın şeklini anlatmak için burada kalır.
@@ -250,6 +258,11 @@ Etkin araç yoksa istek atılmaz; ekran "Rota planlamak için bir araç ekleyin"
   etiketler `fastest` / `fewest_stops`, avantaj önceliği: daha az durak > enerji > daha hızlı.
 - **Senaryo** (`-onsarjRouteScenario`): `unreachable` (her istek ulaşılamıyor), `slow` (yanıt 4 sn gecikir;
   yükleniyor hali). Varsayılan hesaplanan plan.
+- **Gerçek bacaklar (yalnızca Debug görselliği):** duraklar seçildikten sonra her bacak (kalkış → şarj durakları
+  → ara durak → hedef) ön rota kaynağından istenir (`FixtureRoutePlanReplay`); Debug'da bu Mapbox Directions'tır.
+  Plan aynı duraklar ve aynı şarj hedefleriyle bacakların gerçek mesafe ve süresinden yeniden hesaplanır, çizgisi
+  bacakların çizgisidir. Bir bacak alınamazsa o plan hazır çizgiyle kalır. **Gerçek backend'de çizgi, mesafe ve
+  süreler backend yanıtından gelir; istemci bacak istemez.**
 - Değerler örnektir; gerçek rota veya gerçek şarj süresi değildir.
 
 Release derlemesinde plan kaynağı `RoutePlanError.unavailable` fırlatır; plan sonucu "Rota planlanamadı" gösterir.

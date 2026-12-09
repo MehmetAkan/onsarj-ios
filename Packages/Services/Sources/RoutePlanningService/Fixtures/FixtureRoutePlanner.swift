@@ -3,25 +3,31 @@
 import Foundation
 import OnsarjDomain
 
-/// Planı bellekteki backend'den (`FixtureRoutePlanBackend`) alan kaynak. Gerçek istemciyle aynı yoldan geçer:
+/// Planı bellekteki backend'den (`FixtureRoutePlanBackend`) alan kaynak. Durakları belli olan planların bacakları
+/// tahmini rota kaynağından (Debug'da Mapbox Directions) istenir ve plan bu gerçek bacaklarla yeniden hesaplanır
+/// (`FixtureRoutePlanReplay`); kaynak hata verirse fixture çizgisi kalır. Gerçek istemciyle aynı yoldan geçer:
 /// istek DTO'su JSON'a kodlanır, yanıt JSON'u `RoutePlanResponseDTO`'ya çözülür ve `RoutePlanMapper` ile Domain
 /// modeline çevrilir. Backend'in araç kaydı yerine araç deposu kullanılır (aracın kapasitesi ve profilin tüketimi).
 /// Değerler örnektir.
 public struct FixtureRoutePlanner: RoutePlanning {
     private let vehicleRepository: any VehicleRepository
+    private let estimator: any RouteEstimating
     private let scenario: FixtureRoutePlanScenario
     private let timeZone: TimeZone
 
     /// - Parameters:
     ///   - vehicleRepository: İstekteki aracın ve profilin kaynağı.
+    ///   - estimator: Bacakların çizgisi, mesafesi ve süresi.
     ///   - scenario: Denenecek hal.
     ///   - timeZone: İstekteki kalkış zamanının yazıldığı saat dilimi.
     public init(
         vehicleRepository: any VehicleRepository,
+        estimator: any RouteEstimating,
         scenario: FixtureRoutePlanScenario = .default,
         timeZone: TimeZone = .current
     ) {
         self.vehicleRepository = vehicleRepository
+        self.estimator = estimator
         self.scenario = scenario
         self.timeZone = timeZone
     }
@@ -30,8 +36,11 @@ public struct FixtureRoutePlanner: RoutePlanning {
         guard let body = RoutePlanRequestDTO(request, timeZone: timeZone) else { throw RoutePlanError.unavailable }
         if scenario == .slow { try await Task.sleep(for: FixtureRoutePlanScenario.slowResponseDelay) }
         let vehicles = (try? await vehicleRepository.vehicles()) ?? []
+        let encoded = try JSONEncoder().encode(body)
+        let needed = try FixtureRoutePlanBackend.legs(for: encoded, vehicles: vehicles, scenario: scenario)
+        let legs = await estimates(for: needed)
         let response = try FixtureRoutePlanBackend.respond(
-            to: try JSONEncoder().encode(body), vehicles: vehicles, scenario: scenario)
+            to: encoded, vehicles: vehicles, scenario: scenario, legs: legs)
         try Task.checkCancellation()
         let dto: RoutePlanResponseDTO
         do {
@@ -40,6 +49,25 @@ public struct FixtureRoutePlanner: RoutePlanning {
             throw RoutePlanError.unavailable
         }
         return try RoutePlanMapper.plans(from: dto, points: request.points)
+    }
+
+    /// Bacakların tahmini rotaları, eşzamanlı. Alınamayan bacak sonuçta yoktur; o bacağı içeren plan fixture
+    /// çizgisiyle kalır.
+    private func estimates(
+        for legs: Set<FixtureRoutePlanReplay.Leg>
+    ) async
+        -> [FixtureRoutePlanReplay.Leg: RouteEstimate]
+    {
+        await withTaskGroup(of: (FixtureRoutePlanReplay.Leg, RouteEstimate?).self) { group in
+            for leg in legs {
+                group.addTask { [estimator] in (leg, try? await estimator.estimate([leg.from, leg.to])) }
+            }
+            var result: [FixtureRoutePlanReplay.Leg: RouteEstimate] = [:]
+            for await (leg, estimate) in group {
+                result[leg] = estimate
+            }
+            return result
+        }
     }
 }
 #endif

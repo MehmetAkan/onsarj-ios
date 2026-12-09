@@ -11,6 +11,11 @@ extension MapView.Coordinator {
     private static let maximumRouteObscuredFraction: CGFloat = 0.7
     /// Kapanan alt kısımdaki, rotayı yeniden sığdıran en küçük değişiklik (pt); ölçüm titreşimini yok sayar.
     private static let routeInsetChangeThreshold: CGFloat = 1
+    /// Plan balonlarına sığdırmada ayrılan ek pay (pt). Balonlar noktanın üstüne, ortalanarak çizilir: üstte bir
+    /// balon yüksekliği, yanlarda yarım balon genişliği kadar yer gerekir; yoksa kenardaki balon (ör. hedef)
+    /// kesilir.
+    private static let balloonClearance = UIEdgeInsets(
+        top: Spacing.xxxl, left: Spacing.xxxl, bottom: 0, right: Spacing.xxxl)
 
     func attachRoute(to mapView: MapboxMaps.MapView, displayScale: CGFloat) {
         routeLayer = RouteLayer(mapView: mapView, displayScale: displayScale)
@@ -28,6 +33,7 @@ extension MapView.Coordinator {
         self.route = route
         routeLayer?.update(route, colorScheme: colorScheme)
         routePlanLayer?.update(route?.plan, colorScheme: colorScheme)
+        stationLayer?.setHidden(route?.plan != nil)
         guard let route, route.fittedGeometry.count >= 2 else { return }
         let geometryChanged = route.fittedGeometry != previous?.fittedGeometry
         let insetChanged =
@@ -45,11 +51,12 @@ extension MapView.Coordinator {
         guard let mapView, mapView.bounds.width > 0, mapView.bounds.height > 0 else { return }
         let topRow = appliedControlsLayout.map { $0.top + $0.rowHeight } ?? 0
         let bottom = min(route.obscuredBottom, mapView.bounds.height * Self.maximumRouteObscuredFraction)
+        let clearance = route.plan == nil ? .zero : Self.balloonClearance
         let padding = UIEdgeInsets(
-            top: mapView.safeAreaInsets.top + topRow + Spacing.xl,
-            left: Spacing.xl,
-            bottom: bottom + Spacing.xl,
-            right: Spacing.xl
+            top: mapView.safeAreaInsets.top + topRow + Spacing.xl + clearance.top,
+            left: Spacing.xl + clearance.left,
+            bottom: bottom + Spacing.xl + clearance.bottom,
+            right: Spacing.xl + clearance.right
         )
         guard let camera = Self.camera(fitting: route.fittedGeometry, padding: padding, size: mapView.bounds.size)
         else {
