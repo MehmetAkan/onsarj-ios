@@ -47,6 +47,8 @@ public struct MapRoutePreview: Equatable {
     /// Plan sonucu (alternatifler, balonlar, şarj durakları); `nil` ise yalnızca ön rota. Plan varken kamera
     /// tüm alternatifleri sığdırır.
     public var plan: MapRoutePlan?
+    /// Hedefler'de seçilebilir tahmini rotalar; `nil` ise yalnızca `geometry`. Varken kamera tüm rotaları sığdırır.
+    public var estimates: MapRouteEstimates?
     /// Odaklanılan nokta; `nil` ise kamera rotayı sığdırır. Odak sürerken kapanan alt kısım değişirse nokta yeniden
     /// ortalanır.
     public var focus: Focus?
@@ -57,6 +59,7 @@ public struct MapRoutePreview: Equatable {
         label: String? = nil,
         obscuredBottom: CGFloat = 0,
         plan: MapRoutePlan? = nil,
+        estimates: MapRouteEstimates? = nil,
         focus: Focus? = nil
     ) {
         self.geometry = geometry
@@ -64,11 +67,19 @@ public struct MapRoutePreview: Equatable {
         self.label = label
         self.obscuredBottom = obscuredBottom
         self.plan = plan
+        self.estimates = estimates
         self.focus = focus
     }
 
-    /// Kameranın sığdırdığı çizgi: plan varsa tüm alternatifler, yoksa ön rota.
+    /// Kameranın sığdırdığı çizgi: plan varsa tüm alternatifleri, tahmini rotalar varsa hepsi, yoksa ön rota.
     var fittedGeometry: [GeoCoordinate] {
-        plan?.fittedGeometry ?? geometry
+        if let plan { return plan.fittedGeometry }
+        if let estimates, !estimates.routes.isEmpty { return estimates.routes.flatMap(\.geometry) }
+        return geometry
+    }
+
+    /// Haritada balon var mı (plan balonları veya tahmini rota fark balonları); kamera balonlara pay bırakır.
+    var hasBalloons: Bool {
+        plan != nil || !(estimates?.others.isEmpty ?? true)
     }
 }

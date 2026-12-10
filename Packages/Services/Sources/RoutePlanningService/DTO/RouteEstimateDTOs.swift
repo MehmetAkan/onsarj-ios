@@ -21,11 +21,15 @@ struct RouteCoordinateDTO: Codable, Equatable {
     let longitude: Double?
 }
 
-/// Ön rota yanıtı. Alanlar isteğe bağlı çözülür; eksik alan eşlemede (`RouteEstimateMapper`) yakalanır.
+/// Ön rota yanıtı: birincil rota ve (varsa) alternatifleri. Alanlar isteğe bağlı çözülür; eksik alan eşlemede
+/// (`RouteEstimateMapper`) yakalanır.
 struct RouteEstimateDTO: Codable {
     let geometry: LineStringDTO?
     let distanceKm: Double?
     let durationMinutes: Double?
+    /// Birincil dışındaki rotalar, öneri sırasıyla; her biri aynı biçimde, kendi `alternatives` alanı yok sayılır.
+    /// Yoksa veya boşsa yalnızca birincil rota vardır.
+    var alternatives: [RouteEstimateDTO]?
 }
 
 /// GeoJSON `LineString`: koordinatlar `[boylam, enlem]` sırasıyla.

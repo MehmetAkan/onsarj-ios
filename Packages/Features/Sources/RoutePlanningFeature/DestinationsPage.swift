@@ -56,6 +56,14 @@ struct DestinationsPage: View {
 
     private var content: some View {
         VStack(spacing: Spacing.xs) {
+            if let summary = model.estimateSummary {
+                Text(verbatim: summary)
+                    .font(Typography.secondary)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("routePlanning.estimateSummary")
+            }
             RoutePointList(
                 points: draft.points,
                 isLocationAvailable: model.currentLocation != nil,

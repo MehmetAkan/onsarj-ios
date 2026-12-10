@@ -14,7 +14,13 @@ import OnsarjDomain
 /// - **Hazır rotalar** (`knownRoutesJSON`): istenen noktalar bir hazır rotanın duraklarıyla (sırasıyla veya ters
 ///   sırayla) `matchRadiusKm` içinde örtüşürse o geometri döner; çizgi istenen uçlarda başlar ve biter.
 /// - **Diğerleri:** ardışık noktalar arasında ara noktalı, hafif kavisli bir çizgi üretilir.
+/// - **Alternatifler:** her istekte iki tane (`alternativeShapes`), aynı noktalardan geçen ve aynı yana farklı
+///   ölçüde (üretilen çizgiden fazla) bükülen kavisler; birbirinden ve birincilden belirgin ayrılırlar. Ortalama
+///   hızları farklıdır, böylece biri daha kısa, biri daha uzun sürebilir. Deterministiktir.
 enum FixtureRouteBackend {
+    /// Alternatif çizginin kavis oranı (işaret yanı seçer) ve ortalama hızı (km/sa).
+    static let alternativeShapes: [(bulge: Double, speedKmh: Double)] = [(0.15, 95), (0.55, 75)]
+
     /// Hazır rotanın bir durağıyla istenen noktanın örtüşmesi için en büyük uzaklık (km).
     static let matchRadiusKm: Double = 25
     /// Sürenin hesaplandığı ortalama hız (km/sa).
@@ -36,14 +42,22 @@ enum FixtureRouteBackend {
         }
         let coordinates = try validated(request)
         let geometry = try knownGeometry(for: coordinates) ?? smoothLine(through: coordinates)
+        var response = route(geometry, speedKmh: averageSpeedKmh)
+        response.alternatives = alternativeShapes.map { shape in
+            route(smoothLine(through: coordinates, bulge: shape.bulge), speedKmh: shape.speedKmh)
+        }
+        return try JSONEncoder().encode(response)
+    }
+
+    /// Çizginin yanıt biçimi: mesafe çizginin uzunluğu, süre verilen ortalama hızla.
+    private static func route(_ geometry: [GeoCoordinate], speedKmh: Double) -> RouteEstimateDTO {
         let distanceKm = length(of: geometry)
-        let response = RouteEstimateDTO(
+        return RouteEstimateDTO(
             geometry: LineStringDTO(
                 type: LineStringDTO.type, coordinates: geometry.map { [$0.longitude, $0.latitude] }),
             distanceKm: distanceKm,
-            durationMinutes: distanceKm / averageSpeedKmh * 60
+            durationMinutes: distanceKm / speedKmh * 60
         )
-        return try JSONEncoder().encode(response)
     }
 
     /// En az iki nokta, hepsi dolu ve aralıkta.
@@ -151,8 +165,8 @@ enum FixtureRouteBackend {
     // MARK: - Üretilen çizgi
 
     /// Ardışık noktalar arasında ikinci dereceden Bézier eğrileri. Kavis parçadan parçaya yön değiştirir; çizgi
-    /// her istenen noktadan geçer.
-    static func smoothLine(through coordinates: [GeoCoordinate]) -> [GeoCoordinate] {
+    /// her istenen noktadan geçer. `bulge` kavis oranıdır, eksi değer ilk parçayı karşı yana büker.
+    static func smoothLine(through coordinates: [GeoCoordinate], bulge: Double = bulgeRatio) -> [GeoCoordinate] {
         guard let first = coordinates.first else { return [] }
         var line = [first]
         for (index, (start, end)) in zip(coordinates, coordinates.dropFirst()).enumerated() {
@@ -160,8 +174,8 @@ enum FixtureRouteBackend {
             let deltaLat = end.latitude - start.latitude
             let deltaLon = end.longitude - start.longitude
             let control = GeoCoordinate(
-                latitude: (start.latitude + end.latitude) / 2 + side * bulgeRatio * deltaLon,
-                longitude: (start.longitude + end.longitude) / 2 - side * bulgeRatio * deltaLat
+                latitude: (start.latitude + end.latitude) / 2 + side * bulge * deltaLon,
+                longitude: (start.longitude + end.longitude) / 2 - side * bulge * deltaLat
             )
             for step in 1...pointsPerSegment {
                 let progress = Double(step) / Double(pointsPerSegment)

@@ -41,8 +41,8 @@ struct PreviewNetworkCatalog: ChargingNetworkCatalog {
 
 /// Önizleme için ön rota kaynağı: noktaları düz çizgiyle birleştirir.
 struct PreviewRouteEstimator: RouteEstimating {
-    func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
-        RouteEstimate(geometry: coordinates, distanceKm: 0, durationMinutes: 0)
+    func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimateSet {
+        RouteEstimateSet(primary: RouteEstimate(geometry: coordinates, distanceKm: 0, durationMinutes: 0))
     }
 }
 

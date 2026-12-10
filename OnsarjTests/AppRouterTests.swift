@@ -1,4 +1,5 @@
 import OnsarjDomain
+import StationDetailFeature
 import Testing
 
 @testable import Onsarj
@@ -78,6 +79,16 @@ struct AppRouterTests {
         #expect(!router.hidesHomeSheet)
 
         router.mapSelectionChanged(station)
+        #expect(router.hidesHomeSheet)
+
+        router.closeStationSheet()
+        #expect(!router.hidesHomeSheet)
+    }
+
+    @Test("Yakındaki istasyonlar listesi açıkken de ana sayfanın alt sayfası gizlenir")
+    func nearbyStationsHideHomeSheet() {
+        let router = AppRouter()
+        router.openNearbyStations(from: .mapCenter(GeoCoordinate(latitude: 36.9, longitude: 30.7)))
         #expect(router.hidesHomeSheet)
 
         router.closeStationSheet()

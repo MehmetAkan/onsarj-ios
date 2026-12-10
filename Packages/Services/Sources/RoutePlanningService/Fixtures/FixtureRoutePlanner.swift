@@ -74,7 +74,7 @@ public struct FixtureRoutePlanner: RoutePlanning {
     {
         await withTaskGroup(of: (FixtureRoutePlanReplay.Leg, RouteEstimate?).self) { group in
             for leg in legs {
-                group.addTask { [estimator] in (leg, try? await estimator.estimate([leg.from, leg.to])) }
+                group.addTask { [estimator] in (leg, try? await estimator.estimate([leg.from, leg.to]).primary) }
             }
             var result: [FixtureRoutePlanReplay.Leg: RouteEstimate] = [:]
             for await (leg, estimate) in group {

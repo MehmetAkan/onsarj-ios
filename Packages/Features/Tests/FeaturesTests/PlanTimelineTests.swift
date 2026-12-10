@@ -119,4 +119,20 @@ struct PlanTimelineTests {
         let known = try #require(Self.plan.stops.first { $0.id.rawValue == "c1" }?.charging)
         #expect(PlanTimelineText.ratio(known, locale: Self.turkish) == "1/3")
     }
+
+    @Test("Saat iki basamaklı: Türkçe 00:30 ve 08:05; İngilizce dilin 12 saat kuralıyla 08:05 AM")
+    func twoDigitHours() throws {
+        let zone = try #require(TimeZone(identifier: "Europe/Istanbul"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let midnight = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 0, minute: 30)))
+        let morning = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 8, minute: 5)))
+        let tr = Locale(identifier: "tr_TR")
+        #expect(PlanTimelineText.time(midnight, locale: tr, timeZone: zone) == "00:30")
+        #expect(PlanTimelineText.time(morning, locale: tr, timeZone: zone) == "08:05")
+        let english = PlanTimelineText.time(morning, locale: Locale(identifier: "en_US"), timeZone: zone)
+        #expect(english.hasPrefix("08:05") && english.hasSuffix("AM"))
+    }
 }

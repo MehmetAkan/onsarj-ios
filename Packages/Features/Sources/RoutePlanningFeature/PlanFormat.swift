@@ -31,11 +31,19 @@ enum PlanFormat {
 
     /// Önerilen plana göre fark: kısa ise "−14 dk.", uzun ise "+38 dk.", eşitse "±0 dk.".
     static func delta(minutes: Int, locale: Locale = .current) -> String {
-        let magnitude = duration(minutes: abs(minutes), locale: locale)
+        signed(minutes, magnitude: duration(minutes: abs(minutes), locale: locale), locale: locale)
+    }
+
+    /// Mesafe farkı: "+12 km", "−4 km", "±0 km".
+    static func delta(km: Int, locale: Locale = .current) -> String {
+        signed(km, magnitude: distance(km: Double(abs(km)), locale: locale), locale: locale)
+    }
+
+    private static func signed(_ value: Int, magnitude: String, locale: Locale) -> String {
         let key: String.LocalizationValue =
-            minutes < 0
+            value < 0
             ? "routePlanning.delta.shorter \(magnitude)"
-            : minutes > 0 ? "routePlanning.delta.longer \(magnitude)" : "routePlanning.delta.same \(magnitude)"
+            : value > 0 ? "routePlanning.delta.longer \(magnitude)" : "routePlanning.delta.same \(magnitude)"
         return String(localized: key, bundle: .onsarj, locale: locale)
     }
 

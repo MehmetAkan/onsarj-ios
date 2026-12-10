@@ -24,7 +24,6 @@ final class RoutePlanLayer {
     var onChargeStopTapped: ((Station) -> Void)?
 
     private enum ID {
-        static let puck = "puck"
         static let alternativesSource = "onsarj-plan-alternatives"
         static let selectedSource = "onsarj-plan-selected"
         static let chargeStopsSource = "onsarj-plan-charge-stops"
@@ -38,11 +37,10 @@ final class RoutePlanLayer {
         static let balloons = "onsarj-plan-balloons-layer"
         static let destination = "onsarj-plan-destination-layer"
         static let chargeStopImage = "onsarj-plan-charge-stop"
-        static let balloonPrefix = "onsarj-plan-balloon-"
     }
 
     private enum Property {
-        static let image = "image"
+        static let image = RouteLayerSupport.imageProperty
         static let planID = "planID"
         static let stationID = "stationID"
     }
@@ -88,54 +86,39 @@ final class RoutePlanLayer {
     /// Stil her yüklendiğinde (tema ve harita türü değişimi dahil) kaynaklar ve katmanlar yeniden kurulur.
     private func install() {
         guard let map = mapView?.mapboxMap, !map.sourceExists(withId: ID.alternativesSource) else { return }
-        let sources = [
-            ID.alternativesSource, ID.selectedSource, ID.chargeStopsSource, ID.balloonsSource, ID.destinationSource,
-        ]
-        for id in sources {
-            var source = GeoJSONSource(id: id)
-            source.data = .featureCollection(FeatureCollection(features: []))
-            try? map.addSource(source)
-        }
-        if let image = render(ChargeStopMarkerView()) {
+        RouteLayerSupport.addEmptySources(
+            [ID.alternativesSource, ID.selectedSource, ID.chargeStopsSource, ID.balloonsSource, ID.destinationSource],
+            to: map)
+        if let image = RouteLayerSupport.render(ChargeStopMarkerView(), displayScale: displayScale) {
             try? map.addImage(image, id: ID.chargeStopImage)
         }
         let linePosition: LayerPosition? =
-            map.layerExists(withId: RouteLayer.lowestLayerID) ? .below(RouteLayer.lowestLayerID) : topPosition(in: map)
+            map.layerExists(withId: RouteLayer.lowestLayerID)
+            ? .below(RouteLayer.lowestLayerID) : RouteLayerSupport.topPosition(in: map)
         for layer in [
-            lineLayer(id: ID.alternatives, source: ID.alternativesSource, width: Metrics.alternativeWidth),
+            RouteLayerSupport.lineLayer(
+                id: ID.alternatives, source: ID.alternativesSource, width: Metrics.alternativeWidth),
             hitLayer(),
-            lineLayer(id: ID.selectedCasing, source: ID.selectedSource, width: Metrics.selectedCasingWidth),
-            lineLayer(id: ID.selected, source: ID.selectedSource, width: Metrics.selectedWidth),
+            RouteLayerSupport.lineLayer(
+                id: ID.selectedCasing, source: ID.selectedSource, width: Metrics.selectedCasingWidth),
+            RouteLayerSupport.lineLayer(id: ID.selected, source: ID.selectedSource, width: Metrics.selectedWidth),
         ] {
             try? map.addLayer(layer, layerPosition: linePosition)
         }
         for layer in [
-            chargeStopLayer(), balloonLayer(id: ID.balloons, source: ID.balloonsSource, overlaps: false),
-            balloonLayer(id: ID.destination, source: ID.destinationSource, overlaps: true),
+            chargeStopLayer(),
+            RouteLayerSupport.balloonLayer(id: ID.balloons, source: ID.balloonsSource, overlaps: false),
+            RouteLayerSupport.balloonLayer(id: ID.destination, source: ID.destinationSource, overlaps: true),
         ] {
-            try? map.addLayer(layer, layerPosition: topPosition(in: map))
+            try? map.addLayer(layer, layerPosition: RouteLayerSupport.topPosition(in: map))
         }
         applyColors()
         pushData()
     }
 
-    /// İstasyon pinlerinin altı; pinler yoksa konum noktasının altı, o da yoksa en üst.
-    private func topPosition(in map: MapboxMap) -> LayerPosition? {
-        if map.layerExists(withId: StationLayer.lowestLayerID) { return .below(StationLayer.lowestLayerID) }
-        return map.layerExists(withId: ID.puck) ? .below(ID.puck) : nil
-    }
-
-    private func lineLayer(id: String, source: String, width: Double) -> LineLayer {
-        var layer = LineLayer(id: id, source: source)
-        layer.lineWidth = .constant(width)
-        layer.lineJoin = .constant(.round)
-        layer.lineCap = .constant(.round)
-        layer.lineEmissiveStrength = .constant(1)
-        return layer
-    }
-
     private func hitLayer() -> LineLayer {
-        var layer = lineLayer(id: ID.alternativesHit, source: ID.alternativesSource, width: Metrics.hitWidth)
+        var layer = RouteLayerSupport.lineLayer(
+            id: ID.alternativesHit, source: ID.alternativesSource, width: Metrics.hitWidth)
         layer.lineOpacity = .constant(Metrics.hitOpacity)
         return layer
     }
@@ -149,23 +132,10 @@ final class RoutePlanLayer {
         return layer
     }
 
-    /// Balon katmanı: görsel alt kenarından noktaya bağlanır, kutu boşluğu kadar aşağı kayar (okun ucu noktada).
-    private func balloonLayer(id: String, source: String, overlaps: Bool) -> SymbolLayer {
-        var layer = SymbolLayer(id: id, source: source)
-        layer.iconImage = .expression(Exp(.get) { Property.image })
-        layer.iconAnchor = .constant(.bottom)
-        layer.iconOffset = .constant([0, Double(RouteBalloonView.Metrics.boxPadding)])
-        layer.iconAllowOverlap = .constant(overlaps)
-        layer.iconIgnorePlacement = .constant(false)
-        layer.iconEmissiveStrength = .constant(1)
-        return layer
-    }
-
     /// Çizgi renkleri temaya göre çözülür. Diğer alternatifler ön rotanın açık mavisidir (`routeEstimate`).
     private func applyColors() {
         guard let map = mapView?.mapboxMap else { return }
-        let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
-        let color = { (color: Color) in StyleColor(UIColor(color).resolvedColor(with: traits)) }
+        let color = { (color: Color) in RouteLayerSupport.styleColor(color, self.colorScheme) }
         let colors = [
             (ID.alternatives, color(Theme.routeEstimate)), (ID.alternativesHit, color(Theme.routeEstimate)),
             (ID.selectedCasing, color(Theme.routePlannedCasing)), (ID.selected, color(Theme.routePlanned)),
@@ -201,20 +171,23 @@ final class RoutePlanLayer {
 
     private func lineFeature(_ alternative: MapRoutePlan.Alternative) -> Feature? {
         guard alternative.geometry.count >= 2 else { return nil }
-        var feature = Feature(geometry: LineString(alternative.geometry.map(Self.location)))
+        var feature = Feature(geometry: LineString(alternative.geometry.map(RouteLayerSupport.location)))
         feature.properties = [Property.planID: .string(alternative.id.rawValue)]
         return feature
     }
 
     private func chargeStopFeature(_ stop: MapRoutePlan.ChargeStop) -> Feature {
-        var feature = Feature(geometry: Point(Self.location(stop.coordinate)))
+        var feature = Feature(geometry: Point(RouteLayerSupport.location(stop.coordinate)))
         feature.properties = [Property.stationID: .string(stop.station.id.rawValue)]
         return feature
     }
 
     private func balloonFeature(_ balloon: MapRoutePlan.Balloon, in map: MapboxMap) -> Feature? {
-        guard let image = image(for: .stop(balloon.kind, text: balloon.text), in: map) else { return nil }
-        var feature = Feature(geometry: Point(Self.location(balloon.coordinate)))
+        guard
+            let image = RouteLayerSupport.balloonImage(
+                for: .stop(balloon.kind, text: balloon.text), in: map, displayScale: displayScale)
+        else { return nil }
+        var feature = Feature(geometry: Point(RouteLayerSupport.location(balloon.coordinate)))
         feature.properties = [Property.image: .string(image)]
         if let stationID = balloon.stationID {
             feature.properties?[Property.stationID] = .string(stationID.rawValue)
@@ -226,24 +199,12 @@ final class RoutePlanLayer {
     private func comparisonFeature(_ alternative: MapRoutePlan.Alternative) -> Feature? {
         guard let map = mapView?.mapboxMap, let comparison = alternative.comparison,
             let midpoint = RouteLayer.midpoint(of: alternative.geometry),
-            let image = image(for: .comparison(comparison), in: map)
+            let image = RouteLayerSupport.balloonImage(
+                for: .comparison(comparison), in: map, displayScale: displayScale)
         else { return nil }
-        var feature = Feature(geometry: Point(Self.location(midpoint)))
+        var feature = Feature(geometry: Point(RouteLayerSupport.location(midpoint)))
         feature.properties = [Property.image: .string(image), Property.planID: .string(alternative.id.rawValue)]
         return feature
-    }
-
-    /// Balonun görsel adı; görsel stilde yoksa çizilip eklenir. Ad içerikten türetilir.
-    private func image(for content: RouteBalloonView.Content, in map: MapboxMap) -> String? {
-        let name =
-            ID.balloonPrefix
-            + String(describing: content).unicodeScalars.map { String($0.value, radix: 16) }
-            .joined(separator: "-")
-        if !map.imageExists(withId: name) {
-            guard let image = render(RouteBalloonView(content: content)) else { return nil }
-            try? map.addImage(image, id: name)
-        }
-        return name
     }
 
     // MARK: - Dokunma
@@ -278,18 +239,5 @@ final class RoutePlanLayer {
             return true
         }
         return false
-    }
-
-    private static func location(_ coordinate: GeoCoordinate) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
-    }
-
-    /// Görseller açık temada ve varsayılan yazı boyutunda çizilir (istasyon pinleriyle aynı ilke).
-    private func render(_ view: some View) -> UIImage? {
-        let renderer = ImageRenderer(
-            content: view.environment(\.colorScheme, .light).environment(\.dynamicTypeSize, .large))
-        renderer.scale = displayScale
-        renderer.isOpaque = false
-        return renderer.uiImage
     }
 }

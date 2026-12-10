@@ -110,6 +110,7 @@ public struct MapView: UIViewRepresentable {
         var cancelables: [AnyCancelable] = []
         /// Rota katmanı ve son verilen rota (`MapView+Route`).
         var routeLayer: RouteLayer?
+        var routeAlternativesLayer: RouteAlternativesLayer?
         var routePlanLayer: RoutePlanLayer?
         var route: MapRoutePreview?
         private var appliedStyle: MapboxMaps.MapStyle?

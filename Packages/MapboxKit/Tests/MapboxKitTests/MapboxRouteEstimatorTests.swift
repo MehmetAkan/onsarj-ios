@@ -91,17 +91,52 @@ struct MapboxRouteEstimatorTests {
         let items = Set(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [])
         #expect(items.contains(URLQueryItem(name: "geometries", value: "geojson")))
         #expect(items.contains(URLQueryItem(name: "overview", value: "full")))
-        #expect(items.contains(URLQueryItem(name: "alternatives", value: "false")))
+        #expect(items.contains(URLQueryItem(name: "alternatives", value: "true")))
         #expect(items.contains(URLQueryItem(name: "access_token", value: "pk.test")))
     }
 
     @Test("Yanıt eşlemesi: metre → km, saniye → dakika, GeoJSON çizgi")
     func mapping() async throws {
         let (estimator, _) = makeEstimator(.init(status: 200, body: Self.okBody, error: nil))
-        let estimate = try await estimator.estimate([Self.antalya, Self.manavgat])
+        let estimates = try await estimator.estimate([Self.antalya, Self.manavgat])
+        let estimate = estimates.primary
+        #expect(estimates.alternatives.isEmpty, "Tek rotalı yanıtta alternatif yok; hata değil")
         #expect(abs(estimate.distanceKm - 126.4505) < 0.0001)
         #expect(estimate.durationMinutes == 90.5)
         #expect(estimate.geometry.first == Self.antalya && estimate.geometry.count == 3)
+    }
+
+    /// Üç rotalı yanıt; üçüncünün çizgisi tek noktalı (geçersiz). Ara noktalı istek biçiminde (3 nokta).
+    static let alternativesBody = body(
+        """
+        {"code": "Ok", "routes": [
+          {"distance": 831000, "duration": 40560,
+           "geometry": {"type": "LineString", "coordinates": [[30.7046, 36.8849], [37.3833, 37.0662]]}},
+          {"distance": 758000, "duration": 46440,
+           "geometry": {"type": "LineString", "coordinates": [[30.7046, 36.8849], [33.2, 37.9], [37.3833, 37.0662]]}},
+          {"distance": 900000, "duration": 50000,
+           "geometry": {"type": "LineString", "coordinates": [[30.7046, 36.8849]]}}]}
+        """)
+
+    @Test("Alternatifler: ilk rota birincil, sonrakiler sırasıyla alternatif; geçersiz alternatif atlanır")
+    func alternatives() async throws {
+        let (estimator, _) = makeEstimator(.init(status: 200, body: Self.alternativesBody, error: nil))
+        let karaman = GeoCoordinate(latitude: 37.1811, longitude: 33.2150)
+        let gaziantep = GeoCoordinate(latitude: 37.0662, longitude: 37.3833)
+        let estimates = try await estimator.estimate([Self.antalya, karaman, gaziantep])
+        #expect(estimates.primary.distanceKm == 831 && estimates.primary.durationMinutes == 676)
+        #expect(estimates.alternatives.map(\.distanceKm) == [758])
+        #expect(estimates.alternatives.first?.durationMinutes == 774)
+        #expect(estimates.routes.count == 2)
+    }
+
+    @Test("Birincil rota geçersizse yanıt geçersiz")
+    func invalidPrimary() async {
+        let json = #"{"code": "Ok", "routes": [{"distance": 1, "duration": 1, "geometry": {"type": "Point"}}]}"#
+        let (estimator, _) = makeEstimator(.init(status: 200, body: Self.body(json), error: nil))
+        await #expect(throws: RouteEstimateError.invalidResponse) {
+            try await estimator.estimate([Self.antalya, Self.manavgat])
+        }
     }
 
     @Test(
@@ -162,7 +197,7 @@ struct MapboxRouteEstimatorTests {
         #expect(StubURLProtocol.requests(token: failingToken).count == 2)
 
         let cache = RouteEstimateCache(capacity: 2)
-        let estimate = RouteEstimate(geometry: [], distanceKm: 1, durationMinutes: 1)
+        let estimate = RouteEstimateSet(primary: RouteEstimate(geometry: [], distanceKm: 1, durationMinutes: 1))
         let keys = (0..<3).map { [GeoCoordinate(latitude: Double($0), longitude: 0)] }
         await cache.insert(estimate, for: keys[0])
         await cache.insert(estimate, for: keys[1])

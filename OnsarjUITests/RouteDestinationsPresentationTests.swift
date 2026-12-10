@@ -5,7 +5,7 @@ import XCTest
 /// açılır, haritada tahmini rota çizilir. "Durak ekle" aramayı seçim kipinde açar; seçilen durak hedeften önceye
 /// girer ve rota oradan geçer. Satır tutamaçtan sürüklenerek sıralanır, plan ters çevrilir, durak X ile kaldırılır,
 /// geri ile Hedefler kapanır ve rota haritadan kalkar. Ayrıca istasyon detayındaki "Yol tarifi al" Hedefler'i açar.
-/// Her adımda ekran görüntüsü eklenir.
+/// Alternatif tahmini rotaya dokununca seçim değişir. Her adımda ekran görüntüsü eklenir.
 ///
 /// Konum Antalya, Muratpaşa'dadır; rota fixture'daki hazır geometrilerden gelir (Antalya → Gaziantep kıyı yolu,
 /// Antalya → Karaman → Gaziantep). Dokunma noktaları 440×956 pt ekran içindir (iPhone 16/17 Pro Max).
@@ -101,6 +101,42 @@ final class RouteDestinationsPresentationTests: XCTestCase {
 
     /// Pinden açılan istasyon detayında "Yol tarifi al": detay kapanır, Hedefler "Benim konumum → istasyon" ile
     /// açılır. `dense` senaryosunun ZES 0745 istasyonu kullanılır (`StationDetailPresentationTests` ile aynı yer).
+    /// Alternatif tahmini rotalar: fixture her isteğe iki alternatif verir. Haritada fark balonlu iki alternatif
+    /// görünür (VoiceOver düğmesi çizginin ortasındadır); birine dokununca seçim değişir, Hedefler'deki özet satırı
+    /// yeni rotanın süresini ve mesafesini gösterir, önceki seçili rota alternatif olur.
+    @MainActor
+    func testEstimateAlternatives() {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        let homeSearch = app.buttons[placeholder]
+        XCTAssertTrue(homeSearch.waitForExistence(timeout: 15))
+        pause(3)
+        homeSearch.tap()
+        XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
+        app.typeText("Gaziantep")
+        let gaziantep = app.buttons["Gaziantep Şehir Merkezi"]
+        XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))
+        gaziantep.tap()
+
+        let summary = app.staticTexts["routePlanning.estimateSummary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+        let alternatives = app.buttons.matching(identifier: "onsarj.map.routeAlternative")
+        XCTAssertTrue(alternatives.firstMatch.waitForExistence(timeout: 10))
+        pause(3)
+        XCTAssertEqual(alternatives.count, 2)
+        let before = summary.label
+        let target = alternatives.element(boundBy: 0)
+        XCTAssertTrue(target.label.hasPrefix("Alternatif rota, "))
+        attachScreenshot("1-alternatifler")
+
+        target.tap()
+        let changed = NSPredicate(format: "label != %@", before)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: changed, evaluatedWith: summary)], timeout: 5), .completed)
+        XCTAssertEqual(alternatives.count, 2, "Önceki seçili rota alternatif olur")
+        pause(2)
+        attachScreenshot("2-alternatif-secildi")
+    }
+
     @MainActor
     func testDirectionsFromStationDetail() {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.0345, longitude: 30.6104))

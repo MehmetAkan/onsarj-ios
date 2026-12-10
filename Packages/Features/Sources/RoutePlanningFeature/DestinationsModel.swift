@@ -10,6 +10,10 @@ import OnsarjDomain
 /// bildirir. Model ön rotayı `debounce` kadar bekleyip ister: art arda değişikliklerde yalnızca sonuncusu istenir,
 /// yeni değişiklik bekleyen veya süren isteği iptal eder. İstek sürerken önceki ön rota (haritadaki çizgi) kalır.
 ///
+/// **Alternatifler:** kaynak birincil rotayla birlikte en çok iki alternatif verebilir. Kullanıcı haritada birini
+/// seçer (`selectEstimate(_:)`); seçili rota "Tahmini rota" çizgisidir, diğerleri seçili rotaya göre fark balonu
+/// taşır. Yeni sonuç gelince seçim birincile döner; aynı sonuç yeniden gelirse seçim korunur. Seçim plana aktarılmaz.
+///
 /// **Konum yoksa** (izin yok veya konum henüz bilinmiyor) ve taslakta "Benim konumum" varsa ön rota istenmez,
 /// çizgi kalkar ve Plan pasiftir. İstek başarısız olursa çizgi kalkar; ekran hata göstermez (ön rota yalnızca
 /// önizlemedir).
@@ -24,8 +28,10 @@ final class DestinationsModel {
 
     /// Kullanıcının bilinen son konumu; `nil` ise konum alınamadı.
     private(set) var currentLocation: GeoCoordinate?
-    /// Son alınan ön rota.
-    private(set) var estimate: RouteEstimate?
+    /// Son alınan ön rotalar.
+    private(set) var estimates: RouteEstimateSet?
+    /// Seçili rotanın `estimates.routes` içindeki sırası.
+    private(set) var selectedEstimateIndex = 0
     /// Son bildirilen taslak.
     private(set) var draft: RouteDraft?
 
@@ -33,6 +39,7 @@ final class DestinationsModel {
     @ObservationIgnored private let locationUpdates: @MainActor () -> AsyncStream<CLLocation>
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private let estimateLabel: String
+    @ObservationIgnored private let locale: Locale
     @ObservationIgnored private var request: Task<Void, Never>?
 
     /// - Parameters:
@@ -40,16 +47,36 @@ final class DestinationsModel {
     ///   - locationUpdates: Kullanıcının konum akışı.
     ///   - estimateLabel: Haritadaki çizginin etiketi ("Tahmini rota").
     ///   - debounce: Ön rota isteğinden önceki bekleme.
+    ///   - locale: Fark ve özet metinlerinin dili.
     init(
         estimator: any RouteEstimating,
         locationUpdates: @escaping @MainActor () -> AsyncStream<CLLocation>,
         estimateLabel: String,
-        debounce: Duration = defaultDebounce
+        debounce: Duration = defaultDebounce,
+        locale: Locale = .current
     ) {
         self.estimator = estimator
         self.locationUpdates = locationUpdates
         self.estimateLabel = estimateLabel
         self.debounce = debounce
+        self.locale = locale
+    }
+
+    /// Seçili ön rota.
+    var estimate: RouteEstimate? {
+        guard let routes = estimates?.routes, routes.indices.contains(selectedEstimateIndex) else { return nil }
+        return routes[selectedEstimateIndex]
+    }
+
+    /// Seçili rotanın özeti ("4 sa. 52 dk. · 412 km"); rota yoksa `nil`.
+    var estimateSummary: String? {
+        estimate.map { EstimateFormat.summary(of: $0, locale: locale) }
+    }
+
+    /// Haritada bir alternatife dokunuldu.
+    func selectEstimate(_ index: Int) {
+        guard let routes = estimates?.routes, routes.indices.contains(index) else { return }
+        selectedEstimateIndex = index
     }
 
     /// Plan istenebilir mi: taslakta "Benim konumum" varsa konum bilinmeli.
@@ -96,22 +123,29 @@ final class DestinationsModel {
         request?.cancel()
         guard let coordinates = resolvedCoordinates() else {
             request = nil
-            estimate = nil
+            setEstimates(nil)
             return
         }
         request = Task { [estimator, debounce] in
             do {
                 try await Task.sleep(for: debounce)
-                let estimate = try await estimator.estimate(coordinates)
+                let estimates = try await estimator.estimate(coordinates)
                 try Task.checkCancellation()
-                self.estimate = estimate
+                self.setEstimates(estimates)
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                self.estimate = nil
+                self.setEstimates(nil)
             }
         }
+    }
+
+    /// Yeni sonuç seçimi birincile döndürür; aynı sonuç seçimi korur.
+    private func setEstimates(_ estimates: RouteEstimateSet?) {
+        guard estimates != self.estimates else { return }
+        self.estimates = estimates
+        selectedEstimateIndex = 0
     }
 
     /// Taslağın koordinatları; "Benim konumum" konumla çözülür. Konum bilinmiyorsa `nil`.
@@ -139,6 +173,23 @@ final class DestinationsModel {
                 return MapRoutePreview.Marker(coordinate: coordinate, kind: kind)
             }
         let geometry = estimate?.geometry ?? []
-        return MapRoutePreview(geometry: geometry, markers: markers, label: geometry.isEmpty ? nil : estimateLabel)
+        return MapRoutePreview(
+            geometry: geometry, markers: markers, label: geometry.isEmpty ? nil : estimateLabel,
+            estimates: mapEstimates)
+    }
+
+    /// Haritadaki seçilebilir rotalar; tek rota varsa `nil`.
+    private var mapEstimates: MapRouteEstimates? {
+        guard let routes = estimates?.routes, routes.count > 1, let selected = estimate else { return nil }
+        return MapRouteEstimates(
+            routes: routes.map { route in
+                let difference = EstimateFormat.difference(of: route, from: selected, locale: locale)
+                return MapRouteEstimates.Route(
+                    geometry: route.geometry, difference: difference,
+                    accessibilityLabel: EstimateFormat.alternativeLabel(difference, locale: locale))
+            },
+            selectedIndex: selectedEstimateIndex,
+            onSelect: { [weak self] in self?.selectEstimate($0) }
+        )
     }
 }

@@ -15,12 +15,26 @@ rota" olarak çizilir. **Şarj hesabı içermez:** şarj durakları, batarya tah
 >
 > **Uygulandı (2026-12-09):** `MapEngine/Directions/MapboxRouteEstimator`, Debug ve Release'de ön rotanın
 > kaynağıdır. İstek: `GET https://api.mapbox.com/directions/v5/mapbox/driving/{boylam,enlem;…}` ve
-> `geometries=geojson&overview=full&alternatives=false&steps=false&access_token=<pk.>`
+> `geometries=geojson&overview=full&alternatives=true&steps=false&access_token=<pk.>`
 > (https://docs.mapbox.com/api/navigation/directions/). 2–25 nokta; zaman aşımı 10 sn; aynı nokta dizisinin
 > son 20 sonucu bellekte. Hatalar: bağlantı yok `offline`, zaman aşımı `timedOut`, 401/403 `unauthorized`,
 > 429 `rateLimited`, 422/`InvalidInput` `invalidRequest`, `NoRoute`/`NoSegment` `noRoute`, diğerleri
 > `unavailable`. Hiçbiri ekranda hata göstermez: çizgi çizilmez, Plan düğmesi çalışır. Debug'da
 > `-onsarjRouteEstimator fixture` başlatma argümanı aşağıdaki fixture'ı seçer (UI testleri).
+>
+> **Alternatif rotalar (2026-12-10):** `alternatives=true`. Belgeye göre (aynı adres, "Optional parameters" →
+> `alternatives`): "Up to two alternatives may be returned", alternatif "does not exist in all circumstances";
+> `driving-traffic`, `driving` ve `cycling` profillerinde var. Yanıtta `routes` "ordered by descending
+> recommendation rank": ilki birincil. Belgede nokta sayısına bağlı bir kısıt yok; 2026-12-10'da ölçüldü:
+> Antalya → Gaziantep 2 rota (676 dk / 831 km ve 774 dk / 758 km), Antalya → Karaman → Gaziantep (ara noktalı)
+> 2 rota. Fiyat istek başınadır (https://www.mapbox.com/pricing, "Directions API": "A single request …", ilk
+> 100.000 istek/ay ücretsiz); alternatif ek istek sayılmaz, fiyatlandırmada alternatiften söz edilmez.
+> İstemci: birincil geçersizse yanıt geçersiz, geçersiz alternatif atlanır; alternatif gelmezse yalnızca birincil
+> gösterilir, hata sayılmaz. Domain: `RouteEstimateSet` (birincil + en çok 2 alternatif).
+>
+> **Açık nokta:** Hedefler haritasında seçilen tahmini rota plana **aktarılmaz**; Plan, backend'e yine yalnızca
+> noktaları gönderir. Seçilen yolun plana taşınması (ör. ara `waypoints` veya rota kimliği) backend sözleşmesiyle
+> ayrıca kararlaştırılacak.
 >
 > **Backend için sonucu:** aşağıdaki `POST /routes/estimate` önerisi **backend'den istenmez.** İstek ve yanıt
 > biçimi, fixture'ın şeklini anlatmak için burada kalır.
@@ -63,7 +77,14 @@ rota" olarak çizilir. **Şarj hesabı içermez:** şarj durakları, batarya tah
     "coordinates": [[30.7046, 36.8849], [30.8460, 36.9420], [33.2150, 37.1811], [37.3833, 37.0662]]
   },
   "distanceKm": 742.6,
-  "durationMinutes": 557
+  "durationMinutes": 557,
+  "alternatives": [
+    {
+      "geometry": { "type": "LineString", "coordinates": [[30.7046, 36.8849], [34.1, 37.9], [37.3833, 37.0662]] },
+      "distanceKm": 781.2,
+      "durationMinutes": 612
+    }
+  ]
 }
 ```
 
@@ -72,6 +93,7 @@ rota" olarak çizilir. **Şarj hesabı içermez:** şarj durakları, batarya tah
 | `geometry` | GeoJSON `LineString` | Rotanın çizgisi; koordinatlar **`[boylam, enlem]`** sırasıyla (GeoJSON). Üçüncü değer (yükseklik) varsa istemci yok sayar. En az 2 nokta. |
 | `distanceKm` | sayı | Toplam yol uzunluğu, km. |
 | `durationMinutes` | sayı | Trafiksiz tahmini sürüş süresi, dakika. Şarj süresi içermez. |
+| `alternatives` | dizi \| yok | Birincil dışındaki rotalar, öneri sırasıyla; her öğe `geometry`, `distanceKm`, `durationMinutes` taşır. En çok 2 kullanılır. Yoksa veya boşsa yalnızca birincil rota. |
 
 - Çizgi istenen ilk noktada başlamalı ve son noktada bitmelidir (istemci uçları birleştirmez).
 - Haritada çizilecek ayrıntı yeterlidir; istemci çizgiyi sadeleştirmez. Ülke ölçeğinde birkaç bin nokta beklenir;
@@ -81,6 +103,7 @@ rota" olarak çizilir. **Şarj hesabı içermez:** şarj durakları, batarya tah
 
 Eksik alan, `type` değeri `LineString` olmayan geometri, 2'den az nokta, aralık dışı koordinat veya negatif
 mesafe/süre yanıtı geçersiz sayar (`RouteEstimateError.invalidResponse`); çizgi çizilmez, ekran hata göstermez.
+Aynı kurallara uymayan bir alternatif yalnızca atlanır.
 
 ## Hatalar
 
@@ -101,6 +124,9 @@ kodlar, yanıt JSON'unu `RouteEstimateDTO`'ya çözer ve eşler.
   25 km içinde örtüşürse o geometri döner.
 - **Diğer noktalar:** ardışık noktalar arasında ara noktalı (parça başına 32), hafif kavisli çizgi.
 - **Mesafe** çizginin uzunluğu, **süre** 80 km/sa sabit ortalama hızla hesaplanır.
+- **Alternatifler:** her isteğe iki tane (`alternativeShapes`): aynı noktalardan geçen, üretilen çizgiyle aynı yana
+  daha çok bükülen kavisler (oran 0,15 ve 0,55; ortalama hız 95 ve 75 km/sa). Deterministiktir; biri daha kısa,
+  biri daha uzun sürebilir.
 - Değerler örnektir; gerçek rota değildir.
 
 Release derlemesinde ön rota kaynağı hata fırlatır (`RouteEstimateError.unavailable`); Hedefler çizgisiz çalışır.

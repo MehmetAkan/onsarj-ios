@@ -9,7 +9,7 @@ import OnsarjDomain
 public struct FixtureRouteEstimator: RouteEstimating {
     public init() {}
 
-    public func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+    public func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimateSet {
         let body = try JSONEncoder().encode(RouteEstimateRequestDTO(coordinates))
         let response = try FixtureRouteBackend.respond(to: body)
         let dto: RouteEstimateDTO
@@ -18,7 +18,7 @@ public struct FixtureRouteEstimator: RouteEstimating {
         } catch {
             throw RouteEstimateError.invalidResponse
         }
-        return try RouteEstimateMapper.estimate(from: dto)
+        return try RouteEstimateMapper.estimates(from: dto)
     }
 }
 #endif

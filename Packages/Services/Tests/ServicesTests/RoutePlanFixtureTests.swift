@@ -47,7 +47,7 @@ struct RoutePlanFixtureTests {
 
     /// Her bacakta hata veren kaynak: plan fixture çizgisiyle kalır (önceki davranış).
     private struct FailingEstimator: RouteEstimating {
-        func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+        func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimateSet {
             throw RouteEstimateError.offline
         }
     }
@@ -61,10 +61,11 @@ struct RoutePlanFixtureTests {
             self.factor = factor
         }
 
-        func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+        func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimateSet {
             requests.append(coordinates)
             let km = GeoDistance.kilometers(from: coordinates[0], to: coordinates[1]) * factor
-            return RouteEstimate(geometry: coordinates, distanceKm: km, durationMinutes: km / 90 * 60)
+            return RouteEstimateSet(
+                primary: RouteEstimate(geometry: coordinates, distanceKm: km, durationMinutes: km / 90 * 60))
         }
     }
 

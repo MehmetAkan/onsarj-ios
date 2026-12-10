@@ -58,7 +58,7 @@ struct RouteEstimateTests {
 
     @Test("Hazır rota: Antalya → Gaziantep kıyı yolu; uçlar istenen noktalardır")
     func knownCoastRoute() async throws {
-        let estimate = try await FixtureRouteEstimator().estimate([Self.antalya, Self.gaziantep])
+        let estimate = try await FixtureRouteEstimator().estimate([Self.antalya, Self.gaziantep]).primary
         #expect(estimate.geometry.count > 50)
         #expect(estimate.geometry.first == Self.antalya)
         #expect(estimate.geometry.last == Self.gaziantep)
@@ -70,7 +70,8 @@ struct RouteEstimateTests {
 
     @Test("Hazır rota: Antalya → Karaman → Gaziantep, Karaman'dan geçer")
     func knownRouteViaKaraman() async throws {
-        let estimate = try await FixtureRouteEstimator().estimate([Self.antalya, Self.karaman, Self.gaziantep])
+        let estimate = try await FixtureRouteEstimator()
+            .estimate([Self.antalya, Self.karaman, Self.gaziantep]).primary
         #expect(estimate.geometry.contains { GeoDistance.kilometers(from: $0, to: Self.karaman) < 1 })
         let alanya = GeoCoordinate(latitude: 36.5440, longitude: 31.9990)
         #expect(!estimate.geometry.contains { GeoDistance.kilometers(from: $0, to: alanya) < 10 })
@@ -78,8 +79,8 @@ struct RouteEstimateTests {
 
     @Test("Hazır rota ters sırada da eşleşir: Ankara → Antalya")
     func knownRouteReversed() async throws {
-        let forward = try await FixtureRouteEstimator().estimate([Self.antalya, Self.ankara])
-        let backward = try await FixtureRouteEstimator().estimate([Self.ankara, Self.antalya])
+        let forward = try await FixtureRouteEstimator().estimate([Self.antalya, Self.ankara]).primary
+        let backward = try await FixtureRouteEstimator().estimate([Self.ankara, Self.antalya]).primary
         #expect(backward.geometry == forward.geometry.reversed())
         #expect(abs(backward.distanceKm - forward.distanceKm) < 0.001)
     }
@@ -89,7 +90,7 @@ struct RouteEstimateTests {
         let coordinates = [Self.antalya, Self.konyaalti, Self.karaman]
         #expect(try FixtureRouteBackend.knownGeometry(for: coordinates) == nil)
 
-        let estimate = try await FixtureRouteEstimator().estimate(coordinates)
+        let estimate = try await FixtureRouteEstimator().estimate(coordinates).primary
         let perSegment = FixtureRouteBackend.pointsPerSegment
         #expect(estimate.geometry.count == 1 + 2 * perSegment)
         #expect(estimate.geometry[0] == Self.antalya)
@@ -99,13 +100,49 @@ struct RouteEstimateTests {
 
     @Test("Mesafe çizginin uzunluğu, süre sabit ortalama hızdır")
     func distanceAndDuration() async throws {
-        let estimate = try await FixtureRouteEstimator().estimate([Self.konyaalti, Self.karaman])
+        let estimate = try await FixtureRouteEstimator().estimate([Self.konyaalti, Self.karaman]).primary
         let straight = GeoDistance.kilometers(from: Self.konyaalti, to: Self.karaman)
         #expect(abs(estimate.distanceKm - FixtureRouteBackend.length(of: estimate.geometry)) < 0.001)
         #expect(estimate.distanceKm > straight)
         #expect(estimate.distanceKm < straight * 1.1)
         let expectedMinutes = estimate.distanceKm / FixtureRouteBackend.averageSpeedKmh * 60
         #expect(abs(estimate.durationMinutes - expectedMinutes) < 0.001)
+    }
+
+    @Test("Fixture alternatifleri: iki tane, deterministik, her istenen noktadan geçer, birincilden farklı")
+    func fixtureAlternatives() async throws {
+        let coordinates = [Self.antalya, Self.karaman, Self.gaziantep]
+        let estimates = try await FixtureRouteEstimator().estimate(coordinates)
+        let again = try await FixtureRouteEstimator().estimate(coordinates)
+        #expect(estimates == again)
+        #expect(estimates.alternatives.count == FixtureRouteBackend.alternativeShapes.count)
+        for alternative in estimates.alternatives {
+            #expect(alternative.geometry != estimates.primary.geometry)
+            for point in coordinates {
+                #expect(alternative.geometry.contains { GeoDistance.kilometers(from: $0, to: point) < 0.001 })
+            }
+        }
+    }
+
+    @Test("Yanıt eşlemesi: alternatifler sırasıyla; geçersiz alternatif atlanır, alanı yoksa tek rota")
+    func mappingAlternatives() throws {
+        let line = #"{"type": "LineString", "coordinates": [[30.7, 36.9], [37.4, 37.1]]}"#
+        let json = """
+            {"geometry": \(line), "distanceKm": 700, "durationMinutes": 520,
+             "alternatives": [{"geometry": \(line), "distanceKm": 712, "durationMinutes": 531},
+                              {"geometry": {"type": "Point"}, "distanceKm": 1, "durationMinutes": 1},
+                              {"geometry": \(line), "distanceKm": 690, "durationMinutes": 516}]}
+            """
+        let estimates = try RouteEstimateMapper.estimates(
+            from: JSONDecoder().decode(RouteEstimateDTO.self, from: Data(json.utf8)))
+        #expect(estimates.primary.distanceKm == 700)
+        #expect(estimates.alternatives.map(\.distanceKm) == [712, 690])
+
+        let single = #"{"geometry": \#(line), "distanceKm": 700, "durationMinutes": 520}"#
+        let only = try RouteEstimateMapper.estimates(
+            from: JSONDecoder().decode(RouteEstimateDTO.self, from: Data(single.utf8)))
+        #expect(only.alternatives.isEmpty)
+        #expect(only.routes.count == 1)
     }
 
     @Test("Tek nokta veya aralık dışı koordinat geçersiz istektir")

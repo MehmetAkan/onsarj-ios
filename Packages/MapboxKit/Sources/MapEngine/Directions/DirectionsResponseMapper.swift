@@ -1,8 +1,10 @@
 import Foundation
 import OnsarjDomain
 
-/// Directions yanıtı → `RouteEstimate`. Mesafe metreden km'ye, süre saniyeden dakikaya çevrilir; çizgi GeoJSON
-/// `LineString`'dir (boylam, enlem). Yalnızca ilk rota kullanılır (`alternatives=false`).
+/// Directions yanıtı → `RouteEstimateSet`. Mesafe metreden km'ye, süre saniyeden dakikaya çevrilir; çizgi GeoJSON
+/// `LineString`'dir (boylam, enlem). `routes` öneri sırasıyladır: ilki birincil, gerisi alternatif
+/// (https://docs.mapbox.com/api/navigation/directions/, "routes … ordered by descending recommendation rank").
+/// Birincil rota geçersizse yanıt geçersizdir; geçersiz bir alternatif yalnızca atlanır.
 enum DirectionsResponseMapper {
     struct Geometry: Decodable {
         let type: String?
@@ -25,13 +27,20 @@ enum DirectionsResponseMapper {
     static let invalidInputCode = "InvalidInput"
     static let lineStringType = "LineString"
 
-    static func estimate(from data: Data, response: URLResponse) throws -> RouteEstimate {
+    static func estimate(from data: Data, response: URLResponse) throws -> RouteEstimateSet {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         let body = try? JSONDecoder().decode(Response.self, from: data)
         if let error = error(status: status, code: body?.code) { throw error }
-        guard let route = body?.routes?.first, let distance = route.distance, let duration = route.duration,
-            distance >= 0, duration >= 0, route.geometry?.type == lineStringType,
-            let positions = route.geometry?.coordinates
+        guard let routes = body?.routes, let first = routes.first else { throw RouteEstimateError.invalidResponse }
+        return RouteEstimateSet(
+            primary: try estimate(from: first),
+            alternatives: routes.dropFirst().compactMap { try? estimate(from: $0) }
+        )
+    }
+
+    private static func estimate(from route: Response.Route) throws -> RouteEstimate {
+        guard let distance = route.distance, let duration = route.duration, distance >= 0, duration >= 0,
+            route.geometry?.type == lineStringType, let positions = route.geometry?.coordinates
         else { throw RouteEstimateError.invalidResponse }
         let geometry = try positions.map(coordinate)
         guard geometry.count >= 2 else { throw RouteEstimateError.invalidResponse }

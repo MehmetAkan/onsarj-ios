@@ -1,8 +1,16 @@
 import OnsarjDomain
 
 /// Ön rota yanıtını Domain modeline çevirir. Eksik alan, ikiden az noktalı çizgi veya aralık dışı koordinat
-/// `RouteEstimateError.invalidResponse` fırlatır: yarım rota haritaya çizilmez.
+/// `RouteEstimateError.invalidResponse` fırlatır: yarım rota haritaya çizilmez. Birincil rota geçersizse yanıt
+/// geçersizdir; geçersiz bir alternatif yalnızca atlanır.
 enum RouteEstimateMapper {
+    static func estimates(from dto: RouteEstimateDTO) throws -> RouteEstimateSet {
+        RouteEstimateSet(
+            primary: try estimate(from: dto),
+            alternatives: (dto.alternatives ?? []).compactMap { try? estimate(from: $0) }
+        )
+    }
+
     static func estimate(from dto: RouteEstimateDTO) throws -> RouteEstimate {
         guard let geometry = dto.geometry, geometry.type == LineStringDTO.type,
             let positions = geometry.coordinates,

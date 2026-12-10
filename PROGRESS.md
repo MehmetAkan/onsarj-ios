@@ -82,6 +82,10 @@ notu); araç eklenince/silinince listeye dönülüyor. Hesap (ad, e-posta, çık
 olmadığı için çıkış ve silme şimdilik yalnızca Ayarlar'ı kapatıyor. Ekran ve görünüm'de harita türü (Standart / Uydu)
 ve sade gece haritası (Adım 49); seçim anında haritaya uygulanıyor, cihazda saklanıyor (`MapPreference`).
 
+**Alternatif tahmini rotalar (Adım 53):** Hedefler haritasında birincil tahmini rotanın yanında en çok iki alternatif
+(Directions `alternatives=true`): açık ve ince çizgi, seçili rotaya göre fark balonu ("+11 dk. · +12 km"); dokununca
+seçilir. Hedefler'de nokta listesinin üstünde seçili rotanın özeti. Seçim plana aktarılmıyor (açık nokta).
+
 **Sırada:** durak seçenekleri (⋮ menüsü), oylar, navigasyon ("Sürüş").
 Kayıt akışının ekranları tamam ve ana haritaya bağlı. Kodun doğrulanması,
 tekrar gönderilmesi, kayıtlı kullanıcının ayrılması ve ad-soyadın kaydı backend sözleşmesini
@@ -96,6 +100,69 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 53 — Hedefler'de alternatif tahmini rotalar; iki basamaklı saat; yakındaki istasyonlarda sayfa gizleme
+
+**Tarih:** 2026-12-10
+
+**Ne yapıldı**
+- **Directions kuralları doğrulandı (2.9):** `alternatives=true` en çok iki alternatif verir, her zaman gelmez;
+  `routes` öneri sırasıyla, ilki birincil. Belgede nokta sayısı kısıtı yok; ölçümde ara noktalı istekte de
+  alternatif geldi. Ücret istek başına, alternatif ek istek sayılmıyor. Kaynaklar `Docs/Backend/routes.md`'de.
+- **Domain:** `RouteEstimateSet` (birincil + en çok 2 alternatif); `RouteEstimating.estimate` artık bunu döner.
+  Mapbox eşlemesi tüm rotaları alır (geçersiz alternatif atlanır); fixture yanıtına `alternatives` alanı ve iki
+  deterministik alternatif eklendi. Plan fixture'ı bacaklarda yalnızca birincili kullanır.
+- **Harita:** `MapRouteEstimates` ve `RouteAlternativesLayer`: seçili olmayan rotalar `routeEstimate` renginde,
+  çerçevesiz, ince ve %60 opak; fark balonu rotanın diğer rotalardan en uzak noktasında. Çizgiye/balona dokununca
+  seçilir; kamera tüm rotaları sığdırır, seçim kamerayı oynatmaz. VoiceOver için her alternatif balon noktasında bir
+  düğme. Üç rota katmanının ortak parçaları `RouteLayerSupport`'a alındı.
+- **Hedefler:** seçili rotanın özeti nokta listesinin üstünde tek satır (`DestinationsModel.estimateSummary`).
+  Seçim plana aktarılmaz.
+- **Düzeltmeler:** plan ekranlarındaki saat iki basamaklı (`PlanTimelineText.time`, "00:30", İngilizcede "08:05 AM");
+  yakındaki istasyonlar listesi açıkken de ana sayfanın alt sayfası ve yüzen düğmeleri gizli.
+
+**Dosyalar**
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/RouteEstimateSet.swift`,
+  `Packages/MapboxKit/Sources/MapEngine/MapRouteEstimates.swift`,
+  `Packages/MapboxKit/Sources/MapEngine/Route/{RouteAlternativesLayer,RouteLayerSupport}.swift`,
+  `Packages/Features/Sources/RoutePlanningFeature/EstimateFormat.swift`.
+- Değişen: `Domain/.../Protocols/RouteEstimating.swift`; `MapEngine/Directions/{MapboxRouteEstimator,
+  DirectionsResponseMapper,RouteEstimateCache}.swift`, `MapEngine/{MapRoutePreview,MapView,MapView+Route}.swift`,
+  `MapEngine/Route/{RouteLayer,RoutePlanLayer}.swift`; `RoutePlanningService/DTO/{RouteEstimateDTOs,
+  RouteEstimateMapper}.swift`, `Fixtures/{FixtureRouteBackend,FixtureRouteEstimator,FixtureRoutePlanner}.swift`;
+  `RoutePlanningFeature/{DestinationsModel,DestinationsPage,DestinationsView,PlanFormat,PlanTimeline+Presentation}.swift`,
+  `Components/PreviewRoutePlanningSources.swift`; `Localization/Resources/Localizable.xcstrings`;
+  `App/Navigation/AppRouter.swift`; testler `MapboxRouteEstimatorTests`, `RouteEstimateTests`,
+  `RoutePlanFixtureTests`, `DestinationsModelTests`, `PlanTimelineTests`, `OnsarjTests/AppRouterTests`,
+  `OnsarjUITests/RouteDestinationsPresentationTests`; `Docs/Backend/routes.md`.
+
+**Kararlar**
+- Model: `RouteEstimateSet` (birincil ayrı, alternatifler dizi); dizi yerine seçildi, "ilki birincil" kuralı tipte.
+- Seçili olmayan alternatifin açık rengi yeni token değil: `routeEstimate` + katman opaklığı 0,6 ve ince çizgi.
+- Fark metni süre ve mesafeyi ayrı işaretler ("−4 dk. · +3 km"); değerler tam dakika/km'ye yuvarlanıp çıkarılır.
+- Balon orta nokta yerine rotanın diğer rotalardan en uzak noktasında: ortadaki noktalar çakışıp balonu gizliyordu.
+- **Açık:** seçilen tahmini rotanın plana aktarılması (backend sözleşmesi).
+
+**Doğrulama**
+- `verify.sh quick`: `lint 0:01 · build 3:27 · tests(Core) 0:07 · tests(Domain) 0:07 · tests(Features) 3:57 ·
+  tests(MapboxKit) 0:20 · tests(Services) 0:06 · toplam 8:06` (Core 41, Domain 69, Features 32, MapboxKit 20, Services 116).
+- `verify.sh ui RouteDestinationsPresentationTests/testEstimateAlternatives` (iOS 27, fixture): `build 0:06 · ui 0:34 ·
+  toplam 0:40`. Plan katmanı yeniden düzenlendiği için `RoutePlanPresentationTests/testPlanAlternativesAndBack`
+  de koşuldu: `build 0:04 · ui 0:45 · toplam 0:50`.
+- Elle, gerçek ağ (aynı test, fixture argümanı olmadan): Antalya → Gaziantep birincil 831 km / 11 sa. 16 dk. (Konya
+  üzerinden), alternatif 758 km / 12 sa. 53 dk. (kıyı yolu); seçim değişti.
+- `AppRouterTests`: 8/8 geçti (yeni `nearbyStationsHideHomeSheet` dahil).
+- iOS 18: makinede iOS 18 çalışma zamanı yok; denetlenmedi.
+
+**Bilinen eksikler**
+- Hedefler'de istasyon pinleri haritada kalıyor; pin bir balonun kenarını örtebiliyor (gerçek ağ görüntüsünde).
+- Çakışan iki balondan biri Mapbox yerleşim kuralıyla gizlenebilir; çizgi dokunulabilir kalır.
+- Seçilen rota plana aktarılmıyor.
+
+**Sıradaki adım**
+- Seçilen rotanın plana aktarılması için backend sözleşmesi; durak seçenekleri (⋮), navigasyon.
 
 ---
 

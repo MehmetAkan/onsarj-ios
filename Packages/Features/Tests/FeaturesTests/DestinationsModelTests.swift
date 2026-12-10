@@ -9,13 +9,20 @@ import Testing
 @MainActor
 @Suite("Hedefler: ön rota, Plan ve nokta seçimi")
 struct DestinationsModelTests {
-    /// İstekleri sayan ön rota kaynağı.
+    /// İstekleri sayan ön rota kaynağı. `alternatives` verilirse birincilin yanında onları da döner.
     private actor CountingEstimator: RouteEstimating {
         private(set) var requests: [[GeoCoordinate]] = []
+        private let alternatives: [RouteEstimate]
 
-        func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+        init(alternatives: [RouteEstimate] = []) {
+            self.alternatives = alternatives
+        }
+
+        func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimateSet {
             requests.append(coordinates)
-            return RouteEstimate(geometry: coordinates, distanceKm: 1, durationMinutes: 1)
+            return RouteEstimateSet(
+                primary: RouteEstimate(geometry: coordinates, distanceKm: 1, durationMinutes: 1),
+                alternatives: alternatives)
         }
     }
 
@@ -157,5 +164,78 @@ struct DestinationsModelTests {
         let withoutLocation = try draft(Self.karaman, Self.gaziantep)
         #expect(RoutePickTarget.replace(Self.karaman.id).offersCurrentLocation(in: withoutLocation))
         #expect(RoutePickTarget.insertStop.offersCurrentLocation(in: withoutLocation))
+    }
+
+    // MARK: - Alternatif rotalar
+
+    private static let longer = RouteEstimate(
+        geometry: [antalya, GeoCoordinate(latitude: 37.5, longitude: 34)], distanceKm: 13.4, durationMinutes: 12.2)
+    private static let faster = RouteEstimate(
+        geometry: [antalya, GeoCoordinate(latitude: 36.6, longitude: 34)], distanceKm: 3.2, durationMinutes: 0.4)
+
+    @Test(
+        "Alternatifler haritada: seçili rota çizgi, diğerleri sırasıyla farklarıyla; seçim değişince farklar yenilenir")
+    func alternativesAndSelection() async throws {
+        let model = makeModel(CountingEstimator(alternatives: [Self.longer, Self.faster]))
+        model.draftDidChange(
+            try draft(
+                RoutePoint(kind: .place(name: "A", subtitle: nil, coordinate: Self.antalya)),
+                Self.gaziantep))
+        try await settle()
+
+        let preview = try #require(model.preview)
+        let estimates = try #require(preview.estimates)
+        #expect(estimates.selectedIndex == 0)
+        #expect(estimates.routes.map(\.geometry) == model.estimates?.routes.map(\.geometry))
+        #expect(preview.geometry == model.estimates?.primary.geometry)
+        let tr = Locale(identifier: "tr_TR")
+        let primary = try #require(model.estimates?.primary)
+        #expect(
+            estimates.routes[1].difference == EstimateFormat.difference(of: Self.longer, from: primary, locale: tr)
+                || estimates.routes[1].difference
+                    == EstimateFormat.difference(of: Self.longer, from: primary, locale: .current)
+        )
+
+        estimates.onSelect(2)
+        #expect(model.selectedEstimateIndex == 2)
+        #expect(model.preview?.geometry == Self.faster.geometry)
+        #expect(model.preview?.estimates?.selectedIndex == 2)
+        #expect(model.estimate == Self.faster)
+
+        model.selectEstimate(7)
+        #expect(model.selectedEstimateIndex == 2, "Aralık dışı seçim yok sayılır")
+    }
+
+    @Test("Yeni sonuç seçimi birincile döndürür; tek rotada harita alternatif almaz")
+    func selectionResetsAndSingleRoute() async throws {
+        let model = makeModel(CountingEstimator(alternatives: [Self.longer]))
+        let origin = RoutePoint(kind: .place(name: "A", subtitle: nil, coordinate: Self.antalya))
+        model.draftDidChange(try draft(origin, Self.gaziantep))
+        try await settle()
+        model.selectEstimate(1)
+        model.draftDidChange(try draft(origin, Self.karaman, Self.gaziantep))
+        try await settle()
+        #expect(model.selectedEstimateIndex == 0)
+
+        let single = makeModel(CountingEstimator())
+        single.draftDidChange(try draft(origin, Self.karaman, Self.gaziantep))
+        try await settle()
+        #expect(single.preview?.estimates == nil, "Ara noktalı istekte alternatif gelmezse yalnızca birincil")
+        #expect(single.preview?.geometry.isEmpty == false)
+        #expect(single.estimateSummary != nil)
+    }
+
+    @Test("Fark metni: uzun rota artı, kısa rota eksi; dakika ve km yuvarlanıp çıkarılır")
+    func differenceText() {
+        let tr = Locale(identifier: "tr_TR")
+        let base = RouteEstimate(geometry: [], distanceKm: 400.4, durationMinutes: 290.4)
+        let longer = RouteEstimate(geometry: [], distanceKm: 412.4, durationMinutes: 301.4)
+        let shorter = RouteEstimate(geometry: [], distanceKm: 403.6, durationMinutes: 286.4)
+        let up = EstimateFormat.difference(of: longer, from: base, locale: tr)
+        let down = EstimateFormat.difference(of: shorter, from: base, locale: tr)
+        #expect(up.hasPrefix("+") && up.contains("11") && up.contains("12"))
+        #expect(down.hasPrefix("−") && down.contains("4"))
+        #expect(down.contains("+4"), "Mesafe ayrı işaretlenir: 404 − 400")
+        #expect(EstimateFormat.difference(of: base, from: base, locale: tr).hasPrefix("±"))
     }
 }

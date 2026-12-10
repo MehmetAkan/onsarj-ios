@@ -47,11 +47,13 @@ enum PlanTimelineText {
         point?.displayName ?? localized("routePlanning.currentLocation", locale: locale)
     }
 
-    /// "18:00"
+    /// Durak saati, plan ekranlarındaki tek saat biçimi: saat iki basamaklı ("00:30", "08:05 AM"). 12 veya 24 saat
+    /// dilin kuralıdır; sistemin kısa biçimi Türkçede baştaki sıfırı atıyordu ("0:30").
     static func time(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
-        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
-        style.timeZone = timeZone
-        return date.formatted(style)
+        date.formatted(
+            Date.FormatStyle(locale: locale, timeZone: timeZone)
+                .hour(.twoDigits(amPM: .abbreviated))
+                .minute(.twoDigits))
     }
 
     /// "120 kW"

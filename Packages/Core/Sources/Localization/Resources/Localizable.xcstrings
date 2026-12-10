@@ -2635,6 +2635,60 @@
         }
       }
     },
+    "routePlanning.estimate.alternative %@" : {
+      "comment" : "VoiceOver: Hedefler haritasındaki alternatif tahmini rota düğmesi; etkinleştirince seçilir. %@ fark metnidir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternative route, %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternatif rota, %@"
+          }
+        }
+      }
+    },
+    "routePlanning.estimate.difference %@ %@" : {
+      "comment" : "Hedefler haritası: alternatif tahmini rotanın seçili rotaya göre fark balonu. %1$@ işaretli süre farkı, %2$@ işaretli mesafe farkı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "routePlanning.estimate.summary %@ %@" : {
+      "comment" : "Hedefler: nokta listesinin üstünde seçili tahmini rotanın özeti. %1$@ süre, %2$@ mesafe.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "routePlanning.estimateLabel" : {
       "comment" : "Harita: Hedefler açıkken ön rota çizgisinin etiketi.",
       "extractionState" : "manual",

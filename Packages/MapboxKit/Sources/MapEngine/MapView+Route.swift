@@ -19,6 +19,9 @@ extension MapView.Coordinator {
 
     func attachRoute(to mapView: MapboxMaps.MapView, displayScale: CGFloat) {
         routeLayer = RouteLayer(mapView: mapView, displayScale: displayScale)
+        let alternativesLayer = RouteAlternativesLayer(mapView: mapView, displayScale: displayScale)
+        alternativesLayer.onSelect = { [weak self] index in self?.route?.estimates?.onSelect(index) }
+        routeAlternativesLayer = alternativesLayer
         let planLayer = RoutePlanLayer(mapView: mapView, displayScale: displayScale)
         planLayer.onAlternativeTapped = { [weak self] id in self?.route?.plan?.onAlternativeTapped(id) }
         planLayer.onChargeStopTapped = { [weak self] station in self?.route?.plan?.onChargeStopTapped(station) }
@@ -33,6 +36,7 @@ extension MapView.Coordinator {
         let previous = self.route
         self.route = route
         routeLayer?.update(route, colorScheme: colorScheme)
+        routeAlternativesLayer?.update(route?.estimates, colorScheme: colorScheme)
         routePlanLayer?.update(route?.plan, colorScheme: colorScheme)
         stationLayer?.setHidden(route?.plan != nil)
         guard let route, route.fittedGeometry.count >= 2 else { return }
@@ -56,7 +60,7 @@ extension MapView.Coordinator {
         guard let mapView, mapView.bounds.width > 0, mapView.bounds.height > 0 else { return }
         let topRow = appliedControlsLayout.map { $0.top + $0.rowHeight } ?? 0
         let bottom = min(route.obscuredBottom, mapView.bounds.height * Self.maximumRouteObscuredFraction)
-        let clearance = route.plan == nil ? .zero : Self.balloonClearance
+        let clearance = route.hasBalloons ? Self.balloonClearance : .zero
         let padding = UIEdgeInsets(
             top: mapView.safeAreaInsets.top + topRow + Spacing.xl + clearance.top,
             left: Spacing.xl + clearance.left,

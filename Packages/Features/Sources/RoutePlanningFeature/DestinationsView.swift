@@ -175,12 +175,14 @@ public struct DestinationsView<StationDetail: View>: View {
     }
 
     /// Haritanın önizlemesi: plan sonucu yığındayken ve plan geldiyse alternatifler, balonlar ve şarj durakları;
-    /// tahmini rota çizgisi kalkar. Plan beklenirken veya alınamadıysa tahmini rota kalır.
+    /// tahmini rota çizgisi ve alternatif tahmini rotalar kalkar. Plan beklenirken veya alınamadıysa tahmini rota
+    /// kalır.
     private var mapPreview: MapRoutePreview? {
         guard var preview = model.preview else { return nil }
         guard path.contains(.planResult), !plan.plans.isEmpty else { return preview }
         preview.geometry = []
         preview.label = nil
+        preview.estimates = nil
         preview.plan = MapRoutePlan(
             plans: plan.plans,
             selectedID: plan.selectedID,

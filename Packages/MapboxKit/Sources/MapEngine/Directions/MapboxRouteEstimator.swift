@@ -6,11 +6,14 @@ import OnsarjDomain
 ///
 /// **İstek** (https://docs.mapbox.com/api/navigation/directions/):
 /// `GET https://api.mapbox.com/directions/v5/mapbox/driving/{lon,lat;lon,lat…}` ve
-/// `geometries=geojson`, `overview=full`, `alternatives=false`, `steps=false`, `access_token=pk…`.
+/// `geometries=geojson`, `overview=full`, `alternatives=true`, `steps=false`, `access_token=pk…`.
 /// - **Profil `mapbox/driving`:** trafikten bağımsız en hızlı yol. `driving-traffic` aynı fiyattadır ama anlık
 ///   trafiğe göre her istekte farklı süre ve yol verebilir; ön rota bir önizlemedir, kararlı olması tercih edildi.
 /// - **`geometries=geojson`:** çizgi koordinat dizisi olarak gelir, polyline çözücü gerekmez.
 /// - **`overview=full`:** en ayrıntılı çizgi; varsayılan `simplified` uzun rotalarda yolu köşelerden keser.
+/// - **`alternatives=true`:** en çok iki alternatif; her zaman gelmez. Ara noktalı (3+ nokta) isteklerde de
+///   gelebilir (belgede kısıt yok; 2026-12-10'da Antalya → Karaman → Gaziantep isteğinde bir alternatif geldi).
+///   Ücret istek başınadır; alternatif ek istek sayılmaz.
 /// - **Sınır:** en az 2, en çok 25 nokta; fazlası istek atılmadan `tooManyPoints`.
 ///
 /// **Hatalar** (`RouteEstimateError`): bağlantı yok `offline`, zaman aşımı `timedOut`, 401/403 `unauthorized`,
@@ -41,7 +44,7 @@ public final class MapboxRouteEstimator: RouteEstimating {
         self.session = session ?? Self.makeSession()
     }
 
-    public func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimate {
+    public func estimate(_ coordinates: [GeoCoordinate]) async throws -> RouteEstimateSet {
         guard Self.pointLimit.contains(coordinates.count) else {
             throw coordinates.count < Self.pointLimit.lowerBound
                 ? RouteEstimateError.invalidRequest : RouteEstimateError.tooManyPoints
@@ -63,7 +66,7 @@ public final class MapboxRouteEstimator: RouteEstimating {
         components?.queryItems = [
             URLQueryItem(name: "geometries", value: "geojson"),
             URLQueryItem(name: "overview", value: "full"),
-            URLQueryItem(name: "alternatives", value: "false"),
+            URLQueryItem(name: "alternatives", value: "true"),
             URLQueryItem(name: "steps", value: "false"),
             URLQueryItem(name: "access_token", value: accessToken),
         ]

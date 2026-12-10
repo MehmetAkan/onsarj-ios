@@ -14,7 +14,6 @@ import UIKit
 @MainActor
 final class RouteLayer {
     private enum ID {
-        static let puck = "puck"
         static let lineSource = "onsarj-route-line"
         static let markerSource = "onsarj-route-markers"
         static let labelSource = "onsarj-route-label"
@@ -76,27 +75,20 @@ final class RouteLayer {
     /// Stil her yüklendiğinde (tema değişimi dahil) kaynaklar, görseller ve katmanlar yeniden kurulur.
     private func install() {
         guard let map = mapView?.mapboxMap, !map.sourceExists(withId: ID.lineSource) else { return }
-        for id in [ID.lineSource, ID.markerSource, ID.labelSource] {
-            var source = GeoJSONSource(id: id)
-            source.data = .featureCollection(FeatureCollection(features: []))
-            try? map.addSource(source)
-        }
+        RouteLayerSupport.addEmptySources([ID.lineSource, ID.markerSource, ID.labelSource], to: map)
         for kind in MapRoutePreview.Marker.Kind.allCases {
-            if let image = render(RouteMarkerView(kind: kind)) {
+            if let image = RouteLayerSupport.render(RouteMarkerView(kind: kind), displayScale: displayScale) {
                 try? map.addImage(image, id: ID.markerImage(kind))
             }
         }
         addLabelImage()
-        let position: LayerPosition? =
-            if map.layerExists(withId: StationLayer.lowestLayerID) {
-                .below(StationLayer.lowestLayerID)
-            } else if map.layerExists(withId: ID.puck) {
-                .below(ID.puck)
-            } else {
-                nil
-            }
-        try? map.addLayer(lineLayer(id: ID.casing, width: Metrics.casingWidth), layerPosition: position)
-        try? map.addLayer(lineLayer(id: ID.line, width: Metrics.lineWidth), layerPosition: position)
+        let position = RouteLayerSupport.topPosition(in: map)
+        try? map.addLayer(
+            RouteLayerSupport.lineLayer(id: ID.casing, source: ID.lineSource, width: Metrics.casingWidth),
+            layerPosition: position)
+        try? map.addLayer(
+            RouteLayerSupport.lineLayer(id: ID.line, source: ID.lineSource, width: Metrics.lineWidth),
+            layerPosition: position)
         try? map.addLayer(symbolLayer(id: ID.markers, source: ID.markerSource), layerPosition: position)
         var label = symbolLayer(id: ID.label, source: ID.labelSource)
         label.iconImage = .constant(.name(ID.labelImage))
@@ -105,15 +97,6 @@ final class RouteLayer {
         try? map.addLayer(label, layerPosition: position)
         applyColors()
         pushData()
-    }
-
-    private func lineLayer(id: String, width: Double) -> LineLayer {
-        var layer = LineLayer(id: id, source: ID.lineSource)
-        layer.lineWidth = .constant(width)
-        layer.lineJoin = .constant(.round)
-        layer.lineCap = .constant(.round)
-        layer.lineEmissiveStrength = .constant(1)
-        return layer
     }
 
     private func symbolLayer(id: String, source: String) -> SymbolLayer {
@@ -128,16 +111,16 @@ final class RouteLayer {
     /// Çizgi renkleri temaya göre çözülür; harita stili de temayı izler.
     private func applyColors() {
         guard let map = mapView?.mapboxMap else { return }
-        let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
-        let line = StyleColor(UIColor(Theme.routeEstimate).resolvedColor(with: traits))
-        let casing = StyleColor(UIColor(Theme.routeEstimateCasing).resolvedColor(with: traits))
+        let line = RouteLayerSupport.styleColor(Theme.routeEstimate, colorScheme)
+        let casing = RouteLayerSupport.styleColor(Theme.routeEstimateCasing, colorScheme)
         try? map.updateLayer(withId: ID.line, type: LineLayer.self) { $0.lineColor = .constant(line) }
         try? map.updateLayer(withId: ID.casing, type: LineLayer.self) { $0.lineColor = .constant(casing) }
     }
 
     /// Etiket görseli metnine göre çizilir; metin değişince yeniden eklenir.
     private func addLabelImage() {
-        guard let map = mapView?.mapboxMap, let text = preview?.label, let image = render(RouteLabelView(text: text))
+        guard let map = mapView?.mapboxMap, let text = preview?.label,
+            let image = RouteLayerSupport.render(RouteLabelView(text: text), displayScale: displayScale)
         else { return }
         try? map.addImage(image, id: ID.labelImage)
     }
@@ -146,17 +129,18 @@ final class RouteLayer {
 
     private func pushData() {
         guard let map = mapView?.mapboxMap, map.sourceExists(withId: ID.lineSource) else { return }
-        let geometry = (preview?.geometry ?? []).map(Self.location)
+        let geometry = (preview?.geometry ?? []).map(RouteLayerSupport.location)
         let line = geometry.count >= 2 ? [Feature(geometry: LineString(geometry))] : []
         let markers = (preview?.markers ?? [])
             .map { marker in
-                var feature = Feature(geometry: Point(Self.location(marker.coordinate)))
+                var feature = Feature(geometry: Point(RouteLayerSupport.location(marker.coordinate)))
                 feature.properties = [Property.image: .string(ID.markerImage(marker.kind))]
                 return feature
             }
         let label =
             preview?.label != nil
-            ? Self.midpoint(of: preview?.geometry ?? []).map { [Feature(geometry: Point(Self.location($0)))] } ?? []
+            ? Self.midpoint(of: preview?.geometry ?? [])
+                .map { [Feature(geometry: Point(RouteLayerSupport.location($0)))] } ?? []
             : []
         map.updateGeoJSONSource(withId: ID.lineSource, geoJSON: .featureCollection(FeatureCollection(features: line)))
         map.updateGeoJSONSource(
@@ -165,7 +149,7 @@ final class RouteLayer {
     }
 
     /// Çizgi üzerinde, başlangıçtan uzunluğun yarısı kadar uzaktaki nokta.
-    static func midpoint(of line: [GeoCoordinate]) -> GeoCoordinate? {
+    nonisolated static func midpoint(of line: [GeoCoordinate]) -> GeoCoordinate? {
         guard line.count >= 2 else { return line.first }
         let segments = zip(line, line.dropFirst()).map { ($0, $1, GeoDistance.kilometers(from: $0, to: $1)) }
         var remaining = segments.reduce(0) { $0 + $1.2 } / 2
@@ -179,18 +163,5 @@ final class RouteLayer {
             remaining -= length
         }
         return line.last
-    }
-
-    private static func location(_ coordinate: GeoCoordinate) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
-    }
-
-    /// Görseller açık temada ve varsayılan yazı boyutunda çizilir (istasyon pinleriyle aynı ilke).
-    private func render(_ view: some View) -> UIImage? {
-        let renderer = ImageRenderer(
-            content: view.environment(\.colorScheme, .light).environment(\.dynamicTypeSize, .large))
-        renderer.scale = displayScale
-        renderer.isOpaque = false
-        return renderer.uiImage
     }
 }
