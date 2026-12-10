@@ -64,9 +64,9 @@ diğerleri açık mavi; şarj durakları yeşil nokta, balonlar (şarj süresi, 
 Şarj durağına dokununca istasyon detayı aynı yığında açılıyor. Plan Debug'da fixture'dan (`FixtureRoutePlanner`,
 `-onsarjRouteScenario unreachable|slow|evening`), Release'de hata.
 
-**Durak listesi (Adım 52, R3):** Plan sonucu yukarı çekilince (büyük kademe) seçili alternatifin durakları kayar:
-başlangıç, şarj, ara durak ve hedef kartları, aralarında bacak satırları, gün değişince "Gün N" ayracı; "Sürüş" altta
-sabit. Şarj kartı istasyon detayını iter; diğer kartlar sayfayı orta kademeye indirip haritayı o noktaya götürür.
+**Durak listesi (Adım 52, R3; Adım 54'te sadeleşti):** Plan sonucu yukarı çekilince (büyük kademe) seçili
+alternatifin durakları kayar: solda dikey çizgiyle bağlı noktalar ve bacak süresi/mesafesi, sağda beyaz kartlarda
+başlıca bilgiler (şarjda marka, hız ve güç, "%17 – %95 · 21 dk", varış saati, olanak simgeleri); gün yazısı yok; "Sürüş" altta sabit. Şarj kartı istasyon detayını iter; diğer kartlar sayfayı orta kademeye indirip haritayı o noktaya götürür.
 
 **Gerçek yollar (Adım 51, K-28):** Tahmini rota Debug ve Release'de Mapbox Directions REST API'den geliyor
 (`MapEngine/Directions/MapboxRouteEstimator`, `URLSession`, genel `pk.` belirteci Info.plist'ten). UI testleri
@@ -100,6 +100,59 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 54 — Durak listesi sadeleşti: zaman çizgisi ve beyaz kartlar
+
+**Tarih:** 2026-12-10
+
+**Ne yapıldı**
+- Proje sahibi durak listesini karmaşık buldu. Kartlar kalktı: solda duraklar dikey çizgiyle bağlı noktalar
+  (`PlanTimelineRail`), bacak süresi ve mesafesi çizginin yanında; sağda her durak beyaz bir kartta (`PlanStopRow`,
+  `backgroundCard`, `Radius.card`).
+- Şarj durağı: ağın adı (marka), sağda varış saati; hız şimşekleri ve güç; şarj simgesiyle renksiz "%17 – %95 · 21 dk"
+  (`rota-duraklar-referans-1.jpg` gibi); sol altta olanak simgeleri (en çok 3). İstasyon adı, müsaitlik ve puan
+  listeden kalktı (istasyon detayında duruyor; VoiceOver metninde istasyon adı var).
+- Ara durak ve hedef: ad, varış saati, "X (Y km) başlangıçtan" satırı (proje sahibi kalsın dedi), varış yüzdesi.
+  Başlangıç: ad, çıkış saati, çıkış yüzdesi.
+- Gün yazıları kalktı: "Gün N" ayracı ve bacaktaki "· Gün N" eki (`PlanTimeline` artık takvim almıyor).
+- Kullanılmayan metinler ve yardımcılar silindi (oran, soket, puan, müsaitlik rengi, gün metinleri);
+  `routePlanning.timeline.chargeSummary` "%1$@ – %2$@ · %3$@" oldu;
+  VoiceOver için `routePlanning.timeline.departure` eklendi.
+
+**Dosyalar**
+- Eklenen: `RoutePlanningFeature/Components/{PlanStopRow,PlanTimelineRail}.swift`.
+- Silinen: `RoutePlanningFeature/Components/PlanStopCard.swift`.
+- Değişen: `RoutePlanningFeature/{PlanTimeline,PlanTimeline+Presentation}.swift`,
+  `Components/PlanTimelineView.swift`; `Localization/Resources/Localizable.xcstrings`;
+  `Features/Tests/FeaturesTests/PlanTimelineTests.swift`; `OnsarjUITests/RoutePlanPresentationTests.swift`;
+  `Domain/Sources/OnsarjDomain/Models/RoutePlan.swift`, `Domain/Tests/DomainTests/RoutePlanTests.swift`,
+  `Services/Tests/ServicesTests/RoutePlanFixtureTests.swift`.
+
+**Kararlar**
+- Proje sahibi (2026-12-10): şarjda marka, hız, şarj süresi, varış – çıkış yüzdesi (renksiz, şarj simgeli); gün
+  yazısı yok; ara durakta başlangıçtan toplam satırı kalır; her durak beyaz kartta; olanak simgeleri kartın sol altında.
+- Varsayım: "kaç dakikada olacağı" = oraya varış süresi; çizginin yanındaki bacak süresi ve sağdaki varış saati
+  karşılar. Başlangıçtan geçen süre istenirse eklenir.
+- Çizgi rengi haritadaki planlı rotanın rengi (`routePlanned`); şarj işareti haritadaki gibi yeşil daire içinde
+  şimşek. Yeni token yok.
+
+- Domain: `RoutePlan.dayIndex(of:calendar:)` yalnızca gün sırasını hesaplıyordu ve artık kullanılmıyordu; proje
+  sahibinin onayıyla silindi (Domain testleri de). Fixture testleri gece yarısı geçişini takvimle doğrudan denetliyor.
+
+**Doğrulama**
+- `verify.sh quick` (Domain değişikliği sonrası): `lint 0:02 · build 0:08 · tests(Domain) 0:04 · tests(Services) 0:05 ·
+  toplam 0:20` (Domain 66, Services 116 test geçti).
+- `verify.sh quick`: `lint 0:01 · build 0:05 · tests(Core) 0:03 · tests(Features) 0:15 · toplam 0:26` (Core 41,
+  Features 30 test geçti).
+- `verify.sh ui RoutePlanPresentationTests/testStopTimeline` (iOS 27): `build 0:10 · ui 1:19 · toplam 1:30`.
+
+**Bilinen eksikler**
+- Koyu tema bu adımda simülatörde denetlenmedi (önizlemede "Duraklar" senaryosu).
+
+**Sıradaki adım**
+- Seçilen tahmini rotanın plana aktarılması; durak seçenekleri; navigasyon.
 
 ---
 

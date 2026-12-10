@@ -114,7 +114,7 @@ struct RoutePlanFixtureTests {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = Self.istanbul
         let destination = try #require(recommended.destination)
-        #expect(recommended.dayIndex(of: destination, calendar: calendar) == 1)
+        #expect(Self.crossesMidnight(recommended, destination: destination, calendar: calendar))
         #expect(recommended.totalDurationMinutes == recommended.drivingMinutes + recommended.chargingMinutes)
     }
 
@@ -133,12 +133,18 @@ struct RoutePlanFixtureTests {
         let eveningPlan = try #require(try await plans(request, scenario: .evening).first)
 
         let morningDestination = try #require(morningPlan.destination)
-        #expect(morningPlan.dayIndex(of: morningDestination, calendar: calendar) == 0)
+        #expect(!Self.crossesMidnight(morningPlan, destination: morningDestination, calendar: calendar))
         let departure = try #require(eveningPlan.departureTime)
         #expect(calendar.component(.hour, from: departure) == FixtureRoutePlanScenario.eveningDepartureHour)
         #expect(calendar.isDate(departure, inSameDayAs: morning))
         let eveningDestination = try #require(eveningPlan.destination)
-        #expect(eveningPlan.dayIndex(of: eveningDestination, calendar: calendar) == 1)
+        #expect(Self.crossesMidnight(eveningPlan, destination: eveningDestination, calendar: calendar))
+    }
+
+    /// Hedefe varış, kalkıştan sonraki bir günde mi (takvimin saat dilimiyle).
+    private static func crossesMidnight(_ plan: RoutePlan, destination: RoutePlanStop, calendar: Calendar) -> Bool {
+        guard let departure = plan.departureTime, let arrival = destination.arrivalTime else { return false }
+        return calendar.startOfDay(for: arrival) > calendar.startOfDay(for: departure)
     }
 
     @Test("Antalya → Gaziantep: iki alternatif, iki ayrı çizgi")

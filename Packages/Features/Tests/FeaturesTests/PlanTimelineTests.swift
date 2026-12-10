@@ -5,21 +5,15 @@ import Testing
 
 @testable import RoutePlanningFeature
 
-@Suite("Plan durak listesi: toplamlar, gün ayracı, bacak satırı ve yüzde rengi")
+@Suite("Plan durak listesi: toplamlar, sıra, bacak satırı, yüzde rengi ve saat")
 struct PlanTimelineTests {
     private static let turkish = Locale(identifier: "tr_TR")
 
     /// Gece yarısını geçen örnek plan: kalkış 16:09, Karaman 22:02, sonraki şarj 00:19 (Gün 2), hedef 06:30.
     private static let plan = PreviewTimelinePlan.plan
 
-    private static var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = PreviewTimelinePlan.timeZone
-        return calendar
-    }
-
     private static var timeline: PlanTimeline {
-        PlanTimeline(plan: plan, calendar: calendar)
+        PlanTimeline(plan: plan)
     }
 
     private static func span(of kind: (RoutePlanStop.Kind) -> Bool) -> PlanTimeline.Span? {
@@ -68,37 +62,22 @@ struct PlanTimelineTests {
         #expect(PlanTimeline.span(from: 0, to: 3, in: stops, reference: .origin) == nil)
     }
 
-    @Test("Gün ayracı gece yarısından sonraki ilk durağın bacağından önce gelir, bir kez")
-    func dayHeaderPlacement() throws {
+    @Test("Sıra: duraklar ve aralarında bacaklar; gün ayracı ve gün eki yok")
+    func rowOrder() {
         let ids = Self.timeline.rows.map(\.id)
-        let header = try #require(ids.firstIndex(of: "day-1"))
-        #expect(ids[header - 1] == "stop-w")
-        #expect(ids[header + 1] == "leg-c3")
-        #expect(ids[header + 2] == "stop-c3")
-        #expect(ids.filter { $0.hasPrefix("day-") } == ["day-1"])
-        // "Gün 2" (Türkçe) ya da "Day 2": gün 0'dan sayılır, 1 sonrası gündür.
-        #expect(PlanTimelineText.day(1, locale: Self.turkish).hasSuffix("2"))
-    }
-
-    @Test("Ertesi güne düşen bacağın satırına '· Gün 2' eklenir, ilk gündekine eklenmez")
-    func legDaySuffix() {
+        let stops = Self.plan.stops.map(\.id.rawValue)
+        var expected = ["stop-\(stops[0])"]
+        for id in stops.dropFirst() {
+            expected += ["leg-\(id)", "stop-\(id)"]
+        }
+        #expect(ids == expected)
         let legs = Self.timeline.rows.compactMap { row -> PlanTimeline.Leg? in
             if case .leg(let leg) = row { leg } else { nil }
         }
-        #expect(legs.map(\.dayIndex) == [0, 0, 0, 1, 1, 1])
+        // Gece yarısını geçen bacak da yalnızca süre ve mesafedir.
         for leg in legs {
             let text = PlanTimelineText.leg(leg, locale: Self.turkish)
-            let base = PlanTimelineText.leg(
-                PlanTimeline.Leg(
-                    durationMinutes: leg.durationMinutes, distanceKm: leg.distanceKm, dayIndex: 0,
-                    toStopID: leg.toStopID),
-                locale: Self.turkish)
-            if leg.dayIndex == 0 {
-                #expect(text == base)
-            } else {
-                // Aynı satır, sonunda "· Gün 2".
-                #expect(text.hasPrefix(base) && text != base && text.hasSuffix("2"))
-            }
+            #expect(text.contains("km") && !text.contains("Gün") && !text.contains("Day"))
         }
     }
 
@@ -108,16 +87,6 @@ struct PlanTimelineTests {
         #expect(PlanSummaryCard.batteryColor(21) == Theme.batteryMedium)
         #expect(PlanSummaryCard.batteryColor(50) == Theme.batteryMedium)
         #expect(PlanSummaryCard.batteryColor(51) == Theme.batteryHigh)
-    }
-
-    @Test("Canlı müsaitlik yoksa soket sayısı yazılır")
-    func unknownAvailabilityText() throws {
-        let charging = try #require(Self.plan.stops.first { $0.id.rawValue == "c3" }?.charging)
-        let unknown = PlanTimelineText.ratio(charging, locale: Self.turkish)
-        // "2 soket" ya da "2 connectors": oran yerine soket sayısı.
-        #expect(unknown.hasPrefix("2 ") && !unknown.contains("/"))
-        let known = try #require(Self.plan.stops.first { $0.id.rawValue == "c1" }?.charging)
-        #expect(PlanTimelineText.ratio(known, locale: Self.turkish) == "1/3")
     }
 
     @Test("Saat iki basamaklı: Türkçe 00:30 ve 08:05; İngilizce dilin 12 saat kuralıyla 08:05 AM")

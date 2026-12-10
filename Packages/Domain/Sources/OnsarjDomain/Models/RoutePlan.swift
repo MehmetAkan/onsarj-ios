@@ -74,16 +74,6 @@ public struct RoutePlan: Sendable, Hashable, Identifiable {
     public var departureTime: Date? {
         stops.first?.departureTime
     }
-
-    /// Durağın, kalkış gününe göre kaçıncı günde olduğu (0: kalkış günü). Zaman çizelgesindeki "Gün 2"
-    /// ayracı bundan çizilir. Gün sınırı verilen takvimin saat dilimiyle belirlenir. Zamanı bilinmeyen durak
-    /// için `nil`.
-    public func dayIndex(of stop: RoutePlanStop, calendar: Calendar) -> Int? {
-        guard let departureTime, let time = stop.arrivalTime ?? stop.departureTime else { return nil }
-        let start = calendar.startOfDay(for: departureTime)
-        let day = calendar.startOfDay(for: time)
-        return calendar.dateComponents([.day], from: start, to: day).day
-    }
 }
 
 /// Planın etiketi; özet kartındaki rozet.

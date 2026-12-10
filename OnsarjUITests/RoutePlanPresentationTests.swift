@@ -4,9 +4,9 @@ import XCTest
 /// Plan sonucu (R2): Hedefler'de "Plan" plan sonucunu aynı modalın yığınına iter. Özet kartında toplam süre ve
 /// "Önerilen" rozeti görünür; kart sola kaydırılınca ikinci alternatif seçilir (haritada koyu maviye geçer). Geri
 /// oku Hedefler'e döner ve taslak kalır. Ayrıca yükleniyor hali (`slow` senaryosu) ve "ulaşılamıyor" hali
-/// (`unreachable` senaryosu). Durak listesi (R3): sayfa yukarı çekilince durak kartları, "Gün 2" ayracı; şarj
-/// durağına dokununca istasyon detayı, geri dönünce liste, aşağı çekince orta kademe (`evening` senaryosu: kalkış
-/// 18:00, plan testin saatinden bağımsız gece yarısını geçer). Her adımda ekran görüntüsü eklenir.
+/// (`unreachable` senaryosu). Durak listesi (R3): sayfa yukarı çekilince solda zaman çizgisi, sağda durakların
+/// başlıca bilgileri, gün yazısı yok; şarj durağına dokununca istasyon detayı, geri dönünce liste, aşağı çekince
+/// orta kademe (`evening` senaryosu: kalkış 18:00, plan testin saatinden bağımsız gece yarısını geçer). Her adımda ekran görüntüsü eklenir.
 ///
 /// Konum Antalya, Muratpaşa'dadır; plan fixture'dan gelir (Antalya → Karaman → Gaziantep). Alternatif sayısı ana
 /// sayfadaki araç kartının yüzdesine göre iki veya üçtür.
@@ -74,12 +74,13 @@ final class RoutePlanPresentationTests: XCTestCase {
         pause(2)
         attachScreenshot("4-durak-listesi")
 
-        let dayTwo = app.staticTexts["Gün 2"]
-        scroll(until: dayTwo)
-        XCTAssertTrue(dayTwo.isHittable)
+        XCTAssertFalse(app.staticTexts["Gün 2"].exists, "Gün yazısı yok")
+        let destination = stopCards("destination").firstMatch
+        scroll(until: destination)
+        XCTAssertTrue(destination.isHittable)
         XCTAssertTrue(app.buttons["Sürüş"].isHittable)
         pause(1)
-        attachScreenshot("5-gun-2")
+        attachScreenshot("5-liste-sonu")
 
         let charge = stopCards("charge").allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(charge)

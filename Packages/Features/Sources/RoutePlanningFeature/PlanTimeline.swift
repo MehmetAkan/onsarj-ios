@@ -1,40 +1,33 @@
 import Foundation
 import OnsarjDomain
 
-/// Plan sonucunun durak listesi (büyük kademe): `RoutePlan.stops` sırasıyla kartlar, kartların arasında bacak
-/// satırları ve gün değişince "Gün N" ayracı. Yalnızca hesap yapar; görünüm `PlanTimelineView`'dadır.
+/// Plan sonucunun durak listesi (büyük kademe): `RoutePlan.stops` sırasıyla duraklar, aralarında bacaklar. Yalnızca
+/// hesap yapar; görünüm `PlanTimelineView`'dadır. Gün bilgisi gösterilmez (proje sahibinin kararı, 2026-12-10).
 ///
-/// - **Bacak satırı:** önceki durağın `legToNext`'i (süre ve mesafe). Bacağın vardığı durak ilk günde değilse satırın
-///   sonuna "· Gün N" eklenir (`dayIndex`).
-/// - **Gün ayracı:** bir durağın günü öncekinden büyükse, o durağın bacak satırının ve kartının önüne gelir.
+/// - **Bacak:** önceki durağın `legToNext`'i (süre ve mesafe).
 /// - **Toplam:** ara durakta başlangıçtan, hedefte önceki ara duraktan (yoksa başlangıçtan) o durağa kadar
 ///   süre (bacaklar ve aradaki şarj süreleri) ve mesafe.
 struct PlanTimeline: Equatable {
     enum Row: Equatable, Identifiable {
-        /// "Gün N" ayracı; değer 0'dan sayılan gün (1 → "Gün 2").
-        case day(Int)
         case leg(Leg)
         case stop(Stop)
 
         var id: String {
             switch self {
-            case .day(let index): "day-\(index)"
             case .leg(let leg): "leg-\(leg.toStopID.rawValue)"
             case .stop(let stop): "stop-\(stop.stop.id.rawValue)"
             }
         }
     }
 
-    /// İki kart arasındaki yol.
+    /// İki durak arasındaki yol.
     struct Leg: Equatable {
         let durationMinutes: Int
         let distanceKm: Double
-        /// Bacağın vardığı durağın günü (0'dan); bilinmiyorsa `nil`. 0'dan büyükse satıra "Gün N" eklenir.
-        let dayIndex: Int?
         let toStopID: RoutePlanStop.ID
     }
 
-    /// Bir durak kartı.
+    /// Bir durak.
     struct Stop: Equatable {
         let stop: RoutePlanStop
         /// Ara durakta ve hedefte, referanstan bu durağa toplam; diğerlerinde veya bacak eksikse `nil`.
@@ -56,24 +49,13 @@ struct PlanTimeline: Equatable {
 
     let rows: [Row]
 
-    init(plan: RoutePlan, calendar: Calendar) {
+    init(plan: RoutePlan) {
         var rows: [Row] = []
-        var currentDay = 0
         var lastWaypoint: Int?
         for (index, stop) in plan.stops.enumerated() {
-            let day = plan.dayIndex(of: stop, calendar: calendar)
-            if index > 0 {
-                if let day, day > currentDay {
-                    rows.append(.day(day))
-                    currentDay = day
-                }
-                if let leg = plan.stops[index - 1].legToNext {
-                    rows.append(
-                        .leg(
-                            Leg(
-                                durationMinutes: leg.durationMinutes, distanceKm: leg.distanceKm, dayIndex: day,
-                                toStopID: stop.id)))
-                }
+            if index > 0, let leg = plan.stops[index - 1].legToNext {
+                rows.append(
+                    .leg(Leg(durationMinutes: leg.durationMinutes, distanceKm: leg.distanceKm, toStopID: stop.id)))
             }
             rows.append(.stop(Stop(stop: stop, span: Self.span(to: index, in: plan.stops, lastWaypoint: lastWaypoint))))
             if case .waypoint = stop.kind { lastWaypoint = index }

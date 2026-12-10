@@ -2924,37 +2924,37 @@
       }
     },
     "routePlanning.timeline.chargeSummary" : {
-      "comment" : "Durak listesi, şarj kartı: %1$@ varış yüzdesi, %2$@ çıkış yüzdesi, %3$@ şarj süresi.",
+      "comment" : "Durak listesi, şarj durağı: varış ve çıkış yüzdesi, şarj süresi (\"%17 – %95 · 21 dk\").",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ → %2$@ · %3$@"
+            "value" : "%1$@ – %2$@ · %3$@"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ → %2$@ · %3$@"
+            "value" : "%1$@ – %2$@ · %3$@"
           }
         }
       }
     },
-    "routePlanning.timeline.day" : {
-      "comment" : "Durak listesi: gün ayracı; %lld gün numarası (2, 3…).",
+    "routePlanning.timeline.departure" : {
+      "comment" : "VoiceOver: durak listesinde başlangıcın çıkış saati. %@ saattir.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Day %lld"
+            "value" : "departure %@"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gün %lld"
+            "value" : "çıkış %@"
           }
         }
       }
@@ -3085,24 +3085,6 @@
         }
       }
     },
-    "routePlanning.timeline.legDay" : {
-      "comment" : "Durak listesi: ertesi güne düşen bacak; %1$@ süre, %2$@ mesafe, %3$lld gün numarası (2, 3…).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@ · Day %3$lld"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@ · Gün %3$lld"
-          }
-        }
-      }
-    },
     "routePlanning.timeline.power" : {
       "comment" : "Durak listesi, şarj kartı: şarj gücü; %@ yerel biçimde sayı.",
       "extractionState" : "manual",
@@ -3117,108 +3099,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ kW"
-          }
-        }
-      }
-    },
-    "routePlanning.timeline.rating" : {
-      "comment" : "VoiceOver, şarj kartı: puan; %@ ortalama.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "rated %@"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "puan %@"
-          }
-        }
-      }
-    },
-    "routePlanning.timeline.ratio" : {
-      "comment" : "Durak listesi, şarj kartı: müsait ve toplam soket.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld/%2$lld"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld/%2$lld"
-          }
-        }
-      }
-    },
-    "routePlanning.timeline.ratio.accessibility" : {
-      "comment" : "VoiceOver, şarj kartı: müsaitlik; %1$lld müsait, %2$lld toplam soket.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld of %2$lld connectors available"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld soketin %1$lld tanesi müsait"
-          }
-        }
-      }
-    },
-    "routePlanning.timeline.sockets %lld" : {
-      "comment" : "Durak listesi, şarj kartı: canlı müsaitlik yokken toplam soket sayısı.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld connector"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld connectors"
-                }
-              }
-            }
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld soket"
-          }
-        }
-      }
-    },
-    "routePlanning.timeline.sockets.accessibility" : {
-      "comment" : "VoiceOver, şarj kartı: canlı müsaitlik yokken; %lld toplam soket.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld connectors, availability unknown"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld soket, müsaitlik bilgisi yok"
           }
         }
       }

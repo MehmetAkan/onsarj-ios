@@ -15,19 +15,11 @@ enum PlanTimelineText {
         String(format: localized(key, locale: locale), locale: locale, arguments: arguments)
     }
 
-    /// "1 sa 51 dk · 132 km"; bacak ertesi güne düşüyorsa sonuna "· Gün 2".
+    /// "1 sa 51 dk · 132 km"
     static func leg(_ leg: PlanTimeline.Leg, locale: Locale = .current) -> String {
         let duration = PlanFormat.duration(minutes: leg.durationMinutes, locale: locale)
         let distance = PlanFormat.distance(km: leg.distanceKm, locale: locale)
-        guard let day = leg.dayIndex, day > 0 else {
-            return format("routePlanning.timeline.leg", locale: locale, duration, distance)
-        }
-        return format("routePlanning.timeline.legDay", locale: locale, duration, distance, day + 1)
-    }
-
-    /// "Gün 2"
-    static func day(_ index: Int, locale: Locale = .current) -> String {
-        format("routePlanning.timeline.day", locale: locale, index + 1)
+        return format("routePlanning.timeline.leg", locale: locale, duration, distance)
     }
 
     /// "5 sa 53 dk (316 km) başlangıçtan" ya da "… Karaman konumundan".
@@ -63,27 +55,6 @@ enum PlanTimelineText {
             kilowatts.formatted(.number.precision(.fractionLength(0...1)).locale(locale)))
     }
 
-    /// "1/3" ya da canlı veri yoksa "3 soket".
-    static func ratio(_ charging: RoutePlanCharging, locale: Locale = .current) -> String {
-        guard let available = charging.availableCount else {
-            return String(
-                localized: "routePlanning.timeline.sockets \(charging.totalCount)", bundle: .onsarj, locale: locale)
-        }
-        return format("routePlanning.timeline.ratio", locale: locale, available, charging.totalCount)
-    }
-
-    static func ratioAccessibility(_ charging: RoutePlanCharging, locale: Locale = .current) -> String {
-        guard let available = charging.availableCount else {
-            return format("routePlanning.timeline.sockets.accessibility", locale: locale, charging.totalCount)
-        }
-        return format("routePlanning.timeline.ratio.accessibility", locale: locale, available, charging.totalCount)
-    }
-
-    /// "4,8"
-    static func rating(_ rating: RatingSummary, locale: Locale = .current) -> String {
-        rating.average.formatted(.number.precision(.fractionLength(1)).locale(locale))
-    }
-
     /// Kartın VoiceOver metni: parçalar virgülle birleşir (VoiceOver her birinde kısa durur).
     static func joined(_ parts: [String?]) -> String {
         parts.compactMap { $0 }.joined(separator: ", ")
@@ -97,18 +68,6 @@ extension ChargingSpeed {
         case .normal: "routePlanning.timeline.speed.normal"
         case .fast: "routePlanning.timeline.speed.fast"
         case .ultraFast: "routePlanning.timeline.speed.ultraFast"
-        }
-    }
-}
-
-extension StationAvailability {
-    /// Haritadaki pinle ve istasyon detayındaki noktayla aynı renk.
-    var timelineColor: Color {
-        switch self {
-        case .available: Theme.availabilityAvailable
-        case .partial: Theme.availabilityPartial
-        case .unavailable: Theme.availabilityUnavailable
-        case .unknown: Theme.availabilityUnknown
         }
     }
 }
