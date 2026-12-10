@@ -22,9 +22,10 @@ final class RoutePlanPresentationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        // Tahmini rota fixture'tan: test internete bağlı kalmaz.
+        // Tahmini rota ve yer araması fixture'tan: test internete bağlı kalmaz.
         app.launchArguments = [
             "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjRouteEstimator", "fixture",
+            "-onsarjPlaceSearch", "fixture",
         ]
     }
 
@@ -195,7 +196,7 @@ final class RoutePlanPresentationTests: XCTestCase {
         app.buttons[placeholder].tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
         app.typeText("Gaziantep")
-        let gaziantep = app.buttons["Gaziantep Şehir Merkezi"]
+        let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))
         gaziantep.tap()
         XCTAssertTrue(app.staticTexts["Hedefler"].waitForExistence(timeout: 10))

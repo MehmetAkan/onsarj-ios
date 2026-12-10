@@ -28,11 +28,11 @@ Harita düğmeleri (Adım 45): sağ üstte menü; sağ kenarda şimşek ve altı
 Mapbox logosu varsayılan yerinde (sol alt, sayfanın arkasında, sabit); bilgi (i) düğmesi solda, konumuma dön ile
 aynı yükseklikte, sayfayla kayar.
 
-**Arama sayfası (Adım 36):** Ana sayfadaki arama alanından sistem `.sheet`'i olarak açılıyor; başlangıç ve
-yazma halleri tamam, iOS 18.5 / 26.3 / 27.0'da UI testiyle doğrulandı. Veri Debug'da geçici tasarım
-verisi (`SearchDesignFixtures`, silinecek). **Sırada:** sonuç listesi ekranı ve arama kaynağının kararı.
-Proje sahibinin kararını bekleyenler: sayfa arka planının sürümler arası farkı (sistem sayfası mı,
-`DetentSheet` mi), istasyon rozeti için ayrı token, `icon-category-mosque` görseli.
+**Arama sayfası (Adım 36; gerçek arama Adım 55, K-29):** Ana sayfadaki arama alanından sistem `.sheet`'i olarak açılıyor.
+Yazarken 300 ms sonra eşleşen istasyonlar (en çok 3, `StationRepository.searchStations`; Debug'da fixture) ve Mapbox
+Search Box yer önerileri birlikte geliyor; yer seçilince konumu `/retrieve` ile alınıp Hedefler açılıyor. Geçmişte
+yalnızca istasyonlar (cihazda, en çok 20, koordinatsız). UI testleri `-onsarjPlaceSearch fixture` ile internetsiz.
+**Sırada:** "Ara" ile sonuç listesi ekranı; kayıtlı yerler (Ev, İş).
 
 **Plan seçenekleri (Adım 37):** Ana sayfadaki "Seçenekler"den, arama sayfasıyla aynı sistem `.sheet`'iyle açılıyor;
 şarj ağları ve ağ seçici aynı modal içinde yığınla açılıyor. Güçlü tercih (kalp) Adım 38'de kaldırıldı. Kaydet düğmesi yok, her değişiklik anında
@@ -100,6 +100,69 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 55 — Gerçek arama: Mapbox Search Box ve istasyon araması (K-29)
+
+**Tarih:** 2026-12-10
+
+**Ne yapıldı**
+- Search Box belgesi, fiyat sayfası ve Mapbox Product Terms (2026-10-20) doğrulandı: oturum (suggest dizisi + bir
+  retrieve; 180 sn sessizlik veya 50 öneride kendiliğinden biter; nasıl biterse bitsin tek oturum), ücretsiz kota
+  ayda 500 oturum, saniyede 10 istek, sonuçlar geçici (1.9(v), 2.7.2: önbellek ve saklama yok). Proje sahibi K-29'u
+  buna göre yazdı; CLAUDE.md 9.1'e işlendi.
+- `SearchEngine/MapboxPlaceSearch`: `/suggest` ve `/retrieve` `URLSession` ile; oturum belirteci sayfa açılınca,
+  retrieve'den sonra, 180 sn ve 50 öneride yenilenir; dil yerel ayardan, konum varsa `proximity`, ülke sınırı yok;
+  kategori/marka önerileri dışarıda; önbellek yok; hatalar `PlaceSearchError`.
+- Domain: `PlaceSuggestion`, `PlaceSearchError`, `SearchHistoryEntry`, `PlaceSearching`, `SearchHistoryStoring`;
+  `StationRepository.searchStations(matching:limit:)`. Fixture istasyon araması ve `GET /stations/search` önerisi.
+- Arama sayfası: istasyonlar (en çok 3) ve yerler birlikte, biri hata verirse diğeri; 300 ms bekleme (önceden yoktu);
+  yer çözülürken satırda ilerleme göstergesi, olmazsa "Yer alınamadı" uyarısı; geçmişte yalnızca istasyonlar
+  (`UserDefaultsSearchHistoryStore`), dokununca `stationDetail` ile yeniden çözülür, sola kaydırıp silme depoya yazar.
+- `SearchDesignFixtures` silindi. Debug'da `-onsarjPlaceSearch fixture` → `FixturePlaceSearch`; arama kullanan UI
+  testleri buna geçti; satır başlığı artık "Ad, alt başlık" ("Gaziantep, Türkiye").
+
+**Dosyalar**
+- Eklenen: `Domain/.../Models/{PlaceSuggestion,PlaceSearchError,SearchHistoryEntry}.swift`,
+  `Domain/.../Protocols/{PlaceSearching,SearchHistoryStoring}.swift`;
+  `MapboxKit/Sources/SearchEngine/{MapboxPlaceSearch,SearchBoxResponseMapper}.swift`;
+  `Services/Sources/PlaceService/{UserDefaultsSearchHistoryStore,Fixtures/FixturePlaceSearch}.swift`,
+  `Services/Sources/StationService/Fixtures/FixtureStationRepository+Search.swift`;
+  `Features/Sources/SearchFeature/{SearchSources,SearchResults}.swift`, `Components/PreviewSearchSources.swift`;
+  testler `MapboxKitTests/MapboxPlaceSearchTests.swift`, `ServicesTests/SearchSourcesTests.swift`.
+- Silinen: `App/Composition/SearchDesignFixtures.swift`, `SearchEngine/SearchEngine.swift` ve
+  `PlaceService/PlaceService.swift` (yer tutucular).
+- Değişen: `Domain/.../Protocols/StationRepository.swift`; `SearchFeature/{SearchModel,SearchRow,SearchView}.swift`,
+  `Components/SearchRowView.swift`; `StationRepository` uygulamaları (testler, önizlemeler, `NoStationsRepository`);
+  `App/Composition/AppDependencies.swift`, `App/RootView.swift`, `App/Navigation/RouteSheet.swift`;
+  `MapboxKitTests/MapboxRouteEstimatorTests.swift` (sahte ağ yola göre yanıt); `FeaturesTests/SearchModelTests.swift`;
+  UI testleri `Search`, `RouteDestinations`, `RoutePlan`, `MapStyle`; `Localizable.xcstrings`
+  (`search.resolveFailed.*`); `Docs/Backend/stations.md`; `CLAUDE.md` (K-29).
+- Proje sahibi Xcode'da Onsarj hedefine `PlaceService` ve `SearchEngine` ürünlerini ekledi.
+
+**Kararlar**
+- K-29 (proje sahibi): Search Box sonuçları önbelleğe alınmaz, saklanmaz; geçmişte yalnızca istasyonlar.
+- İstasyon başlığı "Ağ • Ad"; ad ağı zaten içeriyorsa yalnızca ad.
+- `limit=8`; `types` kategori ve marka dışında hepsi (onlar `/category` ister).
+
+**Doğrulama**
+- `verify.sh quick`: `lint 0:02 · build 0:10 · tests(Core) 0:03 · tests(Domain) 0:01 · tests(Features) 0:09 ·
+  tests(MapboxKit) 0:07 · tests(Services) 0:01 · toplam 0:33`.
+- `verify.sh ui SearchPresentationTests` (iOS 27, yeni `testResultOpensDestinations` dahil): `build 0:07 · ui 0:54 ·
+  toplam 1:02`. `RouteDestinationsPresentationTests/testSearchStopReorderReverseRemoveAndBack`: `toplam 1:01`.
+- Elle, gerçek ağ (geçici UI testiyle, sonra silindi): "İzmir", "Migros Konyaaltı", "Lara Caddesi 112",
+  "Trugo Muratpaşa Lara" → Hedefler, tahmini rota çizildi.
+
+**Bilinen eksikler**
+- "Ara" hâlâ bir şey yapmıyor (sonuç listesi ekranı ayrı görev).
+- Adres önerilerinde Search Box `place_formatted` sokak adını yineleyebiliyor ("Lara Caddesi, Şirinyalı, Lara
+  Caddesi 112, …").
+- K-29 açıkları: Mapbox'tan yer geçmişi için yazılı doğrulama; 500 oturum/ay kotası ve mimari yayından önce.
+- `RoutePlan`, `MapStyle` UI testleri ve iOS 18 denetimi bu görevde koşulmadı (yalnızca argüman ve başlık değişti).
+
+**Sıradaki adım**
+- Sonuç listesi ekranı ("Ara"); kayıtlı yerler.
 
 ---
 

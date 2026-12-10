@@ -182,6 +182,8 @@ actor NearbyRecordingRepository: StationRepository {
         }
         return items
     }
+
+    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
 }
 
 /// Boş ağ kataloğu.

@@ -4,7 +4,9 @@ import LocationKit
 import MapEngine
 import OnsarjDomain
 import PhoneNumbers
+import PlaceService
 import RoutePlanningService
+import SearchEngine
 import SearchFeature
 import StationService
 import VehicleService
@@ -39,18 +41,38 @@ final class AppDependencies {
         #endif
     }
 
-    /// Arama sayfasının geçmişi, önerileri ve bir satırın rota noktası (Hedefler'e geçiş, seçim kipi). Arama
-    /// kaynağı henüz kararlaştırılmadı: Debug'da geçici tasarım verisi (`SearchDesignFixtures`), Release'de boş
-    /// liste; uydurma veri dağıtıma girmez.
-    #if DEBUG
-    let searchHistory: @Sendable () async -> [SearchRow] = { SearchDesignFixtures.history() }
-    let searchSuggestions: @Sendable (String) async -> [SearchRow] = { SearchDesignFixtures.suggestions(matching: $0) }
-    let searchRoutePoint: (SearchRow.ID) -> RoutePoint? = { SearchDesignFixtures.routePoint(for: $0) }
-    #else
-    let searchHistory: @Sendable () async -> [SearchRow] = { [] }
-    let searchSuggestions: @Sendable (String) async -> [SearchRow] = { _ in [] }
-    let searchRoutePoint: (SearchRow.ID) -> RoutePoint? = { _ in nil }
-    #endif
+    /// Yer araması (K-29): Debug'da ve Release'de Mapbox Search Box, erişim belirteci Info.plist'teki
+    /// `MBXAccessToken`'dan. Debug'da başlatma argümanıyla fixture seçilir: `-onsarjPlaceSearch fixture` (UI testleri
+    /// internete bağlı kalmasın diye). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
+    private(set) lazy var placeSearch: any PlaceSearching = Self.makePlaceSearch()
+
+    /// `-onsarjPlaceSearch` argümanının `UserDefaults` anahtarı ve fixture değeri.
+    private static let placeSearchKey = "onsarjPlaceSearch"
+    private static let fixturePlaceSearchValue = "fixture"
+
+    private static func makePlaceSearch() -> any PlaceSearching {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: placeSearchKey) == fixturePlaceSearchValue {
+            return FixturePlaceSearch()
+        }
+        #endif
+        return MapboxPlaceSearch(accessToken: mapboxAccessToken)
+    }
+
+    /// Arama geçmişi; cihazda, yalnızca istasyonlar (K-29).
+    private(set) lazy var searchHistoryStore: any SearchHistoryStoring = UserDefaultsSearchHistoryStore()
+
+    /// Arama sayfasının kaynakları: yer araması, istasyonlar, geçmiş ve konum.
+    func searchSources() -> SearchSources {
+        SearchSources(
+            places: placeSearch, stations: stationRepository, history: searchHistoryStore,
+            locationUpdates: { [locationSource] in locationSource.locationUpdates() })
+    }
+
+    /// Mapbox genel (`pk.`) erişim belirteci; Info.plist'teki `MBXAccessToken`. Yoksa boş: istekler atılmaz.
+    private static var mapboxAccessToken: String {
+        Bundle.main.object(forInfoDictionaryKey: "MBXAccessToken") as? String ?? ""
+    }
 
     /// Araç kartındaki batarya yüzdesi; cihazda saklanır.
     private(set) lazy var batteryLevelStore: any BatteryLevelStoring = UserDefaultsBatteryLevelStore()
@@ -74,8 +96,7 @@ final class AppDependencies {
             return FixtureRouteEstimator()
         }
         #endif
-        let token = Bundle.main.object(forInfoDictionaryKey: "MBXAccessToken") as? String ?? ""
-        return MapboxRouteEstimator(accessToken: token)
+        return MapboxRouteEstimator(accessToken: mapboxAccessToken)
     }
 
     /// Şarj duraklı plan (R2). Debug'da fixture (K-23, K-26): istekler bellekteki bir backend gibi yanıtlanır, araç
@@ -217,6 +238,8 @@ private struct NoStationsRepository: StationRepository {
     }
 
     func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
+
+    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
 }
 
 /// Release'de, backend bağlanana kadar araç kataloğu boştur.

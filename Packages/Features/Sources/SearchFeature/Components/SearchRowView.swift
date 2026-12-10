@@ -2,15 +2,16 @@ import DesignSystem
 import Localization
 import SwiftUI
 
-/// Arama sayfasındaki bir satır: solda türünün simgesi, yanında başlık.
+/// Arama sayfasındaki bir satır: solda türünün simgesi, yanında başlık; konumu alınırken sağda ilerleme göstergesi.
 ///
 /// Şarj istasyonunun simgesi dolu bir dairenin içindedir; diğer türlerin simgesi aynı genişlikte
 /// bir sütunda durur, böylece başlıklar hizalı kalır. VoiceOver başlığı ve satır türünü okur.
 struct SearchRowView: View {
     let row: SearchRow
+    var isResolving = false
 
     var body: some View {
-        SearchRowLayout(title: Text(row.title), accessibilityValue: kindDescription) {
+        SearchRowLayout(title: Text(row.title), accessibilityValue: kindDescription, isBusy: isResolving) {
             icon
         }
     }
@@ -46,7 +47,9 @@ struct SearchRowView: View {
 /// Seçim kipinin ilk satırı: "Benim konumum".
 struct CurrentLocationRowView: View {
     var body: some View {
-        SearchRowLayout(title: Text("routePlanning.currentLocation", bundle: .onsarj), accessibilityValue: nil) {
+        SearchRowLayout(
+            title: Text("routePlanning.currentLocation", bundle: .onsarj), accessibilityValue: nil, isBusy: false
+        ) {
             AppIcon.currentLocation
                 .font(Typography.body)
                 .foregroundStyle(Theme.textSecondary)
@@ -58,6 +61,8 @@ struct CurrentLocationRowView: View {
 private struct SearchRowLayout<Icon: View>: View {
     let title: Text
     let accessibilityValue: Text?
+    /// Satırın konumu alınıyor: sağda ilerleme göstergesi.
+    let isBusy: Bool
     @ViewBuilder let icon: Icon
 
     /// Simge sütununun genişliği; yazı boyutuyla büyür.
@@ -72,6 +77,9 @@ private struct SearchRowLayout<Icon: View>: View {
                 .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if isBusy {
+                ProgressView()
+            }
         }
         .padding(.vertical, Spacing.sm)
         .frame(minHeight: Spacing.minTapTarget)

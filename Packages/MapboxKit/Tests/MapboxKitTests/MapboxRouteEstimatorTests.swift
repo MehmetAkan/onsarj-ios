@@ -4,8 +4,9 @@ import Testing
 
 @testable import MapEngine
 
-/// Sahte ağ: yanıtı isteğin `access_token`'ına göre seçer, böylece paralel testler birbirini etkilemez. Gelen
-/// istekleri de kaydeder. Gerçek ağa çıkılmaz.
+/// Sahte ağ: yanıtı isteğin `access_token`'ına göre seçer, böylece paralel testler birbirini etkilemez; aynı
+/// belirteçte yol parçasına göre ayrı yanıt da verilebilir (`register(_:token:path:)`). Gelen istekleri kaydeder.
+/// Gerçek ağa çıkılmaz.
 final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     struct Stub: Sendable {
         let status: Int
@@ -15,10 +16,16 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var stubs: [String: Stub] = [:]
+    nonisolated(unsafe) private static var pathStubs: [String: [(path: String, stub: Stub)]] = [:]
     nonisolated(unsafe) private static var requests: [String: [URL]] = [:]
 
     static func register(_ stub: Stub, token: String) {
         lock.withLock { stubs[token] = stub }
+    }
+
+    /// Yolunda `path` geçen isteklere bu yanıt verilir; belirtecin genel yanıtından önce bakılır.
+    static func register(_ stub: Stub, token: String, path: String) {
+        lock.withLock { pathStubs[token, default: []].append((path, stub)) }
     }
 
     static func requests(token: String) -> [URL] {
@@ -36,7 +43,8 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
                 .value,
             let stub = Self.lock.withLock({ () -> Stub? in
                 Self.requests[token, default: []].append(url)
-                return Self.stubs[token]
+                let byPath = Self.pathStubs[token]?.first { url.path.contains($0.path) }?.stub
+                return byPath ?? Self.stubs[token]
             })
         else {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))

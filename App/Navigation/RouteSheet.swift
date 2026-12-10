@@ -76,17 +76,13 @@ struct RouteSheet: View {
     /// Arama, seçim kipinde: seçilen satır taslağa yazılır. "Benim konumum" yalnızca taslağı bozmayacaksa sunulur.
     private func routePickSheet(_ target: RoutePickTarget, in draft: RouteDraft) -> some View {
         SearchView(
-            history: dependencies.searchHistory,
-            suggestions: dependencies.searchSuggestions,
+            sources: dependencies.searchSources(),
             onClose: { router.routePick = nil },
             onSubmit: { _ in },
-            onSelect: { id in
-                if let point = dependencies.searchRoutePoint(id) { router.pickSelected(point) }
-            },
+            onSelect: router.pickSelected,
             onSetHome: {},
             onSetWork: {},
             onAddSaved: {},
-            onDeleteHistory: { _ in },
             mode: .pick(
                 title: Self.pickTitle(target.purpose(in: draft)),
                 offersCurrentLocation: target.offersCurrentLocation(in: draft)

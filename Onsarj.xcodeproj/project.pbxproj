@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		011F465430CB262E0076EF7B /* PlaceService in Frameworks */ = {isa = PBXBuildFile; productRef = 011F465330CB262E0076EF7B /* PlaceService */; };
+		011F465630CB26340076EF7B /* SearchEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 011F465530CB26340076EF7B /* SearchEngine */; };
 		01224337307D649C00C5DF77 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 01224336307D649C00C5DF77 /* DesignSystem */; };
 		01224339307D649C00C5DF77 /* AuthFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 01224338307D649C00C5DF77 /* AuthFeature */; };
 		0127FF81309882D300879EF9 /* HomeMapFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 0127FF80309882D300879EF9 /* HomeMapFeature */; };
@@ -96,6 +98,8 @@
 				0141738A30A8EC7600E77955 /* VehicleService in Frameworks */,
 				01224339307D649C00C5DF77 /* AuthFeature in Frameworks */,
 				0146ED6230AC458700B9EDAC /* StationDetailFeature in Frameworks */,
+				011F465430CB262E0076EF7B /* PlaceService in Frameworks */,
+				011F465630CB26340076EF7B /* SearchEngine in Frameworks */,
 				0141738E30A90B9400E77955 /* SearchFeature in Frameworks */,
 			);
 		};
@@ -183,6 +187,8 @@
 				0146ED6130AC458700B9EDAC /* StationDetailFeature */,
 				0190ECF030C74C2F00B61DF6 /* ProfileFeature */,
 				0190ECFA30C7564800B61DF6 /* AuthService */,
+				011F465330CB262E0076EF7B /* PlaceService */,
+				011F465530CB26340076EF7B /* SearchEngine */,
 			);
 			productName = Onsarj;
 			productReference = 018CDE9A306EE71D0021EF7D /* Onsarj.app */;
@@ -660,6 +666,16 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		011F465330CB262E0076EF7B /* PlaceService */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0150A4DE3072506100D86AAB /* XCLocalSwiftPackageReference "Packages/Services" */;
+			productName = PlaceService;
+		};
+		011F465530CB26340076EF7B /* SearchEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0150A4DF3072508B00D86AAB /* XCLocalSwiftPackageReference "Packages/MapboxKit" */;
+			productName = SearchEngine;
+		};
 		01224336307D649C00C5DF77 /* DesignSystem */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 0150A4DC3072503100D86AAB /* XCLocalSwiftPackageReference "Packages/Core" */;

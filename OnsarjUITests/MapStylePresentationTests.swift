@@ -27,6 +27,7 @@ final class MapStylePresentationTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = [
             "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjStationScenario", "dense",
+            "-onsarjPlaceSearch", "fixture", "-onsarjRouteEstimator", "fixture",
         ]
     }
 
@@ -96,7 +97,7 @@ final class MapStylePresentationTests: XCTestCase {
         search.tap()
         XCTAssertTrue(app.textFields["Nereye gitmek istiyorsun?"].waitForExistence(timeout: 5))
         app.typeText("Gaziantep")
-        let gaziantep = app.buttons["Gaziantep Şehir Merkezi"]
+        let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))
         gaziantep.tap()
         XCTAssertTrue(app.staticTexts["Hedefler"].waitForExistence(timeout: 10))

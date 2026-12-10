@@ -3283,6 +3283,42 @@
         }
       }
     },
+    "search.resolveFailed.message" : {
+      "comment" : "Arama: konum alınamadı uyarısının açıklaması.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "search.resolveFailed.title" : {
+      "comment" : "Arama: seçilen yerin konumu alınamadığında çıkan uyarının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't get this place"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer alınamadı"
+          }
+        }
+      }
+    },
     "search.savedPlaces" : {
       "comment" : "Arama sayfası, başlangıç hali: kayıtlı yerler başlığı.",
       "extractionState" : "manual",

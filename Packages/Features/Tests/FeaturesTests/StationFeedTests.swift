@@ -115,4 +115,6 @@ actor RecordingStationRepository: StationRepository {
         throw StationRepositoryError.stationNotFound
     }
     func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
+
+    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
 }

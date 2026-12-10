@@ -1,8 +1,9 @@
 import XCTest
 
 /// Arama sayfasının sunumu (K-25): ana haritadaki arama alanından açılır, alan odaklanır, X ile ve
-/// aşağı çekerek kapanır. Her adımda ekran görüntüsü eklenir; sunumun iOS sürümleri arasındaki
-/// görünümü bu görüntülerle karşılaştırılır (CLAUDE.md 2.9).
+/// aşağı çekerek kapanır; bir sonuç seçilince Hedefler açılır (K-29). Yer araması ve tahmini rota fixture'tan
+/// (`-onsarjPlaceSearch fixture`, `-onsarjRouteEstimator fixture`): test internete bağlı kalmaz. Her adımda ekran
+/// görüntüsü eklenir; sunumun iOS sürümleri arasındaki görünümü bu görüntülerle karşılaştırılır (CLAUDE.md 2.9).
 final class SearchPresentationTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -13,7 +14,10 @@ final class SearchPresentationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = [
+            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjPlaceSearch", "fixture",
+            "-onsarjRouteEstimator", "fixture",
+        ]
         app.launch()
     }
 
@@ -24,7 +28,7 @@ final class SearchPresentationTests: XCTestCase {
 
         app.typeText("Gazi")
         XCTAssertTrue(submitButton.waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["Gaziantep Şehir Merkezi"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Gaziantep, Türkiye"].waitForExistence(timeout: 3))
         attachScreenshot("2-yazma")
 
         app.buttons["Metni temizle"].tap()
@@ -34,6 +38,22 @@ final class SearchPresentationTests: XCTestCase {
         app.buttons["Kapat"].tap()
         XCTAssertTrue(searchField.waitForNonExistence(timeout: 3))
         attachScreenshot("3-kapandi")
+    }
+
+    /// Arama → "Gazi" → "Gaziantep, Türkiye" → Hedefler (hedef Gaziantep).
+    @MainActor
+    func testResultOpensDestinations() {
+        openSearch()
+        app.typeText("Gazi")
+        let gaziantep = app.buttons["Gaziantep, Türkiye"]
+        XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))
+        attachScreenshot("1-sonuc")
+
+        gaziantep.tap()
+        XCTAssertTrue(app.staticTexts["Hedefler"].waitForExistence(timeout: 10))
+        XCTAssertTrue(searchField.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Hedef: Gaziantep"].waitForExistence(timeout: 5))
+        attachScreenshot("2-hedefler")
     }
 
     @MainActor
