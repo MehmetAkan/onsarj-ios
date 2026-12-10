@@ -2779,6 +2779,450 @@
         }
       }
     },
+    "routePlanning.timeline.arrival" : {
+      "comment" : "VoiceOver, durak listesi: varış saati; %@ saat.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "arrival %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "varış %@"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.battery" : {
+      "comment" : "VoiceOver, durak listesi: batarya yüzdesi; %@ yüzde.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "battery %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "batarya %@"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.batteryOnArrival" : {
+      "comment" : "VoiceOver, şarj kartı: varıştaki yüzde; %@ yüzde.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ on arrival"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "varışta %@"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.batteryOnDeparture" : {
+      "comment" : "VoiceOver, şarj kartı: çıkıştaki yüzde; %@ yüzde.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ on departure"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "çıkışta %@"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.chargeDuration" : {
+      "comment" : "VoiceOver, şarj kartı: şarj süresi; %@ süre.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ charging"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ şarj"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.chargeSummary" : {
+      "comment" : "Durak listesi, şarj kartı: %1$@ varış yüzdesi, %2$@ çıkış yüzdesi, %3$@ şarj süresi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ → %2$@ · %3$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ → %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.day" : {
+      "comment" : "Durak listesi: gün ayracı; %lld gün numarası (2, 3…).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day %lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gün %lld"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.fromOrigin" : {
+      "comment" : "Durak listesi, ara durak veya hedef kartı: başlangıçtan bu durağa toplam; %1$@ süre, %2$@ mesafe.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@) from start"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@) başlangıçtan"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.fromStop" : {
+      "comment" : "Durak listesi, hedef kartı: önceki ara duraktan toplam; %1$@ süre, %2$@ mesafe, %3$@ ara durağın adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@) from %3$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@) %3$@ konumundan"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.kind.charge" : {
+      "comment" : "VoiceOver, durak listesi: şarj kartının türü.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj durağı"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.kind.destination" : {
+      "comment" : "VoiceOver, durak listesi: hedef kartının türü.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destination"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedef"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.kind.origin" : {
+      "comment" : "VoiceOver, durak listesi: başlangıç kartının türü.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.kind.waypoint" : {
+      "comment" : "VoiceOver, durak listesi: ara durak kartının türü.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ara durak"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.leg" : {
+      "comment" : "Durak listesi: iki kart arasındaki bacak; %1$@ süre, %2$@ mesafe.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.legDay" : {
+      "comment" : "Durak listesi: ertesi güne düşen bacak; %1$@ süre, %2$@ mesafe, %3$lld gün numarası (2, 3…).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · Day %3$lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · Gün %3$lld"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.power" : {
+      "comment" : "Durak listesi, şarj kartı: şarj gücü; %@ yerel biçimde sayı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kW"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kW"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.rating" : {
+      "comment" : "VoiceOver, şarj kartı: puan; %@ ortalama.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rated %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "puan %@"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.ratio" : {
+      "comment" : "Durak listesi, şarj kartı: müsait ve toplam soket.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.ratio.accessibility" : {
+      "comment" : "VoiceOver, şarj kartı: müsaitlik; %1$lld müsait, %2$lld toplam soket.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld connectors available"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld soketin %1$lld tanesi müsait"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.sockets %lld" : {
+      "comment" : "Durak listesi, şarj kartı: canlı müsaitlik yokken toplam soket sayısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld connector"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld connectors"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld soket"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.sockets.accessibility" : {
+      "comment" : "VoiceOver, şarj kartı: canlı müsaitlik yokken; %lld toplam soket.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld connectors, availability unknown"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld soket, müsaitlik bilgisi yok"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.speed.fast" : {
+      "comment" : "VoiceOver, şarj kartı: hız şimşekleri (2).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast charging"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hızlı şarj"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.speed.normal" : {
+      "comment" : "VoiceOver, şarj kartı: hız şimşekleri (1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal charging"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal şarj"
+          }
+        }
+      }
+    },
+    "routePlanning.timeline.speed.ultraFast" : {
+      "comment" : "VoiceOver, şarj kartı: hız şimşekleri (3).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra-fast charging"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çok hızlı şarj"
+          }
+        }
+      }
+    },
     "routePlanning.title" : {
       "comment" : "Hedefler ekranı: sayfa başlığı.",
       "extractionState" : "manual",

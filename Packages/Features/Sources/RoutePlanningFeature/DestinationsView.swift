@@ -35,6 +35,10 @@ public struct DestinationsView<StationDetail: View>: View {
     @State private var fittedHeight: CGFloat?
     @State private var planHeight: CGFloat?
     @State private var detent = PresentationDetent.medium
+    /// Plan sonucu büyük kademede mi (durak listesi açık); istasyon detayından dönünce aynı kademeye geri gelinir.
+    @State private var isPlanExpanded = false
+    /// Durak listesinde dokunulan noktanın haritadaki odağı.
+    @State private var focus: MapRoutePreview.Focus?
     private let catalog: any ChargingNetworkCatalog
     private let actions: DestinationsActions
     private let stationDetail: (Station, _ onBack: @escaping () -> Void) -> StationDetail
@@ -100,7 +104,17 @@ public struct DestinationsView<StationDetail: View>: View {
         }
         .presentationDetents([fittedDetent, planDetent, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: path.last == .planResult ? planDetent : fittedDetent))
-        .onChange(of: path) { updateDetent() }
+        .onChange(of: path) {
+            if !path.contains(.planResult) {
+                isPlanExpanded = false
+                focus = nil
+            }
+            updateDetent()
+        }
+        .onChange(of: detent) { _, detent in
+            if path.last == .planResult { isPlanExpanded = detent == .large }
+        }
+        .onChange(of: plan.selectedID) { focus = nil }
         .onChange(of: fittedHeight) { updateDetent() }
         .onChange(of: planHeight) { updateDetent() }
         .onChange(of: draft, initial: true) { _, draft in model.draftDidChange(draft) }
@@ -130,10 +144,13 @@ public struct DestinationsView<StationDetail: View>: View {
                 title: draft.destination.displayName
                     ?? String(localized: "routePlanning.currentLocation", bundle: .onsarj),
                 model: plan,
+                isExpanded: detent == .large,
+                origin: draft.points.first,
                 onBack: pop,
                 onPlanOptions: { path.append(.planOptions) },
                 onAddVehicle: actions.onAddVehicle,
                 onStartDriving: actions.onStartDriving,
+                onSelectStop: selectStop,
                 onIdealHeightChange: { planHeight = $0 }
             )
         case .station(let station):
@@ -170,7 +187,22 @@ public struct DestinationsView<StationDetail: View>: View {
             onAlternativeTapped: { [plan] id in plan.select(id) },
             onChargeStopTapped: { station in showStation(station) }
         )
+        preview.focus = focus
         return preview
+    }
+
+    /// Durak listesinde bir karta dokunuldu: şarj durağında istasyon detayı itilir; başlangıç, ara durak ve hedefte
+    /// harita o noktaya gider. Sayfa büyük kademedeyse önce orta kademeye iner ki nokta görünsün.
+    private func selectStop(_ stop: RoutePlanStop) {
+        if let station = stop.station {
+            showStation(station)
+            return
+        }
+        if detent == .large {
+            isPlanExpanded = false
+            detent = planDetent
+        }
+        focus = MapRoutePreview.Focus(coordinate: stop.coordinate, revision: (focus?.revision ?? 0) + 1)
     }
 
     /// Şarj durağının detayı plan sonucunun üstüne itilir; başka bir detay açıksa onun yerine geçer.
@@ -195,7 +227,7 @@ public struct DestinationsView<StationDetail: View>: View {
         detent =
             switch path.last {
             case nil: fittedDetent
-            case .planResult: planDetent
+            case .planResult: isPlanExpanded ? .large : planDetent
             default: .large
             }
     }

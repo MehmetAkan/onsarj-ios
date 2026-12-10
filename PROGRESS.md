@@ -62,7 +62,11 @@ tahmini rota (Debug'da fixture) çiziliyor ve kamera rotayı sayfaların üstün
 (en çok 3 alternatif, sayfa göstergesi), "Sürüş" boş (navigasyon yazılmadı). Haritada seçili rota koyu mavi,
 diğerleri açık mavi; şarj durakları yeşil nokta, balonlar (şarj süresi, ara durak ve hedef yüzdesi, karşılaştırma).
 Şarj durağına dokununca istasyon detayı aynı yığında açılıyor. Plan Debug'da fixture'dan (`FixtureRoutePlanner`,
-`-onsarjRouteScenario unreachable|slow`), Release'de hata. Durak listesi R3.
+`-onsarjRouteScenario unreachable|slow|evening`), Release'de hata.
+
+**Durak listesi (Adım 52, R3):** Plan sonucu yukarı çekilince (büyük kademe) seçili alternatifin durakları kayar:
+başlangıç, şarj, ara durak ve hedef kartları, aralarında bacak satırları, gün değişince "Gün N" ayracı; "Sürüş" altta
+sabit. Şarj kartı istasyon detayını iter; diğer kartlar sayfayı orta kademeye indirip haritayı o noktaya götürür.
 
 **Gerçek yollar (Adım 51, K-28):** Tahmini rota Debug ve Release'de Mapbox Directions REST API'den geliyor
 (`MapEngine/Directions/MapboxRouteEstimator`, `URLSession`, genel `pk.` belirteci Info.plist'ten). UI testleri
@@ -78,7 +82,7 @@ notu); araç eklenince/silinince listeye dönülüyor. Hesap (ad, e-posta, çık
 olmadığı için çıkış ve silme şimdilik yalnızca Ayarlar'ı kapatıyor. Ekran ve görünüm'de harita türü (Standart / Uydu)
 ve sade gece haritası (Adım 49); seçim anında haritaya uygulanıyor, cihazda saklanıyor (`MapPreference`).
 
-**Sırada:** R3 — durak listesi (plan modelinde alanlar hazır); oylar.
+**Sırada:** durak seçenekleri (⋮ menüsü), oylar, navigasyon ("Sürüş").
 Kayıt akışının ekranları tamam ve ana haritaya bağlı. Kodun doğrulanması,
 tekrar gönderilmesi, kayıtlı kullanıcının ayrılması ve ad-soyadın kaydı backend sözleşmesini
 (K-10) bekliyor. `WelcomeModel` ve `PhoneEntryModel` birim testleri ayrı görev olarak bekliyor.
@@ -92,6 +96,76 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 52 — Durak zaman çizelgesi (R3) ve ortak istasyon eşlemesi
+
+**Tarih:** 2026-12-10
+
+**Ne yapıldı**
+- **`StationDTO` hedefi** (proje sahibinin onayıyla, `Packages/Services/Package.swift`): `StationDTO`, `CoordinateDTO`,
+  `ChargingNetworkDTO` ve eşlemeleri (`StationMapper`, `ChargingNetworkMapper`) `package` erişimiyle buraya taşındı.
+  Bağımlılıkları `OnsarjDomain` ve `OnsarjCore` (`MediaURL` için; onaylı değişikliğe proje sahibi ekledi). Ürün
+  tanımlanmadı. `PlanStationDTO` ve plan eşlemesindeki ikinci istasyon eşlemesi silindi; plan yanıtındaki istasyon
+  `StationMapper`'dan geçer.
+- **İstasyon detayı açıkken** ana sayfanın alt sayfası ve yüzen düğmeleri gizlenir (`AppRouter.hidesHomeSheet`).
+  Plan içinden açılan istasyon detayındaki ikinci (sistem) geri oku kaldırıldı (`RouteSheet`, `.hidesNavigationBar()`;
+  R2'den kalma hata).
+- **Durak listesi:** plan sonucu sayfasına büyük kademe eklendi (`PlanResultPage.isExpanded`). Hesap `PlanTimeline`'da
+  (bacak satırı, "· Gün N" eki, gün ayracı, ara durakta başlangıçtan ve hedefte önceki ara duraktan toplam süre ve
+  km); görünüm `PlanTimelineView` + `PlanStopCard`. Kart başına tek VoiceOver öğesi, bacak satırı ayrı öğe. İstasyon
+  detayından dönünce sayfa aynı kademede kalır.
+- **Ortak bileşen:** istasyon özet satırı DesignSystem'e taşındı (`StationSummaryRow`, `ChargingPowerLabel`,
+  `AvailabilityLabel`, `AmenityIcons`; Domain bilmez, metin/renk/simge çağırandan). İstasyon detayı, yakındaki
+  istasyonlar ve plan kartı aynı parçaları kullanır. Domain → görünüm eşlemeleri (müsaitlik rengi, olanak simgesi, hız
+  adı) proje sahibinin seçimiyle iki özellikte ayrı.
+- **Harita odağı:** `MapRoutePreview.Focus`; kamera yakınlaşmayı değiştirmeden noktayı kapanmayan alanın ortasına getirir
+  (Merkatör hesabı; Mapbox'ın tek noktalı `camera(for:)` hesabı dolguyu yok sayıyordu).
+- Plan fixture'ına `evening` senaryosu (kalkış 18:00): UI testinde "Gün 2" saatten bağımsız görünür. `AppIcon.planBattery`
+  (`battery.50`, iOS 13). Metinler `routePlanning.timeline.*` (tr/en).
+
+**Dosyalar**
+- Eklenen: `Packages/Services/Sources/StationDTO/{StationDTO,ChargingNetworkDTO,StationMapper,ChargingNetworkMapper}.swift`
+  (StationService/DTO'dan taşındı), `Packages/Core/Sources/DesignSystem/Components/StationSummaryRow.swift`,
+  `Packages/Features/Sources/RoutePlanningFeature/{PlanTimeline,PlanTimeline+Presentation}.swift`,
+  `Packages/Features/Sources/RoutePlanningFeature/Components/{PlanStopCard,PlanTimelineView}.swift`,
+  `Packages/Features/Sources/StationDetailFeature/Components/StationSummaryRow+Station.swift` (eski
+  `StationSummaryRow.swift`'in yerine), `Packages/Features/Tests/FeaturesTests/PlanTimelineTests.swift`.
+- Değişen: `Packages/Services/Package.swift`; StationService DTO/fixture dosyalarında `import StationDTO`;
+  `RoutePlanningService/DTO/{RoutePlanDTOs,RoutePlanMapper}.swift`,
+  `Fixtures/{FixtureRoutePlanBackend+Routes,FixtureRoutePlanBackend+Response,FixtureRoutePlanScenario,FixtureRoutePlanner}.swift`;
+  `DesignSystem/AppIcon.swift`; `Localization/Resources/Localizable.xcstrings`;
+  `StationDetailFeature/{StationDetailView,Components/StationListCard,Components/StationDetailMetrics}.swift`;
+  `RoutePlanningFeature/{DestinationsView,PlanResultPage,PlanResultPreviews,Components/PreviewPlanSources}.swift`;
+  `MapEngine/{MapRoutePreview,MapView+Route,MapView+Stations}.swift`; `App/Navigation/{AppRouter,RouteSheet}.swift`,
+  `App/RootView.swift`; testler `OnsarjTests/AppRouterTests.swift`, `OnsarjUITests/RoutePlanPresentationTests.swift`,
+  `ServicesTests/{RoutePlanFixtureTests,StationRepositoryTests,NearbyStationsTests,ChargingNetworkCatalogTests}.swift`;
+  `Docs/Backend/{routes,stations}.md`.
+
+**Kararlar**
+- `StationDTO` hedefi `OnsarjCore`'a da bağlı (proje sahibi, 2026-12-10).
+- Ortak özet satırı Domain'siz DesignSystem bileşeni; küçük Domain → görünüm eşlemeleri özelliklerde ayrı (proje sahibi).
+- Başlangıç kartının simgesi Hedefler listesindeki gibi: konumsa konum simgesi, yer/istasyonsa iğne.
+- Hedef kartındaki ikincil satır önceki ara duraktan "… Karaman konumundan" biçiminde (Türkçe ek uyumu gerekmesin diye).
+- İstasyon detayı açıkken gizleme yalnızca detayda; yakındaki istasyonlar listesi açıkken ana sayfa sayfası görünür kalır.
+
+**Doğrulama**
+- `verify.sh quick`: `lint 0:02 · build 0:05 · tests(Features) 0:15 · tests(MapboxKit) 0:09 · tests(Services) 0:02 ·
+  toplam 0:33` (önceki koşuda Core 41, Features 33, MapboxKit 18, Services 113 test; son koşuda yeni testler Features 7,
+  Services 114).
+- `verify.sh ui RoutePlanPresentationTests/testStopTimeline` (iOS 27, fixture tahminci): `build 0:07 · ui 1:12 · toplam
+  1:19`; koyu temada `build 0:10 · ui 1:46 · toplam 1:59`. Sınıfın tamamı: `build 0:17 · ui 2:55 · toplam 3:18`.
+- `AppRouterTests` (uygulama birim testi, `xcodebuild test-without-building`): 6/6 geçti.
+- iOS 18: makinede iOS 18 çalışma zamanı kurulu değil; kural gereği indirilmedi, denetim yapılmadı.
+
+**Bilinen eksikler**
+- ⋮ durak menüsü, "Rota üzerindeki şarj cihazları" ve "Alternatifler" çipleri bilerek yok.
+- Saat sistemin kısa biçimiyle ("0:30"); Türkçede baştaki sıfır sistem ayarına bağlı.
+- SE / Pro Max × yazı boyutu matrisi önizlemede ("Duraklar" senaryosu); simülatörde yalnızca iPhone 17.
+
+**Sıradaki adım**
+- Durak seçenekleri (⋮), "Sürüş" ile navigasyon, oylar.
 
 ---
 

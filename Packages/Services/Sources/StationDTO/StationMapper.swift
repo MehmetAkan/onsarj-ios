@@ -2,16 +2,16 @@ import Foundation
 import OnsarjDomain
 
 /// İstasyon DTO'sunu Domain modeline eşler.
-enum StationMapper {
+package enum StationMapper {
     /// Tek bir kayıt eşlenemezse tüm yanıt geçersiz sayılır.
-    static func stations(from list: StationListDTO, acceptsFileLogoURLs: Bool = false) throws -> [Station] {
+    package static func stations(from list: StationListDTO, acceptsFileLogoURLs: Bool = false) throws -> [Station] {
         try list.stations.enumerated()
             .map { index, dto in
                 try station(from: dto, at: index, acceptsFileLogoURLs: acceptsFileLogoURLs)
             }
     }
 
-    static func station(from dto: StationDTO, at index: Int, acceptsFileLogoURLs: Bool) throws -> Station {
+    package static func station(from dto: StationDTO, at index: Int, acceptsFileLogoURLs: Bool) throws -> Station {
         let error = { (field: String, reason: StationMappingError.Reason) in
             StationMappingError(index: index, field: field, reason: reason)
         }
@@ -40,7 +40,7 @@ enum StationMapper {
     }
 
     /// Tanınmayan veya eksik değer `unknown` olur: backend yeni bir değer eklediğinde istemci hata vermez.
-    static func availability(from value: String?) -> StationAvailability {
+    package static func availability(from value: String?) -> StationAvailability {
         value.flatMap(StationAvailability.init(rawValue:)) ?? .unknown
     }
 
@@ -53,13 +53,19 @@ enum StationMapper {
 }
 
 /// İstasyon eşleme hatası: hangi kaydın hangi alanında ne sorun olduğunu söyler.
-struct StationMappingError: Error, Equatable {
-    enum Reason: Equatable {
+package struct StationMappingError: Error, Equatable {
+    package enum Reason: Equatable {
         case missing
         case outOfRange
     }
 
-    let index: Int
-    let field: String
-    let reason: Reason
+    package let index: Int
+    package let field: String
+    package let reason: Reason
+
+    package init(index: Int, field: String, reason: Reason) {
+        self.index = index
+        self.field = field
+        self.reason = reason
+    }
 }

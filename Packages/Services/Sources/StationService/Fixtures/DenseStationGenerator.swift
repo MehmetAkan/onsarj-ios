@@ -1,6 +1,7 @@
 // Geçici veri (K-23): kümeleme ve performans sınaması için. Yalnızca Debug derlemesinde var.
 #if DEBUG
 import Foundation
+import StationDTO
 
 /// `dense` senaryosunun istasyonlarını üretir: Antalya çevresinde 1000 kayıt. Üretim sabit tohumludur;
 /// her çağrı aynı listeyi verir. Adlar ve konumlar örnektir.

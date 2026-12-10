@@ -3,6 +3,7 @@
 #if DEBUG
 import Foundation
 import OnsarjDomain
+import StationDTO
 
 extension FixtureStationRepository {
     /// Backend gibi: yarıçap içindeki istasyonların detayını alır, sorgunun süzgeçlerini uygular

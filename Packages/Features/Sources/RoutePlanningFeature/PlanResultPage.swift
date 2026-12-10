@@ -7,25 +7,52 @@ import SwiftUI
 /// yatay kaydırılan alternatif kartları ve sayfa göstergesi; en altta "Sürüş".
 ///
 /// Kart kaydırılınca seçili alternatif değişir ve harita o rotayı koyu mavi çizer; haritada bir alternatife
-/// dokunulunca kart o alternatife kayar (ikisi de `PlanResultModel.selectedID`). Sayfa Hedefler gibi içerik
-/// yüksekliğinde açılır, büyük kademeye çekilmez; ideal yüksekliğini `onIdealHeightChange` ile bildirir.
+/// dokunulunca kart o alternatife kayar (ikisi de `PlanResultModel.selectedID`).
+///
+/// **Kademeler:** orta kademe içerik yüksekliğindedir (özet kartları, sayfa noktaları, "Sürüş"); ideal yüksekliğini
+/// `onIdealHeightChange` ile bildirir. Sayfa yukarı çekilince (`isExpanded`) özet kartlarının altında seçili
+/// alternatifin durak listesi (`PlanTimelineView`) kayar; "Sürüş" iki kademede de altta sabittir, liste onun
+/// arkasından kayar. Bir karta dokununca `onSelectStop` çağrılır.
 struct PlanResultPage: View {
     let title: String
     @Bindable var model: PlanResultModel
+    /// Büyük kademede mi; durak listesi yalnızca o zaman çizilir.
+    let isExpanded: Bool
+    /// İstekteki başlangıç noktası; durak listesindeki başlangıç kartının adı.
+    let origin: RoutePoint?
     let onBack: () -> Void
     let onPlanOptions: () -> Void
     let onAddVehicle: () -> Void
     let onStartDriving: (RoutePlan) -> Void
+    let onSelectStop: (RoutePlanStop) -> Void
     let onIdealHeightChange: (CGFloat) -> Void
 
     var body: some View {
+        Group {
+            if isExpanded {
+                expanded
+            } else {
+                compact
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.backgroundSheet.ignoresSafeArea())
+        .hidesNavigationBar()
+    }
+
+    private var header: some View {
+        ModalHeader(
+            Text(verbatim: title),
+            backLabel: Text("common.back", bundle: .onsarj),
+            onBack: onBack,
+            trailingAction: .init(icon: .options, label: Text("plan.title", bundle: .onsarj), action: onPlanOptions)
+        )
+    }
+
+    /// Orta kademe: içerik yüksekliğinde.
+    private var compact: some View {
         VStack(spacing: 0) {
-            ModalHeader(
-                Text(verbatim: title),
-                backLabel: Text("common.back", bundle: .onsarj),
-                onBack: onBack,
-                trailingAction: .init(icon: .options, label: Text("plan.title", bundle: .onsarj), action: onPlanOptions)
-            )
+            header
             content
                 .padding(.top, Spacing.sm)
             if !model.isFailed {
@@ -34,9 +61,30 @@ struct PlanResultPage: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { onIdealHeightChange($0) }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.backgroundSheet.ignoresSafeArea())
-        .hidesNavigationBar()
+    }
+
+    /// Büyük kademe: özet kartları ve durak listesi birlikte kayar, "Sürüş" altta sabit.
+    private var expanded: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView(.vertical) {
+                VStack(spacing: Spacing.lg) {
+                    content
+                    if let plan = model.selectedPlan {
+                        PlanTimelineView(plan: plan, origin: origin, onSelect: onSelectStop)
+                            .padding(.horizontal, Spacing.screenMargin)
+                    }
+                }
+                .padding(.top, Spacing.sm)
+                .padding(.bottom, Spacing.lg)
+            }
+            .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !model.isFailed {
+                    drivingButton
+                }
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {

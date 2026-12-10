@@ -33,7 +33,9 @@ public struct FixtureRoutePlanner: RoutePlanning {
     }
 
     public func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
-        guard let body = RoutePlanRequestDTO(request, timeZone: timeZone) else { throw RoutePlanError.unavailable }
+        guard let body = RoutePlanRequestDTO(request, timeZone: timeZone).map(departing) else {
+            throw RoutePlanError.unavailable
+        }
         if scenario == .slow { try await Task.sleep(for: FixtureRoutePlanScenario.slowResponseDelay) }
         let vehicles = (try? await vehicleRepository.vehicles()) ?? []
         let encoded = try JSONEncoder().encode(body)
@@ -49,6 +51,18 @@ public struct FixtureRoutePlanner: RoutePlanning {
             throw RoutePlanError.unavailable
         }
         return try RoutePlanMapper.plans(from: dto, points: request.points)
+    }
+
+    /// `evening` senaryosunda kalkışı akşama alır; diğerlerinde gövde aynen kalır.
+    private func departing(_ body: RoutePlanRequestDTO) -> RoutePlanRequestDTO {
+        guard scenario == .evening,
+            let requested = body.departureTime.flatMap(RoutePlanTime.date(from:)),
+            let departure = FixtureRoutePlanScenario.eveningDeparture(on: requested, timeZone: timeZone)
+        else { return body }
+        return RoutePlanRequestDTO(
+            points: body.points, vehicleId: body.vehicleId, drivingProfileId: body.drivingProfileId,
+            startBatteryPercent: body.startBatteryPercent,
+            departureTime: RoutePlanTime.string(from: departure, timeZone: timeZone), preferences: body.preferences)
     }
 
     /// Bacakların tahmini rotaları, eşzamanlı. Alınamayan bacak sonuçta yoktur; o bacağı içeren plan fixture

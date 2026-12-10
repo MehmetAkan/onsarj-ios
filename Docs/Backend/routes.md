@@ -213,7 +213,7 @@ plandır. Plan seçenekleri değişince plan bir kez yeniden istenir.
 |---|---|---|
 | `type` | `origin` \| `waypoint` \| `charge` \| `destination` | |
 | `pointIndex` | tamsayı \| `null` | `origin`, `waypoint`, `destination` için istekteki `points` sırası. |
-| `station` | nesne \| `null` | Yalnızca `charge`; [stations.md](stations.md)'deki liste öğesiyle aynı biçim, aynı kimlikler. |
+| `station` | nesne \| `null` | Yalnızca `charge`; [stations.md](stations.md)'deki liste öğesiyle aynı biçim, aynı kimlikler. İstemci aynı DTO ve eşlemeyle çözer (`StationDTO` hedefi: `StationDTO`, `StationMapper`); eşlenemeyen istasyon planı geçersiz kılar. |
 | `arrivalTime`, `departureTime` | ISO 8601, saat dilimi farkıyla \| `null` | Başlangıçta varış, hedefte ayrılış yok. Gün değişimi (gece yarısı) istemcide saat diliminden hesaplanır. |
 | `arrivalBatteryPercent`, `departureBatteryPercent` | tamsayı 0–100 \| `null` | |
 | `charge` | nesne \| `null` | Yalnızca `charge` durağında zorunlu: `chargeMinutes`, `chargerPowerKw`, `availableCount` (canlı veri yoksa `null`), `totalCount`, `amenities`, `rating` (`null` olabilir). |
@@ -257,7 +257,8 @@ Etkin araç yoksa istek atılmaz; ekran "Rota planlamak için bir araç ekleyin"
   `fewer` → önerilen %90; `fewest` → önerilen dolu + bir alternatif (iki plan). Aynı duraklı sonuçlar tekilleşir;
   etiketler `fastest` / `fewest_stops`, avantaj önceliği: daha az durak > enerji > daha hızlı.
 - **Senaryo** (`-onsarjRouteScenario`): `unreachable` (her istek ulaşılamıyor), `slow` (yanıt 4 sn gecikir;
-  yükleniyor hali). Varsayılan hesaplanan plan.
+  yükleniyor hali), `evening` (kalkış istekteki günün 18:00'ine alınır; uzun plan gece yarısını geçer, durak
+  listesinde "Gün 2" ayracı testin saatinden bağımsız görünür). Varsayılan hesaplanan plan.
 - **Gerçek bacaklar (yalnızca Debug görselliği):** duraklar seçildikten sonra her bacak (kalkış → şarj durakları
   → ara durak → hedef) ön rota kaynağından istenir (`FixtureRoutePlanReplay`); Debug'da bu Mapbox Directions'tır.
   Plan aynı duraklar ve aynı şarj hedefleriyle bacakların gerçek mesafe ve süresinden yeniden hesaplanır, çizgisi

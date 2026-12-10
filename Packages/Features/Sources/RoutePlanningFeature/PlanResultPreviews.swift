@@ -4,10 +4,12 @@ import OnsarjDomain
 import SwiftUI
 
 /// CLAUDE.md 6.7 test matrisi: sonuç, yükleniyor, ulaşılamıyor ve araç yok × iPhone SE ve Pro Max × `Large` ve
-/// `xxxLarge` × açık ve koyu. Sayfa, uygulamadaki gibi içerik yüksekliğinde sistem sayfası olarak sunulur.
+/// `xxxLarge` × açık ve koyu. Sayfa, uygulamadaki gibi içerik yüksekliğinde sistem sayfası olarak sunulur; "Duraklar"
+/// büyük kademede durak listesini gösterir.
 struct PlanResultPagePreviews: PreviewProvider {
     enum Scenario: String, CaseIterable {
         case plans = "Sonuç"
+        case stops = "Duraklar"
         case loading = "Yükleniyor"
         case unreachable = "Ulaşılamıyor"
         case noVehicle = "Araç yok"
@@ -46,6 +48,7 @@ private struct PlanResultPreviewHost: View {
         let content: PreviewRoutePlanner.Content =
             switch scenario {
             case .plans, .noVehicle: .plans
+            case .stops: .timeline
             case .loading: .pending
             case .unreachable: .unreachable
             }
@@ -61,10 +64,11 @@ private struct PlanResultPreviewHost: View {
             .ignoresSafeArea()
             .sheet(isPresented: .constant(true)) {
                 PlanResultPage(
-                    title: "Gaziantep", model: model, onBack: {}, onPlanOptions: {}, onAddVehicle: {},
-                    onStartDriving: { _ in }, onIdealHeightChange: { height = $0 }
+                    title: "Gaziantep", model: model, isExpanded: scenario == .stops,
+                    origin: RoutePoint(kind: .currentLocation), onBack: {}, onPlanOptions: {}, onAddVehicle: {},
+                    onStartDriving: { _ in }, onSelectStop: { _ in }, onIdealHeightChange: { height = $0 }
                 )
-                .presentationDetents([height.map { .height($0) } ?? .medium])
+                .presentationDetents(scenario == .stops ? [.large] : [height.map { .height($0) } ?? .medium])
                 .task {
                     if let draft = RouteDraft(points: [
                         RoutePoint(kind: .currentLocation),

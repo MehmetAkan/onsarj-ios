@@ -2,6 +2,7 @@
 #if DEBUG
 import Foundation
 import OnsarjDomain
+import StationDTO
 
 extension FixtureRoutePlanBackend {
     /// Hesaplanmış seçeneğin yanıttaki biçimi.
@@ -65,7 +66,7 @@ extension FixtureRoutePlanBackend {
 
 /// Şarj adayı: istasyonun özeti ve şarj bilgisi (`FixtureRoutePlanChargersJSON`).
 struct FixtureChargerRecord: Codable {
-    let station: PlanStationDTO
+    let station: StationDTO
     let chargerPowerKw: Double
     let availableCount: Int?
     let totalCount: Int

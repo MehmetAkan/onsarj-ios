@@ -1,7 +1,7 @@
 # Şarj istasyonları (harita, detay ve yakındakiler)
 
-İstemci: `StationRepository` (Domain), `StationDTO` ve `StationMapper`
-(`Packages/Services/Sources/StationService`). Fixture: `FixtureStationRepository` (yalnızca Debug).
+İstemci: `StationRepository` (Domain), `StationDTO` ve `StationMapper` (`Packages/Services/Sources/StationDTO`;
+`StationService` ve plan yanıtındaki şarj durağı istasyonu için `RoutePlanningService` aynı eşlemeyi kullanır). Fixture: `FixtureStationRepository` (yalnızca Debug).
 
 Ana haritada istasyon pinleri ve kümeleri için liste (`GET /stations`), pine dokununca açılan detay sayfası
 için detay (`GET /stations/{id}`), şimşek düğmesiyle açılan yakındaki istasyonlar listesi için

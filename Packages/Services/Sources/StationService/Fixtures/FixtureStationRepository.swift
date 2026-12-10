@@ -3,6 +3,7 @@
 #if DEBUG
 import Foundation
 import OnsarjDomain
+import StationDTO
 
 /// İstasyonları gömülü JSON'dan veren depo. Gerçek yanıtla aynı yoldan geçer:
 /// `JSONDecoder` → `StationListDTO` → `StationMapper`. Kutu dışındaki istasyonlar döndürülmez.

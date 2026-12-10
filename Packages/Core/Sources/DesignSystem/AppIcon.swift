@@ -146,6 +146,8 @@ public enum AppIcon: Sendable, Hashable {
     case planChargeStops
     /// Plan özeti: enerji. `bolt` (iOS 13)
     case planEnergy
+    /// Plan durak listesi: durakta batarya yüzdesi. `battery.50` (iOS 13)
+    case planBattery
     /// Plan karşılaştırması: enerji tasarrufu. `leaf` (iOS 14)
     case planEnergySaving
     /// Plan karşılaştırması: daha hızlı. `hare` (iOS 13)
@@ -248,6 +250,7 @@ public enum AppIcon: Sendable, Hashable {
         case .planDistance: .symbol("point.topleft.down.to.point.bottomright.curvepath")
         case .planChargeStops: .symbol("ev.charger")
         case .planEnergy: .symbol("bolt")
+        case .planBattery: .symbol("battery.50")
         case .planEnergySaving: .symbol("leaf")
         case .planFaster: .symbol("hare")
         case .connectorType1: .symbol("ev.plug.ac.type.1")

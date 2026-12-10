@@ -1,6 +1,6 @@
 import Foundation
-import OnsarjCore
 import OnsarjDomain
+import StationDTO
 
 /// Plan yanıtını Domain modeline çevirir. Yarım plan ekrana ve navigasyona taşınmaz: zorunlu alanı eksik,
 /// aralık dışı veya çözülemeyen bir değer `RoutePlanError.unavailable` fırlatır. Tanınmayan etiket ve avantaj
@@ -92,18 +92,13 @@ enum RoutePlanMapper {
         return points[index]
     }
 
-    /// İstasyon özeti; `stations.md`'deki kayıtla aynı kurallar (ad, ağ ve konum zorunlu).
-    static func station(from dto: PlanStationDTO) throws -> Station {
-        guard let id = nonEmpty(dto.id), let name = nonEmpty(dto.name),
-            let networkID = nonEmpty(dto.network?.id), let networkName = nonEmpty(dto.network?.name),
-            let coordinate = coordinate(from: dto.coordinate)
-        else { throw RoutePlanError.unavailable }
-        let network = ChargingNetwork(
-            id: ChargingNetwork.ID(networkID), name: networkName,
-            logoURL: MediaURL.parse(dto.network?.logoUrl, acceptsFile: false))
-        return Station(
-            id: Station.ID(id), name: name, network: network, coordinate: coordinate,
-            availability: dto.availability.flatMap(StationAvailability.init(rawValue:)) ?? .unknown)
+    /// İstasyon özeti: `GET /stations` kaydıyla aynı eşleme (`StationMapper`); eşlenemezse plan geçersizdir.
+    static func station(from dto: StationDTO) throws -> Station {
+        do {
+            return try StationMapper.station(from: dto, at: 0, acceptsFileLogoURLs: false)
+        } catch {
+            throw RoutePlanError.unavailable
+        }
     }
 
     private static func charging(from dto: PlanChargeDTO) throws -> RoutePlanCharging {

@@ -6,6 +6,8 @@ import OnsarjDomain
 struct PreviewRoutePlanner: RoutePlanning {
     enum Content: Sendable {
         case plans
+        /// Saatleri, bacakları ve gece yarısını geçen günüyle tek plan (`PreviewTimelinePlan`).
+        case timeline
         case unreachable
         case failure
         /// Hiç yanıt vermez; sayfa yükleniyor halinde kalır.
@@ -18,6 +20,8 @@ struct PreviewRoutePlanner: RoutePlanning {
         switch content {
         case .plans:
             return Self.samplePlans
+        case .timeline:
+            return [PreviewTimelinePlan.plan]
         case .unreachable:
             throw RoutePlanError.unreachable
         case .failure:
@@ -77,6 +81,110 @@ struct PreviewRoutePlanner: RoutePlanning {
                 chargeMinutes: 30, chargerPowerKw: 180, availableCount: 2, totalCount: 4, amenities: [],
                 rating: nil),
             legToNext: nil)
+    }
+}
+
+/// Durak listesinin önizlemesi için plan (`Docs/Design/rota-duraklar-referans-1.jpg`): Benim konumum → iki şarj →
+/// Karaman → iki şarj (gece yarısından sonra, "Gün 2") → Gaziantep. Kalkış 16:09, İstanbul saati. Değerler örnektir.
+enum PreviewTimelinePlan {
+    static let timeZone = TimeZone(identifier: "Europe/Istanbul") ?? .gmt
+
+    /// Bir şarj durağının örnek değerleri.
+    private struct Charge {
+        let id: String
+        let network: String
+        let name: String
+        /// Kalkıştan varışa dakika.
+        let minute: Int
+        let battery: (arrival: Int, departure: Int)
+        let charging: (minutes: Int, kw: Double)
+        let availability: (available: Int?, total: Int)
+        var rating: RatingSummary?
+        let leg: (minutes: Int, km: Double)
+    }
+
+    static let plan: RoutePlan = {
+        let first = [
+            Charge(
+                id: "c1", network: "SHARZ", name: "Büyükalan Köyü Yolu, Akseki", minute: 111, battery: (17, 63),
+                charging: (21, 120), availability: (1, 3), leg: (161, 183)),
+            Charge(
+                id: "c2", network: "Trugo", name: "Aktekke Millet Bahçesi", minute: 318, battery: (10, 95),
+                charging: (49, 180), availability: (2, 2), leg: (1, 0.7)),
+        ]
+        let second = [
+            Charge(
+                id: "c3", network: "Varr", name: "Çetin ve Akifoğulları Tarım", minute: 490, battery: (35, 75),
+                charging: (20, 80), availability: (nil, 2), leg: (148, 212)),
+            Charge(
+                id: "c4", network: "En Yakıt", name: "Pınarbaşı BK Tesisleri 2", minute: 658, battery: (10, 81),
+                charging: (35, 180), availability: (2, 2), rating: RatingSummary(average: 4.8, count: 112),
+                leg: (158, 238)),
+        ]
+        let origin = stop("o", .origin, minute: 0, battery: (nil, 61), leg: (111, 132))
+        let karaman = stop(
+            "w", .waypoint(place("Karaman", 37.18, 33.22)), minute: 353, battery: (95, nil), leg: (137, 202))
+        let destination = stop(
+            "d", .destination(place("Gaziantep", 37.07, 37.38)), minute: 851, battery: (10, nil), leg: nil)
+        return RoutePlan(
+            id: RoutePlan.ID("timeline"), label: .recommended, totalDurationMinutes: 861, drivingMinutes: 716,
+            chargingMinutes: 125, distanceKm: 968, energyKwh: 171, geometry: [], deltaMinutes: nil, advantage: nil,
+            stops: [origin] + first.map(charge) + [karaman] + second.map(charge) + [destination])
+    }()
+
+    private static let departure: Date = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 16, minute: 9)) ?? .now
+    }()
+
+    private static let originCoordinate = GeoCoordinate(latitude: 36.88, longitude: 30.70)
+
+    private static func place(_ name: String, _ latitude: Double, _ longitude: Double) -> RoutePoint {
+        RoutePoint(
+            kind: .place(name: name, subtitle: nil, coordinate: GeoCoordinate(latitude: latitude, longitude: longitude))
+        )
+    }
+
+    private static func time(_ minute: Int) -> Date {
+        departure.addingTimeInterval(TimeInterval(minute * 60))
+    }
+
+    private static func stop(
+        _ id: String,
+        _ kind: RoutePlanStop.Kind,
+        minute: Int,
+        battery: (arrival: Int?, departure: Int?),
+        leg: (minutes: Int, km: Double)?
+    ) -> RoutePlanStop {
+        let coordinate: GeoCoordinate =
+            switch kind {
+            case .waypoint(let point), .destination(let point):
+                point.coordinate(currentLocation: nil) ?? originCoordinate
+            default: originCoordinate
+            }
+        return RoutePlanStop(
+            id: RoutePlanStop.ID(id), kind: kind, coordinate: coordinate,
+            arrivalTime: kind == .origin ? nil : time(minute), departureTime: kind == .origin ? time(minute) : nil,
+            arrivalBatteryPercent: battery.arrival, departureBatteryPercent: battery.departure, charging: nil,
+            legToNext: leg.map { RouteLeg(durationMinutes: $0.minutes, distanceKm: $0.km) })
+    }
+
+    private static func charge(_ sample: Charge) -> RoutePlanStop {
+        let coordinate = GeoCoordinate(latitude: 37, longitude: 31 + Double(sample.minute) / 100)
+        let station = Station(
+            id: Station.ID("preview_\(sample.id)"), name: sample.name,
+            network: ChargingNetwork(id: ChargingNetwork.ID("preview_\(sample.network)"), name: sample.network),
+            coordinate: coordinate, availability: .available)
+        return RoutePlanStop(
+            id: RoutePlanStop.ID(sample.id), kind: .charge(station), coordinate: coordinate,
+            arrivalTime: time(sample.minute), departureTime: time(sample.minute + sample.charging.minutes),
+            arrivalBatteryPercent: sample.battery.arrival, departureBatteryPercent: sample.battery.departure,
+            charging: RoutePlanCharging(
+                chargeMinutes: sample.charging.minutes, chargerPowerKw: sample.charging.kw,
+                availableCount: sample.availability.available, totalCount: sample.availability.total,
+                amenities: [.food], rating: sample.rating),
+            legToNext: RouteLeg(durationMinutes: sample.leg.minutes, distanceKm: sample.leg.km))
     }
 }
 

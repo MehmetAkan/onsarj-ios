@@ -1,3 +1,5 @@
+import StationDTO
+
 /// İstasyon detayı yanıtı (`GET /stations/{id}`): istasyon özetinin alanları ve detay alanları aynı nesnede.
 /// Alanlar isteğe bağlı çözülür; eksik zorunlu alan eşlemede (`StationDetailMapper`) yakalanır.
 struct StationDetailDTO: Decodable {

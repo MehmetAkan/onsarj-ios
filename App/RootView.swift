@@ -68,7 +68,7 @@ struct RootView: View {
                     onAddVehicle: unlessRouteOpen { router.garage = .addVehicle },
                     selectedStation: Binding(get: { router.selectedStation }, set: router.mapSelectionChanged),
                     presentedSheetTop: router.presentedSheetTop,
-                    hidesSheet: router.isRouteOpen,
+                    hidesSheet: router.hidesHomeSheet,
                     routePreview: router.routePreview,
                     vehicleRevision: router.vehicleRevision,
                     mapStyle: MapStyle(MapPreference(storedKind: storedMapKind, simplifiedNight: storedSimplifiedNight))

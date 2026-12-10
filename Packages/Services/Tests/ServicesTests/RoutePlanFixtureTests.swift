@@ -117,6 +117,29 @@ struct RoutePlanFixtureTests {
         #expect(recommended.totalDurationMinutes == recommended.drivingMinutes + recommended.chargingMinutes)
     }
 
+    @Test("'evening' senaryosu kalkışı 18:00'e alır: sabah istenen plan da gece yarısını geçer")
+    func eveningScenario() async throws {
+        let morning = Self.afternoon.addingTimeInterval(-9 * 3_600)
+        let base = try await request([Self.antalya, Self.karaman, Self.gaziantep])
+        let request = RoutePlanRequest(
+            draft: try #require(RouteDraft(points: base.points)), currentLocation: nil, vehicleID: base.vehicleID,
+            drivingProfileID: base.drivingProfileID, startBattery: BatteryLevel(percent: base.startBatteryPercent),
+            preferences: base.preferences, departureTime: morning)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Self.istanbul
+
+        let morningPlan = try #require(try await plans(request).first)
+        let eveningPlan = try #require(try await plans(request, scenario: .evening).first)
+
+        let morningDestination = try #require(morningPlan.destination)
+        #expect(morningPlan.dayIndex(of: morningDestination, calendar: calendar) == 0)
+        let departure = try #require(eveningPlan.departureTime)
+        #expect(calendar.component(.hour, from: departure) == FixtureRoutePlanScenario.eveningDepartureHour)
+        #expect(calendar.isDate(departure, inSameDayAs: morning))
+        let eveningDestination = try #require(eveningPlan.destination)
+        #expect(eveningPlan.dayIndex(of: eveningDestination, calendar: calendar) == 1)
+    }
+
     @Test("Antalya → Gaziantep: iki alternatif, iki ayrı çizgi")
     func twoRoutes() async throws {
         let plans = try await plans(try await request([Self.antalya, Self.gaziantep]))

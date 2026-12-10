@@ -107,6 +107,12 @@ final class AppRouter {
         routeDraft != nil || pendingRouteDraft != nil
     }
 
+    /// Ana sayfanın alt sayfası ve yüzen düğmeleri gizli mi: Hedefler veya istasyon detayı açıkken iki sayfa üst
+    /// üste binmez; sayfa kapanınca geri gelir.
+    var hidesHomeSheet: Bool {
+        isRouteOpen || stationSheet == .detail
+    }
+
     /// Haritanın üstünde açık sayfanın üst kenarı: Hedefler veya istasyon sayfası.
     var presentedSheetTop: CGFloat? {
         if routeDraft != nil { return routeSheetTop }

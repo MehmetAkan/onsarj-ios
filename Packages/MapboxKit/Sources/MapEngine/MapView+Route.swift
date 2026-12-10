@@ -25,9 +25,10 @@ extension MapView.Coordinator {
         routePlanLayer = planLayer
     }
 
-    /// Rota önizlemesini katmanlara verir. Sığdırılan çizgi (ön rota ya da planın tüm alternatifleri) değiştiyse
-    /// ya da çizgi dururken haritanın kapanan alt kısmı değiştiyse kamera rotayı sığdırır. Alternatif seçimi
-    /// kamerayı oynatmaz. Önizleme kalkınca kameraya dokunulmaz.
+    /// Rota önizlemesini katmanlara verir. Odak (`focus`) yeni bir noktaya geçtiyse ya da odak sürerken haritanın
+    /// kapanan alt kısmı değiştiyse kamera o noktayı ortalar. Aksi halde sığdırılan çizgi (ön rota ya da planın tüm
+    /// alternatifleri) değiştiyse ya da kapanan alt kısım değiştiyse rotayı sığdırır. Alternatif seçimi kamerayı
+    /// oynatmaz. Önizleme kalkınca kameraya dokunulmaz.
     func apply(_ route: MapRoutePreview?, colorScheme: ColorScheme) {
         let previous = self.route
         self.route = route
@@ -38,6 +39,10 @@ extension MapView.Coordinator {
         let geometryChanged = route.fittedGeometry != previous?.fittedGeometry
         let insetChanged =
             abs(route.obscuredBottom - (previous?.obscuredBottom ?? 0)) >= Self.routeInsetChangeThreshold
+        if let focus = route.focus, focus != previous?.focus || insetChanged {
+            moveCamera(to: focus.coordinate, obscuredBottom: route.obscuredBottom)
+            return
+        }
         guard geometryChanged || insetChanged else { return }
         fit(route)
     }
@@ -64,6 +69,24 @@ extension MapView.Coordinator {
         }
         mapView.viewport.idle()
         mapView.camera.ease(to: camera, duration: Self.routeFitDuration)
+    }
+
+    /// Noktayı, üst buton sırasının altında ve kapanan alt kısmın üstünde kalan bölgenin ortasına yakınlaşmayı
+    /// değiştirmeden getirir. Merkez `fit` gibi Merkatör düzleminde hesaplanır: Mapbox'ın tek noktalı
+    /// `camera(for:coordinatesPadding:maxZoom:)` hesabı yakınlaşma sınıra takılınca dolguyu yok sayıp noktayı ekranın
+    /// ortasına getiriyordu (iOS 27'de ölçüldü).
+    private func moveCamera(to coordinate: GeoCoordinate, obscuredBottom: CGFloat) {
+        guard let mapView, mapView.bounds.height > 0 else { return }
+        let topRow = appliedControlsLayout.map { $0.top + $0.rowHeight } ?? 0
+        let top = mapView.safeAreaInsets.top + topRow
+        let bottom = min(obscuredBottom, mapView.bounds.height * Self.maximumRouteObscuredFraction)
+        let zoom = mapView.mapboxMap.cameraState.zoom
+        let worldSize = Self.tileSize * pow(2, zoom)
+        let centerY = Self.mercatorY(latitude: coordinate.latitude) - Double(top - bottom) / 2 / worldSize
+        let center = CLLocationCoordinate2D(
+            latitude: Self.latitude(mercatorY: centerY), longitude: coordinate.longitude)
+        mapView.viewport.idle()
+        mapView.camera.ease(to: CameraOptions(center: center, zoom: zoom), duration: Self.routeFitDuration)
     }
 
     /// Mapbox'ın bir karodaki nokta sayısı; dünyanın `zoom` düzeyindeki genişliği `tileSize * 2^zoom` noktadır.

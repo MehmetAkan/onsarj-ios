@@ -1,3 +1,5 @@
+import StationDTO
+
 /// Plan yanıtı: `{"plans": [ ... ]}`, en çok üç alternatif; ilki önerilen plan. Alanlar isteğe bağlı çözülür;
 /// eksik alan eşlemede (`RoutePlanMapper`) yakalanır.
 struct RoutePlanResponseDTO: Codable {
@@ -33,8 +35,8 @@ struct RoutePlanStopDTO: Codable {
     let type: String?
     /// `waypoint` ve `destination` duraklarında istekteki noktanın sırası (`points` dizisinde).
     let pointIndex: Int?
-    /// `charge` durağında istasyonun özeti (`GET /stations` kaydıyla aynı biçim).
-    let station: PlanStationDTO?
+    /// `charge` durağında istasyonun özeti (`GET /stations` kaydıyla aynı biçim ve aynı eşleme).
+    let station: StationDTO?
     let coordinate: RouteCoordinateDTO?
     let arrivalTime: String?
     let departureTime: String?
@@ -44,22 +46,6 @@ struct RoutePlanStopDTO: Codable {
     let charge: PlanChargeDTO?
     /// Sonraki durağa kadar olan yol; hedefte `null`.
     let legToNext: RouteLegDTO?
-}
-
-/// Şarj durağının istasyonu: `stations.md`'deki istasyon kaydıyla aynı alanlar.
-struct PlanStationDTO: Codable {
-    struct Network: Codable {
-        let id: String?
-        let name: String?
-        let logoUrl: String?
-    }
-
-    let id: String?
-    let name: String?
-    let network: Network?
-    let coordinate: RouteCoordinateDTO?
-    /// `available | partial | unavailable | unknown`; tanınmayan değer `unknown` sayılır.
-    let availability: String?
 }
 
 struct PlanChargeDTO: Codable {

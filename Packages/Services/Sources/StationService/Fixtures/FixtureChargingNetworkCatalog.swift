@@ -4,6 +4,7 @@
 import Foundation
 import OnsarjCore
 import OnsarjDomain
+import StationDTO
 
 /// Şarj ağlarını gömülü JSON'dan veren katalog. Gerçek yanıtla aynı yoldan geçer:
 /// `JSONDecoder` → `ChargingNetworkListDTO` → `ChargingNetworkMapper`.

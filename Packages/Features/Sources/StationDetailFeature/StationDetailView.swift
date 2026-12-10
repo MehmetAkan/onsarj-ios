@@ -20,6 +20,7 @@ public struct StationDetailView: View {
     private let onClose: () -> Void
     private let onDirections: ((Station.ID) -> Void)?
     private let onShowReviews: (Station.ID) -> Void
+    @Environment(\.locale) private var locale
 
     /// - Parameters:
     ///   - station: Pinden bilinen özet; başlık bununla hemen çizilir.
@@ -153,7 +154,7 @@ public struct StationDetailView: View {
 
     private func sections(for detail: StationDetail) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xl) {
-            StationSummaryRow(detail: detail)
+            StationSummaryRow(detail: detail, locale: locale)
             if let onDirections {
                 PrimaryButton("stationDetail.directions", icon: .directions, bundle: .onsarj) {
                     onDirections(model.station.id)

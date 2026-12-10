@@ -24,6 +24,18 @@ public struct MapRoutePreview: Equatable {
         }
     }
 
+    /// Kameranın gideceği nokta (ör. durak listesinde bir karta dokunuldu). `revision` aynı noktaya yeniden
+    /// dokunmayı ayırır: değer değişince kamera yakınlaşmayı değiştirmeden noktayı kapanmayan alanın ortasına getirir.
+    public struct Focus: Equatable, Sendable {
+        public let coordinate: GeoCoordinate
+        public let revision: Int
+
+        public init(coordinate: GeoCoordinate, revision: Int) {
+            self.coordinate = coordinate
+            self.revision = revision
+        }
+    }
+
     /// Rotanın çizgisi, başlangıçtan hedefe. Boşsa çizgi ve etiket çizilmez.
     public var geometry: [GeoCoordinate]
     public var markers: [Marker]
@@ -35,19 +47,24 @@ public struct MapRoutePreview: Equatable {
     /// Plan sonucu (alternatifler, balonlar, şarj durakları); `nil` ise yalnızca ön rota. Plan varken kamera
     /// tüm alternatifleri sığdırır.
     public var plan: MapRoutePlan?
+    /// Odaklanılan nokta; `nil` ise kamera rotayı sığdırır. Odak sürerken kapanan alt kısım değişirse nokta yeniden
+    /// ortalanır.
+    public var focus: Focus?
 
     public init(
         geometry: [GeoCoordinate],
         markers: [Marker],
         label: String? = nil,
         obscuredBottom: CGFloat = 0,
-        plan: MapRoutePlan? = nil
+        plan: MapRoutePlan? = nil,
+        focus: Focus? = nil
     ) {
         self.geometry = geometry
         self.markers = markers
         self.label = label
         self.obscuredBottom = obscuredBottom
         self.plan = plan
+        self.focus = focus
     }
 
     /// Kameranın sığdırdığı çizgi: plan varsa tüm alternatifler, yoksa ön rota.

@@ -45,6 +45,8 @@ struct RouteSheet: View {
                         onClose: router.closeRoute,
                         onShowReviews: { _ in }
                     )
+                    // İstasyon listesindeki gibi: detayın kendi başlık şeridi var; sistem çubuğu ikinci geri oku çizer.
+                    .hidesNavigationBar()
                 }
             )
             .onGeometryChange(for: CGFloat.self) {

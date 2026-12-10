@@ -1,6 +1,7 @@
 // Geçici veri (K-23): elle yazılmamış istasyonların detayı. Yalnızca Debug derlemesinde var.
 #if DEBUG
 import Foundation
+import StationDTO
 
 /// Elle detayı yazılmamış istasyonlar (`dense` dahil) için detay alanlarını üretir. Tohum istasyon kimliğinden
 /// türetilir: aynı istasyon her açılışta aynı detayı verir. Değerler örnektir. Çıktı, backend yanıtının detay

@@ -3,14 +3,14 @@ import OnsarjCore
 import OnsarjDomain
 
 /// Şarj ağı DTO'sunu Domain modeline eşler.
-enum ChargingNetworkMapper {
-    static func networks(from list: ChargingNetworkListDTO) throws -> [ChargingNetwork] {
+package enum ChargingNetworkMapper {
+    package static func networks(from list: ChargingNetworkListDTO) throws -> [ChargingNetwork] {
         try list.networks.enumerated().map { index, dto in try network(from: dto, at: index) }
     }
 
     /// Kimlik ve ad zorunludur; boş veya yalnızca boşluk olan değer eksik sayılır. Geçersiz logo adresi
     /// hata değildir, logo yok sayılır. `acceptsFileLogoURLs` yalnızca Debug fixture'ları içindir (K-23).
-    static func network(
+    package static func network(
         from dto: ChargingNetworkDTO,
         at index: Int,
         acceptsFileLogoURLs: Bool = false
@@ -30,6 +30,6 @@ enum ChargingNetworkMapper {
 }
 
 /// Eşleme hatası: hangi kaydın hangi alanının eksik olduğunu söyler.
-enum ChargingNetworkMappingError: Error, Equatable {
+package enum ChargingNetworkMappingError: Error, Equatable {
     case missingField(index: Int, field: String)
 }

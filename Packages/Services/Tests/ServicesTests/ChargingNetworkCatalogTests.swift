@@ -1,4 +1,5 @@
 import OnsarjDomain
+import StationDTO
 import Testing
 
 @testable import StationService

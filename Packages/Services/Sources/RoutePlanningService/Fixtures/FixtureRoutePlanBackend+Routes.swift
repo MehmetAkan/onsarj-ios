@@ -2,6 +2,7 @@
 #if DEBUG
 import Foundation
 import OnsarjDomain
+import StationDTO
 
 extension FixtureRoutePlanBackend {
     private struct ChargerCatalog: Decodable {
@@ -31,10 +32,10 @@ extension FixtureRoutePlanBackend {
     static let generatedChargerSpacingKm: Double = 70
     /// Üretilen adayların ağları: kimlik, ad, logo adı (şarj ağı kataloğuyla aynı kimlikler).
     private static let generatedNetworks = [
-        PlanStationDTO.Network(id: "net_zes", name: "ZES", logoUrl: "operator-zes"),
-        PlanStationDTO.Network(id: "net_trugo", name: "Trugo", logoUrl: "operator-togg"),
-        PlanStationDTO.Network(id: "net_esarj", name: "Eşarj", logoUrl: "operator-esarj"),
-        PlanStationDTO.Network(id: "net_shell", name: "Shell Recharge", logoUrl: "operator-shell"),
+        ChargingNetworkDTO(id: "net_zes", name: "ZES", logoUrl: "operator-zes"),
+        ChargingNetworkDTO(id: "net_trugo", name: "Trugo", logoUrl: "operator-togg"),
+        ChargingNetworkDTO(id: "net_esarj", name: "Eşarj", logoUrl: "operator-esarj"),
+        ChargingNetworkDTO(id: "net_shell", name: "Shell Recharge", logoUrl: "operator-shell"),
     ]
     private static let generatedPowers: [Double] = [60, 120, 180, 300]
 
@@ -106,10 +107,10 @@ extension FixtureRoutePlanBackend {
         let availabilities: [(String, Int?)] = [("available", total), ("partial", total / 2), ("unknown", nil)]
         let (availability, available) = availabilities[(seed + 2 * number) % availabilities.count]
         return FixtureChargerRecord(
-            station: PlanStationDTO(
+            station: StationDTO(
                 id: "st_plan_\(seed)_\(number)", name: "\(network.name ?? "") Yol Üstü \(number)",
                 network: network,
-                coordinate: RouteCoordinateDTO(latitude: coordinate.latitude, longitude: coordinate.longitude),
+                coordinate: CoordinateDTO(latitude: coordinate.latitude, longitude: coordinate.longitude),
                 availability: availability),
             chargerPowerKw: generatedPowers[(seed + number) % generatedPowers.count], availableCount: available,
             totalCount: total, amenities: (seed + number).isMultiple(of: 2) ? ["food", "restroom"] : ["parking"],
