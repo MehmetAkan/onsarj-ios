@@ -29,7 +29,8 @@ enum FixtureRoutePlanReplay {
         _ stops: [FixtureRoutePlanCalculator.Stop],
         legs estimates: [Leg: RouteEstimate],
         vehicle: FixtureRoutePlanCalculator.Vehicle,
-        kwhPerKm: Double
+        kwhPerKm: Double,
+        minimumMinutes: [String: Int]
     ) -> [FixtureRoutePlanCalculator.Stop]? {
         guard let origin = stops.first, let startPercent = origin.departurePercent else { return nil }
         var soc = vehicle.usableKwh * Double(startPercent) / 100
@@ -44,7 +45,7 @@ enum FixtureRoutePlanReplay {
             soc -= estimate.distanceKm * kwhPerKm
             guard soc >= 0 else { return nil }
             let arrival = (minute: minute, soc: soc)
-            let kind = recharge(stop.kind, soc: &soc, minute: &minute, target: stop.departurePercent, vehicle: vehicle)
+            let kind = recharge(stop, soc: &soc, minute: &minute, vehicle: vehicle, minimumMinutes: minimumMinutes)
             let isDestination = stop.departureMinute == nil
             result.append(
                 FixtureRoutePlanCalculator.Stop(
@@ -56,21 +57,23 @@ enum FixtureRoutePlanReplay {
         return result
     }
 
-    /// Şarj durağında planın ayrılış yüzdesine kadar şarj edilir; süre gerçek varış yüzdesinden hesaplanır.
+    /// Şarj durağında planın ayrılış yüzdesine kadar şarj edilir; süre gerçek varış yüzdesinden hesaplanır ve
+    /// istasyonun en az mola süresinden kısa olmaz.
     private static func recharge(
-        _ kind: FixtureRoutePlanCalculator.Stop.Kind,
+        _ stop: FixtureRoutePlanCalculator.Stop,
         soc: inout Double,
         minute: inout Double,
-        target: Int?,
-        vehicle: FixtureRoutePlanCalculator.Vehicle
+        vehicle: FixtureRoutePlanCalculator.Vehicle,
+        minimumMinutes: [String: Int]
     ) -> FixtureRoutePlanCalculator.Stop.Kind {
-        guard case .charge(let record, _) = kind, let target else { return kind }
+        guard case .charge(let record, _) = stop.kind, let target = stop.departurePercent else { return stop.kind }
         let goal = min(max(soc, vehicle.usableKwh * Double(target) / 100), vehicle.usableKwh)
-        let minutes = Int(
+        let charging = Int(
             FixtureRoutePlanCalculator.chargingMinutes(
                 from: soc, to: goal, powerKw: record.chargerPowerKw, vehicle: vehicle
             )
             .rounded(.up))
+        let minutes = max(charging, minimumMinutes[record.station.id ?? ""] ?? 0)
         soc = goal
         minute += Double(minutes)
         return .charge(record, minutes: minutes)

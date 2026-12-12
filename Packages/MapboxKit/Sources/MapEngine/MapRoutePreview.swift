@@ -25,14 +25,21 @@ public struct MapRoutePreview: Equatable {
     }
 
     /// Kameranın gideceği nokta (ör. durak listesinde bir karta dokunuldu). `revision` aynı noktaya yeniden
-    /// dokunmayı ayırır: değer değişince kamera yakınlaşmayı değiştirmeden noktayı kapanmayan alanın ortasına getirir.
+    /// dokunmayı ayırır: değer değişince kamera noktayı kapanmayan alanın ortasına getirir. `zoom` verilmezse
+    /// yakınlaşma değişmez; verilirse kamera o düzeye yumuşakça yakınlaşır ("Hareketi azalt" açıkken animasyonsuz).
     public struct Focus: Equatable, Sendable {
+        /// Sokak düzeyi: bölünmüş yolun iki yönü ve yol kenarındaki tesis ayrı seçilir (iOS 27, 37° enlemde
+        /// ~2,4 m/pt; 30 m genişliğindeki çift yönlü yol ~12 pt). Konum izleme yakınlığından (15) bir düzey yakın.
+        public static let streetZoom: Double = 16
+
         public let coordinate: GeoCoordinate
         public let revision: Int
+        public let zoom: Double?
 
-        public init(coordinate: GeoCoordinate, revision: Int) {
+        public init(coordinate: GeoCoordinate, revision: Int, zoom: Double? = nil) {
             self.coordinate = coordinate
             self.revision = revision
+            self.zoom = zoom
         }
     }
 

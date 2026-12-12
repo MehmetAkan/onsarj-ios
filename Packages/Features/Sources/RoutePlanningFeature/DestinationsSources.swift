@@ -12,6 +12,7 @@ public struct DestinationsSources {
     let locationUpdates: @MainActor () -> AsyncStream<CLLocation>
     let preferencesStore: any RoutePreferencesStoring
     let networkCatalog: any ChargingNetworkCatalog
+    let stationRepository: any StationRepository
 
     /// - Parameters:
     ///   - estimator: Ön rotanın (tahmini rota) kaynağı.
@@ -21,6 +22,7 @@ public struct DestinationsSources {
     ///   - locationUpdates: Kullanıcının konum akışı; "Benim konumum" bununla çözülür.
     ///   - preferencesStore: Plan seçeneklerinin deposu.
     ///   - networkCatalog: Şarj ağı kataloğu.
+    ///   - stationRepository: Kalıcı kaçınılan istasyonların adları.
     public init(
         estimator: any RouteEstimating,
         planner: any RoutePlanning,
@@ -28,7 +30,8 @@ public struct DestinationsSources {
         batteryStore: any BatteryLevelStoring,
         locationUpdates: @escaping @MainActor () -> AsyncStream<CLLocation>,
         preferencesStore: any RoutePreferencesStoring,
-        networkCatalog: any ChargingNetworkCatalog
+        networkCatalog: any ChargingNetworkCatalog,
+        stationRepository: any StationRepository
     ) {
         self.estimator = estimator
         self.planner = planner
@@ -37,6 +40,7 @@ public struct DestinationsSources {
         self.locationUpdates = locationUpdates
         self.preferencesStore = preferencesStore
         self.networkCatalog = networkCatalog
+        self.stationRepository = stationRepository
     }
 }
 

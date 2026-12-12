@@ -15,7 +15,8 @@ struct PreviewPreferencesStore: RoutePreferencesStoring {
             chargeStops: .fewer,
             avoid: [.tolls, .ferries],
             preferredNetworks: ["zes", "trugo", "total", "silinmis"].map(ChargingNetwork.ID.init),
-            avoidedNetworks: [ChargingNetwork.ID("edeka")]
+            avoidedNetworks: [ChargingNetwork.ID("edeka")],
+            avoidedStationIDs: [Station.ID("st_050")]
         )
     )
 }
@@ -37,6 +38,14 @@ struct PreviewNetworkCatalog: ChargingNetworkCatalog {
     func networks(withIDs ids: [ChargingNetwork.ID]) async throws -> [ChargingNetwork] {
         ids.compactMap { id in Self.networks.first { $0.id == id } }
     }
+}
+
+/// Önizleme için istasyon deposu: istasyon bilmez; kaçınılan istasyonlar "Bilinmeyen istasyon" görünür.
+struct PreviewStationRepository: StationRepository {
+    func stations(in box: GeoBoundingBox) async throws -> [Station] { [] }
+    func stationDetail(_ id: Station.ID) async throws -> StationDetail { throw StationRepositoryError.stationNotFound }
+    func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
+    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
 }
 
 /// Önizleme için ön rota kaynağı: noktaları düz çizgiyle birleştirir.
@@ -80,7 +89,9 @@ struct PreviewPageHost<Content: View>: View {
     private let content: (RoutePreferencesModel) -> Content
 
     init(store: PreviewPreferencesStore, @ViewBuilder content: @escaping (RoutePreferencesModel) -> Content) {
-        _model = State(initialValue: RoutePreferencesModel(store: store, catalog: PreviewNetworkCatalog()))
+        _model = State(
+            initialValue: RoutePreferencesModel(
+                store: store, catalog: PreviewNetworkCatalog(), stationRepository: PreviewStationRepository()))
         self.content = content
     }
 
@@ -93,7 +104,9 @@ struct PreviewPageHost<Content: View>: View {
 struct PlanOptionsViewPreviews: PreviewProvider {
     static var previews: some View {
         PreviewMatrix { store in
-            PlanOptionsView(preferencesStore: store, networkCatalog: PreviewNetworkCatalog(), onClose: {})
+            PlanOptionsView(
+                preferencesStore: store, networkCatalog: PreviewNetworkCatalog(),
+                stationRepository: PreviewStationRepository(), onClose: {})
         }
     }
 }

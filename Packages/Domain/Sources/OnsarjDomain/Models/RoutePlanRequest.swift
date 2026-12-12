@@ -1,6 +1,7 @@
 import Foundation
 
-/// Plan isteği: Hedefler'deki taslak, araç, sürüş profili, başlangıç yüzdesi, plan seçenekleri ve kalkış anı.
+/// Plan isteği: Hedefler'deki taslak, araç, sürüş profili, başlangıç yüzdesi, plan seçenekleri, durak kısıtları ve
+/// kalkış anı.
 ///
 /// Planlama backend'dedir (CLAUDE.md 3); istemci yalnızca isteği taşır.
 public struct RoutePlanRequest: Sendable, Equatable {
@@ -13,6 +14,8 @@ public struct RoutePlanRequest: Sendable, Equatable {
     /// Başlangıçtaki batarya yüzdesi (ana sayfadaki araç kartındaki değer), 0…100.
     public let startBatteryPercent: Int
     public let preferences: RoutePreferences
+    /// Bu yolculuğun durak kısıtları ("Durağı düzenle").
+    public var constraints: RoutePlanConstraints
     public let departureTime: Date
 
     public init(
@@ -22,6 +25,7 @@ public struct RoutePlanRequest: Sendable, Equatable {
         drivingProfileID: DrivingProfile.ID,
         startBattery: BatteryLevel,
         preferences: RoutePreferences,
+        constraints: RoutePlanConstraints = .none,
         departureTime: Date
     ) {
         self.points = draft.points
@@ -30,6 +34,7 @@ public struct RoutePlanRequest: Sendable, Equatable {
         self.drivingProfileID = drivingProfileID
         self.startBatteryPercent = startBattery.percent
         self.preferences = preferences
+        self.constraints = constraints
         self.departureTime = departureTime
     }
 

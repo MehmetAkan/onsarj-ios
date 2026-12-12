@@ -3,7 +3,9 @@ import Localization
 import OnsarjDomain
 import SwiftUI
 
-/// Şarj ağları sayfası: tercih edilen ve kaçınılan ağlar, her birinin altında "+ … ekle" satırı.
+/// Şarj ağları sayfası: tercih edilen ve kaçınılan ağlar, her birinin altında "+ … ekle" satırı. Kalıcı kaçınılan
+/// istasyon varsa üçüncü bölümde listelenir (ad, ağ, kaldırma); istasyonlar yalnızca plandan ("Durağı düzenle")
+/// eklendiği için ekleme satırı yoktur ve liste boşken bölüm görünmez.
 struct ChargingNetworksView: View {
     let model: RoutePreferencesModel
     let onAdd: (NetworkPickerMode) -> Void
@@ -26,6 +28,18 @@ struct ChargingNetworksView: View {
                         InsetDivider()
                     }
                     AddRowButton(Text("networks.addAvoided", bundle: .onsarj)) { onAdd(.avoid) }
+                }
+                if !model.preferences.avoidedStationIDs.isEmpty {
+                    section(title: "networks.avoidedStations", note: "networks.avoidedStations.note") {
+                        ForEach(model.preferences.avoidedStationIDs, id: \.self) { stationID in
+                            NetworkRow(station: model.station(for: stationID)) {
+                                model.removeAvoidedStation(stationID)
+                            }
+                            if stationID != model.preferences.avoidedStationIDs.last {
+                                InsetDivider()
+                            }
+                        }
+                    }
                 }
             }
             .padding(.horizontal, Spacing.screenMargin)

@@ -1591,6 +1591,42 @@
         }
       }
     },
+    "networks.avoidedStations" : {
+      "comment" : "Şarj ağları sayfasında kalıcı kaçınılan istasyonlar bölümü",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avoided stations"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaçınılan istasyonlar"
+          }
+        }
+      }
+    },
+    "networks.avoidedStations.note" : {
+      "comment" : "Kaçınılan istasyonlar bölümünün açıklaması",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans never stop at these stations. Add one with “Always” while editing a stop in a plan."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planlar bu istasyonlarda durmaz. Plandaki durağı düzenlerken “Her zaman” ile eklenir."
+          }
+        }
+      }
+    },
     "networks.avoiding" : {
       "comment" : "Ağ seçici: ağ kaçınılanlarda (düğme ve pasif satırın ikincil metni).",
       "extractionState" : "manual",
@@ -1713,6 +1749,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilinmeyen ağ"
+          }
+        }
+      }
+    },
+    "networks.unknownStation" : {
+      "comment" : "Adı çözülemeyen kaçınılan istasyon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown station"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilinmeyen istasyon"
           }
         }
       }
@@ -2581,6 +2635,672 @@
         }
       }
     },
+    "routePlanning.editStop.alternativeNumber" : {
+      "comment" : "Durağı düzenle: alternatif kartının etiketi; numara haritadaki işaretle aynı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternative %lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternatif %lld"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.alternativePosition" : {
+      "comment" : "Durağı düzenle: VoiceOver, kartın sırası ve alternatif sayısı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternative %1$lld of %2$lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternatif %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.arrivalBattery" : {
+      "comment" : "Alternatifin VoiceOver metninde varış yüzdesi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ on arrival"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varışta %@"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.availability.accessibility" : {
+      "comment" : "Müsaitliğin VoiceOver metni",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld connectors available"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld soketin %1$lld tanesi müsait"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.availability.ratio" : {
+      "comment" : "Müsait soket oranı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.availability.unknownAccessibility" : {
+      "comment" : "Canlı veri yokken VoiceOver metni",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld connectors, availability unknown"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld soket, müsaitlik bilinmiyor"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.availability.unknownRatio" : {
+      "comment" : "Canlı veri yokken soket sayısı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "–/%lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "–/%lld"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.avoid" : {
+      "comment" : "Kaçın satırı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avoid this station"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu istasyondan kaçın"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.avoid.always" : {
+      "comment" : "Kaçın: kalıcı; plan seçeneklerindeki listeye eklenir",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her zaman"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.avoid.dialogTitle" : {
+      "comment" : "Kaçın onay penceresinin başlığı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avoid this station?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu istasyondan kaçınılsın mı?"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.avoid.thisTrip" : {
+      "comment" : "Kaçın: yalnızca bu yolculuk",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This trip only"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca bu yolculukta"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.banner.avoided" : {
+      "comment" : "İstasyondan kaçınıldı şeridi; 1 istasyon, 2 süre farkı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avoided: %1$@ · %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaçınıldı: %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.banner.failed" : {
+      "comment" : "Düzenleme sonrası plan alınamadı; önceki plan kalır",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t plan a route with this change"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu değişiklikle rota planlanamadı"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.banner.replaced" : {
+      "comment" : "Durak değiştirildi şeridi; 1 eski ağ, 2 yeni ağ, 3 süre farkı, 4 eski varış yüzdesi, 5 yeni",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ instead of %1$@ · %3$@ · arrival %4$@ → %5$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ yerine %2$@ · %3$@ · varış %4$@ → %5$@"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.clearFilters" : {
+      "comment" : "Süzgeçleri kaldıran düğme",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear filters"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Süzgeçleri temizle"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.currentStop" : {
+      "comment" : "Durağı düzenle: ilk kartın etiketi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mevcut durak"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.currentSummary" : {
+      "comment" : "Durağı düzenle: mevcut durağın varış yüzdesi ve şarj süresi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival %1$@ · %2$@ charging"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varış %1$@ · %2$@ şarj"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.delta.adds" : {
+      "comment" : "Durağı düzenle: VoiceOver, yolculuk süresi artıyor",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "adds %@ to the trip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yolculuğa %@ ekler"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.delta.none" : {
+      "comment" : "Durağı düzenle: VoiceOver, yolculuk süresi aynı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trip time unchanged"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yolculuk süresi değişmez"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.delta.saves" : {
+      "comment" : "Durağı düzenle: VoiceOver, yolculuk süresi azalıyor",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saves %@ on the trip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yolculuğu %@ kısaltır"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.detour" : {
+      "comment" : "Rotadan sapma süresi; %@ süre (“2 dk”)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ detour"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sapma"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.empty" : {
+      "comment" : "Hiç alternatif yok",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No suitable stations nearby"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakında uygun istasyon yok"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.emptyFiltered" : {
+      "comment" : "Süzgeçlerden sonra liste boş",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No stations with these filters"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu süzgeçlerle istasyon yok"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.filter.cafe" : {
+      "comment" : "Süzgeç: kafe olan istasyonlar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Café"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kafe"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.filter.fast" : {
+      "comment" : "Süzgeç: 150 kW ve üstü",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast (≥150 kW)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hızlı (≥150 kW)"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.filter.food" : {
+      "comment" : "Süzgeç: yemek olan istasyonlar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Food"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yemek"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.filter.restroom" : {
+      "comment" : "Süzgeç: tuvalet olan istasyonlar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restroom"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WC"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.filter.sameSide" : {
+      "comment" : "Süzgeç: yolun gidiş yönündeki istasyonlar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On my side"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yol yönünde"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.loadFailed" : {
+      "comment" : "Alternatifler alınamadı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load alternatives"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternatifler yüklenemedi"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.options" : {
+      "comment" : "Şarj durağı kartındaki ⋮ menüsünün VoiceOver etiketi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop options"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durak seçenekleri"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.position.earlier" : {
+      "comment" : "İstasyon mevcut duraktan önce",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha erken"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.position.later" : {
+      "comment" : "İstasyon mevcut duraktan sonra",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha geç"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.select" : {
+      "comment" : "Durağı düzenle: seçili alternatifle durağı değiştiren düğme",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose this station"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu istasyonu seç"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.side.opposite" : {
+      "comment" : "İstasyon karşı yönde, U dönüşü gerekir",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opposite side · U-turn"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karşı yönde · U dönüşü"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.side.same" : {
+      "comment" : "İstasyon gidiş yönünde",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your side"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yol yönünde"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.title" : {
+      "comment" : "Alternatif istasyonlar (eski adıyla Durağı düzenle) sayfasının başlığı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternative stations"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternatif istasyonlar"
+          }
+        }
+      }
+    },
+    "routePlanning.editStop.undo" : {
+      "comment" : "Şeritteki geri al düğmesi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri al"
+          }
+        }
+      }
+    },
     "routePlanning.error.failed" : {
       "comment" : "Plan sonucu: plan alınamadığında (ağ, sunucu).",
       "extractionState" : "manual",
@@ -2797,6 +3517,96 @@
         }
       }
     },
+    "routePlanning.planMap.arrival" : {
+      "comment" : "Haritada plan: ara durak ve hedef kartında varış saati; %@ saat",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrives %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varış %@"
+          }
+        }
+      }
+    },
+    "routePlanning.planMap.departure" : {
+      "comment" : "Haritada plan: başlangıç kartında çıkış saati; %@ saat",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Departs %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış %@"
+          }
+        }
+      }
+    },
+    "routePlanning.planMap.position" : {
+      "comment" : "Haritada plan: VoiceOver, kartın sırası ve durak sayısı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop %1$lld of %2$lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durak %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "routePlanning.planMap.show" : {
+      "comment" : "Plan sonucu: Sürüş'ün solundaki, planı haritada durak durak gösteren düğme",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View on map"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haritada gör"
+          }
+        }
+      }
+    },
+    "routePlanning.planMap.title" : {
+      "comment" : "Haritada plan sayfasının başlığı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan on map"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haritada plan"
+          }
+        }
+      }
+    },
     "routePlanning.planning" : {
       "comment" : "Plan sonucu: plan beklenirken iskelet kartın altındaki metin.",
       "extractionState" : "manual",
@@ -2829,6 +3639,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Planı ters çevir"
+          }
+        }
+      }
+    },
+    "routePlanning.stopMenu.alternatives" : {
+      "comment" : "Durak kartındaki ⋮ menüsü ve Haritada plan düğmesi: alternatif istasyonları açar",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find alternative station"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternatif istasyon bul"
+          }
+        }
+      }
+    },
+    "routePlanning.stopMenu.inspect" : {
+      "comment" : "Durak kartındaki ⋮ menüsü: istasyonu haritada sokak düzeyinde gösterir",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View up close on map"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haritada yakından incele"
           }
         }
       }

@@ -10,7 +10,11 @@ extension MapRoutePlan {
         selectedID: RoutePlan.ID?,
         locale: Locale = .current,
         onAlternativeTapped: @escaping (RoutePlan.ID) -> Void,
-        onChargeStopTapped: @escaping (Station) -> Void
+        onChargeStopTapped: @escaping (Station) -> Void,
+        onChargeStopLongPressed: @escaping (Station) -> Void = { _ in },
+        stopEdit: StopEdit? = nil,
+        stopFocus: StopFocus? = nil,
+        onStopEditMarkerTapped: @escaping (Station.ID) -> Void = { _ in }
     ) {
         let selected = plans.first { $0.id == selectedID } ?? plans.first
         self.init(
@@ -24,7 +28,11 @@ extension MapRoutePlan {
                     stop.station.map { ChargeStop(station: $0, coordinate: stop.coordinate) }
                 } ?? [],
             onAlternativeTapped: onAlternativeTapped,
-            onChargeStopTapped: onChargeStopTapped
+            onChargeStopTapped: onChargeStopTapped,
+            onChargeStopLongPressed: onChargeStopLongPressed,
+            stopEdit: stopEdit,
+            stopFocus: stopFocus,
+            onStopEditMarkerTapped: onStopEditMarkerTapped
         )
     }
 

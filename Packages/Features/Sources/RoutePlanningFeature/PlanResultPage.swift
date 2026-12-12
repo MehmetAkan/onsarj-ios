@@ -4,16 +4,26 @@ import OnsarjDomain
 import SwiftUI
 
 /// Plan sonucu sayfası (`Docs/Design/rota-plan-referans.jpg`): üstte geri, hedefin adı ve plan seçenekleri;
-/// yatay kaydırılan alternatif kartları ve sayfa göstergesi; en altta "Sürüş".
+/// yatay kaydırılan alternatif kartları ve sayfa göstergesi; en altta "Haritada gör" ve "Sürüş".
 ///
 /// Kart kaydırılınca seçili alternatif değişir ve harita o rotayı koyu mavi çizer; haritada bir alternatife
 /// dokunulunca kart o alternatife kayar (ikisi de `PlanResultModel.selectedID`).
 ///
 /// **Kademeler:** orta kademe içerik yüksekliğindedir (özet kartları, sayfa noktaları, "Sürüş"); ideal yüksekliğini
 /// `onIdealHeightChange` ile bildirir. Sayfa yukarı çekilince (`isExpanded`) özet kartlarının altında seçili
-/// alternatifin durak listesi (`PlanTimelineView`) kayar; "Sürüş" iki kademede de altta sabittir, liste onun
-/// arkasından kayar. Bir karta dokununca `onSelectStop` çağrılır.
+/// alternatifin durak listesi (`PlanTimelineView`) kayar; alt düğmeler iki kademede de altta sabittir, liste onların
+/// arkasından kayar. Bir karta dokununca `onSelectStop`; şarj durağının ⋮ menüsünden "Haritada yakından incele"
+/// `onInspectStop`, "Alternatif istasyon bul" `onFindAlternatives` çağrılır.
+///
+/// **Alt düğmeler:** solda içeriği kadar "Haritada gör" (`onShowMap`, planı haritada durak durak gezer), kalan
+/// genişlikte "Sürüş"; vurgu Sürüş'tedir.
+///
+/// **Şerit:** durak düzenlendikten sonra "Sürüş"ün hemen üstünde değişikliğin özeti ve "Geri al" görünür
+/// (`NoticeBanner`); birkaç saniye sonra kendiliğinden kapanır, VoiceOver açıkken kullanıcı kapatır.
 struct PlanResultPage: View {
+    /// Düzenleme şeridinin görünme süresi; eylemi olduğu için ortak varsayılandan uzundur.
+    private static let changeBannerDuration = Duration.seconds(6)
+
     let title: String
     @Bindable var model: PlanResultModel
     /// Büyük kademede mi; durak listesi yalnızca o zaman çizilir.
@@ -25,7 +35,11 @@ struct PlanResultPage: View {
     let onAddVehicle: () -> Void
     let onStartDriving: (RoutePlan) -> Void
     let onSelectStop: (RoutePlanStop) -> Void
+    let onShowMap: () -> Void
+    let onInspectStop: (Int) -> Void
+    let onFindAlternatives: (Int) -> Void
     let onIdealHeightChange: (CGFloat) -> Void
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Group {
@@ -71,8 +85,11 @@ struct PlanResultPage: View {
                 VStack(spacing: Spacing.lg) {
                     content
                     if let plan = model.selectedPlan {
-                        PlanTimelineView(plan: plan, origin: origin, onSelect: onSelectStop)
-                            .padding(.horizontal, Spacing.screenMargin)
+                        PlanTimelineView(
+                            plan: plan, origin: origin, onSelect: onSelectStop, onInspectStop: onInspectStop,
+                            onFindAlternatives: onFindAlternatives
+                        )
+                        .padding(.horizontal, Spacing.screenMargin)
                     }
                 }
                 .padding(.top, Spacing.sm)
@@ -102,13 +119,48 @@ struct PlanResultPage: View {
         }
     }
 
+    /// "Haritada gör" ve "Sürüş"; plan yokken ikisi de devre dışı.
     private var drivingButton: some View {
-        PrimaryButton("routePlanning.drive", icon: .directions, bundle: .onsarj) {
-            if let plan = model.selectedPlan { onStartDriving(plan) }
+        HStack(spacing: Spacing.sm) {
+            SecondaryButton("routePlanning.planMap.show", icon: .planMap, bundle: .onsarj, fillsWidth: false) {
+                onShowMap()
+            }
+            .accessibilityIdentifier("routePlanning.planMap.show")
+            PrimaryButton("routePlanning.drive", icon: .directions, bundle: .onsarj) {
+                if let plan = model.selectedPlan { onStartDriving(plan) }
+            }
         }
         .disabled(model.selectedPlan == nil)
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.md)
+        .overlay(alignment: .top) {
+            // Sıfır yükseklikli çerçeve düğmenin üst kenarındadır; şerit altına hizalanıp yukarı taşar, düğmeyi
+            // örtmez ve sayfanın yüksekliğini değiştirmez.
+            if let change = model.change {
+                changeBanner(change)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(height: 0, alignment: .bottom)
+            }
+        }
+    }
+
+    /// Son düzenlemenin özeti; geri alınabiliyorsa "Geri al".
+    private func changeBanner(_ change: PlanChange) -> some View {
+        NoticeBanner(
+            message: StopEditText.banner(change, locale: locale),
+            id: change.id,
+            visibleDuration: Self.changeBannerDuration,
+            action: change.canUndo
+                ? NoticeBanner.Action(
+                    Text("routePlanning.editStop.undo", bundle: .onsarj),
+                    accessibilityIdentifier: "routePlanning.editStop.undo",
+                    perform: model.undo)
+                : nil,
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissChange
+        )
+        .padding(.horizontal, Spacing.screenMargin)
+        .accessibilityIdentifier("routePlanning.editStop.banner")
     }
 
     /// İskelet kart ve "Rota planlanıyor…". Haritada tahmini rota kalır.

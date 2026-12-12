@@ -28,6 +28,8 @@ struct RoutePlanRequestDTO: Codable, Equatable {
     /// ISO 8601, saat dilimi farkıyla: `2026-12-09T15:00:00+03:00`.
     let departureTime: String?
     let preferences: RoutePreferencesDTO?
+    /// Durak kısıtları; kısıt yoksa da gönderilir (boş listeler, `sameSideOnly: false`).
+    let constraints: RoutePlanConstraintsDTO?
 
     init(
         points: [Point],
@@ -35,7 +37,8 @@ struct RoutePlanRequestDTO: Codable, Equatable {
         drivingProfileId: String?,
         startBatteryPercent: Int?,
         departureTime: String?,
-        preferences: RoutePreferencesDTO?
+        preferences: RoutePreferencesDTO?,
+        constraints: RoutePlanConstraintsDTO?
     ) {
         self.points = points
         self.vehicleId = vehicleId
@@ -43,6 +46,7 @@ struct RoutePlanRequestDTO: Codable, Equatable {
         self.startBatteryPercent = startBatteryPercent
         self.departureTime = departureTime
         self.preferences = preferences
+        self.constraints = constraints
     }
 
     /// Domain isteğinden gövde. "Benim konumum" koordinatı çözülemiyorsa `nil`: istek gönderilmez.
@@ -54,7 +58,8 @@ struct RoutePlanRequestDTO: Codable, Equatable {
             drivingProfileId: request.drivingProfileID.rawValue,
             startBatteryPercent: request.startBatteryPercent,
             departureTime: RoutePlanTime.string(from: request.departureTime, timeZone: timeZone),
-            preferences: RoutePreferencesDTO(request.preferences)
+            preferences: RoutePreferencesDTO(request.preferences),
+            constraints: RoutePlanConstraintsDTO(request.constraints)
         )
     }
 

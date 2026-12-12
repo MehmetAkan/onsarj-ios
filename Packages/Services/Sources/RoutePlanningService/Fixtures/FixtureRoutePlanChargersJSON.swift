@@ -6,7 +6,8 @@
 // `RoutePlanFixtureTests` denetler. `routes`, hazır rotaların (`FixtureRouteGeometryJSON`) hangi istasyonlardan
 // geçtiğini, enerji katsayısını (yokuşlu iç yol daha çok harcar), yol uzunluğu katsayısını (çizgi kaba bir taslak
 // olduğundan gerçek yoldan kısadır) ve ortalama hızı (iç yol otoyol, kıyı yolu yavaş) verir. `alternativeRouteIds`,
-// ara duraksız istekte ikinci alternatif olarak denenen hazır rotalardır. Değerler ÖRNEKTİR.
+// ara duraksız istekte ikinci alternatif olarak denenen hazır rotalardır. Yol kenarı kayıtları (`st_063`–`st_089`)
+// `FixtureRoadsideChargersJSON`'dadır. Değerler ÖRNEKTİR.
 #if DEBUG
 extension FixtureRoutePlanBackend {
     static let chargersJSON = """

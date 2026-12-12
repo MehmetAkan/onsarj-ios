@@ -28,7 +28,8 @@ struct RouteSheet: View {
                         locationSource.locationUpdates()
                     },
                     preferencesStore: dependencies.routePreferencesStore,
-                    networkCatalog: dependencies.chargingNetworkCatalog
+                    networkCatalog: dependencies.chargingNetworkCatalog,
+                    stationRepository: dependencies.stationRepository
                 ),
                 actions: DestinationsActions(
                     onBack: router.closeRoute,

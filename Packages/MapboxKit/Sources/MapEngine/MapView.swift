@@ -112,6 +112,7 @@ public struct MapView: UIViewRepresentable {
         var routeLayer: RouteLayer?
         var routeAlternativesLayer: RouteAlternativesLayer?
         var routePlanLayer: RoutePlanLayer?
+        var stopEditLayer: StopEditLayer?
         var route: MapRoutePreview?
         private var appliedStyle: MapboxMaps.MapStyle?
         private(set) var appliedControlsLayout: MapControlsLayout?

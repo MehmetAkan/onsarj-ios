@@ -101,7 +101,7 @@ enum RoutePlanMapper {
         }
     }
 
-    private static func charging(from dto: PlanChargeDTO) throws -> RoutePlanCharging {
+    static func charging(from dto: PlanChargeDTO) throws -> RoutePlanCharging {
         guard let minutes = dto.chargeMinutes, minutes >= 0,
             let power = dto.chargerPowerKw, power > 0,
             let total = dto.totalCount, total >= 0

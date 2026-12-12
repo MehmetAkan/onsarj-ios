@@ -53,6 +53,27 @@ public struct FixtureRoutePlanner: RoutePlanning {
         return try RoutePlanMapper.plans(from: dto, points: request.points)
     }
 
+    /// Alternatifler bellekteki backend'den (`FixtureRoutePlanBackend.alternatives`); yanıt gerçek eşlemeden
+    /// (`StopAlternativeMapper`) geçer. Backend planı kimliğiyle saklar; fixture planı istekten ve şarj
+    /// duraklarından yeniden bulur.
+    public func alternatives(
+        for stopIndex: Int, in plan: RoutePlan, request: RoutePlanRequest
+    ) async throws -> [StopAlternative] {
+        guard plan.stops.indices.contains(stopIndex), let station = plan.stops[stopIndex].station,
+            let body = RoutePlanRequestDTO(request, timeZone: timeZone).map(departing)
+        else { throw RoutePlanError.unavailable }
+        if scenario == .slow { try await Task.sleep(for: FixtureRoutePlanScenario.slowResponseDelay) }
+        let vehicles = (try? await vehicleRepository.vehicles()) ?? []
+        let response = try FixtureRoutePlanBackend.alternatives(
+            for: try JSONEncoder().encode(body), planStationIDs: plan.stops.compactMap(\.station?.id.rawValue),
+            stationID: station.id.rawValue, vehicles: vehicles)
+        try Task.checkCancellation()
+        guard let dto = try? JSONDecoder().decode(StopAlternativesResponseDTO.self, from: response) else {
+            throw RoutePlanError.unavailable
+        }
+        return try StopAlternativeMapper.alternatives(from: dto)
+    }
+
     /// `evening` senaryosunda kalkışı akşama alır; diğerlerinde gövde aynen kalır.
     private func departing(_ body: RoutePlanRequestDTO) -> RoutePlanRequestDTO {
         guard scenario == .evening,
@@ -62,7 +83,8 @@ public struct FixtureRoutePlanner: RoutePlanning {
         return RoutePlanRequestDTO(
             points: body.points, vehicleId: body.vehicleId, drivingProfileId: body.drivingProfileId,
             startBatteryPercent: body.startBatteryPercent,
-            departureTime: RoutePlanTime.string(from: departure, timeZone: timeZone), preferences: body.preferences)
+            departureTime: RoutePlanTime.string(from: departure, timeZone: timeZone), preferences: body.preferences,
+            constraints: body.constraints)
     }
 
     /// Bacakların tahmini rotaları, eşzamanlı. Alınamayan bacak sonuçta yoktur; o bacağı içeren plan fixture

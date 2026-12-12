@@ -212,14 +212,16 @@ Yeni değer eklenebilir; istemci tanımadığı değeri `unknown` gösterir.
 
 Debug'daki fixture iki senaryo içerir; başlatma argümanıyla seçilir (`-onsarjStationScenario`):
 
-- `default`: elle yazılmış 62 istasyon — Antalya'da 41 (Muratpaşa, Kepez, Konyaaltı, havalimanı,
-  Aksu, Döşemealtı), İstanbul'da 5, Ankara'da 4 ve Antalya–Gaziantep yollarında 12 (`st_050`–`st_062`;
-  plan fixture'ının şarj adayları, bkz. [routes.md](routes.md#fixture-debug-1)). Ağlar: Trugo, ZES, Eşarj, Shell Recharge ve logosuz
+- `default`: elle yazılmış 89 istasyon — Antalya'da 43 (Muratpaşa, Kepez, Konyaaltı, havalimanı,
+  Aksu, Döşemealtı, Serik yolu), İstanbul'da 5, Ankara'da 4 ve Antalya–Gaziantep yollarında 39 (`st_050`–`st_089`).
+  `st_050`–`st_062` plan fixture'ının şarj adaylarıdır; `st_063`–`st_089` (iç ve kıyı yolu boyunca, ~45 km'de bir)
+  yalnızca durak alternatifi olarak önerilir (bkz. [routes.md](routes.md#durak-alternatifleri)). Ağlar: Trugo, ZES, Eşarj, Shell Recharge ve logosuz
   Voltrun. Dört müsaitlik hali karışık.
 - `dense`: Antalya çevresinde sabit tohumla üretilen 1000 istasyon (kümeleme ve performans sınaması).
 
-Detay: elle yazılmış beş istasyonun (`st_001`–`st_004`, `st_012`) ve yol istasyonlarının (`st_050`–`st_062`;
-tek CCS2 grubu, plan fixture'ındaki güç, soket sayısı, olanak ve puanla aynı) detayı elle yazılmıştır. İlk beşin
+Detay: elle yazılmış beş istasyonun (`st_001`–`st_004`, `st_012`) ve yol istasyonlarının (`st_050`–`st_089`;
+tek CCS2 grubu, plan fixture'ındaki güç, soket sayısı, olanak ve puanla aynı; müsaitlik soket sayısıyla uyumlu)
+detayı elle yazılmıştır. İlk beşin
 zengin detayı var (24 saat / saatli /
 gece yarısını geçen saatler, kısıtlı erişim, birden çok soket türü ve tarife, olanaklı/olanaksız, puanlı/
 puansız, son şarjlı/son şarjsız). Diğer tüm istasyonların (`dense` dahil) detayı istasyon kimliğinden türetilen

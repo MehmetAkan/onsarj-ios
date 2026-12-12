@@ -32,6 +32,18 @@ struct PreviewRoutePlanner: RoutePlanning {
         }
     }
 
+    func alternatives(
+        for stopIndex: Int, in plan: RoutePlan, request: RoutePlanRequest
+    ) async throws -> [StopAlternative] {
+        switch content {
+        case .plans, .timeline: return PreviewStopAlternatives.all
+        case .unreachable, .failure: throw RoutePlanError.unavailable
+        case .pending:
+            try await Task.sleep(for: .seconds(TimeInterval(Int32.max)))
+            return []
+        }
+    }
+
     static let samplePlans = [
         sample("p1", .recommended, minutes: (861, 126), stops: 4, comparison: nil),
         sample("p2", .fastest, minutes: (847, 112), stops: 5, comparison: (-14, .energySaving)),
@@ -241,5 +253,36 @@ struct PreviewPlanVehicles: VehicleRepository {
 struct PreviewPlanBattery: BatteryLevelStoring {
     func storedLevel(for vehicleID: Vehicle.ID) async -> StoredBatteryLevel? { nil }
     func save(_ level: BatteryLevel, for vehicleID: Vehicle.ID, at date: Date) async {}
+}
+
+/// "Durağı düzenle" önizlemesinin alternatifleri. Değerler örnektir.
+enum PreviewStopAlternatives {
+    static let all = [
+        alternative(station("a1", "Trugo", "Trugo Hadim Kavşağı"), kw: 160, delta: -6, side: .sameSide, .later),
+        alternative(station("a2", "ZES", "ZES Akseki Yol Üstü"), kw: 120, delta: 0, side: .unknown, .earlier),
+        alternative(station("a3", "Eşarj", "Eşarj Bozkır Çıkışı"), kw: 120, delta: 4, side: .oppositeSide, .earlier),
+        alternative(
+            station("a4", "Shell Recharge", "Shell Recharge Taşkent Yolu"), kw: 150, delta: 9, side: .sameSide, .later),
+    ]
+
+    private static func station(_ id: String, _ network: String, _ name: String) -> Station {
+        Station(
+            id: Station.ID(id), name: name, network: ChargingNetwork(id: ChargingNetwork.ID(network), name: network),
+            coordinate: GeoCoordinate(latitude: 37, longitude: 32), availability: .available)
+    }
+
+    /// Sapma süre farkından türetilir; olanaklar kısalan alternatifte zengindir.
+    private static func alternative(
+        _ station: Station,
+        kw: Double,
+        delta: Int,
+        side: StopAlternative.RoadSide,
+        _ position: StopAlternative.PositionHint
+    ) -> StopAlternative {
+        StopAlternative(
+            station: station, maxPowerKw: kw, availableCount: 2, totalCount: 4,
+            amenities: delta < 0 ? [.food, .cafe, .restroom] : [.cafe], rating: nil, tripDeltaMinutes: delta,
+            detourMinutes: 2 + abs(delta) % 4, roadSide: side, positionHint: position, arrivalPercent: 22)
+    }
 }
 #endif

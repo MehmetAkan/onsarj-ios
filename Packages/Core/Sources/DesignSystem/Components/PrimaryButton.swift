@@ -48,10 +48,15 @@ public struct PrimaryButton: View {
     }
 }
 
-private struct PrimaryButtonStyle: ButtonStyle {
+/// Birincil ve ikincil butonun ortak ölçüleri.
+enum ButtonMetrics {
     /// Butonun en küçük yüksekliği; cihazda ayarlandı. Yazı büyüdükçe buton da uzar.
     /// `Spacing.minTapTarget` değerinin üzerindedir, dokunma alanı sınırı kendiliğinden sağlanır.
-    private static let minHeight: CGFloat = max(58, Spacing.minTapTarget)
+    static let minHeight: CGFloat = max(58, Spacing.minTapTarget)
+}
+
+private struct PrimaryButtonStyle: ButtonStyle {
+    private static let minHeight = ButtonMetrics.minHeight
 
     @Environment(\.isEnabled) private var isEnabled
 

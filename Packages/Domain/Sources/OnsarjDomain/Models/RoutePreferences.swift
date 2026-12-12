@@ -1,7 +1,8 @@
 /// Kullanıcının rota planlama tercihleri. Araca değil kullanıcıya aittir.
 ///
 /// **Değişmez:** bir ağ aynı anda hem tercih edilen hem kaçınılan olamaz ve hiçbir listede iki kez
-/// bulunmaz. Ağ listeleri yalnızca bu tipin yöntemleriyle değişir; yöntemler değişmezi korur.
+/// bulunmaz; kaçınılan istasyon listesinde de tekrar yoktur. Listeler yalnızca bu tipin yöntemleriyle değişir;
+/// yöntemler değişmezi korur.
 ///
 /// Saklama biçimi servis katmanındadır; tip bilerek `Codable` değildir.
 public struct RoutePreferences: Sendable, Equatable {
@@ -14,6 +15,8 @@ public struct RoutePreferences: Sendable, Equatable {
     public private(set) var preferredNetworks: [ChargingNetwork.ID]
     /// Ekleme sırasıyla.
     public private(set) var avoidedNetworks: [ChargingNetwork.ID]
+    /// Her yolculukta kaçınılan istasyonlar ("Durağı düzenle" → "Her zaman"), ekleme sırasıyla.
+    public private(set) var avoidedStationIDs: [Station.ID]
 
     /// Listeler değişmeze göre düzeltilir: tekrar eden kayıtlardan ilki kalır; iki listede birden
     /// geçen ağ yalnızca tercih edilenlerde kalır.
@@ -21,13 +24,27 @@ public struct RoutePreferences: Sendable, Equatable {
         chargeStops: ChargeStopStrategy = .optimal,
         avoid: Set<RouteAvoidance> = [],
         preferredNetworks: [ChargingNetwork.ID] = [],
-        avoidedNetworks: [ChargingNetwork.ID] = []
+        avoidedNetworks: [ChargingNetwork.ID] = [],
+        avoidedStationIDs: [Station.ID] = []
     ) {
         self.chargeStops = chargeStops
         self.avoid = avoid
         var seen = Set<ChargingNetwork.ID>()
         self.preferredNetworks = preferredNetworks.filter { seen.insert($0).inserted }
         self.avoidedNetworks = avoidedNetworks.filter { seen.insert($0).inserted }
+        var seenStations = Set<Station.ID>()
+        self.avoidedStationIDs = avoidedStationIDs.filter { seenStations.insert($0).inserted }
+    }
+
+    /// İstasyonu kalıcı kaçınılanların sonuna ekler; zaten varsa değişiklik yapmaz.
+    public mutating func avoidStation(_ stationID: Station.ID) {
+        guard !avoidedStationIDs.contains(stationID) else { return }
+        avoidedStationIDs.append(stationID)
+    }
+
+    /// İstasyonu kalıcı kaçınılanlardan çıkarır.
+    public mutating func removeAvoidedStation(_ stationID: Station.ID) {
+        avoidedStationIDs.removeAll { $0 == stationID }
     }
 
     /// Ağı tercih edilenlerin sonuna ekler ve kaçınılanlardan çıkarır. Zaten tercih ediliyorsa

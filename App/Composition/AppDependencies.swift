@@ -249,9 +249,15 @@ private struct EmptyVehicleCatalog: VehicleCatalog {
     func variants(of modelID: VehicleModel.ID) async throws -> [VehicleVariant] { [] }
 }
 
-/// Release'de, backend bağlanana kadar plan yoktur.
+/// Release'de, backend bağlanana kadar plan ve durak alternatifleri yoktur.
 private struct UnavailableRoutePlanner: RoutePlanning {
     func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
+        throw RoutePlanError.unavailable
+    }
+
+    func alternatives(
+        for stopIndex: Int, in plan: RoutePlan, request: RoutePlanRequest
+    ) async throws -> [StopAlternative] {
         throw RoutePlanError.unavailable
     }
 }

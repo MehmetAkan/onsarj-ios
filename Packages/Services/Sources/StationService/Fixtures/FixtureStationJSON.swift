@@ -4,8 +4,9 @@
 // Adlar, koordinatlar ve müsaitlikler ÖRNEKTİR; gerçek istasyonlarla ilgisi yoktur, gerçeklik iddiası
 // taşımaz. Ağ kimlikleri şarj ağı kataloğuyla (`FixtureChargingNetworkCatalog`) aynıdır. `logoUrl` bir
 // adres değil görsel adıdır; `FixtureStationRepository` onu yerel dosya adresine çevirir. Voltrun'un
-// logosu yoktur: pinin şimşekli hali bu kayıtlarla görünür. `st_050`–`st_062` Antalya → Gaziantep rotaları (iç ve
-// kıyı) boyuncadır; rota planı fixture'ı (`RoutePlanningService`) şarj duraklarını bu kimliklerle verir.
+// logosu yoktur: pinin şimşekli hali bu kayıtlarla görünür. `st_050`–`st_062` ve `FixtureRoadsideStationJSON`'daki
+// `st_063`–`st_089` Antalya → Gaziantep rotaları (iç ve kıyı) boyuncadır; rota planı fixture'ı
+// (`RoutePlanningService`) şarj duraklarını ve durak alternatiflerini bu kimliklerle verir.
 #if DEBUG
 extension FixtureStationRepository {
     static let handwrittenJSON = """

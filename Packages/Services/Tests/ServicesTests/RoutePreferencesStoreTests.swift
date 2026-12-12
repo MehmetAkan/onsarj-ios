@@ -32,6 +32,29 @@ struct RoutePreferencesStoreTests {
         }
     }
 
+    @Test("Kalıcı kaçınılan istasyonlar sırasıyla saklanır")
+    func avoidedStationsRoundTrip() async {
+        await withStore { store in
+            var preferences = RoutePreferences.default
+            preferences.avoidStation(Station.ID("st_051"))
+            preferences.avoidStation(Station.ID("st_050"))
+            await store.save(preferences)
+            #expect(await store.load().avoidedStationIDs == [Station.ID("st_051"), Station.ID("st_050")])
+        }
+    }
+
+    @Test("Kaçınılan istasyonlar eklenmeden önceki kayıt bozulmadan okunur")
+    func recordWithoutAvoidedStations() async {
+        await withStore { store in
+            write(#"{"chargeStops":"fewer","avoid":["tolls"],"preferredNetworks":["a"],"avoidedNetworks":["b"]}"#)
+            let preferences = await store.load()
+            #expect(preferences.chargeStops == .fewer && preferences.avoid == [.tolls])
+            #expect(preferences.preferredNetworks == [ChargingNetwork.ID("a")])
+            #expect(preferences.avoidedNetworks == [ChargingNetwork.ID("b")])
+            #expect(preferences.avoidedStationIDs.isEmpty)
+        }
+    }
+
     @Test("Kayıt yoksa varsayılan")
     func emptyIsDefault() async {
         await withStore { store in

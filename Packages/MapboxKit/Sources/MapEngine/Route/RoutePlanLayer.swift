@@ -17,11 +17,19 @@ import UIKit
 /// katmanında, üstte ve çakışmaya izinli durur, her zaman görünür ve diğerleri ondan kaçar.
 ///
 /// **Dokunma:** seçili olmayan alternatifin çizgisine (geniş görünmez şerit) veya karşılaştırma balonuna dokununca
-/// `onAlternativeTapped`; şarj durağı noktasına veya balonuna dokununca `onChargeStopTapped`.
+/// `onAlternativeTapped`; şarj durağı noktasına veya balonuna dokununca `onChargeStopTapped`, uzun basınca
+/// `onChargeStopLongPressed` (Mapbox `LongPressInteraction`; kısa dokunma ayrı kalır).
+///
+/// **Durağı düzenle** (`MapRoutePlan.stopEdit`): seçili rota kalır; diğer alternatiflerin çizgileri ve
+/// karşılaştırma balonları gizlenir, şarj durağı noktaları ve balonlar sönükleşir. İşaretleri `StopEditLayer` çizer.
+///
+/// **Haritada plan** (`MapRoutePlan.stopFocus`): diğer alternatifler ve karşılaştırma balonları yine gizlenir; durak
+/// noktaları ve balonlar tam opak ve dokunmaya açık kalır. Seçili şarj durağının işaretini `StopEditLayer` çizer.
 @MainActor
 final class RoutePlanLayer {
     var onAlternativeTapped: ((RoutePlan.ID) -> Void)?
     var onChargeStopTapped: ((Station) -> Void)?
+    var onChargeStopLongPressed: ((Station) -> Void)?
 
     private enum ID {
         static let alternativesSource = "onsarj-plan-alternatives"
@@ -54,6 +62,8 @@ final class RoutePlanLayer {
         static let hitWidth: Double = Double(Spacing.minTapTarget) / 2
         /// Görünmez şeridin opaklığı; sıfır olursa Mapbox dokunmayı bulamayabilir.
         static let hitOpacity: Double = 0.01
+        /// "Durağı düzenle" açıkken durak noktalarının ve balonların opaklığı.
+        static let dimmedOpacity: Double = 0.35
     }
 
     private weak var mapView: MapboxMaps.MapView?
@@ -155,14 +165,25 @@ final class RoutePlanLayer {
         stationsByID = Dictionary((plan?.chargeStops ?? []).map { ($0.station.id.rawValue, $0.station) }) { first, _ in
             first
         }
-        update(map, ID.alternativesSource, others.compactMap(lineFeature))
+        let isEditing = plan?.stopEdit != nil
+        let hidesOthers = isEditing || plan?.stopFocus != nil
+        applyDimming(isEditing, in: map)
+        update(map, ID.alternativesSource, hidesOthers ? [] : others.compactMap(lineFeature))
         update(map, ID.selectedSource, selected.compactMap(lineFeature))
         update(map, ID.chargeStopsSource, (plan?.chargeStops ?? []).map(chargeStopFeature))
         let stopBalloons = (plan?.balloons ?? []).filter { $0.kind != .destination }
-        let comparisons = others.compactMap(comparisonFeature)
+        let comparisons = hidesOthers ? [] : others.compactMap(comparisonFeature)
         update(map, ID.balloonsSource, stopBalloons.compactMap { balloonFeature($0, in: map) } + comparisons)
         let destination = (plan?.balloons ?? []).filter { $0.kind == .destination }
         update(map, ID.destinationSource, destination.compactMap { balloonFeature($0, in: map) })
+    }
+
+    /// Durak noktaları ve balonlar "Durağı düzenle" açıkken sönük, değilse tam opak.
+    private func applyDimming(_ isDimmed: Bool, in map: MapboxMap) {
+        let opacity = isDimmed ? Metrics.dimmedOpacity : 1
+        for id in [ID.chargeStops, ID.balloons, ID.destination] {
+            try? map.updateLayer(withId: id, type: SymbolLayer.self) { $0.iconOpacity = .constant(opacity) }
+        }
     }
 
     private func update(_ map: MapboxMap, _ source: String, _ features: [Feature]) {
@@ -218,6 +239,13 @@ final class RoutePlanLayer {
                             self?.handleTap(on: feature.properties) ?? false
                         }
                     )))
+            cancelables.append(
+                AnyCancelable(
+                    map.addInteraction(
+                        LongPressInteraction(.layer(layer)) { [weak self] feature, _ in
+                            self?.handleLongPress(on: feature.properties) ?? false
+                        }
+                    )))
         }
         cancelables.append(
             AnyCancelable(
@@ -228,8 +256,21 @@ final class RoutePlanLayer {
                 )))
     }
 
-    /// Önce şarj durağı, sonra alternatif; tanınmayan özellik dokunmayı tüketmez.
+    /// Yalnızca şarj durağı; tanınmayan özellik (karşılaştırma balonu) basmayı tüketmez.
+    private func handleLongPress(on properties: JSONObject) -> Bool {
+        guard plan?.stopEdit == nil, case .string(let id)? = properties[Property.stationID],
+            let station = stationsByID[id]
+        else {
+            return false
+        }
+        onChargeStopLongPressed?(station)
+        return true
+    }
+
+    /// Önce şarj durağı, sonra alternatif; tanınmayan özellik dokunmayı tüketmez. "Durağı düzenle" açıkken sönük
+    /// duraklar dokunmayı almaz (işaretler `StopEditLayer`'dadır).
     private func handleTap(on properties: JSONObject) -> Bool {
+        guard plan?.stopEdit == nil else { return false }
         if case .string(let id)? = properties[Property.stationID], let station = stationsByID[id] {
             onChargeStopTapped?(station)
             return true

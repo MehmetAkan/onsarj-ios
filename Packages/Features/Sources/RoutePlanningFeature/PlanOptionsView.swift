@@ -17,13 +17,17 @@ public struct PlanOptionsView: View {
     /// - Parameters:
     ///   - preferencesStore: Tercihlerin deposu.
     ///   - networkCatalog: Şarj ağı kataloğu (ad çözümü ve arama).
+    ///   - stationRepository: Kalıcı kaçınılan istasyonların adları.
     ///   - onClose: X'e dokunuldu; modal kapatılmalı.
     public init(
         preferencesStore: any RoutePreferencesStoring,
         networkCatalog: any ChargingNetworkCatalog,
+        stationRepository: any StationRepository,
         onClose: @escaping () -> Void
     ) {
-        _model = State(initialValue: RoutePreferencesModel(store: preferencesStore, catalog: networkCatalog))
+        _model = State(
+            initialValue: RoutePreferencesModel(
+                store: preferencesStore, catalog: networkCatalog, stationRepository: stationRepository))
         catalog = networkCatalog
         self.onClose = onClose
     }

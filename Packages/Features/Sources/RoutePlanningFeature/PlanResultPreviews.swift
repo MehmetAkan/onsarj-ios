@@ -66,7 +66,9 @@ private struct PlanResultPreviewHost: View {
                 PlanResultPage(
                     title: "Gaziantep", model: model, isExpanded: scenario == .stops,
                     origin: RoutePoint(kind: .currentLocation), onBack: {}, onPlanOptions: {}, onAddVehicle: {},
-                    onStartDriving: { _ in }, onSelectStop: { _ in }, onIdealHeightChange: { height = $0 }
+                    onStartDriving: { _ in }, onSelectStop: { _ in }, onShowMap: {}, onInspectStop: { _ in },
+                    onFindAlternatives: { _ in },
+                    onIdealHeightChange: { height = $0 }
                 )
                 .presentationDetents(scenario == .stops ? [.large] : [height.map { .height($0) } ?? .medium])
                 .task {

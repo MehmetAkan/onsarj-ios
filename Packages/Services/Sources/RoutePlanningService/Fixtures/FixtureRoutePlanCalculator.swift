@@ -18,6 +18,9 @@ import OnsarjDomain
 /// - Şarj hedefi seçeneğin hedef yüzdesidir (`Option.targetPercent`); hedefe yedekle varmak için gereken bundan
 ///   azsa o kadar (+%3).
 /// - Şarj gücü = min(istasyon, aracın DC gücü) × 0,85; %80'in üstünde bunun 0,4'ü.
+/// - **Durak kuralları** (`StopRules`, isteğin kısıtlarından): zorunlu istasyonda (değiştirilen veya sabitlenen)
+///   her zaman durulur; ondan önceki istasyonlar yalnızca oraya varmak için seçilir. Çıkış yüzdesi verilen
+///   istasyonda o yüzdeye kadar şarj edilir; en az mola süresi verilen istasyonda süre bundan kısa olmaz.
 struct FixtureRoutePlanCalculator {
     /// Planlanacak rota: çizgi, durulacak noktalar ve yol üzerindeki şarj adayları.
     struct Route {
@@ -25,6 +28,10 @@ struct FixtureRoutePlanCalculator {
         struct Charger {
             let record: FixtureChargerRecord
             let km: Double
+            /// Çizgiden uzaklık (km); sapma süresinin hesabı için.
+            var offsetKm: Double = 0
+
+            var id: String { record.station.id ?? "" }
         }
 
         struct RequiredStop {
@@ -41,7 +48,18 @@ struct FixtureRoutePlanCalculator {
         let origin: GeoCoordinate
         /// Ara duraklar ve hedef (son eleman), rotadaki sırayla.
         let requiredStops: [RequiredStop]
-        let chargers: [Charger]
+        /// Planlayıcının kendiliğinden seçebileceği adaylar, km sırasıyla.
+        var chargers: [Charger]
+        /// Alternatif olarak önerilebilecek yakın istasyonlar (adaylar dahil), km sırasıyla. Yalnızca değiştirilen
+        /// veya sabitlenen duraklarda plana girerler.
+        var nearby: [Charger]
+    }
+
+    /// İstasyona özgü kurallar; anahtar istasyon kimliği.
+    struct StopRules {
+        var forced: Set<String> = []
+        var minimumMinutes: [String: Int] = [:]
+        var departureTargets: [String: Int] = [:]
     }
 
     /// Aracın planlamaya giren değerleri.
@@ -79,6 +97,7 @@ struct FixtureRoutePlanCalculator {
     let vehicle: Vehicle
     let startPercent: Int
     let option: Option
+    var rules = StopRules()
 
     /// Planın bir seçeneği: şarj durağında ulaşılacak yüzde ve hedefe (ve şarj durağına) varışta kalacak yedek.
     struct Option: Equatable {
@@ -100,17 +119,25 @@ struct FixtureRoutePlanCalculator {
                 kind: .origin, km: 0, coordinate: route.origin, arrivalMinute: nil, departureMinute: 0,
                 arrivalPercent: nil, departurePercent: startPercent)
         ]
-        while !canReach(destination.km, from: state, keeping: reserveFraction) {
-            guard let charger = nextCharger(before: destination.km, from: state) else {
-                guard canReach(destination.km, from: state, keeping: Self.floorFraction) else {
-                    throw RoutePlanError.unreachable
-                }
-                break
-            }
+        while let charger = try nextStop(toward: destination.km, from: state) {
             stops += passRequiredStops(before: charger.km, state: &state)
             stops.append(charge(at: charger, state: &state))
         }
         return stops + passRequiredStops(before: .infinity, state: &state)
+    }
+
+    /// Sıradaki şarj durağı; hedefe kadar gerek yoksa `nil`. İlerideki zorunlu istasyon önce hedef sayılır: yedekle
+    /// varılabiliyorsa orası, değilse ondan önceki bir aday, o da yoksa en az taban yüzdeyle varılabiliyorsa yine
+    /// orası.
+    private func nextStop(toward destinationKm: Double, from state: State) throws -> Route.Charger? {
+        let forced = route.chargers.first {
+            rules.forced.contains($0.id) && $0.km > state.km && $0.km < destinationKm
+        }
+        let goal = forced?.km ?? destinationKm
+        if canReach(goal, from: state, keeping: reserveFraction) { return forced }
+        if let charger = nextCharger(before: goal, from: state) { return charger }
+        if canReach(goal, from: state, keeping: Self.floorFraction) { return forced }
+        throw RoutePlanError.unreachable
     }
 
     /// Şarj kararı her zaman hedefe göre verilir; ara duraklar yoldan geçerken kaydedilir. `limit`ten önceki
@@ -153,9 +180,11 @@ struct FixtureRoutePlanCalculator {
         let toDestination = ((route.requiredStops.last?.km ?? charger.km) - charger.km) * kwhPerKm
         let needed = toDestination + vehicle.usableKwh * (reserveFraction + Self.floorFraction)
         let target = min(vehicle.usableKwh * Double(option.targetPercent) / 100, needed)
-        let goal = min(max(state.soc, target), vehicle.usableKwh)
-        let minutes = Int(
+        let requested = rules.departureTargets[charger.id].map { vehicle.usableKwh * Double($0) / 100 }
+        let goal = min(max(state.soc, requested ?? target), vehicle.usableKwh)
+        let charging = Int(
             chargingMinutes(from: state.soc, to: goal, powerKw: charger.record.chargerPowerKw).rounded(.up))
+        let minutes = max(charging, rules.minimumMinutes[charger.id] ?? 0)
         state.soc = goal
         state.minute += Double(minutes)
         return Stop(

@@ -145,7 +145,8 @@ plandır. Plan seçenekleri değişince plan bir kez yeniden istenir.
 
 | Yöntem | Yol | Gövde | Yanıt |
 |---|---|---|---|
-| `POST` | `/routes/plan` | Noktalar, araç, profil, başlangıç yüzdesi, kalkış, tercihler | `200` Alternatifler |
+| `POST` | `/routes/plan` | Noktalar, araç, profil, başlangıç yüzdesi, kalkış, tercihler, durak kısıtları | `200` Alternatifler |
+| `GET` | `/routes/plans/{planId}/stops/{stopIndex}/alternatives` | — | `200` Durağın alternatifleri ([aşağıda](#durak-alternatifleri)) |
 
 ## İstek
 
@@ -160,7 +161,16 @@ plandır. Plan seçenekleri değişince plan bir kez yeniden istenir.
   "drivingProfileId": "prof_fixture_standard",
   "startBatteryPercent": 80,
   "departureTime": "2026-12-09T15:00:00+03:00",
-  "preferences": { "chargeStops": "optimal", "avoid": ["tolls"], "preferredNetworks": ["net_zes"], "avoidedNetworks": [] }
+  "preferences": { "chargeStops": "optimal", "avoid": ["tolls"], "preferredNetworks": ["net_zes"], "avoidedNetworks": [],
+                   "avoidedStationIds": ["st_053"] },
+  "constraints": {
+    "replacedStops": [ { "originalStationId": "st_050", "replacementStationId": "st_063" } ],
+    "avoidedStationIds": ["st_051"],
+    "pinnedStationIds": [],
+    "minimumStopMinutes": { "st_063": 30 },
+    "departureTargetPercent": { "st_063": 90 },
+    "sameSideOnly": false
+  }
 }
 ```
 
@@ -171,7 +181,27 @@ plandır. Plan seçenekleri değişince plan bir kez yeniden istenir.
 | `vehicleId`, `drivingProfileId` | dizge | Etkin araç ve etkin sürüş profili ([vehicles.md](vehicles.md)). |
 | `startBatteryPercent` | tamsayı 0–100 | Ana sayfadaki araç kartının yüzdesi. |
 | `departureTime` | ISO 8601, saat dilimi farkıyla | Cihazın saat dilimi; yanıttaki saatler buna göre hesaplanır. |
-| `preferences` | nesne | [route-preferences.md](route-preferences.md) ile aynı biçim. `chargeStops`: `optimal` \| `fewer` \| `fewest`. |
+| `preferences` | nesne | [route-preferences.md](route-preferences.md) ile aynı biçim. `chargeStops`: `optimal` \| `fewer` \| `fewest`. `avoidedStationIds` her yolculukta kaçınılan istasyonlardır; plan bunlarda durmaz. |
+| `constraints` | nesne | Bu yolculuğun durak kısıtları ("Durağı düzenle"); kısıt yoksa boş listelerle gönderilir. Aşağıda. |
+
+### Durak kısıtları (`constraints`)
+
+İstemci kısıtları yalnızca taşır; planlayıcı (backend) hepsine uyar ve **sonraki durakları, yüzdeleri ve süreleri
+yeniden hesaplar**. Kümeler ve sözlükler kimliğe göre sıralı gönderilir.
+
+| Alan | Tür | Planlayıcı ne yapar |
+|---|---|---|
+| `replacedStops` | `[{originalStationId, replacementStationId}]` | Özgün istasyon yerine yenisini kullanır; özgün istasyon bu planda seçilmez. Zincir ("A yerine B", sonra "B yerine C") istemcide tek kayda iner ("A yerine C"). |
+| `avoidedStationIds` | string[] | Bu yolculukta bu istasyonlarda durmaz (`preferences.avoidedStationIds` ile birleşir). |
+| `pinnedStationIds` | string[] | Bu istasyonlarda mutlaka durur. |
+| `minimumStopMinutes` | `{stationId: dk}` | O istasyonda mola en az bu kadar sürer (şarj daha kısa sürse de). Değer ≥ 0. |
+| `departureTargetPercent` | `{stationId: 0–100}` | O istasyondan bu yüzdeyle çıkar; planın şarj hedefinin yerine geçer. |
+| `sameSideOnly` | bool | Açıksa yolun karşı yönündeki (U dönüşü gerektiren) istasyonlar kullanılmaz; değiştirilen ve sabitlenen istasyonlar bunun dışındadır. |
+
+Aralık dışı değer `422 invalid_value` (`field` ile). Değiştirilen veya sabitlenen istasyonla hedefe varılamıyorsa
+`422 unreachable`; istemci önceki planı korur ve "Bu değişiklikle rota planlanamadı" gösterir. `pinnedStationIds`,
+`minimumStopMinutes`, `departureTargetPercent` ve `sameSideOnly` istemcide modelde ve istekte vardır; ekranları
+"Durağı düzenle" 2. adımdadır.
 
 ## Yanıt
 
@@ -290,7 +320,92 @@ Etkin araç yoksa istek atılmaz; ekran "Rota planlamak için bir araç ekleyin"
   Plan aynı duraklar ve aynı şarj hedefleriyle bacakların gerçek mesafe ve süresinden yeniden hesaplanır, çizgisi
   bacakların çizgisidir. Bir bacak alınamazsa o plan hazır çizgiyle kalır. **Gerçek backend'de çizgi, mesafe ve
   süreler backend yanıtından gelir; istemci bacak istemez.**
+- **Kısıtlar:** her rotanın adayları kısıtlarla daraltılır: kaçınılanlar (bu yolculuk ve tercihlerdeki kalıcı
+  liste) ve yerine başkası seçilen duraklar çıkar; `sameSideOnly` açıksa karşı yöndekiler çıkar; değiştirilen ve
+  sabitlenen istasyonlar zorunlu durak olur (rotanın adayı değilse yakın istasyonlardan eklenir). Açgözlü hesap
+  zorunlu durağa yedekle varabiliyorsa oraya gider, varamıyorsa ondan önceki bir adayda şarj eder. Çıkış yüzdesi
+  verilen istasyonda o yüzdeye kadar şarj edilir; en az mola süresi şarj süresinden uzunsa bekleme eklenir (gerçek
+  bacaklarla yeniden hesapta da).
 - Değerler örnektir; gerçek rota veya gerçek şarj süresi değildir.
 
 Release derlemesinde plan kaynağı `RoutePlanError.unavailable` fırlatır; plan sonucu "Rota planlanamadı" gösterir.
 
+# Durak alternatifleri
+
+`GET /routes/plans/{planId}/stops/{stopIndex}/alternatives`
+
+İstemci: `RoutePlanning.alternatives(for:in:request:)` (Domain), `StopAlternativesResponseDTO` ve
+`StopAlternativeMapper` (`Packages/Services/Sources/RoutePlanningService/DTO`). Fixture:
+`FixtureRoutePlanBackend+Alternatives` (yalnızca Debug).
+
+Plandaki bir şarj durağının ⋮ menüsü (veya haritada durağa uzun basma) "Durağı düzenle"yi açar. Sayfa bu uç
+noktadan durağın yerine geçebilecek istasyonları ister; kullanıcı birini seçince istemci `constraints.replacedStops`'a
+yazar ve planı `POST /routes/plan` ile yeniden ister.
+
+**Biçim gerekçesi:** alternatif hesabı, planın kendisini (rota, seçenek, diğer duraklar) ve onu üreten isteği
+(araç, başlangıç yüzdesi, kısıtlar) gerektirir. Backend ürettiği planı kimliğiyle kısa süre saklar; istemci isteği
+yeniden göndermez ve GET önbelleklenebilir kalır. Bunun için **`planId` yanıt içinde değil, küresel olarak tekil
+olmalıdır** (bugünkü örnekteki `plan_1` yalnızca yanıt içinde tekildir). Saklama süresi dolmuşsa `404
+plan_not_found` döner; istemci planı yeniden ister. Plan saklanmayacaksa yedek biçim `POST /routes/plan/alternatives`
+(`{ "request": …, "planId": …, "stopIndex": … }`) olur; Domain sözleşmesi (`request` parametresi) ikisini de taşır.
+
+`stopIndex` plandaki `stops` dizisinin sırasıdır ve bir `charge` durağını göstermelidir; değilse `422 invalid_value`.
+
+## Yanıt
+
+```json
+{
+  "alternatives": [
+    {
+      "station": { "id": "st_063", "name": "Trugo Aksu Kundu Kavşağı", "availability": "available",
+                   "network": { "id": "net_trugo", "name": "Trugo", "logoUrl": "https://…/trugo.png" },
+                   "coordinate": { "latitude": 36.9350, "longitude": 30.8800 } },
+      "chargerPowerKw": 160, "availableCount": 4, "totalCount": 4,
+      "amenities": ["food", "cafe", "restroom"], "rating": { "average": 4.3, "count": 28 },
+      "tripDeltaMinutes": 3, "detourMinutes": 4, "roadSide": "unknown", "position": "earlier",
+      "arrivalBatteryPercent": 23
+    }
+  ]
+}
+```
+
+| Alan | Tür | Not |
+|---|---|---|
+| `station` | nesne | [stations.md](stations.md)'deki liste öğesiyle aynı biçim ve kimlikler. |
+| `chargerPowerKw`, `availableCount`, `totalCount`, `amenities`, `rating` | | Plan durağındaki `charge` ile aynı anlam ve kurallar; istasyon detayıyla tutarlı. |
+| `tripDeltaMinutes` | tamsayı | Durak bu istasyonla değiştirilirse yolculuğun toplam süresindeki fark (negatif: kısalır). **Backend hesaplar**: durak değiştirilmiş planı yeniden hesaplar (sapma dahil). |
+| `detourMinutes` | tamsayı ≥ 0 | Rotadan çıkıp istasyona gidip dönmenin süresi. |
+| `roadSide` | `same_side` \| `opposite_side` \| `unknown` | İstasyonun gidiş yönüne göre yanı; `opposite_side` U dönüşü gerektirir. **Backend hesaplar** (yol ağı ve sürüş yönü); tanınmayan değer `unknown`. |
+| `position` | `earlier` \| `same` \| `later` | Mevcut durağa göre rotadaki yeri; tanınmayan değer `same`. |
+| `arrivalBatteryPercent` | tamsayı 0–100 | Durak değiştirilmiş planda bu istasyona varıştaki yüzde. |
+
+**Kurallar:** ulaşılamayan istasyon (durak onunla değiştirilince plan çıkmıyor) **asla dönmez**. Plandaki diğer şarj
+istasyonları, kaçınılanlar (`constraints` ve `preferences`) ve boş soketi olmayanlar dönmez. Sıra en küçük
+`tripDeltaMinutes`'tan; en çok 8. Bir öğe geçersizse istemci yanıtın tamamını kullanmaz ("Alternatifler yüklenemedi").
+Süzgeçler (Yemek, Kafe, WC, Hızlı ≥ 150 kW, Yol yönünde) istemcide yereldir; backend süzmez.
+
+## Hatalar
+
+| HTTP | `code` | İstemcide |
+|---|---|---|
+| 404 | `plan_not_found` | Plan yeniden istenir |
+| 422 | `invalid_value` | "Alternatifler yüklenemedi" + "Tekrar dene" |
+| 5xx, ağ | — | Aynı |
+
+## Fixture (Debug)
+
+Fixture planı saklamaz; planı isteğinden ve şarj duraklarından yeniden bulur. Hesap örnektir:
+
+- **Adaylar:** rotanın yakın istasyonları — hazır rotada çizgiye en çok 30 km uzaktaki fixture istasyonları
+  (`st_050`–`st_089`), üretilen rotada rotanın adayları ve aralarındaki "Dinlenme Tesisi" adayları; önceki şarj
+  durağı (yoksa kalkış) ile sonraki şarj durağı (yoksa hedef) arasında olanlar.
+- **Ulaşılabilirlik:** her aday, durak onunla değiştirilerek aynı seçenekle yeniden planlanır; plan çıkmazsa dönmez.
+  İlk durak kalkışa yakınsa ve batarya düşükse aday sayısı azdır (ör. %20 ile Antalya → Aksu: 3–4).
+- **Sapma** = 2 dk (yoldan çıkış ve dönüş) + çizgiye uzaklığın gidiş-dönüşü 50 km/sa ile.
+- **Süre farkı** = (yeni planın süresi + adayın sapması) − (mevcut planın süresi + durağın sapması); fixture çizgisi
+  üzerinden hesaplanır (gerçek bacaklarla yeniden hesap yapılmaz).
+- **Konum ipucu:** adayın rotadaki yeri duraktan 2 km'den çok önceyse `earlier`, sonraysa `later`.
+- **Yön:** yol yönü fixture'da bilinmez; istasyon kimliğinden türetilen sabit tohumla (dörtte ikisi `same_side`, biri
+  `opposite_side`, biri `unknown`).
+
+Release derlemesinde alternatif kaynağı `RoutePlanError.unavailable` fırlatır; sayfa "Alternatifler yüklenemedi" gösterir.

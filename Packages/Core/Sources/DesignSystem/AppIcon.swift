@@ -184,8 +184,28 @@ public enum AppIcon: Sendable, Hashable {
     /// Oyun alanı. `figure.play` (iOS 16)
     case amenityPlayground
 
+    // Durağı düzenle
+    /// Durağın seçenekleri (⋮). `ellipsis` (iOS 13), dikey çizilir; dikey sembol iOS 17'de yok.
+    case stopOptions
+    /// Durağı başka bir istasyonla değiştir. `arrow.triangle.2.circlepath` (iOS 14)
+    case replaceStop
+    /// İstasyondan kaçın. `nosign` (iOS 13)
+    case avoidStation
+    /// Son değişikliği geri al. `arrow.uturn.backward` (iOS 14)
+    case undo
+    /// Rotadan sapma. `arrow.turn.up.right` (iOS 13)
+    case detour
+    /// İstasyonun yola göre yönü. `arrow.triangle.turn.up.right.diamond` (iOS 14)
+    case roadSide
+    /// Planı haritada durak durak gezme. `map` (iOS 13)
+    case planMap
+    /// Durağı haritada yakından incele. `plus.magnifyingglass` (iOS 13)
+    case inspectStop
+
     fileprivate enum Source {
         case symbol(String)
+        /// Sembol, verilen açıyla döndürülmüş.
+        case rotatedSymbol(String, degrees: Double)
         case asset(String, Image.TemplateRenderingMode)
     }
 
@@ -267,6 +287,28 @@ public enum AppIcon: Sendable, Hashable {
         case .amenityWifi: .symbol("wifi")
         case .amenityParking: .symbol("parkingsign")
         case .amenityPlayground: .symbol("figure.play")
+        case .stopOptions: .rotatedSymbol("ellipsis", degrees: 90)
+        case .replaceStop: .symbol("arrow.triangle.2.circlepath")
+        case .avoidStation: .symbol("nosign")
+        case .undo: .symbol("arrow.uturn.backward")
+        case .detour: .symbol("arrow.turn.up.right")
+        case .roadSide: .symbol("arrow.triangle.turn.up.right.diamond")
+        case .planMap: .symbol("map")
+        case .inspectStop: .symbol("plus.magnifyingglass")
+        }
+    }
+}
+
+extension AppIcon {
+    /// Simgenin `Image` hali. Sistem menüsü (`Menu`) öğenin simgesini yalnızca `Image` olarak tanır; başka bir görünüm
+    /// verilirse öğeyi barındırılmış görünüm olarak çizer ve öğenin VoiceOver etiketi kaybolur (iOS 27'de ölçüldü).
+    /// Döndürülmüş semboller döndürülmeden verilir; menüde yalnızca düz simgeler kullanılır.
+    public var image: Image {
+        switch source {
+        case .symbol(let name), .rotatedSymbol(let name, _):
+            Image(systemName: name)
+        case .asset(let name, let renderingMode):
+            Image(name, bundle: .module).renderingMode(renderingMode)
         }
     }
 }
@@ -276,6 +318,10 @@ extension AppIcon: View {
         switch source {
         case .symbol(let name):
             Image(systemName: name)
+                .accessibilityHidden(true)
+        case .rotatedSymbol(let name, let degrees):
+            Image(systemName: name)
+                .rotationEffect(.degrees(degrees))
                 .accessibilityHidden(true)
         case .asset(let name, let renderingMode):
             AssetIcon(name: name, renderingMode: renderingMode)
@@ -324,7 +370,8 @@ private struct AssetIcon: View {
         .planDistance, .planChargeStops, .planEnergy, .planEnergySaving, .planFaster, .connectorType1,
         .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
         .connectorNACS, .paymentContactless, .paymentCard, .paymentApp, .paymentRFID, .amenityRestroom,
-        .amenityWifi, .amenityParking, .amenityPlayground,
+        .amenityWifi, .amenityParking, .amenityPlayground, .stopOptions, .replaceStop, .avoidStation, .undo,
+        .detour, .roadSide,
     ]
     return HStack(spacing: Spacing.md) {
         ForEach(icons, id: \.self) { $0 }

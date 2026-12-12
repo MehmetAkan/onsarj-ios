@@ -78,6 +78,15 @@ public struct MapRoutePlan: Equatable {
     public var onAlternativeTapped: (RoutePlan.ID) -> Void
     /// Bir şarj durağına (nokta veya balon) dokunuldu.
     public var onChargeStopTapped: (Station) -> Void
+    /// Bir şarj durağına (nokta veya balon) uzun basıldı.
+    public var onChargeStopLongPressed: (Station) -> Void
+    /// "Durağı düzenle" işaretleri; `nil` ise sayfa kapalı.
+    public var stopEdit: StopEdit?
+    /// "Haritada plan" kipi; `nil` ise sayfa kapalı. "Durağı düzenle" açıksa (`stopEdit`) o geçerlidir.
+    public var stopFocus: StopFocus?
+    /// "Durağı düzenle" veya "Haritada plan" açıkken bir işarete (düzenlenen durak, alternatif veya seçili şarj
+    /// durağı) dokunuldu.
+    public var onStopEditMarkerTapped: (Station.ID) -> Void
 
     public init(
         alternatives: [Alternative],
@@ -85,7 +94,11 @@ public struct MapRoutePlan: Equatable {
         balloons: [Balloon],
         chargeStops: [ChargeStop],
         onAlternativeTapped: @escaping (RoutePlan.ID) -> Void = { _ in },
-        onChargeStopTapped: @escaping (Station) -> Void = { _ in }
+        onChargeStopTapped: @escaping (Station) -> Void = { _ in },
+        onChargeStopLongPressed: @escaping (Station) -> Void = { _ in },
+        stopEdit: StopEdit? = nil,
+        stopFocus: StopFocus? = nil,
+        onStopEditMarkerTapped: @escaping (Station.ID) -> Void = { _ in }
     ) {
         self.alternatives = alternatives
         self.selectedID = selectedID
@@ -93,6 +106,10 @@ public struct MapRoutePlan: Equatable {
         self.chargeStops = chargeStops
         self.onAlternativeTapped = onAlternativeTapped
         self.onChargeStopTapped = onChargeStopTapped
+        self.onChargeStopLongPressed = onChargeStopLongPressed
+        self.stopEdit = stopEdit
+        self.stopFocus = stopFocus
+        self.onStopEditMarkerTapped = onStopEditMarkerTapped
     }
 
     /// Kameranın sığdırdığı çizgi: tüm alternatiflerin noktaları.
@@ -102,6 +119,7 @@ public struct MapRoutePlan: Equatable {
 
     public static func == (lhs: MapRoutePlan, rhs: MapRoutePlan) -> Bool {
         lhs.alternatives == rhs.alternatives && lhs.selectedID == rhs.selectedID && lhs.balloons == rhs.balloons
-            && lhs.chargeStops == rhs.chargeStops
+            && lhs.chargeStops == rhs.chargeStops && lhs.stopEdit == rhs.stopEdit
+            && lhs.stopFocus == rhs.stopFocus
     }
 }

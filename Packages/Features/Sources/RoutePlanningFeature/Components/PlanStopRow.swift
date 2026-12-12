@@ -1,10 +1,12 @@
 import DesignSystem
+import Localization
 import OnsarjDomain
 import SwiftUI
 
 /// Durak listesinde bir durak: solda zaman çizgisinin işareti (`PlanTimelineRail`), sağda beyaz kartta başlıca
 /// bilgiler (`Docs/Design/rota-duraklar-referans-1.jpg`). Satırın tamamı tek düğmedir ve VoiceOver'da tek öğedir;
-/// ayrıntılar istasyon detayında veya haritadadır.
+/// ayrıntılar istasyon detayında veya haritadadır. Şarj durağında kartın sağ üstünde, varış saatinin yanında ⋮ ayrı
+/// bir menüdür ("Haritada yakından incele", "Alternatif istasyon bul"); kartın kendi dokunması değişmez.
 ///
 /// - **Başlangıç:** ad, sağda çıkış saati; altında çıkış yüzdesi.
 /// - **Şarj durağı:** ağın adı (marka), sağda varış saati; hız şimşekleri ve güç; şarj simgesiyle "%17 – %95 · 21 dk";
@@ -23,7 +25,11 @@ struct PlanStopRow: View {
     /// Zaman çizgisinin ilk ve son durağı: çizgi işaretin üstünde veya altında biter.
     let isFirst: Bool
     let isLast: Bool
+    /// Satır düğmesinin UI test kimliği.
+    let accessibilityID: String
     let onSelect: () -> Void
+    /// Şarj durağında ⋮ menüsü; diğer duraklarda `nil`.
+    let menu: StopMenu?
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
 
@@ -46,6 +52,45 @@ struct PlanStopRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(accessibilityID)
+        .overlay(alignment: .topTrailing) {
+            if let menu {
+                menuButton(menu)
+            }
+        }
+    }
+
+    /// ⋮: kartın sağ üst köşesinde, dokunma alanı `minTapTarget`; başlık satırı ona yer bırakır. Sistem menüsü açılır;
+    /// öğe simgeleri `AppIcon.image`'dır (başka görünüm öğenin VoiceOver etiketini siler).
+    private func menuButton(_ menu: StopMenu) -> some View {
+        Menu {
+            Button(action: menu.onInspect) {
+                Label {
+                    Text("routePlanning.stopMenu.inspect", bundle: .onsarj)
+                } icon: {
+                    AppIcon.inspectStop.image
+                }
+            }
+            .accessibilityIdentifier("routePlanning.stopMenu.inspect")
+            Button(action: menu.onFindAlternatives) {
+                Label {
+                    Text("routePlanning.stopMenu.alternatives", bundle: .onsarj)
+                } icon: {
+                    AppIcon.replaceStop.image
+                }
+            }
+            .accessibilityIdentifier("routePlanning.stopMenu.alternatives")
+        } label: {
+            AppIcon.stopOptions
+                .font(Typography.buttonSmall)
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, Spacing.xs)
+        .accessibilityLabel(Text("routePlanning.editStop.options", bundle: .onsarj))
+        .accessibilityIdentifier("routePlanning.timeline.editStop")
     }
 
     private var marker: PlanTimelineRail.Marker {
@@ -67,6 +112,7 @@ struct PlanStopRow: View {
         case .charge(let station):
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 title(station.network.name, time: stop.arrivalTime)
+                    .padding(.trailing, menu == nil ? 0 : Spacing.minTapTarget - Spacing.md)
                 if let charging = stop.charging {
                     ChargingPowerLabel(
                         boltCount: charging.speed.boltCount,
@@ -190,4 +236,12 @@ extension RoutePlanStop {
     fileprivate var isDestination: Bool {
         if case .destination = kind { true } else { false }
     }
+}
+
+/// Şarj durağı kartındaki ⋮ menüsünün eylemleri.
+struct StopMenu {
+    /// "Haritada yakından incele": "Haritada plan" bu durakta açılır.
+    let onInspect: () -> Void
+    /// "Alternatif istasyon bul": "Alternatif istasyonlar" açılır.
+    let onFindAlternatives: () -> Void
 }

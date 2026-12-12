@@ -18,6 +18,8 @@ import OnsarjDomain
 ///   duraklının en azı `fewest_stops`. Aynı durak dizisini veren seçenekler bir kez sayılır.
 /// - **Karşılaştırma:** `deltaMinutes` önerilene göre süre farkı; `advantage` sırasıyla daha az durak, daha az
 ///   enerji (en az 0,5 kWh), daha kısa süre.
+/// - **Kısıtlar:** her rota isteğin durak kısıtlarıyla daraltılır (`Constraints`, `+Constraints`); hesap zorunlu
+///   duraklara, çıkış yüzdelerine ve mola sürelerine uyar.
 enum FixtureRoutePlanBackend {
     /// Fixture'ın zamanları yazdığı saat dilimi.
     static let timeZone = TimeZone(identifier: "Europe/Istanbul") ?? .gmt
@@ -37,7 +39,10 @@ enum FixtureRoutePlanBackend {
     ) throws -> Data {
         let request = try validated(body, vehicles: vehicles)
         let (computed, count) = try candidates(for: request, scenario: scenario)
-        let candidates = computed.map { $0.replayed(with: legs, vehicle: request.vehicle) ?? $0 }
+        let candidates = computed.map {
+            $0.replayed(with: legs, vehicle: request.vehicle, minimumMinutes: request.constraints.minimumMinutes)
+                ?? $0
+        }
         guard let recommended = candidates.first else { throw RoutePlanError.unreachable }
         let others = Array(candidates.dropFirst().sorted { $0.totalMinutes < $1.totalMinutes }.prefix(count - 1))
         let plans =
@@ -63,13 +68,13 @@ enum FixtureRoutePlanBackend {
     }
 
     /// Hesaplanan seçenekler (ilki önerilen) ve en çok alternatif sayısı.
-    private static func candidates(
+    static func candidates(
         for request: ValidRequest, scenario: FixtureRoutePlanScenario
     ) throws
         -> (candidates: [Candidate], count: Int)
     {
         if scenario == .unreachable { throw RoutePlanError.unreachable }
-        let routes = try routes(for: request.coordinates)
+        let routes = try routes(for: request.coordinates).map { $0.constrained(by: request.constraints) }
         let targets = targets(for: request.chargeStops)
         // Alternatif rotası olan istekte her rota bir kez (önerilen hedefle) denenir; yoksa hedefler denenir.
         let routeTargets = routes.count > 1 ? [targets.recommended] : [targets.recommended] + targets.others
@@ -78,10 +83,12 @@ enum FixtureRoutePlanBackend {
         for route in routes {
             for option in routeTargets {
                 let calculator = FixtureRoutePlanCalculator(
-                    route: route, vehicle: request.vehicle, startPercent: request.startPercent, option: option)
+                    route: route, vehicle: request.vehicle, startPercent: request.startPercent, option: option,
+                    rules: request.constraints.rules)
                 guard let stops = try? calculator.stops() else { continue }
                 let candidate = Candidate(
-                    routeID: route.id, stops: stops, energyKwh: calculator.energyKwh, kwhPerKm: calculator.kwhPerKm)
+                    routeID: route.id, option: option, stops: stops, energyKwh: calculator.energyKwh,
+                    kwhPerKm: calculator.kwhPerKm)
                 if !candidates.contains(where: { $0.signature == candidate.signature }) {
                     candidates.append(candidate)
                 }
@@ -98,6 +105,7 @@ enum FixtureRoutePlanBackend {
         let startPercent: Int
         let departure: Date
         let chargeStops: String
+        let constraints: Constraints
     }
 
     /// En az iki dolu ve aralıkta nokta, bilinen araç ve profili, 0…100 yüzde ve çözülebilen kalkış zamanı.
@@ -117,12 +125,14 @@ enum FixtureRoutePlanBackend {
             let startPercent = dto.startBatteryPercent, (0...100).contains(startPercent),
             let departure = dto.departureTime.flatMap(RoutePlanTime.date(from:))
         else { throw RoutePlanError.unavailable }
+        let constraints = try Constraints(dto.constraints, permanentlyAvoided: dto.preferences?.avoidedStationIds ?? [])
         return ValidRequest(
             coordinates: coordinates,
             vehicle: FixtureRoutePlanCalculator.Vehicle(
                 usableKwh: vehicle.batteryCapacityKwh * Double(vehicle.batteryHealthPercent) / 100,
                 kwhPer100Km: profile.consumptionKwhPer100Km, maxDcPowerKw: vehicle.maxDcPowerKw),
-            startPercent: startPercent, departure: departure, chargeStops: dto.preferences?.chargeStops ?? "optimal")
+            startPercent: startPercent, departure: departure, chargeStops: dto.preferences?.chargeStops ?? "optimal",
+            constraints: constraints)
     }
 
     /// Durak sıklığına göre önerilen seçenek, denenecek diğer seçenekler ve en çok alternatif sayısı.
@@ -151,6 +161,7 @@ enum FixtureRoutePlanBackend {
     /// Hesaplanmış bir seçenek.
     struct Candidate {
         let routeID: String
+        let option: FixtureRoutePlanCalculator.Option
         let stops: [FixtureRoutePlanCalculator.Stop]
         let energyKwh: Double
         let kwhPerKm: Double
@@ -160,14 +171,16 @@ enum FixtureRoutePlanBackend {
         /// Aynı seçenek, gerçek bacaklarla; bacaklar eksikse veya batarya yetmiyorsa `nil`.
         func replayed(
             with legs: [FixtureRoutePlanReplay.Leg: RouteEstimate],
-            vehicle: FixtureRoutePlanCalculator.Vehicle
+            vehicle: FixtureRoutePlanCalculator.Vehicle,
+            minimumMinutes: [String: Int]
         ) -> Candidate? {
             guard !legs.isEmpty,
-                let replayed = FixtureRoutePlanReplay.replay(stops, legs: legs, vehicle: vehicle, kwhPerKm: kwhPerKm)
+                let replayed = FixtureRoutePlanReplay.replay(
+                    stops, legs: legs, vehicle: vehicle, kwhPerKm: kwhPerKm, minimumMinutes: minimumMinutes)
             else { return nil }
             let distance = replayed.last?.km ?? 0
             return Candidate(
-                routeID: routeID, stops: replayed, energyKwh: distance * kwhPerKm, kwhPerKm: kwhPerKm,
+                routeID: routeID, option: option, stops: replayed, energyKwh: distance * kwhPerKm, kwhPerKm: kwhPerKm,
                 geometry: FixtureRoutePlanReplay.geometry(of: stops, legs: legs))
         }
 
@@ -187,9 +200,12 @@ enum FixtureRoutePlanBackend {
 
         /// Aynı rota ve aynı şarj durakları aynı plandır.
         var signature: String {
-            ([routeID]
-                + stops.compactMap { if case .charge(let record, _) = $0.kind { record.station.id } else { nil } })
-                .joined(separator: "|")
+            ([routeID] + chargeStationIDs).joined(separator: "|")
+        }
+
+        /// Şarj duraklarının istasyon kimlikleri, sırayla.
+        var chargeStationIDs: [String] {
+            stops.compactMap { if case .charge(let record, _) = $0.kind { record.station.id } else { nil } }
         }
     }
 

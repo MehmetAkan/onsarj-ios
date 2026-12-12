@@ -16,7 +16,19 @@ extension FixtureRoutePlanBackend {
         }
 
         let routes: [RouteChargers]
+        var chargers: [FixtureChargerRecord]
+    }
+
+    private struct ChargerList: Decodable {
         let chargers: [FixtureChargerRecord]
+    }
+
+    /// Şarj adayları ve yol kenarı kayıtları (`roadsideChargersJSON`) tek katalogda.
+    private static func chargerCatalog() throws -> ChargerCatalog {
+        let decoder = JSONDecoder()
+        var catalog = try decoder.decode(ChargerCatalog.self, from: Data(chargersJSON.utf8))
+        catalog.chargers += try decoder.decode(ChargerList.self, from: Data(roadsideChargersJSON.utf8)).chargers
+        return catalog
     }
 
     /// Rotanın hesaba giren katsayıları: enerji, yol uzunluğu (çizgiye oranla) ve ortalama hız (km/sa).
@@ -38,12 +50,14 @@ extension FixtureRoutePlanBackend {
         ChargingNetworkDTO(id: "net_shell", name: "Shell Recharge", logoUrl: "operator-shell"),
     ]
     private static let generatedPowers: [Double] = [60, 120, 180, 300]
+    /// Hazır rotada, adaylar dışındaki fixture istasyonlarının yakın sayılması için çizgiye en çok uzaklık (km).
+    static let nearbyRadiusKm: Double = 30
 
     /// İstenen noktalar için denenecek rotalar: ilki asıl rota, sonrakiler alternatif rotalar (yalnızca hazır
     /// rotalarda). Hazır rotası olmayan noktalarda çizgi ön rotanın üretilen çizgisidir, adaylar çizgi boyunca
     /// sabit aralıkla ve noktaların koordinatından türetilen tohumla üretilir.
     static func routes(for coordinates: [GeoCoordinate]) throws -> [FixtureRoutePlanCalculator.Route] {
-        let catalog = try JSONDecoder().decode(ChargerCatalog.self, from: Data(chargersJSON.utf8))
+        let catalog = try chargerCatalog()
         if let known = try FixtureRouteBackend.knownRoute(for: coordinates),
             let chargers = catalog.routes.first(where: { $0.routeId == known.id })
         {
@@ -72,12 +86,13 @@ extension FixtureRoutePlanBackend {
     ) -> FixtureRoutePlanCalculator.Route {
         let config = catalog.routes.first { $0.routeId == id }
         let records = (config?.chargers ?? []).compactMap { id in catalog.chargers.first { $0.station.id == id } }
+        let nearby = catalog.chargers.filter { offsetKm(of: $0.coordinate, from: line) <= nearbyRadiusKm }
         return makeRoute(
             id: id, line: line, coordinates: coordinates,
             profile: RouteProfile(
                 energyFactor: config?.energyFactor ?? 1, lengthFactor: config?.lengthFactor ?? 1,
                 averageSpeedKmh: config?.averageSpeedKmh ?? generatedAverageSpeedKmh),
-            records: records)
+            stations: (records, nearby))
     }
 
     private static func generatedRoute(
@@ -87,44 +102,56 @@ extension FixtureRoutePlanBackend {
         let total = distances.last ?? 0
         let seed = Int(coordinates.reduce(0) { $0 + abs($1.latitude) + abs($1.longitude) } * 1000) % 997
         var records: [FixtureChargerRecord] = []
+        var extras: [FixtureChargerRecord] = []
         var mark = generatedChargerSpacingKm
         while mark < total - generatedChargerSpacingKm / 2 {
+            let number = records.count + 1
+            if let index = distances.firstIndex(where: { $0 >= mark - generatedChargerSpacingKm / 2 }) {
+                extras.append(generatedCharger(number: number, seed: seed, at: line[index], isRestArea: true))
+            }
             if let index = distances.firstIndex(where: { $0 >= mark }) {
-                records.append(generatedCharger(number: records.count + 1, seed: seed, at: line[index]))
+                records.append(generatedCharger(number: number, seed: seed, at: line[index]))
             }
             mark += generatedChargerSpacingKm
         }
         return makeRoute(
             id: "generated-\(seed)", line: line, coordinates: coordinates,
             profile: RouteProfile(energyFactor: 1, lengthFactor: 1, averageSpeedKmh: generatedAverageSpeedKmh),
-            records: records)
+            stations: (records, records + extras))
     }
 
     /// Üretilen aday; değerler sırasından ve tohumdan türetilir, müsait soket sayısı müsaitlikle uyumludur.
-    private static func generatedCharger(number: Int, seed: Int, at coordinate: GeoCoordinate) -> FixtureChargerRecord {
-        let network = generatedNetworks[(seed + number) % generatedNetworks.count]
-        let total = 2 + (seed + number) % 4
+    /// `isRestArea` iki aday arasındaki dinlenme tesisidir: planlayıcı kendiliğinden seçmez, yalnızca durak
+    /// alternatifidir.
+    private static func generatedCharger(
+        number: Int, seed: Int, at coordinate: GeoCoordinate, isRestArea: Bool = false
+    ) -> FixtureChargerRecord {
+        let index = isRestArea ? number + generatedNetworks.count / 2 : number
+        let network = generatedNetworks[(seed + index) % generatedNetworks.count]
+        let total = 2 + (seed + index) % 4
         let availabilities: [(String, Int?)] = [("available", total), ("partial", total / 2), ("unknown", nil)]
-        let (availability, available) = availabilities[(seed + 2 * number) % availabilities.count]
+        let (availability, available) = availabilities[(seed + 2 * index) % availabilities.count]
         return FixtureChargerRecord(
             station: StationDTO(
-                id: "st_plan_\(seed)_\(number)", name: "\(network.name ?? "") Yol Üstü \(number)",
+                id: isRestArea ? "st_plan_\(seed)_\(number)r" : "st_plan_\(seed)_\(number)",
+                name: "\(network.name ?? "") \(isRestArea ? "Dinlenme Tesisi" : "Yol Üstü") \(number)",
                 network: network,
                 coordinate: CoordinateDTO(latitude: coordinate.latitude, longitude: coordinate.longitude),
                 availability: availability),
-            chargerPowerKw: generatedPowers[(seed + number) % generatedPowers.count], availableCount: available,
-            totalCount: total, amenities: (seed + number).isMultiple(of: 2) ? ["food", "restroom"] : ["parking"],
+            chargerPowerKw: generatedPowers[(seed + index) % generatedPowers.count], availableCount: available,
+            totalCount: total, amenities: (seed + index).isMultiple(of: 2) ? ["food", "restroom"] : ["parking"],
             rating: nil)
     }
 
     /// Noktaları ve adayları çizgiye yerleştirir: her biri en yakın çizgi köşesinin kalkıştan uzaklığını alır.
-    /// İstenen noktalar sırayla aranır (rota geri dönmez).
+    /// İstenen noktalar sırayla aranır (rota geri dönmez). `stations.records` planın adayları, `stations.nearby`
+    /// durak alternatifi olabilecek yakın istasyonlardır.
     private static func makeRoute(
         id: String,
         line: [GeoCoordinate],
         coordinates: [GeoCoordinate],
         profile: RouteProfile,
-        records: [FixtureChargerRecord]
+        stations: (records: [FixtureChargerRecord], nearby: [FixtureChargerRecord])
     ) -> FixtureRoutePlanCalculator.Route {
         let distances = cumulativeKm(line).map { $0 * profile.lengthFactor }
         var searchStart = 0
@@ -135,17 +162,41 @@ extension FixtureRoutePlanBackend {
             searchStart = index
             required.append(.init(pointIndex: pointIndex, km: distances[index], coordinate: coordinate))
         }
-        let chargers =
+        let place = { (records: [FixtureChargerRecord]) in
             records.map { record in
                 FixtureRoutePlanCalculator.Route.Charger(
-                    record: record, km: distances[nearestIndex(to: record.coordinate, in: line, from: 0)])
+                    record: record, km: distances[nearestIndex(to: record.coordinate, in: line, from: 0)],
+                    offsetKm: offsetKm(of: record.coordinate, from: line))
             }
             .sorted { $0.km < $1.km }
+        }
         return FixtureRoutePlanCalculator.Route(
             id: id, line: line, lengthKm: distances.last ?? 0, energyFactor: profile.energyFactor,
             averageSpeedKmh: profile.averageSpeedKmh,
             origin: coordinates.first ?? line.first ?? GeoCoordinate(latitude: 0, longitude: 0),
-            requiredStops: required, chargers: chargers)
+            requiredStops: required, chargers: place(stations.records), nearby: place(stations.nearby))
+    }
+
+    /// Noktanın çizgiye en kısa uzaklığı (km): her parçaya dik izdüşüm, yerel düzlem yaklaşımıyla.
+    static func offsetKm(of point: GeoCoordinate, from line: [GeoCoordinate]) -> Double {
+        let kmPerDegree = 111.32
+        let scale = cos(point.latitude * .pi / 180)
+        let flat = { (coordinate: GeoCoordinate) in
+            (
+                x: (coordinate.longitude - point.longitude) * kmPerDegree * scale,
+                y: (coordinate.latitude - point.latitude) * kmPerDegree
+            )
+        }
+        guard let first = line.first else { return .infinity }
+        let origin = flat(first)
+        return zip(line, line.dropFirst())
+            .reduce(hypot(origin.x, origin.y)) { nearest, segment in
+                let (start, end) = (flat(segment.0), flat(segment.1))
+                let (dx, dy) = (end.x - start.x, end.y - start.y)
+                let length = dx * dx + dy * dy
+                let fraction = length > 0 ? min(1, max(0, -(start.x * dx + start.y * dy) / length)) : 0
+                return min(nearest, hypot(start.x + fraction * dx, start.y + fraction * dy))
+            }
     }
 
     private static func cumulativeKm(_ line: [GeoCoordinate]) -> [Double] {

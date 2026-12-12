@@ -200,9 +200,12 @@ struct RoutePlanFixtureTests {
     @Test("Şarj adayları istasyon fixture'ındaki kayıtlarla aynıdır")
     func chargersMatchStations() async throws {
         let stations = FixtureStationRepository()
-        let records = try JSONDecoder().decode(ChargerList.self, from: Data(FixtureRoutePlanBackend.chargersJSON.utf8))
-        #expect(records.chargers.count == 13)
-        for record in records.chargers {
+        let records = try [FixtureRoutePlanBackend.chargersJSON, FixtureRoutePlanBackend.roadsideChargersJSON]
+            .flatMap {
+                try JSONDecoder().decode(ChargerList.self, from: Data($0.utf8)).chargers
+            }
+        #expect(records.count == 40)
+        for record in records {
             let station = try RoutePlanMapper.station(from: record.station)
             let detail = try await stations.stationDetail(station.id)
             #expect(detail.station.name == station.name)

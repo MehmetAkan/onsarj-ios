@@ -26,16 +26,20 @@ public struct RoutePreferencesHostedFlow: View {
     ///   - entry: İlk sayfa.
     ///   - preferencesStore: Tercihlerin deposu.
     ///   - networkCatalog: Şarj ağı kataloğu (ad çözümü ve arama).
+    ///   - stationRepository: Kalıcı kaçınılan istasyonların adları.
     ///   - path: Ev sahibi yığının yolu; bu sayfa onun son öğesidir.
     ///   - onClose: X'e dokunuldu; ev sahibi modalı kapatmalı.
     public init(
         entry: Entry,
         preferencesStore: any RoutePreferencesStoring,
         networkCatalog: any ChargingNetworkCatalog,
+        stationRepository: any StationRepository,
         path: Binding<NavigationPath>,
         onClose: @escaping () -> Void
     ) {
-        _model = State(initialValue: RoutePreferencesModel(store: preferencesStore, catalog: networkCatalog))
+        _model = State(
+            initialValue: RoutePreferencesModel(
+                store: preferencesStore, catalog: networkCatalog, stationRepository: stationRepository))
         _path = path
         self.entry = entry
         catalog = networkCatalog

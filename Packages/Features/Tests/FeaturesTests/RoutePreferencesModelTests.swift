@@ -51,7 +51,7 @@ struct RoutePreferencesModelTests {
     private let catalog = FakeNetworkCatalog()
 
     private func loadedModel() async -> RoutePreferencesModel {
-        let model = RoutePreferencesModel(store: store, catalog: catalog)
+        let model = RoutePreferencesModel(store: store, catalog: catalog, stationRepository: PlanTestStations())
         await model.load()
         return model
     }
@@ -96,7 +96,7 @@ struct RoutePreferencesModelTests {
                 avoidedNetworks: [ChargingNetwork.ID("yok")]
             )
         )
-        let model = RoutePreferencesModel(store: store, catalog: catalog)
+        let model = RoutePreferencesModel(store: store, catalog: catalog, stationRepository: PlanTestStations())
         await model.load()
 
         #expect(model.name(for: FakeNetworkCatalog.zes.id) == "ZES")
@@ -114,7 +114,7 @@ struct NetworkPickerModelTests {
         mode: NetworkPickerMode,
         catalog: FakeNetworkCatalog = FakeNetworkCatalog()
     ) async -> (NetworkPickerModel, RoutePreferencesModel) {
-        let preferences = RoutePreferencesModel(store: store, catalog: catalog)
+        let preferences = RoutePreferencesModel(store: store, catalog: catalog, stationRepository: PlanTestStations())
         await preferences.load()
         let picker = NetworkPickerModel(mode: mode, preferences: preferences, catalog: catalog, debounce: .zero)
         return (picker, preferences)

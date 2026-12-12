@@ -86,7 +86,17 @@ ve sade gece haritası (Adım 49); seçim anında haritaya uygulanıyor, cihazda
 (Directions `alternatives=true`): açık ve ince çizgi, seçili rotaya göre fark balonu ("+11 dk. · +12 km"); dokununca
 seçilir. Hedefler'de nokta listesinin üstünde seçili rotanın özeti. Seçim plana aktarılmıyor (açık nokta).
 
-**Sırada:** durak seçenekleri (⋮ menüsü), oylar, navigasyon ("Sürüş").
+**Durak sayfaları (Adım 56–58):** Plan sonucunda Sürüş'ün solundaki "Haritada gör" ve şarj kartındaki ⋮ menüsünün
+"Haritada yakından incele" seçeneği "Haritada plan"ı açar: planın durakları (başlangıç, şarj, ara durak, hedef) yana
+kaydırılan kartlarda, harita seçili durağa sokak düzeyinde yakınlaşır; şarj kartının sağ üst köşesinde simge olarak
+"Alternatif istasyon bul" ve "Bu istasyondan kaçın" (Adım 59). Haritada şarj durağına uzun basmak da aynı sayfayı açar. ⋮ menüsünün "Alternatif istasyon bul"
+seçeneği (veya Haritada plan'daki düğme) "Alternatif istasyonlar"ı (kodda `StopEditPage`, eski adı "Durağı düzenle")
+açar: süzgeç çipleri, mevcut durak ve alternatif kartları, "Bu istasyonu seç" / "Bu istasyondan kaçın" (bu yolculuk /
+her zaman). Seçim planı kısıtla yeniden ister; Sürüş'ün üstündeki şerit özetler ve "Geri al" önceki planı getirir.
+Kalıcı kaçınılanlar Şarj ağları sayfasında. Alternatifler Debug'da fixture'dan, Release'de hata.
+
+**Sırada:** Durağı düzenle 2. adım (sabitleme, en az mola, çıkış yüzdesi, yalnızca yol yönü ekranları), oylar,
+navigasyon ("Sürüş").
 Kayıt akışının ekranları tamam ve ana haritaya bağlı. Kodun doğrulanması,
 tekrar gönderilmesi, kayıtlı kullanıcının ayrılması ve ad-soyadın kaydı backend sözleşmesini
 (K-10) bekliyor. `WelcomeModel` ve `PhoneEntryModel` birim testleri ayrı görev olarak bekliyor.
@@ -100,6 +110,253 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 59 — Haritada plan: düğmeler kartın köşesinde; kaçınma testi bataryadan bağımsız
+
+Tarih: 2026-12-12
+
+**Ne yapıldı**
+- Haritada plan'daki alt alta iki geniş düğme kaldırıldı (proje sahibinin kararı: UX açısından ağır). Şarj kartının
+  sağ üst köşesinde iki simge düğme: ↻ "Alternatif istasyon bul", kırmızı ⊘ "Bu istasyondan kaçın" (dairesel zemin,
+  dokunma alanı 44 pt; sağ üst, zaman çizelgesindeki ⋮ ile aynı yer). Kartın etiketi ve adları simgelere yer bırakır.
+- Sayfa kısaldı: düğme alanı ve başlangıç/hedef kartlarındaki boş yer yok; `PlanMapModel.hasChargeStops` kaldırıldı.
+- VoiceOver: kart tek öğe, iki simge kartın yanında ayrı düğmeler (etiketleri metinden).
+- `StopEditPresentationTests`: fixture aracının bataryası açılış argümanıyla (`UserDefaults` argüman alanı, diske
+  yazılmaz) %80'e sabitlendi. Önceki başarısızlık backend'le ilgili değildi: UI testleri her zaman fixture'la koşar ve
+  sonuç simülatörde kayıtlı bataryaya bağlıydı.
+
+**Dosyalar**
+- Eklenen: `RoutePlanningFeature/Components/CardIconButton.swift`.
+- Değişen: `PlanMapPage`, `PlanMapModel`, `Components/ChargeStopCard` (`headerTrailingInset`),
+  `FeaturesTests/PlanMapModelTests`, `OnsarjUITests/StopEditPresentationTests`.
+
+**Kararlar**
+- Simgeler sol üst yerine sağ üstte: solda etiket ve marka adı var; sağ üst kart eylemlerinin uygulamadaki yeri (⋮).
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:02 · build 0:08 · tests(Features) 0:18 · toplam 0:28` (Features 158 test).
+- `verify.sh ui StopEditPresentationTests/testPlanMapFromMenuAndButton StopEditPresentationTests/testReplaceUndoAndAvoid`
+  (iOS 27) ✓ — `build 0:06 · ui 2:28 · toplam 2:34`. Simülatördeki kaçınma listesi test sonunda boş.
+- iOS 18 denetimi yapılamadı (çalışma zamanı kurulu değil).
+
+**Bilinen eksikler**
+- Simgelerin metni yok; anlamları yalnızca simgeden ve VoiceOver etiketinden anlaşılıyor.
+- "Hareketi azalt" açıkken şeridin açılış konumu denenmedi (Adım 58).
+
+**Sıradaki adım:** Durağı düzenle 2. adım (sabitle, en az mola, şarj hedefi, yol yönü).
+
+---
+
+## Adım 58 — Haritada plan sayfası ve ⋮ menüsü (RoutePlanningFeature)
+
+Tarih: 2026-12-12
+
+**Ne yapıldı**
+- Şarj kartındaki ⋮ artık doğrudan sayfa açmıyor; sistem menüsü iki seçenek sunuyor: "Haritada yakından incele" ve
+  "Alternatif istasyon bul" (proje sahibinin kararı: ⋮'e basınca doğrudan haritaya geçmek yanıltıcıydı). Üçüncü
+  seçenek ("Şarj hedefini ayarla") Durağı düzenle 2. adıma bırakıldı.
+- Yeni "Haritada plan" sayfası (`PlanMapPage`, `PlanMapModel`): planın durakları yana kaydırılan kartlarda (şarj kartı
+  `ChargeStopCard`, diğerleri `PlanPointCard`: ad, çıkış/varış saati, toplam süre-mesafe, batarya), sayfa göstergesi;
+  şarj kartında "Alternatif istasyon bul" (birincil) ve "Bu istasyondan kaçın". Başlangıç/ara durak/hedef kartında
+  düğmeler gizli ama yeri korunuyor (sayfa yüksekliği zıplamaz); planda şarj durağı yoksa yer ayrılmıyor.
+- Plan sonucunun alt barı: solda içeriği kadar "Haritada gör" (ilk duraktan açar), kalan genişlikte vurgulu "Sürüş".
+- Yığın: "Haritada plan" plan sonucunun üstüne itiliyor; "Alternatif istasyon bul" onun üstüne itiliyor (geri oku
+  Haritada plan'a döner), menüden açılınca plan sonucunun üstüne. Değiştirme/kaçınmadan sonra plana dönülüyor. Haritada
+  şarj durağına uzun basmak artık Haritada plan'ı o durakta açıyor; sayfa açıkken şarj durağına dokunmak kartı seçiyor.
+- Harita (MapEngine): `MapRoutePlan.StopFocus` — Haritada plan açıkken diğer plan alternatifleri ve karşılaştırma
+  balonları gizli, duraklar tam opak ve dokunmaya açık; seçili şarj durağı "Durağı düzenle"deki mevcut durak
+  işaretiyle büyük çiziliyor (`StopEditLayer`). Durak sayfalarının ikisi de kapanınca kamera rotayı yeniden sığdırıyor;
+  biri diğerine geçerken sığdırmıyor.
+- "Durağı düzenle" sayfasının başlığı "Alternatif istasyonlar" oldu; kaçın düğmesi ve onay penceresi iki sayfada ortak
+  (`AvoidStationButton`, `avoidStationConfirmation`). DesignSystem'e `SecondaryButton` (kart zemini, birincil butonla
+  aynı yükseklik) ve `AppIcon.image` eklendi.
+
+**Dosyalar**
+- Eklenen: `RoutePlanningFeature/PlanMapPage.swift`, `PlanMapModel.swift`, `PlanMapModel+Map.swift`,
+  `DestinationsView+StopPages.swift`, `Components/PlanPointCard.swift`, `Components/AvoidStationButton.swift`;
+  `MapEngine/MapRoutePlan+StopFocus.swift`; `DesignSystem/Components/SecondaryButton.swift`;
+  `FeaturesTests/PlanMapModelTests.swift`.
+- Yeniden adlandırılan: `Components/StopCurrentCard.swift` → `Components/ChargeStopCard.swift` (etiket parametresi;
+  erişilebilirlik eylemleri artık kullanan sayfada).
+- Değişen: `DestinationsView` (yeni `.planMap` hedefi, durak sayfaları uzantıya taşındı), `PlanResultPage`,
+  `PlanResultPreviews`, `Components/PlanStopRow` (⋮ → `Menu`, `StopMenu`), `Components/PlanTimelineView`,
+  `StopEditPage`, `MapRoutePlan+Plans`; `MapEngine/MapRoutePlan`, `MapView+Route`, `Route/RoutePlanLayer`,
+  `Route/StopEditLayer`; `DesignSystem/AppIcon` (`planMap` = `map`, `inspectStop` = `plus.magnifyingglass`, ikisi de
+  iOS 13; `image`), `Components/PrimaryButton` (`ButtonMetrics`); `Localizable.xcstrings` (eklenen:
+  `routePlanning.planMap.show|title|departure|arrival|position`, `routePlanning.stopMenu.inspect|alternatives`;
+  değişen değer: `routePlanning.editStop.title` → "Alternatif istasyonlar", `routePlanning.editStop.options` →
+  "Durak seçenekleri"); `OnsarjUITests/StopEditPresentationTests.swift`.
+
+**Kararlar**
+- ⋮ için sistem `Menu` kullanıldı (CLAUDE.md 2.9): tasarım özel görünüm istemiyor, iOS 27'de denendi. Menü öğesinin
+  simgesi `Image` olmalı: `AppIcon` görünümü verilince SwiftUI öğeyi barındırılmış görünüm olarak çiziyor ve öğenin
+  VoiceOver etiketi kayboluyordu (iOS 27'de ölçüldü) → `AppIcon.image`.
+- Haritada plan'ın kart şeridi açılışta seçili karta, sayfa itme geçişi bitince (şeridin sol kenarı ekranın kenarına
+  oturunca) kaydırılıyor: `scrollPosition`'ın ilk değeri, `onAppear` ve `task` geçiş sürerken kayboluyordu (iOS 27).
+- `DestinationsView`'ın bazı durumları `private` değil: durak sayfaları 400 satır sınırı için ayrı dosyadaki uzantıda.
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:02 · build 0:05 · tests(Core) 0:06 · tests(Features) 0:23 · toplam 0:37`
+  (Features'ta 5 yeni `PlanMapModelTests`; MapboxKit bir önceki koşuda ✓ 20 test).
+- `verify.sh ui StopEditPresentationTests/testPlanMapFromMenuAndButton` (iOS 27) ✓ — `build 0:06 · ui 1:06 ·
+  toplam 1:13`: menü, şarj kartında açılış, alternatiflere gidip geri dönüş, "Haritada gör" ile başlangıç kartı.
+- `verify.sh ui StopEditPresentationTests/testReplaceUndoAndAvoid` ✗ — menüden Alternatif istasyonlar, değiştir ve geri
+  al geçti; "Her zaman" kaçınmasından sonra fixture planı "Bu değişiklikle rota planlanamadı" döndü (simülatörde
+  batarya %35 ve kaçınılan ağlar `net_esarj`, `net_charging_together`; ZES atlanınca menzil yetmiyor), "Geri al"
+  beklenen yerde çıkmadı. Değişiklik planlamaya dokunmuyor; simülatör ayarlarına dokunulmadı.
+- iOS 18 denetimi yapılamadı (çalışma zamanı kurulu değil). Fixture eklenmedi; Release denetimi gerekmedi.
+
+**Bilinen eksikler**
+- `testReplaceUndoAndAvoid` simülatör durumuna bağlı (batarya ve kaçınılan ağlar); test bu durumu kendisi kurmuyor.
+- "Hareketi azalt" açıkken itme geçişi yatay kaymıyorsa şerit açılışta ilk kartta kalabilir (denenmedi).
+- Başlangıç/hedef kartı seçiliyken düğmelerin ayrılmış yeri boş görünüyor.
+- Haritada işarete dokunma ve uzun basma UI testiyle sınanmadı.
+
+**Sıradaki adım:** Durağı düzenle 2. adım (sabitle, en az mola, şarj hedefi/çıkış yüzdesi — ⋮ menüsüne üçüncü
+seçenek olarak, yol yönü).
+
+---
+
+## Adım 57 — Durağı düzenle: harita + kaydırmalı kartlar (yeniden tasarım)
+
+Tarih: 2026-12-11
+
+**Ne yapıldı**
+- Sayfa içerik yüksekliğinde açılıyor (harita arkada dokunmaya açık): başlık, yatay kayan süzgeç çipleri, yana
+  kaydırılan kart şeridi (kart şeritten `Spacing.lg` dar; sonraki kartın kenarı görünür, kartlar eşit yükseklikte),
+  `PageIndicator` ve seçili karta göre düğme ("Bu istasyonu seç" / "Bu istasyondan kaçın"; açıklama kartında yok).
+  Kaydırmak yalnızca seçer; plan yalnızca düğmeyle değişir.
+- Kartlar: mevcut durak ("Mevcut durak", istasyon özeti, "Varış %27 · 25 dk. şarj"); alternatifler ("Alternatif N",
+  süre farkı, özet, sapma/yön/konum); alternatif yoksa tek açıklama kartı (iskelet, hata + Tekrar dene, yakında yok,
+  süzgeçle boş + Süzgeçleri temizle). VoiceOver: her kart tek öğe, düğme ayrı eylem.
+- Model: `StopEditModel` kartları ve seçili kartı tutuyor; seçili alternatif süzgeçten çıkarsa ilk kart seçiliyor.
+  Harita işaretleri ve odak aynı modelden (`StopEditModel+Map`); durum `DestinationsView`'da, sayfa açılırken kuruluyor.
+- Harita (MapEngine): `MapRoutePlan.StopEdit` ve `StopEditLayer` (stil katmanı). Mevcut durak beyaz daire içinde yeşil
+  halka ve şimşek, alternatifler kart numaralı daire; ikisinde de istasyon pini renkleriyle müsaitlik noktası; seçili
+  işaret 1,35 kat büyür, çerçevesi yeşil. Düzenleme açıkken diğer plan alternatifleri ve karşılaştırma balonları
+  gizli, durak noktaları ve balonlar %35 opak ve dokunmaya kapalı. İşarete dokunmak kartı seçer (şerit kayar).
+- Kamera: `MapRoutePreview.Focus` isteğe bağlı `zoom` aldı; seçili istasyon `Focus.streetZoom` (16) ile alt sayfanın
+  üstündeki alanın ortasına gelir. "Hareketi azalt" açıkken kamera ve programla kart kaydırması animasyonsuz. Sayfadan
+  çıkınca katman boşalır ve kamera rotayı yeniden sığdırır.
+
+**Dosyalar**
+- Eklenen: `MapEngine/MapRoutePlan+StopEdit.swift`, `MapEngine/Route/StopEditLayer.swift`,
+  `MapEngine/Route/StopEditMarkerView.swift`; `RoutePlanningFeature/StopEditModel+Map.swift`,
+  `Components/StopCurrentCard.swift`, `Components/StopEditMessageCard.swift`.
+- Yeniden yazılan: `StopEditPage.swift` (eski dikey liste silindi), `Components/StopAlternativeCard.swift` (artık düğme
+  değil, şerit kartı), `OnsarjUITests/StopEditPresentationTests.swift`.
+- Değişen: `MapRoutePlan`, `MapRoutePreview` (`Focus.zoom`, `streetZoom`), `MapView` (+Route), `RoutePlanLayer`
+  (sönükleştirme); `StopEditModel`, `StopEdit+Presentation` (kart parçaları, VoiceOver süre etkisi), `DestinationsView`
+  (durum, kademe, harita), `MapRoutePlan+Plans`; `Localizable.xcstrings` (eklenen: `routePlanning.editStop.currentStop`,
+  `currentSummary`, `select`, `alternativeNumber`, `alternativePosition`, `delta.adds|saves|none`; silinen:
+  `instead`, `tripDelta`, `arrival`); `StopEditTests`.
+
+**Kararlar**
+- Kamera yakınlığı `MapRoutePreview.Focus.streetZoom = 16`: 37° enlemde ~2,4 m/pt; 30 m'lik çift yönlü yol ~12 pt,
+  yolun iki yönü ve kenardaki tesis ayrı görülür; konum izleme yakınlığından (15) bir düzey yakın.
+- Düğme alanı iki düğmenin gizli kopyasıyla yer tutuyor; kart değişince sayfa yüksekliği zıplamaz.
+- Yeni ortak bileşen eklenmedi; kartlar ve işaretler özellik/MapEngine içinde.
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:02 · build 0:09 · tests(Core) 0:04 · tests(Features) 0:13 · tests(MapboxKit) 0:10 ·
+  toplam 0:40` (Features 154 test).
+- `verify.sh ui StopEditPresentationTests/testReplaceUndoAndAvoid` (iOS 27) ✓ — `build 0:05 · ui 1:41 · toplam 1:46`.
+  Koyu tema görüntüleri `testEditPageAppearance` ile ✓ `toplam 1:28`.
+- iOS 18 denetimi yapılamadı (çalışma zamanı kurulu değil). Fixture eklenmedi; Release denetimi gerekmedi.
+
+**Bilinen eksikler**
+- Süzgeç değişince kartların yüksekliği (en uzun kart) ve dolayısıyla sayfa yüksekliği değişebilir.
+- Fixture istasyonları rotaya 30 km'ye kadar uzak; sokak düzeyinde seçili alternatifin yanında rota çizgisi
+  görünmeyebilir (gerçek veride istasyonlar yol kenarında olacak).
+- Haritada işarete dokunma ve uzun basma UI testiyle sınanmadı; cihazda denenecek.
+
+**Sıradaki adım:** Durağı düzenle 2. adım (sabitle, en az mola, çıkış yüzdesi, yol yönü).
+
+---
+
+## Adım 56 — Durağı düzenle, 1. adım: Değiştir, Kaçın, Geri al (RoutePlanningFeature)
+
+Tarih: 2026-12-10
+
+**Ne yapıldı**
+- Domain: plan isteğine durak kısıtları (`RoutePlanRequest.constraints`: değiştirilen duraklar, kaçınılan, sabitlenen
+  istasyonlar, en az mola, çıkış yüzdesi, yalnızca yol yönü), kalıcı kaçınma (`RoutePreferences.avoidedStationIDs`),
+  `StopAlternative` ve `RoutePlanning.alternatives(for:in:request:)`. Değiştirme zinciri tek kayda iner.
+- Services: kısıt ve alternatif DTO'ları ve eşlemeleri; eski tercih kayıtları (alan yok) boş listeyle okunur. Fixture
+  plan tüm kısıtlara uyar; alternatifler önceki ve sonraki şarj durağı arasındaki yakın istasyonlardan, her aday
+  yeniden planlanarak (ulaşılamayan dönmez) hesaplanır, en çok 8. Yol kenarına 27 fixture istasyonu (`st_063`–`st_089`)
+  eklendi; yalnızca alternatif olur, mevcut planlar değişmedi.
+- Arayüz: şarj kartlarında varış saatinin yanında ⋮ (44 pt dokunma alanı, kart dokunuşu korunur); haritada şarj
+  durağına uzun basma (`LongPressInteraction`) aynı sayfayı açar. "Durağı düzenle": mevcut durak, "Bunun yerine" çoklu
+  süzgeç çipleri (Yemek, Kafe, WC, Hızlı ≥150 kW, Yol yönünde), alternatif kartları (ortak istasyon özet satırı, +/−
+  dk., azalma yeşil, sapma/yön/konum satırı), iskelet, hata + "Tekrar dene", süzgeçle boş + "Süzgeçleri temizle",
+  kırmızı simgeli "Bu istasyondan kaçın" ve onay seçenekleri (Yalnızca bu yolculukta / Her zaman / Vazgeç).
+- Şerit: Garaj'ın `NoticeBanner`'ı `DesignSystem`'e taşındı ve genelleşti (isteğe bağlı eylem, VoiceOver açıkken
+  kendiliğinden kapanmaz ve X gösterir); Garaj aynı görünümle `GarageNotice` üzerinden kullanır. Plan sonucunda
+  Sürüş'ün üstünde "ZES yerine Trugo · +4 dk. · varış %19 → %22" + "Geri al" (6 sn). Geri al önceki kısıtları ve
+  bellekteki planı istek atmadan getirir; "Her zaman" kaçınmasını tercihlerden de çıkarır.
+- Şarj ağları sayfasında "Kaçınılan istasyonlar" bölümü (ad, ağ, X); boşken gizli. Adlar istasyon detayından çözülür
+  (`StationRepository`), çözülemezse "Bilinmeyen istasyon".
+
+**Dosyalar**
+- Eklenen: `Domain/.../Models/RoutePlanConstraints.swift`, `StopAlternative.swift`;
+  `Domain/Tests/DomainTests/RoutePlanConstraintsTests.swift`;
+  `Services/.../RoutePlanningService/DTO/RoutePlanConstraintsDTO.swift`, `StopAlternativesDTOs.swift`;
+  `.../Fixtures/FixtureRoutePlanBackend+Constraints.swift`, `FixtureRoutePlanBackend+Alternatives.swift`,
+  `FixtureRoadsideChargersJSON.swift`; `StationService/Fixtures/FixtureRoadsideStationJSON.swift`,
+  `FixtureRoadsideStationDetailJSON.swift`, `FixtureCoastalStationDetailJSON.swift`;
+  `Services/Tests/ServicesTests/RoutePlanConstraintsFixtureTests.swift`;
+  `Core/Sources/DesignSystem/Components/NoticeBanner.swift`; `GarageFeature/Components/GarageNotice.swift`;
+  `RoutePlanningFeature/StopEditModel.swift`, `StopEditPage.swift`, `StopEdit+Presentation.swift`,
+  `Components/StopAlternativeCard.swift`; `Features/Tests/FeaturesTests/StopEditTests.swift`, `PlanTestSources.swift`;
+  `OnsarjUITests/StopEditPresentationTests.swift`.
+- Silinen: `GarageFeature/Components/NoticeBanner.swift`.
+- Değişen: `RoutePlanRequest`, `RoutePreferences`, `RoutePlanning`; `RoutePlanRequestDTO`, `RoutePreferencesDTO`,
+  `RoutePlanMapper`; `FixtureRoutePlanBackend(+Routes)`, `FixtureRoutePlanCalculator`, `FixtureRoutePlanReplay`,
+  `FixtureRoutePlanner`, `FixtureRoutePlanChargersJSON`; `FixtureStationJSON`, `FixtureStationDetailJSON`,
+  `FixtureStationRepository`; `AppIcon` (`.stopOptions`, `.replaceStop`, `.avoidStation`, `.undo`, `.detour`,
+  `.roadSide`); `Localizable.xcstrings` (`routePlanning.editStop.*`, `networks.avoidedStations*`,
+  `networks.unknownStation`); `MapEngine` (`MapRoutePlan`, `MapView+Route`, `RoutePlanLayer`: uzun basma);
+  `PlanResultModel`, `PlanResultPage`, `PlanStopRow`, `PlanTimelineView`, `DestinationsView`, `DestinationsSources`,
+  `RoutePreferencesModel`, `RoutePreferencesHostedFlow`, `PlanOptionsView`, `ChargingNetworksView`, `NetworkRow`,
+  `MapRoutePlan+Plans`, önizleme kaynakları; `App/Composition/AppDependencies.swift` (`UnavailableRoutePlanner`),
+  `App/RootView.swift`, `App/Navigation/RouteSheet.swift`, `SettingsSheet.swift`; testler (`PlanResultModelTests`,
+  `RoutePreferencesModelTests`, `RoutePreferencesStoreTests`, `RoutePlanFixtureTests`, istasyon sayıları);
+  `Docs/Backend/routes.md`, `stations.md`, `route-preferences.md`.
+
+**Kararlar**
+- Şerit ortak bileşen oldu (proje sahibinin kararı): `DesignSystem/Components/NoticeBanner`.
+- Alternatif uç noktası `GET /routes/plans/{planId}/stops/{stopIndex}/alternatives`; planın backend'de kimliğiyle kısa
+  süre saklanmasını ve küresel tekil `planId`'yi gerektirir (yedek biçim `routes.md`'de). `roadSide` ve
+  `tripDeltaMinutes` backend hesabıdır.
+- Varsayım: düzenlemeyle plan alınamazsa önceki plan ve kısıtlar kalır, şerit "Bu değişiklikle rota planlanamadı"
+  der (geri al yok). Geri al tek düzeylidir ve yalnızca şerit görünürken vardır.
+- Şeritteki süre farkı, değiştirmede seçilen kartın farkıdır (kartla tutarlı, sapma dahil); kaçınmada iki planın farkı.
+- Taslak (noktalar) değişince kısıtlar sıfırlanır; kalıcı kaçınma tercihlerde kalır.
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:02 · build 0:07 · tests(Core) 0:05 · tests(Domain) 0:01 · tests(Features) 0:14 ·
+  tests(MapboxKit) 0:13 · tests(Services) 0:02 · toplam 0:44` (Domain 69, Services 132, Features 150 test).
+- `verify.sh ui StopEditPresentationTests/testReplaceUndoAndAvoid` (iOS 27, iPhone 17) ✓ — `build 0:04 · ui 1:04 ·
+  toplam 1:09`. Bir önceki koşu simülatör yeniden başlatıldıktan hemen sonra arama alanında "klavye odağı yok" ile
+  düştü; kod değişmeden tekrar koşuda geçti. Koyu tema görüntüsü `testEditPageAppearance` ile (simülatör koyu temada
+  yeniden başlatılarak) alındı, ✓ `toplam 1:29`.
+- Release fixture denetimi (`xcodebuild build -configuration Release`, genel iOS simülatörü, 138 sn ✓): ikilide
+  `FixtureRoadside*`, `FixtureCoastalStationDetailJSON`, `roadsideChargersJSON`, `PreviewStopAlternatives`,
+  `PreviewStationRepository` ve yeni istasyon adları 0; `UnavailableRoutePlanner` ve `StopEditPage` mevcut.
+- iOS 18 denetimi yapılamadı: makinede iOS 18 çalışma zamanı yok (yalnızca iOS 27).
+
+**Bilinen eksikler**
+- Haritada uzun basma UI testiyle sınanmadı (Mapbox katmanındaki noktaya test dokunuşu güvenilir değil); cihazda
+  denenecek.
+- İlk durak kalkışa yakın ve batarya düşükse fixture'da alternatif sayısı 3–4 (ör. %20 ile Antalya → Aksu);
+  iç duraklarda 3–8. Kıyı yolundaki istasyonlar da 30 km içinde kaldığı için büyük farkla listelenebilir.
+- Sabitleme, en az mola, çıkış yüzdesi ve yalnızca yol yönü modelde, istekte ve fixture'da var; ekranları 2. adımda.
+- SE / Pro Max × xxxLarge matrisi önizlemelerle sağlanır (`StopEditPagePreviews`); simülatörde ayrıca bakılmadı.
+
+**Sıradaki adım:** Durağı düzenle 2. adım (sabitle, en az mola, çıkış yüzdesi, yol yönü).
 
 ---
 

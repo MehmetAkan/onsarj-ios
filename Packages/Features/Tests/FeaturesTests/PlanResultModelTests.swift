@@ -22,41 +22,18 @@ struct PlanResultModelTests {
             if let error { throw error }
             return TestPlans.plans
         }
-    }
 
-    private struct Vehicles: VehicleRepository {
-        let vehicles: [Vehicle]
-        func vehicles() async throws -> [Vehicle] { vehicles }
-        func updateVehicle(_ id: Vehicle.ID, _ update: VehicleUpdate) async throws -> Vehicle { throw Unused() }
-        func deleteVehicle(_ id: Vehicle.ID) async throws { throw Unused() }
-        func saveProfile(_ draft: DrivingProfileDraft, for vehicleID: Vehicle.ID) async throws -> Vehicle {
-            throw Unused()
-        }
-        func deleteProfile(_ id: DrivingProfile.ID, for vehicleID: Vehicle.ID) async throws -> Vehicle {
-            throw Unused()
-        }
-        func setActiveProfile(_ id: DrivingProfile.ID, for vehicleID: Vehicle.ID) async throws -> Vehicle {
-            throw Unused()
-        }
-        func addVehicle(variantID: VehicleVariant.ID) async throws -> Vehicle { throw Unused() }
-        func setDefaultVehicle(_ id: Vehicle.ID) async throws -> Vehicle { throw Unused() }
-    }
-
-    private struct Unused: Error {}
-
-    private struct Battery: BatteryLevelStoring {
-        let percent: Int?
-        func storedLevel(for vehicleID: Vehicle.ID) async -> StoredBatteryLevel? {
-            percent.map { StoredBatteryLevel(level: BatteryLevel(percent: $0), recordedAt: .now) }
-        }
-        func save(_ level: BatteryLevel, for vehicleID: Vehicle.ID, at date: Date) async {}
+        func alternatives(
+            for stopIndex: Int, in plan: RoutePlan, request: RoutePlanRequest
+        ) async throws -> [StopAlternative] { [] }
     }
 
     private func makeModel(
         _ planner: RecordingPlanner, vehicles: [Vehicle] = [TestVehicles.dolphin()], battery: Int? = 64
     ) -> PlanResultModel {
         PlanResultModel(
-            planner: planner, vehicleRepository: Vehicles(vehicles: vehicles), batteryStore: Battery(percent: battery),
+            planner: planner, vehicleRepository: PlanTestVehicles(vehicles: vehicles),
+            batteryStore: PlanTestBattery(percent: battery),
             now: { Date(timeIntervalSince1970: 1_796_817_600) })
     }
 

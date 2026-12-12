@@ -33,6 +33,8 @@ struct RoutePreferencesDTO: Codable, Equatable {
     let avoid: [String]
     let preferredNetworks: [Preferred]
     let avoidedNetworks: [String]
+    /// Her yolculukta kaçınılan istasyonlar, ekleme sırasıyla. Alan eklenmeden önceki kayıtlarda yoktur; boş okunur.
+    let avoidedStationIds: [String]
 
     init(_ preferences: RoutePreferences) {
         chargeStops = Self.code(for: preferences.chargeStops)
@@ -40,6 +42,16 @@ struct RoutePreferencesDTO: Codable, Equatable {
         avoid = RouteAvoidance.allCases.filter(preferences.avoid.contains).map(Self.code(for:))
         preferredNetworks = preferences.preferredNetworks.map { Preferred(id: $0.rawValue) }
         avoidedNetworks = preferences.avoidedNetworks.map(\.rawValue)
+        avoidedStationIds = preferences.avoidedStationIDs.map(\.rawValue)
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        chargeStops = try container.decode(String.self, forKey: .chargeStops)
+        avoid = try container.decode([String].self, forKey: .avoid)
+        preferredNetworks = try container.decode([Preferred].self, forKey: .preferredNetworks)
+        avoidedNetworks = try container.decode([String].self, forKey: .avoidedNetworks)
+        avoidedStationIds = try container.decodeIfPresent([String].self, forKey: .avoidedStationIds) ?? []
     }
 
     var preferences: RoutePreferences {
@@ -47,7 +59,8 @@ struct RoutePreferencesDTO: Codable, Equatable {
             chargeStops: ChargeStopStrategy.allCases.first { Self.code(for: $0) == chargeStops } ?? .optimal,
             avoid: Set(avoid.compactMap { code in RouteAvoidance.allCases.first { Self.code(for: $0) == code } }),
             preferredNetworks: preferredNetworks.map { ChargingNetwork.ID($0.id) },
-            avoidedNetworks: avoidedNetworks.map(ChargingNetwork.ID.init)
+            avoidedNetworks: avoidedNetworks.map(ChargingNetwork.ID.init),
+            avoidedStationIDs: avoidedStationIds.map(Station.ID.init)
         )
     }
 

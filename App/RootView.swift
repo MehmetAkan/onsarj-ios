@@ -216,6 +216,7 @@ struct RootView: View {
         PlanOptionsView(
             preferencesStore: dependencies.routePreferencesStore,
             networkCatalog: dependencies.chargingNetworkCatalog,
+            stationRepository: dependencies.stationRepository,
             onClose: { router.isPlanOptionsPresented = false }
         )
         .presentationDragIndicator(.visible)

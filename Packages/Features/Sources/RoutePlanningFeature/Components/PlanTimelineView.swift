@@ -7,11 +7,14 @@ import SwiftUI
 /// sayfasındadır.
 ///
 /// Şarj durağına dokunmak `onSelect`'i şarj durağıyla, diğerleri kendi duraklarıyla çağırır; ne yapılacağına
-/// (istasyon detayı veya haritada o noktaya gitme) sayfa karar verir.
+/// (istasyon detayı veya haritada o noktaya gitme) sayfa karar verir. Şarj durağının ⋮ menüsü `onInspectStop`'u
+/// veya `onFindAlternatives`'i durağın plandaki sırasıyla çağırır.
 struct PlanTimelineView: View {
     let plan: RoutePlan
     let origin: RoutePoint?
     let onSelect: (RoutePlanStop) -> Void
+    let onInspectStop: (Int) -> Void
+    let onFindAlternatives: (Int) -> Void
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -23,12 +26,17 @@ struct PlanTimelineView: View {
                 case .stop(let item):
                     PlanStopRow(
                         item: item, origin: origin, isFirst: item.stop.id == plan.stops.first?.id,
-                        isLast: item.stop.id == plan.stops.last?.id
-                    ) { onSelect(item.stop) }
-                    .accessibilityIdentifier(identifier(for: item.stop))
+                        isLast: item.stop.id == plan.stops.last?.id, accessibilityID: identifier(for: item.stop),
+                        onSelect: { onSelect(item.stop) }, menu: menu(for: item.stop))
                 }
             }
         }
+    }
+
+    /// Yalnızca şarj durağında ⋮.
+    private func menu(for stop: RoutePlanStop) -> StopMenu? {
+        guard stop.isCharge, let index = plan.stops.firstIndex(where: { $0.id == stop.id }) else { return nil }
+        return StopMenu(onInspect: { onInspectStop(index) }, onFindAlternatives: { onFindAlternatives(index) })
     }
 
     /// Çizginin yanında "1 sa 51 dk · 132 km".

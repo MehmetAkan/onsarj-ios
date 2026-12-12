@@ -92,6 +92,7 @@ struct SettingsSheet: View {
             entry: entry,
             preferencesStore: dependencies.routePreferencesStore,
             networkCatalog: dependencies.chargingNetworkCatalog,
+            stationRepository: dependencies.stationRepository,
             path: path,
             onClose: onClose
         )
