@@ -32,6 +32,15 @@ struct RoutePreferencesStoreTests {
         }
     }
 
+    @Test("Sıfırlanınca varsayılan tercihler okunur")
+    func reset() async {
+        await withStore { store in
+            await store.save(RoutePreferences(chargeStops: .fewest, avoid: [.highways]))
+            store.reset()
+            #expect(await store.load() == .default)
+        }
+    }
+
     @Test("Kalıcı kaçınılan istasyonlar sırasıyla saklanır")
     func avoidedStationsRoundTrip() async {
         await withStore { store in

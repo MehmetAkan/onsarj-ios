@@ -1,3 +1,4 @@
+import AuthFeature
 import AuthService
 import Foundation
 import LocationKit
@@ -16,6 +17,19 @@ import VehicleService
 /// Somut nesneler yalnızca burada oluşturulur ve ekranlara `init` ile verilir.
 @MainActor
 final class AppDependencies {
+    /// Backend bağlantısı: oturum ve açılış yapılandırması. Açılışta `startBackend()` ile bir kez başlar.
+    let backend = BackendDependencies.make()
+    private var didStartBackend = false
+
+    /// Oturumu (saklı ya da yeni misafir) ve açılış yapılandırmasını hazırlar. Yalnızca ilk çağrı çalışır; misafir
+    /// oturumu açılamazsa bu açılışta yeniden denenmez.
+    func startBackend() async {
+        guard !didStartBackend else { return }
+        didStartBackend = true
+        await backend.start()
+        await authGate.refresh()
+    }
+
     /// Telefon numarası kuralları. Metadata yüklemesi pahalıdır; tek örnek paylaşılır ve
     /// ilk ihtiyaçta oluşturulur, böylece açılış süresine eklenmez.
     private(set) lazy var phoneNumberFormatter = PhoneNumberFormatter()
@@ -29,17 +43,13 @@ final class AppDependencies {
     /// (`default`, `noImage`, `noVehicles`, `failure`).
     private(set) lazy var vehicleRepository: any VehicleRepository = makeVehicleRepository()
 
-    /// Oturum açmış kullanıcının hesabı. Backend hazır olana kadar Debug'da fixture (K-23, K-26): değişiklikler
-    /// bellektedir, çıkış ve hesap silme yalnızca uygulama açık kaldıkça geçerlidir. Release'de oturum yoktur.
-    private(set) lazy var accountRepository: any AccountRepository = Self.makeAccountRepository()
-
-    private static func makeAccountRepository() -> any AccountRepository {
-        #if DEBUG
-        FixtureAccountRepository()
-        #else
-        SignedOutAccountRepository()
-        #endif
+    /// Kayıtlı kullanıcının hesabı (`GET`/`PATCH`/`DELETE /me`, çıkış).
+    var accountRepository: any AccountRepository {
+        backend.accountRepository
     }
+
+    /// Kayıt/giriş modalının tek kapısı (K-30): Plan, `403 registration_required` ve Ayarlar buradan açar.
+    private(set) lazy var authGate = AuthGate { [backend] in await backend.accountAccess() }
 
     /// Yer araması (K-29): Debug'da ve Release'de Mapbox Search Box, erişim belirteci Info.plist'teki
     /// `MBXAccessToken`'dan. Debug'da başlatma argümanıyla fixture seçilir: `-onsarjPlaceSearch fixture` (UI testleri
@@ -77,8 +87,25 @@ final class AppDependencies {
     /// Araç kartındaki batarya yüzdesi; cihazda saklanır.
     private(set) lazy var batteryLevelStore: any BatteryLevelStoring = UserDefaultsBatteryLevelStore()
 
-    /// Kullanıcının rota planlama tercihleri; cihazda saklanır. İleride backend'e taşınır.
-    private(set) lazy var routePreferencesStore: any RoutePreferencesStoring = UserDefaultsRoutePreferencesStore()
+    /// Kullanıcının rota planlama tercihleri; cihazda saklanır. İleride backend'e taşınır. Debug'da
+    /// `-onsarjResetRoutePreferences YES` açılışta kaydı siler (kalıcılığı sınayan UI testinin ilk açılışı; simülatörün
+    /// verisine elle dokunulmaz).
+    private(set) lazy var routePreferencesStore: any RoutePreferencesStoring = Self.makeRoutePreferencesStore()
+
+    private static func makeRoutePreferencesStore() -> any RoutePreferencesStoring {
+        let store = UserDefaultsRoutePreferencesStore()
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: resetRoutePreferencesKey) {
+            store.reset()
+        }
+        #endif
+        return store
+    }
+
+    #if DEBUG
+    /// `-onsarjResetRoutePreferences` argümanının `UserDefaults` anahtarı.
+    private static let resetRoutePreferencesKey = "onsarjResetRoutePreferences"
+    #endif
 
     /// Hedefler'deki ön rota (tahmini rota): Debug'da ve Release'de Mapbox Directions (K-28), erişim belirteci
     /// Info.plist'teki `MBXAccessToken`'dan (genel `pk.` belirteci). Debug'da başlatma argümanıyla fixture seçilir:
@@ -203,29 +230,6 @@ private struct NoVehiclesRepository: VehicleRepository {
 
     func setDefaultVehicle(_ id: Vehicle.ID) async throws -> Vehicle {
         throw VehicleRepositoryError.vehicleNotFound
-    }
-}
-
-/// Release'de, backend bağlanana kadar oturum yoktur: hesap okunamaz, Hesap sayfası hata ve tekrar deneme gösterir.
-private struct SignedOutAccountRepository: AccountRepository {
-    func account() async throws -> UserAccount {
-        throw AccountRepositoryError.notSignedIn
-    }
-
-    func updateName(_ fullName: String) async throws -> UserAccount {
-        throw AccountRepositoryError.notSignedIn
-    }
-
-    func updateEmail(_ email: String?) async throws -> UserAccount {
-        throw AccountRepositoryError.notSignedIn
-    }
-
-    func signOut() async throws {
-        throw AccountRepositoryError.notSignedIn
-    }
-
-    func deleteAccount() async throws {
-        throw AccountRepositoryError.notSignedIn
     }
 }
 

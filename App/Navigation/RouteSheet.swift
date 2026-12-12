@@ -1,3 +1,4 @@
+import AuthFeature
 import DesignSystem
 import LocationKit
 import OnsarjDomain
@@ -10,7 +11,8 @@ import SwiftUI
 /// olması `DestinationsView`'dadır). Sayfanın üst kenarı haritaya bildirilir; rota onun üstüne sığdırılır.
 /// Nokta seçimi için arama, bu sayfanın üstünde seçim kipinde açılır. Plan sonucu aynı modalın yığınındadır;
 /// şarj durağının istasyon detayı da oraya itilir ("Yol tarifi al" yok, solda geri). Araç yoksa "Araç ekle"
-/// Hedefler'i kapatır ve garajı açar. "Sürüş" navigasyon yazıldığında bağlanacak; istek boş.
+/// Hedefler'i kapatır ve garajı açar. "Sürüş" navigasyon yazıldığında bağlanacak; istek boş. "Plan" yalnızca kayıtlı
+/// kullanıcıya açıktır (K-30): misafirde kayıt/giriş modalı bu sayfanın üstünde açılır.
 struct RouteSheet: View {
     let dependencies: AppDependencies
     @Bindable var router: AppRouter
@@ -36,7 +38,8 @@ struct RouteSheet: View {
                     onPick: { router.routePick = $0 },
                     onAddVehicle: router.addVehicleFromRoute,
                     onStartDriving: { _ in },
-                    onPreviewChange: { router.routePreview = $0 }
+                    onPreviewChange: { router.routePreview = $0 },
+                    authorizePlan: authorizePlan
                 ),
                 stationDetail: { station, onBack in
                     StationDetailView(
@@ -59,8 +62,15 @@ struct RouteSheet: View {
             .sheet(item: $router.routePick) { target in
                 routePickSheet(target, in: router.routeDraft ?? current)
             }
+            .signInModal(host: .route, router: router, dependencies: dependencies)
             .onsarjDynamicTypeRange()
         }
+    }
+
+    /// "Plan" (K-30): misafirde kayıt/giriş modalı Hedefler'in üstünde açılır; başarılıysa plan kaldığı yerden başlar.
+    private func authorizePlan() async -> Bool {
+        router.signInHost = .route
+        return await dependencies.authGate.authorizePlan()
     }
 
     /// Taslağın bağı. Sayfa kapanırken taslak `nil` olur ama içerik kapanış hareketi boyunca bir süre daha çizilir;

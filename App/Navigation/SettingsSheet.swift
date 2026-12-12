@@ -1,3 +1,4 @@
+import AuthFeature
 import DesignSystem
 import Foundation
 import GarageFeature
@@ -16,9 +17,11 @@ import SwiftUI
 /// sayfadaki araç kartı yeniden yüklenir (`RootView`).
 ///
 /// Ayarlar'ın tanımadığı modüllerden gelenler burada çevrilir: konum izni (`LocationKit`), telefon numarasının
-/// biçimi (`PhoneNumbers`) ve Info.plist'teki dış bağlantı adresleri.
+/// biçimi (`PhoneNumbers`) ve Info.plist'teki dış bağlantı adresleri. Misafirde "Hesap" satırı "Giriş yap / Kayıt ol"
+/// olur ve kayıt/giriş modalını bu sayfanın üstünde açar (K-30).
 struct SettingsSheet: View {
     let dependencies: AppDependencies
+    let router: AppRouter
     let onSignedOut: () -> Void
     let onClose: () -> Void
 
@@ -32,9 +35,11 @@ struct SettingsSheet: View {
             locationAccess: locationAccess,
             formatPhoneNumber: formatPhoneNumber,
             onSignedOut: onSignedOut,
+            onSignIn: signIn,
             onClose: onClose,
             destination: destination
         )
+        .signInModal(host: .settings, router: router, dependencies: dependencies)
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()
         .task {
@@ -42,6 +47,17 @@ struct SettingsSheet: View {
                 locationAccess = LocationAccess(authorization)
             }
         }
+    }
+
+    /// Misafirde "Giriş yap / Kayıt ol": modal Ayarlar'ın üstünde açılır; kayıt olununca satır "Hesap"a döner.
+    private var signIn: (() -> Void)? {
+        guard dependencies.authGate.access == .guest else { return nil }
+        return openSignIn
+    }
+
+    private func openSignIn() {
+        router.signInHost = .settings
+        dependencies.authGate.requestSignIn(.settings)
     }
 
     /// E.164 numara, cihazın ülkesinin biçimiyle: "+90 532 123 45 67".

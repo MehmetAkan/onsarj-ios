@@ -2,9 +2,12 @@ import Foundation
 
 /// Oturum açmış kullanıcının hesabı.
 ///
-/// Hesap kaydı backend'den gelir (K-26, `Docs/Backend/account.md`). Telefon numarası hesabın giriş kimliğidir ve
-/// uygulamadan değiştirilemez; ad ve e-posta değiştirilebilir. Değişikliklerin sınırları `nameLengthRange` ve
+/// Hesap kaydı backend'den gelir (`GET /me`, şema `User`). Telefon numarası hesabın giriş kimliğidir ve uygulamadan
+/// değiştirilemez; ad ve e-posta değiştirilebilir. Değişikliklerin sınırları `nameLengthRange` ve
 /// `isValidEmail(_:)`'dir; backend de aynı kuralları uygular.
+///
+/// Sözleşmede olmayan alanlar `nil` gelir: kısa destek kimliği ve e-posta (`Docs/Backend/api-inceleme.md` 2.1). Ad,
+/// kayıt akışı ad adımında yarıda kalırsa `nil`'dir.
 public struct UserAccount: Sendable, Equatable, Identifiable {
     /// Hesabın tip güvenli kimliği.
     public struct ID: Sendable, Hashable {
@@ -16,9 +19,10 @@ public struct UserAccount: Sendable, Equatable, Identifiable {
     }
 
     public let id: ID
-    /// Destek ekibine söylenen kısa, yalnızca rakamlardan oluşan kimlik (ör. "3052735").
-    public let supportID: String
-    public let fullName: String
+    /// Destek ekibine söylenen kısa, yalnızca rakamlardan oluşan kimlik (ör. "3052735"); backend vermiyorsa `nil`.
+    public let supportID: String?
+    /// Ad soyad; henüz girilmediyse `nil`.
+    public let fullName: String?
     /// E.164 biçiminde telefon numarası (ör. "+905321234567").
     public let phoneNumber: String
     /// İsteğe bağlı e-posta adresi.
@@ -27,8 +31,8 @@ public struct UserAccount: Sendable, Equatable, Identifiable {
 
     public init(
         id: ID,
-        supportID: String,
-        fullName: String,
+        supportID: String?,
+        fullName: String?,
         phoneNumber: String,
         email: String?,
         createdAt: Date
@@ -43,8 +47,9 @@ public struct UserAccount: Sendable, Equatable, Identifiable {
 }
 
 extension UserAccount {
-    /// Ad soyadın uzunluk sınırları; baştaki ve sondaki boşluklar sayılmaz.
-    public static let nameLengthRange = 2...60
+    /// Ad soyadın uzunluk sınırları; baştaki ve sondaki boşluklar sayılmaz. Sözleşmedeki `PATCH /me` `full_name`
+    /// sınırıdır (1–80).
+    public static let nameLengthRange = 1...80
 
     /// Ad soyad, boşlukları kırpıldıktan sonra sınırların içinde mi.
     public static func isValidName(_ name: String) -> Bool {

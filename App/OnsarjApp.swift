@@ -14,6 +14,7 @@ struct OnsarjApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(dependencies: dependencies)
+                .task { await dependencies.startBackend() }
         }
     }
 }

@@ -4,49 +4,23 @@ import SwiftUI
 
 /// Ad ve soyad ekranı: kayıt akışının son adımı, SMS kodu doğrulandıktan sonra gelir.
 ///
-/// Ekran kendi geçişini yapmaz (CLAUDE.md 5.3 kural 1). Geri dönüş `onBack`, geçerli ad ve
-/// soyad `onContinue` ile dışarı bildirilir. Ekran uygulama katmanında bir `NavigationStack`
-/// içinde gösterilmelidir; sistem gezinme çubuğunu gizler, yerine `ScreenHeader` kullanır.
-///
-/// **Bu ekrandan SMS kodu ekranına hiçbir yoldan dönülemez.** Kod tek kullanımlıktır;
-/// harcanmış kodun ekranına dönen kullanıcı çalışmayan bir kodla baş başa kalır. Bu yüzden
-/// uygulama katmanı kod doğrulanınca SMS ekranını yığından çıkarır ve bu ekranın altında
-/// telefon ekranı durur. Geri oku da kenardan kaydırma da oraya gider. Yığına SMS ekranını
-/// geri koyan ya da bu ekranın altında bırakan bir değişiklik bu kuralı bozar.
-public struct NameEntryView: View {
+/// **Bu ekrandan geri dönülemez ve ekran kapatılamaz.** Oturum artık kayıtlıdır ve ad girilmeden akış bitmez (K-30);
+/// kod tek kullanımlıktır. Ekran akışın köküne geçer, üst çubukta geri ya da X yoktur ve modal aşağı çekilerek
+/// kapanmaz. Uygulama bu adımda kapanırsa açılışta yine bu ekran gösterilir.
+struct NameEntryView: View {
     private enum Field {
         case first
         case last
     }
 
-    private let onBack: () -> Void
-    private let onContinue: (_ firstName: String, _ lastName: String) -> Void
-
     @State private var model: NameEntryModel
     @FocusState private var focusedField: Field?
 
-    /// - Parameters:
-    ///   - onBack: Kullanıcı geri okuna dokunduğunda çağrılır.
-    ///   - onContinue: İki alan da geçerliyken "Devam"a dokunulduğunda çağrılır. Değerlerin
-    ///     başındaki ve sonundaki boşluklar kırpılmıştır.
-    public init(
-        onBack: @escaping () -> Void,
-        onContinue: @escaping (_ firstName: String, _ lastName: String) -> Void
-    ) {
-        self.init(model: NameEntryModel(), onBack: onBack, onContinue: onContinue)
-    }
-
-    init(
-        model: NameEntryModel,
-        onBack: @escaping () -> Void,
-        onContinue: @escaping (_ firstName: String, _ lastName: String) -> Void
-    ) {
+    init(model: NameEntryModel) {
         _model = State(initialValue: model)
-        self.onBack = onBack
-        self.onContinue = onContinue
     }
 
-    public var body: some View {
+    var body: some View {
         ScrollView {
             content
         }
@@ -54,17 +28,20 @@ public struct NameEntryView: View {
             continueButton
         }
         .safeAreaInset(edge: .top) {
-            ScreenHeader(
-                "signup.name.navTitle",
-                backLabel: "common.back",
-                bundle: .onsarj,
-                onBack: onBack
-            )
+            SignInHeader(titleKey: "signup.name.navTitle", chrome: SignInStepChrome())
         }
         .background(Theme.backgroundPrimary.ignoresSafeArea())
         .hidesNavigationBar()
         .onAppear {
             focusedField = .first
+        }
+        .alert(Text("signup.name.error.saveFailed", bundle: .onsarj), isPresented: $model.saveFailed) {
+            Button(role: .cancel) {
+            } label: {
+                Text("common.ok", bundle: .onsarj)
+            }
+        } message: {
+            Text("account.failure.message", bundle: .onsarj)
         }
     }
 
@@ -115,6 +92,14 @@ public struct NameEntryView: View {
             )
             .focused($focusedField, equals: .last)
             .onSubmit { focusedField = nil }
+
+            if model.isTooLong {
+                Text(verbatim: tooLongMessage)
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.textError)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .autocorrectionDisabled()
     }
@@ -122,14 +107,17 @@ public struct NameEntryView: View {
     /// Klavyenin üstünde kalır: `safeAreaInset` klavye açıldığında yukarı taşınır.
     private var continueButton: some View {
         PrimaryButton("signup.name.action.continue", bundle: .onsarj) {
-            if let name = model.validName {
-                onContinue(name.firstName, name.lastName)
-            }
+            Task { await model.save() }
         }
         .disabled(!model.canContinue)
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.sm)
         .background(Theme.backgroundPrimary)
+    }
+
+    private var tooLongMessage: String {
+        String.localizedStringWithFormat(
+            String(localized: "signup.name.error.tooLong", bundle: .onsarj), NameEntryModel.maxLength)
     }
 }
 
@@ -171,11 +159,7 @@ struct NameEntryViewPreviews: PreviewProvider {
     @MainActor
     private static func screen(_ state: PreviewState) -> some View {
         NavigationStack {
-            NameEntryView(
-                model: NameEntryModel(firstName: state.firstName, lastName: state.lastName),
-                onBack: {},
-                onContinue: { _, _ in }
-            )
+            NameEntryView(model: NameEntryModel(firstName: state.firstName, lastName: state.lastName) { _ in true })
         }
     }
 }

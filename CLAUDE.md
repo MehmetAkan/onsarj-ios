@@ -345,7 +345,7 @@ onsarj-ios/
 │   │   │   ├── Localization/
 │   │   │   │   └── Resources/Localizable.xcstrings
 │   │   │   ├── Networking/
-│   │   │   │   ├── openapi.yaml       backend sözleşmesi (K-10)
+│   │   │   │   ├── (sözleşme burada değil: Docs/Backend/onsarj-api.json, K-10 ek notu)
 │   │   │   │   ├── openapi-generator-config.yaml
 │   │   │   │   └── Middleware/        token ekleme, yenileme, tekrar deneme, log
 │   │   │   ├── Storage/               Keychain · SwiftData · UserDefaults
@@ -457,7 +457,10 @@ StationDetailFeature/
   yeni kodda kullanılmaz. Arayüz güncellemeleri `@MainActor` üzerindedir.
 - Zorla açma (`!`) kullanılmaz. Tek istisna: derleme zamanında garanti edilen kaynak erişimleri
   ve testler.
-- `print` kullanılmaz; `OnsarjCore` içindeki loglama arayüzü kullanılır.
+- `print` kullanılmaz; `OnsarjCore` içindeki loglama arayüzü (`Log`, `os.Logger` sarmalayıcısı) kullanılır. Token,
+  istek/yanıt gövdesi, telefon numarası ve konum asla loglanmaz; ağ isteğinde yalnızca yöntem, yol (sorgu
+  parametreleri olmadan), durum kodu, süre ve `X-Request-ID` yazılır. `Log` cihazdaki yerel günlüktür; K-19'daki
+  `Telemetry`'den (çökme ve analitik) ayrıdır.
 - Erişim seviyesi en dar olacak şekilde yazılır. Modül dışına açılan her tip bilinçli bir karardır.
 - Kullanıcıya görünen hiçbir metin koda gömülmez; String Catalog üzerinden gelir.
 - Renk, yazı tipi ve boşluk değerleri koda gömülmez; `DesignSystem` token'ları kullanılır.
@@ -671,6 +674,10 @@ Kural: Bir adım, `PROGRESS.md` güncellenmeden tamamlanmış sayılmaz.
 | K-29 | **Yer araması Mapbox Search Box'tan gelir** (kapalı). Yer araması istemciden doğrudan Mapbox Search Box REST API'ye (suggest + retrieve, oturum belirteciyle) yapılır; kod yalnızca `MapboxKit/SearchEngine`'de. K-26'ya ikinci istisnadır (K-28 gibi). Şarj istasyonları aramaya backend'den katılır. **Saklama** (Mapbox Product Terms 2026-10-20, 1.9(v), 2.7.2): Search Box sonuçları geçicidir; önbelleğe alınmaz, saklanmaz. Arama geçmişinde yalnızca istasyonlar tutulur. **Açık:** (1) Mapbox'tan, yer geçmişinde `mapbox_id` ve seçilen satır metninin cihazda saklanabilmesi için yazılı doğrulama. (2) Maliyet: ücretsiz kota ayda 500 oturum; yayından önce sağlayıcı ve mimari (istemci / backend üzerinden) yeniden değerlendirilecek. | 2026-12-10 |
 | K-17 | `.xcodeproj` **depoda tutulur**, proje üretici araç (Tuist/XcodeGen) kullanılmaz. Gerekçe: Xcode projesinde yalnızca 4 hedef var (uygulama, widget, 2 test); kodun tamamı SPM paketlerinde olduğu için dosya ekleme proje dosyasına dokunmaz; tüm derleme ayarları xcconfig'te durur. **Geçiş eşiği:** şu üçünden biri olursa XcodeGen'e geçilir — proje dosyasında 3 kez git çakışması yaşanması, Xcode hedef sayısının 6'yı geçmesi, ekibin 4 kişiyi aşması. | 2026-09 |
 | K-18 | Geliştirme ortamı: **kod yazımı VS Code**, geri kalan her şey **Xcode**. Xcode'da kalanlar: simülatör, gerçek cihaz ve CarPlay testi, kod imzalama ve yetkiler, proje/şema ayarları, Instruments ile performans ölçümü, String Catalog düzenleme. **Doğrulama komutu ayrımı:** `swift build` ana makine (macOS) için derler, `.iOS(.v17)` bildirimi orada sınanmaz. Bu yüzden `swift build` yalnızca platformdan bağımsız modüllerde (`Domain`, `Services`, `Core`'un UIKit kullanmayan kısımları) hızlı geri bildirim aracıdır. UIKit, CarPlay, ActivityKit veya Mapbox kullanan her modülün doğrulaması `xcodebuild -destination 'generic/platform=iOS Simulator'` ile yapılır; komut `Tooling/Scripts/verify-ios.sh` içine sarılır ve elle yazılmaz. **Günlük akış:** kod VS Code'da yazılır, Xcode açık kalır ve ikinci ekranda SwiftUI önizleme kanvası durur; VS Code'da kaydedilen dosyayı Xcode diskten yeniden yükler ve önizleme yenilenir. Hot reload aracı (InjectionNext, HotSwiftUI vb.) **kullanılmaz**: her SwiftUI görünümüne yalnızca geliştirme aracı için satır eklemeyi gerektirir ve bu, bölüm 2.3'teki "üretim kodunda geliştirme artığı bulunmaz" kuralıyla çatışır. | 2026-09 |
+| K-10 | OpenAPI sözleşmesi teslim edildi (kapalı). | 2026-12-12 |
+| K-10 ek notu | Sözleşme `Docs/Backend/onsarj-api.json` (OpenAPI 3.0.3). Kod üretimi kullanılmaz; DTO'lar elle yazılır ve her biri belgedeki şemaya bağlanır (dosya başında şema adı). | 2026-12-12 |
+| K-14 | **Uzaktan yapılandırma ve özellik bayrakları** (kapalı). Kaynak backend'in `GET /app-config` uç noktasıdır (iOS ve Android ortak). iOS'ta `EntitlementService` içinde tutulur; bellekte, son bilinen değer cihazda (gizli bilgi içermez). Kapalı özelliğin arayüzü gösterilmez. Ayrı bir üçüncü parti uzaktan yapılandırma servisi kullanılmaz. **Açık:** `features` ve `limits` anahtar listesi backend belgesinde yok (`Docs/Backend/api-inceleme.md`). | 2026-12-12 |
+| K-30 | **Plan için üyelik gerekir** (kapalı). Karar: Uygulama misafir oturumuyla açılır; harita, istasyonlar ve arama misafire açıktır. Rota planı (Hedefler'deki "Plan" ve plan başlatan her yol) yalnızca kayıtlı kullanıcıya açıktır. Misafir "Plan"a bastığında kayıt/giriş modalı açılır; başarılı olunca kaldığı yerden plan başlar. Backend misafire plan izni verse de bu bir ürün kararıdır (proje sahibi). Ayrıca backend herhangi bir istekte `403 registration_required` dönerse aynı modal açılır. Açılış: kayıtlı oturum yoksa ve misafir seçimi yapılmadıysa karşılama ekranı atlanamaz; misafir olarak devam etmenin tek yolu telefon ekranındaki "Misafir olarak devam et" düğmesidir. Seçim cihazda saklanır; çıkış veya hesap silmede sıfırlanır. | 2026-12-12 |
 | K-18 ek notu | Görev sonu doğrulaması `Tooling/Scripts/verify.sh` ile yapılır (6.7). `verify-ios.sh` yalnızca bir paketi tek başına denemek için kalır. | 2026-12-07 |
 
 | K-19 | `Telemetry` modülü **yalnızca protokol** barındırır, hiçbir SDK'ya bağlanmaz. K-12/K-13 ile araç seçildiğinde SDK ayrı bir `TelemetryAdapters` hedefine konur ve yalnızca `App/Composition/` oradan bağlar. Aksi halde `Telemetry`'ye bağlı 11 modül dolaylı olarak o SDK'ya bağlanmış olurdu. Telemetry bağımlılığı: tüm servisler + `Networking`. Özelliklere eklenmez; ekran görüntüleme olayları `AppRouter` üzerinden tek noktadan kaydedilir. | 2026-09 |
@@ -681,11 +688,9 @@ Kural: Bir adım, `PROGRESS.md` güncellenmeden tamamlanmış sayılmaz.
 | No | Konu | Ne zaman gerekli | Durum |
 |---|---|---|---|
 | K-06 | Yerel önbellek: SwiftData mı GRDB mi? | Storage modülü doldurulurken | Açık |
-| K-10 | OpenAPI sözleşmesinin teslimi | Networking modülü kurulurken | Backend'den bekleniyor |
 | K-11 | Navigasyon sırasında canlı veri kanalı (sorgulama / WebSocket / push) | LiveUpdateService yazılırken | Backend ile görüşülecek |
 | K-12 | Çökme takibi aracı (Sentry / Crashlytics) | Telemetry adaptörü yazılırken | Android ekibiyle ortak |
 | K-13 | Analitik aracı | Telemetry adaptörü yazılırken | Android ekibiyle ortak |
-| K-14 | Uzaktan yapılandırma ve özellik bayrakları | EntitlementService doldurulurken | Android ekibiyle ortak |
 | K-15 | Tasarım token'larının ortak kaynağı | DesignSystem doldurulurken | Android ekibiyle ortak |
 | K-16 | Çeviri metinlerinin ortak kaynağı | Localization doldurulurken | Android ekibiyle ortak |
 

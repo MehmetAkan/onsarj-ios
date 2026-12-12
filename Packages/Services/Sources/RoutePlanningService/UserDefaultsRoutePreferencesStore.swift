@@ -36,6 +36,11 @@ public struct UserDefaultsRoutePreferencesStore: RoutePreferencesStoring {
         defaults()?.set(data, forKey: Self.key)
     }
 
+    /// Kaydı siler; sonraki okuma `RoutePreferences.default` döner.
+    public func reset() {
+        defaults()?.removeObject(forKey: Self.key)
+    }
+
     /// Suite adı geçersizse (uygulamanın paket kimliği gibi) `nil`; depo o zaman boş davranır.
     private func defaults() -> UserDefaults? {
         guard let suiteName else { return .standard }

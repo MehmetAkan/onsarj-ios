@@ -10,7 +10,9 @@ final class GaragePresentationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture"]
+        // Karşılama seçimi yapılmış sayılır (K-30).
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
     }
 
     @MainActor

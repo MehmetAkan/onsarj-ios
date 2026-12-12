@@ -27,7 +27,7 @@ enum AccountField: String, Identifiable {
     /// Hesaptaki mevcut değer; e-posta yoksa boş.
     func value(in account: UserAccount) -> String {
         switch self {
-        case .name: account.fullName
+        case .name: account.fullName ?? ""
         case .email: account.email ?? ""
         }
     }
@@ -51,7 +51,8 @@ struct AccountFieldEditor: Equatable {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Ad 2…60 karakter olmalı. E-posta boş bırakılabilir (kaldırılır); doluysa geçerli olmalı.
+    /// Ad `UserAccount.nameLengthRange` (1…80) karakter olmalı. E-posta boş bırakılabilir (kaldırılır); doluysa
+    /// geçerli olmalı.
     var isValid: Bool {
         switch field {
         case .name: UserAccount.isValidName(trimmed)

@@ -4219,6 +4219,24 @@
         }
       }
     },
+    "session.ended" : {
+      "comment" : "Ana harita: kayıtlı oturum istem dışı bitti, kullanıcı misafir olarak devam ediyor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your session ended. Sign in again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oturumun sona erdi, yeniden giriş yap"
+          }
+        }
+      }
+    },
     "settings.about" : {
       "comment" : "Ayarlar: Hakkında satırı ve sayfa başlığı.",
       "extractionState" : "manual",
@@ -4543,6 +4561,24 @@
         }
       }
     },
+    "settings.signIn" : {
+      "comment" : "Ayarlar: misafirde Hesap satırının yerine; kayıt/giriş modalını açar (K-30).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in / Sign up"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giriş yap / Kayıt ol"
+          }
+        }
+      }
+    },
     "settings.support" : {
       "comment" : "Ayarlar listesi: destek sayfasını açan satır.",
       "extractionState" : "manual",
@@ -4795,6 +4831,114 @@
         }
       }
     },
+    "signup.error.offline" : {
+      "comment" : "Kayıt/giriş: bağlantı yok ya da zaman aşımı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "signup.error.rateLimited" : {
+      "comment" : "Kayıt/giriş: çok sık istek (429). Argüman: beklenecek saniye (Retry-After).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many attempts. Try again in %lld s."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çok fazla deneme oldu. %lld sn sonra tekrar dene."
+          }
+        }
+      }
+    },
+    "signup.error.rateLimited.later" : {
+      "comment" : "Kayıt/giriş: çok sık istek (429), bekleme süresi bilinmiyor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many attempts. Try again in a little while."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çok fazla deneme oldu. Biraz sonra tekrar dene."
+          }
+        }
+      }
+    },
+    "signup.error.smsUnavailable" : {
+      "comment" : "Kayıt/giriş: SMS gönderilemiyor (503 sms_unavailable).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We can't send texts right now. Try again in a little while."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şu an SMS gönderemiyoruz. Biraz sonra tekrar dene."
+          }
+        }
+      }
+    },
+    "signup.error.title" : {
+      "comment" : "Kayıt/giriş: genel hata uyarısının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't continue"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam edilemedi"
+          }
+        }
+      }
+    },
+    "signup.error.unavailable" : {
+      "comment" : "Kayıt/giriş: diğer sunucu hataları.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something went wrong. Try again in a little while."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sorun oldu. Biraz sonra tekrar dene."
+          }
+        }
+      }
+    },
     "signup.name.action.continue" : {
       "comment" : "Ad ve soyad ekranı, alttaki birincil buton.",
       "extractionState" : "manual",
@@ -4827,6 +4971,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulamada sana bu şekilde hitap edeceğiz."
+          }
+        }
+      }
+    },
+    "signup.name.error.saveFailed" : {
+      "comment" : "Ad ekranı: ad kaydedilemedi uyarısının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save your name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adın kaydedilemedi"
+          }
+        }
+      }
+    },
+    "signup.name.error.tooLong" : {
+      "comment" : "Ad ekranı: ad ve soyad birlikte sınırı aşıyor. Argüman: en fazla karakter (80).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First and last name together can be at most %lld characters."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad ve soyad birlikte en fazla %lld karakter olabilir."
           }
         }
       }
@@ -4975,6 +5155,42 @@
         }
       }
     },
+    "signup.phone.error.invalid" : {
+      "comment" : "Telefon ekranı: numara reddedildi (422); alanın altında.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This number isn't valid. Check it and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu numara geçerli değil. Kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "signup.phone.guest" : {
+      "comment" : "Telefon ekranı (açılış): misafir olarak devam etme düğmesi (K-30).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue as guest"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir olarak devam et"
+          }
+        }
+      }
+    },
     "signup.phone.navTitle" : {
       "comment" : "Telefon girişi ekranı, gezinme çubuğu başlığı.",
       "extractionState" : "manual",
@@ -5007,6 +5223,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Telefon numaranı gir"
+          }
+        }
+      }
+    },
+    "signup.phone.reason.plan" : {
+      "comment" : "Telefon ekranı, tetikleyiciyle açılan modalda: neden giriş istendiği (K-30).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with your phone number to plan a route."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota planlamak için telefon numaranla giriş yap."
           }
         }
       }

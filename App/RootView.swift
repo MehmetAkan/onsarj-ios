@@ -12,22 +12,15 @@ import StationDetailFeature
 import SwiftUI
 import UIKit
 
-/// Uygulamanın kök görünümü: gezinme yığını ve ekranların `Route` karşılıkları.
+/// Uygulamanın kök görünümü: açılış akışı (K-30) ve ana harita ile onun sayfaları.
 ///
-/// Ekranların kapanışları burada `AppRouter` çağrılarına bağlanır. Henüz karşılığı
-/// olmayan istekler (giriş yap, kodun doğrulanması ve tekrar gönderilmesi, ad ve soyadın
-/// kaydı) ilgili ekran ve servisler yazıldığında bağlanır.
+/// Ekranların kapanışları burada `AppRouter` çağrılarına bağlanır. Açılışta kayıtlı oturum yoksa ve karşılama seçimi
+/// yapılmadıysa karşılama atlanamaz; kayıtlı ama adsız oturumda önce ad istenir. Oturumun istem dışı bitmesi ve
+/// `403 registration_required` burada dinlenir.
 struct RootView: View {
     let dependencies: AppDependencies
 
-    /// Açılışın kayıt akışını atlayıp doğrudan ana haritaya gitmesi.
-    ///
-    /// Proje sahibinin kararıyla **geçicidir**: ana sayfa tasarlanırken her açılışta kayıt
-    /// akışından geçilmesin diye açıldı (PROGRESS.md Adım 27). Kayıt akışına dönmek için
-    /// `false` yapılır. Oturum (`AuthService`, K-10) kurulduğunda bu sabit kaldırılır.
-    private static let opensMapOnLaunch = true
-
-    @State private var router = AppRouter(flow: Self.opensMapOnLaunch ? .home : .signUp)
+    @State private var router: AppRouter
     /// İstasyon sayfasının kademesi; sayfanın üst kenarı yalnızca orta kademedeyken haritaya bildirilir.
     @State private var stationSheetDetent: PresentationDetent = .medium
     /// Görünüm tercihi (Ayarlar → Ekran ve görünüm); pencereye uygulanır, açık modallar dahil tüm uygulamayı etkiler.
@@ -36,11 +29,18 @@ struct RootView: View {
     @AppStorage(MapPreference.kindStorageKey) private var storedMapKind = MapStyleKind.standard.rawValue
     @AppStorage(MapPreference.simplifiedNightStorageKey) private var storedSimplifiedNight = false
 
+    init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
+        _router = State(initialValue: AppRouter(flow: AppRouter.Flow(dependencies.backend.launchDestination)))
+    }
+
     var body: some View {
         Group {
             switch router.flow {
-            case .signUp:
-                signUpFlow
+            case .welcome:
+                launchFlow(.welcome)
+            case .nameEntry:
+                launchFlow(.name)
             case .home:
                 // Butonların açacağı ekranlar henüz yazılmadı; istekler o ekranlar yazıldığında
                 // `AppRouter`'a bağlanır. Arama sayfası büyük bir modal olarak açılır (K-25).
@@ -82,7 +82,8 @@ struct RootView: View {
                 .sheet(isPresented: $router.isSettingsPresented, onDismiss: router.vehiclesDidChange) {
                     SettingsSheet(
                         dependencies: dependencies,
-                        onSignedOut: router.didSignOut,
+                        router: router,
+                        onSignedOut: signedOut,
                         onClose: { router.isSettingsPresented = false }
                     )
                 }
@@ -103,8 +104,12 @@ struct RootView: View {
                 .sheet(isPresented: isRouteSheetPresented, onDismiss: router.presentPendingGarage) {
                     RouteSheet(dependencies: dependencies, router: router)
                 }
+                .signInModal(host: .root, router: router, dependencies: dependencies)
+                .sessionEndedNotice(router.sessionEndedNotice) { router.sessionEndedNotice = nil }
             }
         }
+        .task { await listenForSessionEndings() }
+        .task { await listenForRegistrationRequired() }
         .onsarjDynamicTypeRange()
         .onChange(of: storedAppearance, initial: true) { _, stored in
             applyAppearance(AppearancePreference(storedValue: stored))
@@ -247,51 +252,61 @@ struct RootView: View {
         .onsarjDynamicTypeRange()
     }
 
-    private var signUpFlow: some View {
-        NavigationStack(path: $router.path) {
-            WelcomeView(
-                onContinue: { router.push(.phoneEntry) },
-                onLogin: {}
-            )
-            // Karşılama ekranının gezinme çubuğu yok; boş çubuk logoyu aşağı iterdi.
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Route.self, destination: destination)
+    // MARK: - Oturum (K-30)
+
+    /// Açılıştaki kayıt/giriş akışı: karşılama (misafir düğmesi telefon ekranında) ya da yalnızca ad.
+    private func launchFlow(_ entry: SignInEntry) -> some View {
+        let onContinueAsGuest: (() -> Void)? = entry == .welcome ? { continueAsGuest() } : nil
+        return SignInFlow(
+            entry: entry,
+            signIn: dependencies.backend.phoneSignIn,
+            account: dependencies.accountRepository,
+            formatter: dependencies.phoneNumberFormatter,
+            onContinueAsGuest: onContinueAsGuest,
+            onFinished: { completeLaunchFlow() }
+        )
+    }
+
+    /// "Misafir olarak devam et": seçim cihazda saklanır, sonraki açılışlar doğrudan haritaya gelir.
+    private func continueAsGuest() {
+        dependencies.backend.continueAsGuest()
+        router.completeLaunchFlow()
+    }
+
+    private func completeLaunchFlow() {
+        router.completeLaunchFlow()
+        refreshAccess()
+    }
+
+    /// Çıkış veya hesap silme: oturum misafire döndü, karşılama seçimi sıfırlandı.
+    private func signedOut() {
+        router.didSignOut()
+        refreshAccess()
+    }
+
+    private func refreshAccess() {
+        let gate = dependencies.authGate
+        Task { await gate.refresh() }
+    }
+
+    /// Oturum istem dışı bitti (yenileme reddedildi ya da süresi doldu); yeni misafir açıldı. Kayıtlı oturumsa şerit
+    /// gösterilir; ad adımındaysa haritaya geçilir (ad artık kaydedilemez).
+    private func listenForSessionEndings() async {
+        for await kind in dependencies.backend.sessionEndings {
+            await dependencies.authGate.refresh()
+            guard kind == .registered else { continue }
+            if router.flow == .nameEntry { router.completeLaunchFlow() }
+            router.sessionDidEnd()
         }
     }
 
-    @ViewBuilder
-    private func destination(for route: Route) -> some View {
-        switch route {
-        case .phoneEntry:
-            PhoneEntryView(
-                formatter: dependencies.phoneNumberFormatter,
-                onBack: { router.pop() },
-                onContinue: { router.push(.verificationCode(phoneNumber: $0)) }
-            )
-        case .verificationCode(let phoneNumber):
-            VerificationCodeView(
-                phoneNumber: phoneNumber,
-                formatter: dependencies.phoneNumberFormatter,
-                // Telefon ekranı yığında altta durur ve durumunu korur; geri dönüldüğünde
-                // girilen numara alanda dolu kalır.
-                onBack: { router.pop() },
-                onResend: {},
-                // Kayıtlı kullanıcıyı ayırmak backend'e bağlı (K-10); şimdilik her kod ad
-                // ekranına geçer.
-                // SMS kodu tek kullanımlıktır: kod doğrulanınca bu ekran yığından çıkarılır ve
-                // hiçbir yoldan (geri oku, kenardan kaydırma) geri açılamaz. Harcanmış kodun
-                // ekranına dönen kullanıcı çalışmayan bir kodla kalırdı. Yığın:
-                // telefon → ad-soyad.
-                onSubmit: { _ in router.replaceTop(with: .nameEntry) }
-            )
-        case .nameEntry:
-            NameEntryView(
-                // Altta telefon ekranı durur; girilen numara alanda dolu kalır.
-                onBack: { router.pop() },
-                // Ad ve soyadın kaydı backend'e bağlı (K-10); değerler henüz bir yere
-                // gönderilmiyor. Kayıt akışı burada biter ve ana haritaya geçilir.
-                onContinue: { _, _ in router.completeSignUp() }
-            )
+    /// Bir istek `403 registration_required` aldı: kayıt/giriş modalı açık sayfanın üstünde açılır.
+    private func listenForRegistrationRequired() async {
+        for await _ in dependencies.backend.registrationRequiredSignals {
+            guard router.flow == .home, let host = router.registrationRequiredHost else { continue }
+            await dependencies.authGate.refresh()
+            router.signInHost = host
+            dependencies.authGate.requestSignIn(.registrationRequired)
         }
     }
 }

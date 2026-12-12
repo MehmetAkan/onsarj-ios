@@ -1,0 +1,126 @@
+import AuthFeature
+import AuthService
+import EntitlementService
+import Foundation
+import Networking
+import OnsarjDomain
+
+/// Backend bağlantısı: oturum, telefonla giriş, hesap ve açılış yapılandırması.
+///
+/// Adres Info.plist'teki `ONSARJ_API_BASE_URL`'den okunur; boş ya da geçersizse Debug'da açılışta `assertionFailure`,
+/// Release'de istekler `APIError.configurationMissing` ile biter. İki istemci vardır: kimlik uç noktalarının
+/// token'sız istemcisi (oturum yöneticisinin kendisi kullanır, yenileme döngüye girmez) ve oturumun token'ını
+/// gönderen istemci (diğer her istek; `403 registration_required` sinyali buradan gelir).
+///
+/// Debug'da `-onsarjBackend fixture` ağa çıkmayan istemciyi seçer (UI testleri); bu kipte adres denetlenmez, oturum
+/// bellekte tutulur, Keychain'e yazılmaz. Fixture argümanları:
+/// - `-onsarjAuthScenario newUser|existingUser|registered` (`FixtureAuthBackend.Scenario`);
+/// - `-onsarjSkipOnboarding YES`: karşılama seçimi yapılmış sayılır (karşılamayı sınamayan UI testleri);
+/// - `-onsarjResetOnboarding YES`: açılışta karşılama seçimi sıfırlanır (karşılamayı sınayan UI testinin ilk açılışı).
+struct BackendDependencies: Sendable {
+    /// Tek oturum yöneticisi. İstem dışı biten oturum `session.endings` ile bildirilir.
+    let session: SessionManager
+    /// Oturumun token'ını gönderen istemci.
+    let client: APIClient
+    /// Açılış yapılandırması ve özellik bayrakları (K-14).
+    let appConfig: any AppConfigProviding
+    /// Karşılama seçimi (K-30).
+    let onboarding: OnboardingChoiceStore
+    /// Telefonla kayıt ve giriş.
+    let phoneSignIn: any PhoneSignIn
+    /// Kayıtlı kullanıcının hesabı.
+    let accountRepository: any AccountRepository
+
+    /// `-onsarjBackend` argümanının `UserDefaults` anahtarı ve fixture değeri.
+    private static let backendKey = "onsarjBackend"
+    private static let fixtureBackendValue = "fixture"
+
+    static func make() -> BackendDependencies {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: backendKey) == fixtureBackendValue {
+            return makeFixture()
+        }
+        #endif
+        let configuration = APIConfiguration.fromInfoPlist()
+        let session = SessionManager(
+            store: KeychainSessionStore(), client: APIClient(configuration: configuration, locale: interfaceLocale))
+        let client = APIClient(configuration: configuration, tokens: session, locale: interfaceLocale)
+        return BackendDependencies(
+            session: session, client: client, onboarding: OnboardingChoiceStore(),
+            appConfig: RemoteAppConfigProvider(client: client))
+    }
+
+    private init(
+        session: SessionManager, client: APIClient, onboarding: OnboardingChoiceStore, appConfig: any AppConfigProviding
+    ) {
+        self.session = session
+        self.client = client
+        self.onboarding = onboarding
+        self.appConfig = appConfig
+        phoneSignIn = RemotePhoneSignIn(client: client, session: session, onboarding: onboarding)
+        accountRepository = RemoteAccountRepository(client: client, session: session, onboarding: onboarding)
+    }
+
+    #if DEBUG
+    private static let skipOnboardingKey = "onsarjSkipOnboarding"
+    private static let resetOnboardingKey = "onsarjResetOnboarding"
+    private static let fixtureOnboardingSuite = "onsarj.fixture.onboarding"
+
+    private static func makeFixture() -> BackendDependencies {
+        let defaults = UserDefaults.standard
+        let scenario = defaults.string(forKey: FixtureAuthBackend.Scenario.userDefaultsKey)
+        let auth = FixtureAuthBackend(scenario: FixtureAuthBackend.Scenario(value: scenario))
+        let transport = FixtureTransport(routes: auth.routes + FixtureAppConfigBackend.routes)
+        let authClient = APIClient(
+            configuration: FixtureTransport.configuration, transport: transport, locale: interfaceLocale)
+        let session = SessionManager(store: InMemorySessionStore(auth.initialSession), client: authClient)
+        let client = APIClient(
+            configuration: FixtureTransport.configuration, transport: transport, tokens: session,
+            locale: interfaceLocale)
+        let onboarding = OnboardingChoiceStore(suiteName: fixtureOnboardingSuite)
+        if defaults.bool(forKey: resetOnboardingKey) { onboarding.reset() }
+        if defaults.bool(forKey: skipOnboardingKey) { onboarding.markCompleted() }
+        return BackendDependencies(
+            session: session, client: client, onboarding: onboarding,
+            appConfig: RemoteAppConfigProvider(client: client, suiteName: FixtureAppConfigBackend.suiteName))
+    }
+    #endif
+
+    /// Açılışta bir kez: oturum ve yapılandırma birbirinden bağımsızdır, birlikte başlar.
+    func start() async {
+        async let session: Void = session.start()
+        async let config: Void = appConfig.refresh()
+        _ = await (session, config)
+    }
+
+    /// İlk ekran; Keychain'deki oturumdan ve karşılama seçiminden, ağ beklemeden.
+    var launchDestination: LaunchDestination {
+        LaunchDestination(
+            restored: session.restoredSession, onboardingCompleted: onboarding.isCompleted, now: .now)
+    }
+
+    /// Oturum istem dışı bittiğinde biten oturumun türü (tek dinleyici: `RootView`).
+    var sessionEndings: AsyncStream<StoredSession.Kind> {
+        session.endings
+    }
+
+    /// Bir istek `403 registration_required` aldı (tek dinleyici: `RootView`).
+    var registrationRequiredSignals: AsyncStream<Void> {
+        client.registrationRequired
+    }
+
+    /// "Misafir olarak devam et": seçim cihazda saklanır.
+    func continueAsGuest() {
+        onboarding.markCompleted()
+    }
+
+    /// Oturumun plan ve hesap için anlamı.
+    func accountAccess() async -> AccountAccess {
+        await AccountAccess(state: session.state, needsName: session.needsName)
+    }
+
+    /// Arayüzün dili; `Accept-Language` bununla gider (ekrandaki metinle sunucu mesajı aynı dilde olsun diye).
+    private static var interfaceLocale: Locale {
+        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "tr")
+    }
+}

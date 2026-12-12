@@ -28,9 +28,12 @@ final class StopEditPresentationTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments =
             [
-                "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjRouteEstimator", "fixture",
+                "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture",
+                "-onsarjRouteEstimator", "fixture",
                 "-onsarjPlaceSearch", "fixture",
             ] + Self.batteryArguments(percent: 80)
+        // Karşılama seçimi yapılmış sayılır (K-30); Plan ve Hesap kayıtlı oturum ister.
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
     }
 
     /// Fixture aracının batarya kaydını (`UserDefaultsBatteryLevelStore` biçimi) bu çalıştırma için verir.

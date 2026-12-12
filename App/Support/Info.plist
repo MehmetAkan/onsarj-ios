@@ -4,6 +4,8 @@
 <dict>
 	<key>MBXAccessToken</key>
 	<string>$(MAPBOX_PUBLIC_TOKEN)</string>
+	<key>ONSARJ_API_BASE_URL</key>
+	<string>$(ONSARJ_API_BASE_URL)</string>
 	<key>ONSARJ_PRIVACY_URL</key>
 	<string>$(ONSARJ_PRIVACY_URL)</string>
 	<key>ONSARJ_SUPPORT_URL</key>

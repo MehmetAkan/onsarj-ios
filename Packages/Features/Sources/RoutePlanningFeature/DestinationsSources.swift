@@ -51,6 +51,7 @@ public struct DestinationsActions {
     let onAddVehicle: () -> Void
     let onStartDriving: (RoutePlan) -> Void
     let onPreviewChange: (MapRoutePreview?) -> Void
+    let authorizePlan: @MainActor () async -> Bool
 
     /// - Parameters:
     ///   - onBack: Hedefler'in geri okuna dokunuldu; Hedefler kapanmalı ve taslak bırakılmalı.
@@ -58,17 +59,21 @@ public struct DestinationsActions {
     ///   - onAddVehicle: Araç olmadığı için plan istenemedi, "Araç ekle"ye dokunuldu.
     ///   - onStartDriving: Plan sonucunda "Sürüş"e dokunuldu; seçili alternatif verilir.
     ///   - onPreviewChange: Haritada önizlenecek rota (tahmini rota veya plan) değişti.
+    ///   - authorizePlan: "Plan"a dokunuldu; plan başlatılabilir mi (K-30). Misafirde kayıt/giriş modalı açılır ve
+    ///     sonucu beklenir; `false` ise plan başlatılmaz, istek gönderilmez ve Hedefler'de kalınır.
     public init(
         onBack: @escaping () -> Void,
         onPick: @escaping (RoutePickTarget) -> Void,
         onAddVehicle: @escaping () -> Void,
         onStartDriving: @escaping (RoutePlan) -> Void,
-        onPreviewChange: @escaping (MapRoutePreview?) -> Void
+        onPreviewChange: @escaping (MapRoutePreview?) -> Void,
+        authorizePlan: @escaping @MainActor () async -> Bool
     ) {
         self.onBack = onBack
         self.onPick = onPick
         self.onAddVehicle = onAddVehicle
         self.onStartDriving = onStartDriving
         self.onPreviewChange = onPreviewChange
+        self.authorizePlan = authorizePlan
     }
 }

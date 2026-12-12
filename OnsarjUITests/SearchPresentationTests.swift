@@ -15,9 +15,12 @@ final class SearchPresentationTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
-            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjPlaceSearch", "fixture",
+            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture", "-onsarjPlaceSearch",
+            "fixture",
             "-onsarjRouteEstimator", "fixture",
         ]
+        // Karşılama seçimi yapılmış sayılır (K-30).
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
         app.launch()
     }
 

@@ -32,6 +32,11 @@ final class AccountModel {
         self.repository = repository
     }
 
+    /// Hesapta e-posta alanı var mı; yoksa e-posta satırı gösterilmez.
+    var supportsEmail: Bool {
+        repository.supportsEmail
+    }
+
     func load() async {
         if account == nil { phase = .loading }
         do {

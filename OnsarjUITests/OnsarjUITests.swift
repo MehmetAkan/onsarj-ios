@@ -26,6 +26,9 @@ final class OnsarjUITests: XCTestCase {
     func testExample() throws {
         // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        app.launchArguments = ["-onsarjBackend", "fixture"]
+        // Karşılama seçimi yapılmış sayılır (K-30).
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
         app.launch()
 
         // Use XCTAssert and related functions to verify your tests produce the correct results.

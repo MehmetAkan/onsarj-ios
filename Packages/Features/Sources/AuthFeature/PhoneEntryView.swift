@@ -3,60 +3,66 @@ import Localization
 import PhoneNumbers
 import SwiftUI
 
-/// Telefon numarası giriş ekranı: kayıt akışının ilk adımı.
+/// Telefon numarası giriş ekranı: kayıt/giriş akışının ilk adımı.
 ///
-/// Ekran kendi geçişini yapmaz (CLAUDE.md 5.3 kural 1). Geri dönüş `onBack`, geçerli
-/// numara `onContinue` ile dışarı bildirilir. Ekran uygulama katmanında bir `NavigationStack`
-/// içinde gösterilmelidir; sistem gezinme çubuğunu gizler, yerine `ScreenHeader` kullanır.
-public struct PhoneEntryView: View {
-    private let onBack: () -> Void
-    private let onContinue: (_ phoneNumber: String) -> Void
+/// "Devam" kodu ister (`onContinue`); istek sürerken düğme kapalıdır. Geçersiz numara alanın altında, diğer hatalar
+/// (çok sık istek, SMS gönderilemiyor, bağlantı) uyarı olarak gösterilir. Açılış akışında "Misafir olarak devam et"
+/// bulunur (K-30); tetikleyiciyle açılan modalda bulunmaz, gerekçe metni ve X gösterilir.
+struct PhoneEntryView: View {
+    private let chrome: SignInStepChrome
+    private let showsReason: Bool
+    private let onContinueAsGuest: (() -> Void)?
 
     @State private var model: PhoneEntryModel
 
     /// - Parameters:
-    ///   - formatter: Uygulama boyunca paylaşılan telefon numarası biçimleyicisi.
-    ///   - onBack: Kullanıcı geri okuna dokunduğunda çağrılır.
-    ///   - onContinue: Geçerli numarayla "Devam"a dokunulduğunda çağrılır. Numara E.164
-    ///     biçimindedir: `"+905537359394"`.
-    public init(
-        formatter: PhoneNumberFormatter,
-        onBack: @escaping () -> Void,
-        onContinue: @escaping (_ phoneNumber: String) -> Void
-    ) {
-        self.init(model: PhoneEntryModel(formatter: formatter), onBack: onBack, onContinue: onContinue)
-    }
-
+    ///   - chrome: Üst çubuktaki geri ve X.
+    ///   - showsReason: "Rota planlamak için…" gerekçesi gösterilir mi.
+    ///   - onContinueAsGuest: Verilirse "Misafir olarak devam et" düğmesi gösterilir.
     init(
         model: PhoneEntryModel,
-        onBack: @escaping () -> Void,
-        onContinue: @escaping (_ phoneNumber: String) -> Void
+        chrome: SignInStepChrome,
+        showsReason: Bool = false,
+        onContinueAsGuest: (() -> Void)? = nil
     ) {
         _model = State(initialValue: model)
-        self.onBack = onBack
-        self.onContinue = onContinue
+        self.chrome = chrome
+        self.showsReason = showsReason
+        self.onContinueAsGuest = onContinueAsGuest
     }
 
-    public var body: some View {
+    var body: some View {
         ScrollView {
             content
         }
         .safeAreaInset(edge: .bottom) {
-            continueButton
+            actions
         }
         .safeAreaInset(edge: .top) {
-            ScreenHeader(
-                "signup.phone.navTitle",
-                backLabel: "common.back",
-                bundle: .onsarj,
-                onBack: onBack
-            )
+            SignInHeader(titleKey: "signup.phone.navTitle", chrome: chrome)
         }
         .background(Theme.backgroundPrimary.ignoresSafeArea())
         .hidesNavigationBar()
         .sheet(isPresented: $model.isCountryPickerPresented) {
             CountryPicker(countries: model.formatter.countries, selected: model.country) { country in
                 model.select(country)
+            }
+        }
+        .alert(
+            Text("signup.error.title", bundle: .onsarj),
+            isPresented: Binding(get: { model.alertError != nil }, set: { if !$0 { model.error = nil } }),
+            presenting: model.alertError
+        ) { _ in
+            Button(role: .cancel) {
+            } label: {
+                Text("common.ok", bundle: .onsarj)
+            }
+        } message: { error in
+            Text(verbatim: error.message)
+        }
+        .onChange(of: model.fieldError) { _, error in
+            if let error {
+                AccessibilityNotification.Announcement(error.message).post()
             }
         }
     }
@@ -73,16 +79,31 @@ public struct PhoneEntryView: View {
                 Text("signup.phone.body", bundle: .onsarj)
                     .font(Typography.secondary)
                     .foregroundStyle(Theme.textSecondary)
+
+                if showsReason {
+                    Text("signup.phone.reason.plan", bundle: .onsarj)
+                        .font(Typography.secondary)
+                        .foregroundStyle(Theme.textPrimary)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
 
-            PhoneNumberField(
-                formatter: model.formatter,
-                number: $model.number,
-                placeholder: model.placeholder,
-                focusesOnAppear: true,
-                onCountryTap: { model.isCountryPickerPresented = true }
-            )
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                PhoneNumberField(
+                    formatter: model.formatter,
+                    number: Binding(get: { model.number }, set: { model.updateNumber($0) }),
+                    placeholder: model.placeholder,
+                    focusesOnAppear: true,
+                    onCountryTap: { model.isCountryPickerPresented = true }
+                )
+
+                if let fieldError = model.fieldError {
+                    Text(verbatim: fieldError.message)
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textError)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.screenMargin)
@@ -90,13 +111,22 @@ public struct PhoneEntryView: View {
     }
 
     /// Klavyenin üstünde kalır: `safeAreaInset` klavye açıldığında yukarı taşınır.
-    private var continueButton: some View {
-        PrimaryButton("signup.phone.action.continue", bundle: .onsarj) {
-            if let e164 = model.number.e164 {
-                onContinue(e164)
+    private var actions: some View {
+        VStack(spacing: Spacing.xs) {
+            PrimaryButton("signup.phone.action.continue", bundle: .onsarj, action: model.submit)
+                .disabled(!model.canSubmit)
+
+            if let onContinueAsGuest {
+                Button(action: onContinueAsGuest) {
+                    Text("signup.phone.guest", bundle: .onsarj)
+                        .font(Typography.secondary)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: Spacing.minTapTarget)
+                        .contentShape(Rectangle())
+                }
             }
         }
-        .disabled(!model.number.isValid)
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.sm)
         .background(Theme.backgroundPrimary)
@@ -138,10 +168,11 @@ struct PhoneEntryViewPreviews: PreviewProvider {
                 model: PhoneEntryModel(
                     formatter: formatter,
                     country: formatter.country(forRegionCode: "TR"),
-                    input: number
+                    input: number,
+                    onSubmit: { _ in }
                 ),
-                onBack: {},
-                onContinue: { _ in }
+                chrome: SignInStepChrome(onBack: {}),
+                onContinueAsGuest: {}
             )
         }
     }

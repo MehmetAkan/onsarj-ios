@@ -1,11 +1,12 @@
 import CoreLocation
 import XCTest
 
-/// Ayarlar → Hesap ve Gizlilik ve veri: liste (yeni gruplar, destek kimliği ve kopyalama) → Hesap → ad soyadı değer
-/// modalında değiştir → geri → Gizlilik ve veri (konum izninin durumu) → X.
+/// Ayarlar → Hesap ve Gizlilik ve veri: liste (gruplar) → Hesap → ad soyadı değer modalında değiştir → geri →
+/// Gizlilik ve veri (konum izninin durumu) → X.
 ///
-/// Hesap Debug fixture'ından gelir; değişiklik bellektedir, uygulama her açılışta fixture'a döner. Her adımda ekran
-/// görüntüsü eklenir.
+/// Hesap kayıtlı oturumun fixture backend'inden gelir (`-onsarjAuthScenario registered`, `GET /me`); değişiklik
+/// bellektedir, uygulama her açılışta fixture'a döner. Sözleşmede kısa destek kimliği ve e-posta olmadığı için alt
+/// bilgi ve e-posta satırı yoktur. Her adımda ekran görüntüsü eklenir.
 final class AccountSettingsPresentationTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -15,7 +16,9 @@ final class AccountSettingsPresentationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture"]
+        // Karşılama seçimi yapılmış sayılır (K-30); Plan ve Hesap kayıtlı oturum ister.
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
     }
 
     @MainActor
@@ -80,7 +83,7 @@ final class AccountSettingsPresentationTests: XCTestCase {
         attachScreenshot("yeni-arac-ayarlari")
     }
 
-    /// Menü → Ayarlar: gruplar, destek kimliği ve kopyalama geri bildirimi.
+    /// Menü → Ayarlar: gruplar; destek kimliği alt bilgisi yok (sözleşmede alan yok).
     @MainActor
     private func openSettingsList() {
         let menu = app.buttons["Menü"]
@@ -90,13 +93,8 @@ final class AccountSettingsPresentationTests: XCTestCase {
         for row in ["Hesap", "Araç", "Şarj", "Rotalama", "Ekran ve görünüm", "Gizlilik ve veri", "Hakkında"] {
             XCTAssertTrue(app.buttons[row].exists, "\(row) satırı yok")
         }
-        let supportID = app.staticTexts["Destek için hesap kimliğiniz: 3052735"]
-        XCTAssertTrue(supportID.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Hesap kimliğini kopyala"].exists)
         attachScreenshot("1-liste")
-
-        app.buttons["Hesap kimliğini kopyala"].tap()
-        XCTAssertTrue(app.staticTexts["Kopyalandı"].waitForExistence(timeout: 2))
-        attachScreenshot("2-kopyalandi")
     }
 
     /// Hesap → Ad soyad → yeni ad → Kaydet; sayfa yeni adı gösterir.
@@ -109,6 +107,7 @@ final class AccountSettingsPresentationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Numara değişikliği için destekle iletişime geç"].exists)
         XCTAssertTrue(app.buttons["Çıkış yap"].exists)
         XCTAssertTrue(app.buttons["Hesabı sil"].exists)
+        XCTAssertFalse(app.buttons["E-posta"].exists, "Sözleşmede e-posta yok; satır gizli")
         attachScreenshot("3-hesap")
 
         nameRow.tap()

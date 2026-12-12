@@ -1,91 +1,72 @@
 # Hesap ve oturum
 
-İstemci: `AccountRepository` ve `UserAccount` (Domain), `AccountDTO` / `UpdateAccountRequestDTO` ve `AccountMapper`
-(`Packages/Services/Sources/AuthService`). Fixture: `FixtureAccountRepository` ve `FixtureAccountBackend` (yalnızca
-Debug). Ekran: Ayarlar → Hesap (`ProfileFeature`).
+Yetkili kaynak sözleşmedir: `Docs/Backend/onsarj-api.json` (K-10). Bu belge iOS'un sözleşmeyi nasıl kullandığını
+anlatır. API-2'den (2026-12-12) önceki öneri biçimi (`supportId`, `fullName`, `POST /auth/sign-out`, camelCase alanlar)
+kaldırıldı.
 
-Giriş akışı (SMS kodu, token alma ve yenileme) bu belgenin kapsamı dışındadır; aşağıdaki uç noktaların hepsi oturum
-ister (`Authorization` başlığı), oturum yoksa `401` döner.
+İstemci:
+- Domain: `AccountRepository`, `UserAccount`, `PhoneSignIn`, `OtpChallenge`, `PhoneSignInError`, `StoredSession`.
+- `Packages/Services/Sources/AuthService`: `RemotePhoneSignIn`, `RemoteAccountRepository`, `SessionManager`,
+  `OnboardingChoiceStore`, DTO'lar (`SessionDTO`, `UserDTO`, `PhoneSignInDTOs`) ve `SessionMapper`.
+- Ekranlar: `AuthFeature` (karşılama, telefon, kod, ad; `SignInFlow`) ve Ayarlar → Hesap (`ProfileFeature`).
 
-## Uç noktalar (öneri)
+## Uç noktalar
 
-| Yöntem | Yol | Gövde | Yanıt |
+| Yöntem | Yol | Token | Gövde | Yanıt | iOS |
+|---|---|---|---|---|---|
+| `POST` | `/auth/guest` | yok | — | `201 Session` | Açılışta, saklı oturum yoksa |
+| `POST` | `/auth/refresh` | yok | `{refresh_token}` | `200 {tokens}` | `401 invalid_token` alındığında, tek uçuşta |
+| `POST` | `/auth/otp/start` | yok | `{phone}` (E.164) | `200 OtpChallenge` | Telefon ekranında "Devam" ve "Kodu tekrar gönder" |
+| `POST` | `/auth/otp/verify` | misafir | `{challenge_id, code}` | `200 Session` | Kod ekranı; yeni çift Keychain'e yazılır, eski çift bırakılır |
+| `GET` | `/me` | kayıtlı | — | `200 User` | Ayarlar → Hesap |
+| `PATCH` | `/me` | kayıtlı | `{full_name}` | `200 User` | Ad adımı ve Hesap → Ad soyad |
+| `POST` | `/auth/logout` | kayıtlı | — | `204` | Hesap → Çıkış yap |
+| `DELETE` | `/me` | kayıtlı | — | `204` | Hesap → Hesabı sil |
+
+`locale` alanı `PATCH /me` ile gönderilmez; dil `Accept-Language` başlığıyla gider.
+
+## Akış (K-30)
+
+1. Telefon ekranı numarayı libphonenumber kurallarıyla (`PhoneNumbers`, K-21) geçerli sayınca "Devam" açılır;
+   `otp/start` çağrılır. `challenge_id`, `expires_in_s` ve `resend_after_s` yalnızca bellekte tutulur.
+2. Kod ekranının tekrar gönderme sayacı `resend_after_s`'den gelir; tekrar gönderme `otp/start`'ı yeniden çağırır.
+3. `otp/verify` başarılıysa oturum kayıtlı olur ve karşılama seçimi tamamlanmış sayılır. Ad adımı şu durumlarda
+   gelir: `is_new_user` `true` ya da `full_name` boş. Ad girilmeden akış bitmez. Uygulama bu adımda kapanırsa
+   (`StoredSession.needsName`, Keychain'de) açılışta ve "Plan"da yine ad istenir.
+4. Ad iki alandan birleştirilir: "Ad Soyad", tek boşluk, kırpılmış. Her alan en az bir harf içerir, toplam en fazla
+   80 karakter (`UserAccount.nameLengthRange` = sözleşmedeki 1–80).
+
+## Hata eşlemesi
+
+| Uç nokta | HTTP / `code` | iOS (`PhoneSignInError` / `AccountRepositoryError`) | Ekranda |
 |---|---|---|---|
-| `GET` | `/me` | — | `200` Hesap |
-| `PATCH` | `/me` | `UpdateAccountRequest` | `200` Hesap |
-| `POST` | `/auth/sign-out` | — | `204` |
-| `DELETE` | `/me` | — | `204` |
+| `otp/start` | `422` | `invalidPhoneNumber` | Telefon alanının altında |
+| `otp/start`, `otp/verify` | `429` (+ `Retry-After`) | `rateLimited(retryAfter:)` | "x sn sonra tekrar dene" (başlık yoksa "Biraz sonra") |
+| `otp/start` | `503 sms_unavailable` | `smsUnavailable` | Genel uyarı |
+| `otp/verify` | `400 invalid_code` | `invalidCode` | Kod alanının altında; alan temizlenir |
+| hepsi | bağlantı yok / zaman aşımı | `offline` | Genel uyarı |
+| `PATCH /me` | `403 registration_required` | `registrationRequired` | Kayıt/giriş modalı (her istekte, `APIClient.registrationRequired`) |
+| `PATCH /me` | `422` | `invalidName` | — (istemci geçersiz adı göndermez) |
+| `POST /auth/logout` | `401` | çıkış yerelde tamamlanır | — |
 
-## Hesap yanıtı
+## Sözleşmede olmayan alanlar
 
-```json
-{
-  "id": "usr_fixture_01",
-  "supportId": "3052735",
-  "fullName": "Mehmet Yılmaz",
-  "phoneNumber": "+905321234567",
-  "email": null,
-  "createdAt": "2026-09-14T08:30:00Z"
-}
-```
+- **E-posta:** `User`'da yok. `RemoteAccountRepository.supportsEmail` `false`; Hesap sayfasında e-posta satırı
+  gösterilmez. Backend alanı eklediğinde yalnızca depo değişir (`api-inceleme.md` 2.1).
+- **Kısa destek kimliği:** yok. `UserAccount.supportID` `nil`; Ayarlar'ın alt bilgisi gösterilmez.
 
-| Alan | Tip | Zorunlu | Açıklama |
-|---|---|---|---|
-| `id` | dizge | evet | Hesabın opak kimliği. |
-| `supportId` | dizge | evet | Destek ekibine söylenen kısa kimlik; **yalnızca rakam** (`"3052735"`). Ayarlar listesinin altında gösterilir ve kopyalanabilir. Hesap boyunca değişmez. |
-| `fullName` | dizge | evet | Ad soyad, 2–60 karakter. |
-| `phoneNumber` | dizge | evet | E.164 (`+` ve 8–15 rakam). Giriş kimliğidir; bu uç noktalarla değiştirilemez. |
-| `email` | dizge \| `null` | hayır | İsteğe bağlı e-posta. Boş dizge istemcide "yok" sayılır; backend `null` göndermelidir. |
-| `createdAt` | dizge | evet | Hesabın oluşturulma zamanı, ISO 8601 UTC. |
+## Çıkış ve hesap silme
 
-Zorunlu bir alan eksik veya biçimi geçersizse istemci kaydı eşleyemez ve Hesap sayfası hata gösterir.
+İstek başarılıysa: Keychain temizlenir, yeni misafir oturumu açılır, karşılama seçimi sıfırlanır ve uygulama karşılama
+ekranına döner. Silme başarısızsa oturum ve seçim kalır, kullanıcıya hata gösterilir.
 
-## Hesap güncelleme: `PATCH /me`
+## Fixture davranışı (yalnızca Debug, `-onsarjBackend fixture`)
 
-Yalnızca gövdedeki alanlar değişir. Yanıt hesabın tamamıdır.
-
-```json
-{ "fullName": "Ayşe Kaya" }
-```
-
-```json
-{ "email": "ayse@example.com" }
-```
-
-E-postayı kaldırmak için alan **`null`** gönderilir (alanın gönderilmemesi "değişmez" demektir):
-
-```json
-{ "email": null }
-```
-
-| Alan | Kural | Hata |
-|---|---|---|
-| `fullName` | Baştaki ve sondaki boşluklar kırpılır; kırpılmış uzunluk 2–60 karakter. | `422 invalid_value`, `field: "fullName"` |
-| `email` | Kırpılır. Boşluk içermez, tek `@`, `@`'den önce en az bir karakter, alan adında başında ve sonunda olmayan en az bir nokta, art arda iki nokta yok. Adresin varlığı denetlenmez. | `422 invalid_value`, `field: "email"` |
-
-Kurallar istemcide Domain sabitleridir (`UserAccount.nameLengthRange`, `UserAccount.isValidEmail`); istemci geçersiz
-değeri göndermez, backend yine de aynı kuralları uygular.
-
-## Çıkış: `POST /auth/sign-out`
-
-Cihazın oturumunu (yenileme token'ı) geçersiz kılar. Sonraki istekler `401` alır. İstemci token'ları Keychain'den
-siler (giriş akışıyla birlikte gelecek).
-
-## Hesap silme: `DELETE /me`
-
-Hesabı ve hesaba bağlı tüm verileri **kalıcı olarak** siler: hesap bilgileri (ad, telefon, e-posta), araçlar ve sürüş
-profilleri, kullanıcının sunucuda saklanan tercihleri. Oturum kapanır; sonraki istekler `401` alır. Geri alınamaz.
-İstemci silmeden önce ne silineceğini anlatan bir sayfa ve sistem onayı gösterir.
-
-## Hata kodları
-
-| HTTP | `code` | Ne zaman |
-|---|---|---|
-| 401 | `unauthorized` | Oturum yok, süresi dolmuş veya kapatılmış (çıkış, silme). İstemci: `AccountRepositoryError.notSignedIn`. |
-| 422 | `invalid_value` | `fullName` veya `email` kuralları sağlamıyor (`field` alanı söyler). İstemci: `invalidName` / `invalidEmail`. |
-
-## Fixture davranışı (yalnızca Debug)
-
-- Hesap gömülü JSON'dan okunur; değişiklikler bellektedir, uygulama yeniden açılınca fixture'a döner.
-- Çıkış ve silme bellekteki oturumu kapatır: uygulama açık kaldıkça sonraki istekler `notSignedIn` ile reddedilir,
-  yeniden açılınca oturum geri gelir. Giriş akışı gelene kadar istemci çıkıştan sonra ana sayfaya döner.
+`FixtureAuthBackend` bellekte bir backend gibi davranır; yanıtlar sözleşmedeki şemalardır.
+- Kod her zaman `123456`; başkası `400 invalid_code`. E.164 olmayan numara `422 validation_failed`.
+- `-onsarjAuthScenario newUser` (varsayılan): numara yeni, misafir dönüştürülür, ad adımı gelir.
+- `-onsarjAuthScenario existingUser`: numara kayıtlı ve adlı ("Mehmet Yılmaz"), ad adımı gelmez.
+- `-onsarjAuthScenario registered`: uygulama kayıtlı ve adlı bir oturumla açılır (`+905321234567`, "Mehmet Yılmaz").
+- Oturum bellektedir, Keychain'e yazılmaz; uygulama yeniden açılınca yeni misafirle başlar.
+- Karşılama seçimi `onsarj.fixture.onboarding` takımında saklanır. `-onsarjSkipOnboarding YES` seçimi yapılmış sayar;
+  `-onsarjResetOnboarding YES` açılışta sıfırlar.

@@ -19,6 +19,7 @@ public struct SettingsView<Destination: View>: View {
     private let locationAccess: LocationAccess
     private let formatPhoneNumber: @MainActor (String) -> String
     private let onSignedOut: () -> Void
+    private let onSignIn: (() -> Void)?
     private let onClose: () -> Void
     private let destination: (SettingsDestination, Binding<NavigationPath>, @escaping () -> Void) -> Destination
 
@@ -29,6 +30,8 @@ public struct SettingsView<Destination: View>: View {
     ///   - locationAccess: Konum izninin güncel durumu (Gizlilik ve veri).
     ///   - formatPhoneNumber: E.164 numarayı ekrandaki biçimine çevirir.
     ///   - onSignedOut: Çıkış yapıldı veya hesap silindi.
+    ///   - onSignIn: Verilirse oturum misafirdir: "Hesap" satırı "Giriş yap / Kayıt ol" olur ve buna dokunulunca
+    ///     çağrılır (K-30). Kayıt olununca `nil` verilir ve hesap yeniden okunur.
     ///   - onClose: X'e dokunuldu; modal kapatılmalı.
     ///   - destination: Başka bir özelliğin sayfası; yığının yolu ve "araçlar değişti" kapanışı verilir, sayfa yolun
     ///     son öğesidir.
@@ -39,6 +42,7 @@ public struct SettingsView<Destination: View>: View {
         locationAccess: LocationAccess,
         formatPhoneNumber: @escaping @MainActor (String) -> String,
         onSignedOut: @escaping () -> Void,
+        onSignIn: (() -> Void)? = nil,
         onClose: @escaping () -> Void,
         @ViewBuilder destination:
             @escaping (SettingsDestination, Binding<NavigationPath>, @escaping () -> Void)
@@ -50,6 +54,7 @@ public struct SettingsView<Destination: View>: View {
         self.locationAccess = locationAccess
         self.formatPhoneNumber = formatPhoneNumber
         self.onSignedOut = onSignedOut
+        self.onSignIn = onSignIn
         self.onClose = onClose
         self.destination = destination
     }
@@ -60,6 +65,7 @@ public struct SettingsView<Destination: View>: View {
                 model: model,
                 account: account,
                 supportURL: links.support,
+                onSignIn: onSignIn,
                 onOpenPage: { path.append($0) },
                 onOpen: { path.append($0) },
                 onClose: onClose
@@ -69,7 +75,7 @@ public struct SettingsView<Destination: View>: View {
         }
         .opensWebLinksInApp()
         .task { await model.load() }
-        .task { await account.load() }
+        .task(id: onSignIn == nil) { await account.load() }
     }
 
     @ViewBuilder

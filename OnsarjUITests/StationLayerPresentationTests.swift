@@ -110,8 +110,11 @@ final class StationLayerPresentationTests: XCTestCase {
     @MainActor
     private func launch(scenario: String, at location: CLLocation) {
         app.launchArguments = [
-            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjStationScenario", scenario,
+            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture", "-onsarjStationScenario",
+            scenario,
         ]
+        // Karşılama seçimi yapılmış sayılır (K-30).
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
         XCUIDevice.shared.location = XCUILocation(location: location)
         app.launch()
         XCTAssertTrue(app.buttons["Nereye gitmek istiyorsun?"].waitForExistence(timeout: 15))

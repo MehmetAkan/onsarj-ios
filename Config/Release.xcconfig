@@ -15,3 +15,5 @@ ENABLE_TESTABILITY = NO
 VALIDATE_PRODUCT = YES
 
 EXCLUDED_SOURCE_FILE_NAMES = $(inherited) */DebugFixtures/*
+
+ONSARJ_API_BASE_URL = https:/$()/testapi.onsarj.co/v1

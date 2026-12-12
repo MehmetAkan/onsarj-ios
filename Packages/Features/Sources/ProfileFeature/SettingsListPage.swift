@@ -5,14 +5,16 @@ import UIKit
 
 /// Ayarlar listesi: gruplu kartlarda yalnızca sayfası olan satırlar ve altta destek kimliği.
 ///
-/// - Hesap; Araç, Şarj, Rotalama (başka özelliklerin sayfaları, `SettingsDestination`).
+/// - Hesap (misafirde "Giriş yap / Kayıt ol"); Araç, Şarj, Rotalama (başka özelliklerin sayfaları,
+///   `SettingsDestination`).
 /// - Ekran ve görünüm; Gizlilik ve veri.
 /// - Destek Merkezi (web sayfası; adresi tanımlı değilse satır yok); Hakkında.
-/// - Alt bilgi: hesabın destek kimliği ve kopyala düğmesi; hesap okunamadıysa yok.
+/// - Alt bilgi: hesabın destek kimliği ve kopyala düğmesi; hesap okunamadıysa ya da kimlik yoksa yok.
 struct SettingsListPage: View {
     let model: SettingsModel
     let account: AccountModel
     let supportURL: URL?
+    let onSignIn: (() -> Void)?
     let onOpenPage: (SettingsPage) -> Void
     let onOpen: (SettingsDestination) -> Void
     let onClose: () -> Void
@@ -23,8 +25,13 @@ struct SettingsListPage: View {
         ScrollView {
             VStack(spacing: Spacing.xl) {
                 SettingsCard {
-                    SettingsRow(title: Text("settings.account", bundle: .onsarj), icon: .settingsAccount) {
-                        onOpenPage(.account)
+                    if let onSignIn {
+                        SettingsRow(
+                            title: Text("settings.signIn", bundle: .onsarj), icon: .settingsAccount, action: onSignIn)
+                    } else {
+                        SettingsRow(title: Text("settings.account", bundle: .onsarj), icon: .settingsAccount) {
+                            onOpenPage(.account)
+                        }
                     }
                     InsetDivider()
                     SettingsRow(
@@ -59,7 +66,7 @@ struct SettingsListPage: View {
                     }
                     SettingsRow(title: Text("settings.about", bundle: .onsarj), icon: .about) { onOpenPage(.about) }
                 }
-                if let supportID = account.account?.supportID {
+                if onSignIn == nil, let supportID = account.account?.supportID {
                     supportFooter(supportID)
                 }
             }

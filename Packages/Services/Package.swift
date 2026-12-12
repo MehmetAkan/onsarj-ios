@@ -124,6 +124,7 @@ let package = Package(
                 .product(name: "OnsarjCore", package: "Core"),
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "Telemetry", package: "Core"),
+                .product(name: "Networking", package: "Core"),
                 .product(name: "Storage", package: "Core"),
             ]
         ),

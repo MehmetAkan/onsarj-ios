@@ -31,7 +31,7 @@ struct AccountInitialsTests {
 
 @Suite("Hesap: alan düzenleme")
 struct AccountFieldEditorTests {
-    @Test("Ad: değişmemiş ad kaydedilemez; kısa ad hata gösterir; boş ad yalnızca Kaydet'i kapatır")
+    @Test("Ad: değişmemiş ad kaydedilemez; 80'i aşan ad hata gösterir; boş ad yalnızca Kaydet'i kapatır")
     func name() {
         var editor = AccountFieldEditor(field: .name, initialValue: "Mehmet Yılmaz")
         #expect(!editor.canSave)
@@ -39,9 +39,13 @@ struct AccountFieldEditorTests {
         editor.text = " Mehmet Yılmaz  "
         #expect(!editor.canSave, "Kırpılınca aynı")
 
-        editor.text = "M"
+        editor.text = String(repeating: "M", count: 81)
         #expect(editor.showsError)
         #expect(!editor.canSave)
+
+        editor.text = "M"
+        #expect(!editor.showsError)
+        #expect(editor.canSave, "Sözleşmede en az 1 karakter")
 
         editor.text = "   "
         #expect(!editor.showsError)
@@ -146,6 +150,7 @@ struct AccountModelTests {
 private actor ScriptedAccountRepository: AccountRepository {
     struct Failure: Error {}
 
+    nonisolated let supportsEmail = true
     private let fails: Bool
     private var current = UserAccount(
         id: UserAccount.ID("usr_test"),

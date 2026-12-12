@@ -105,6 +105,8 @@ private struct PreviewSettingsAccount: AccountRepository {
 
     static let formattedPhone = "+90 532 123 45 67"
 
+    let supportsEmail = true
+
     func account() async throws -> UserAccount {
         UserAccount(
             id: UserAccount.ID("usr_preview"),

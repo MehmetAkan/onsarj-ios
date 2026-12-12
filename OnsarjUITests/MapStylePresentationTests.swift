@@ -26,9 +26,12 @@ final class MapStylePresentationTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
-            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjStationScenario", "dense",
+            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture", "-onsarjStationScenario",
+            "dense",
             "-onsarjPlaceSearch", "fixture", "-onsarjRouteEstimator", "fixture",
         ]
+        // Karşılama seçimi yapılmış sayılır (K-30).
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
     }
 
     /// Menü → Ekran ve görünüm → Uydu → X (harita uydu) → menü → Standart → Koyu + Sade gece → X (renksiz gece).

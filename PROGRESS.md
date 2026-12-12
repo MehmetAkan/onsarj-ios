@@ -15,9 +15,10 @@ katmanı yazıldı: renk paleti, tipografi, boşluk ve yarıçap token'ları. Ma
 (11.33.1) eklendi; ana harita ekranı tam ekran harita ve "konumuma dön" butonuyla cihazda
 çalışıyor.
 
-**Uygulama akışı:** Kayıt akışı (karşılama → telefon → SMS kodu → ad-soyad) ana haritaya
-bağlı (Adım 26). **Geçici:** ana sayfa tasarlanırken açılış doğrudan haritaya gidiyor
-(`RootView.opensMapOnLaunch = true`, Adım 27). Oturum backend'le birlikte gelecek.
+**Uygulama akışı (Adım 61, K-30):** Kayıtlı oturum yoksa ve misafir seçimi yapılmadıysa açılış karşılamayla başlar ve
+atlanamaz. Karşılama → telefon → SMS kodu → (yeni ya da adsız hesapta) ad; telefon ekranında "Misafir olarak devam et"
+var. Seçim cihazda saklanır, çıkış ve hesap silmede sıfırlanır. Rota planı yalnızca kayıtlı kullanıcıya açık: misafir
+"Plan"a basınca kayıt/giriş modalı açılır, başarılıysa plan kendiliğinden başlar. Geçici `opensMapOnLaunch` kaldırıldı.
 
 **Ana sayfa:** Alt sayfa kendi bileşenimiz `DetentSheet` (K-22); iOS'un `presentationDetents`
 yapısı kullanılmıyor. **İki kademeli** (küçük, orta; K-25, Adım 33): arama alanı sayfayı
@@ -40,6 +41,14 @@ yalnızca istasyonlar (cihazda, en çok 20, koordinatsız). UI testleri `-onsarj
 (`FixtureChargingNetworkCatalog`, K-23), Release'de boş katalog.
 
 **Backend sözleşme notları:** [Docs/Backend/README.md](Docs/Backend/README.md)
+
+**Backend bağlantısı (Adım 60, API-1):** Sözleşme `Docs/Backend/onsarj-api.json` (K-10). Ağ katmanı (`Networking`:
+`APIClient`, `APIError`), oturum (`AuthService/SessionManager`, Keychain) ve açılış yapılandırması
+(`EntitlementService/RemoteAppConfigProvider`, K-14) bağlı: açılışta saklı oturum ya da yeni misafir oturumu
+(`POST /auth/guest`) ve `GET /app-config`. Adım 61 (API-2): telefonla kayıt/giriş (`otp/start`, `otp/verify`), hesap
+(`/me`, çıkış, silme), `403 registration_required` sinyali ve "oturum sona erdi" şeridi bağlı. Diğer tüm depolar
+(araç, istasyon, plan…) hâlâ fixture'da. UI testleri `-onsarjBackend fixture`
+ile ağa çıkmadan koşar. Sözleşme bulguları: [Docs/Backend/api-inceleme.md](Docs/Backend/api-inceleme.md).
 
 **İstasyon katmanı (Adım 41):** Haritada şarj istasyonları pin ve küme olarak görünüyor (GeoJSON kaynağı,
 kaynak düzeyinde kümeleme, sembol katmanları; CLAUDE.md 5.4). Veri Debug'da fixture'dan
@@ -97,9 +106,9 @@ Kalıcı kaçınılanlar Şarj ağları sayfasında. Alternatifler Debug'da fixt
 
 **Sırada:** Durağı düzenle 2. adım (sabitleme, en az mola, çıkış yüzdesi, yalnızca yol yönü ekranları), oylar,
 navigasyon ("Sürüş").
-Kayıt akışının ekranları tamam ve ana haritaya bağlı. Kodun doğrulanması,
-tekrar gönderilmesi, kayıtlı kullanıcının ayrılması ve ad-soyadın kaydı backend sözleşmesini
-(K-10) bekliyor. `WelcomeModel` ve `PhoneEntryModel` birim testleri ayrı görev olarak bekliyor.
+Kayıt akışı backend'e bağlı (Adım 61): kod gönderme ve doğrulama, tekrar gönderme, var olan hesabın ayrılması ve
+adın kaydı gerçek uç noktalarla çalışıyor. `WelcomeModel` ve `PhoneEntryModel` birim testleri ayrı görev olarak
+bekliyor.
 
 **Yazılan ekranlar:** Karşılama (`WelcomeView`), telefon girişi (`PhoneEntryView`), SMS kodu
 (`VerificationCodeView`) ve ad-soyad (`NameEntryView`), `AppRouter` ile bağlı (Adım 11–22).
@@ -110,6 +119,230 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 61 — API-2: telefonla kayıt/giriş, hesap ve "Plan için üyelik" (K-30)
+
+Tarih: 2026-12-12
+
+**Ne yapıldı**
+- Telefonla giriş: Domain'e `PhoneSignIn`, `OtpChallenge`, `PhoneSignInResult`, `PhoneSignInError` eklendi.
+  `RemotePhoneSignIn` `POST /auth/otp/start` (token'sız) ve `POST /auth/otp/verify` (misafir token'ıyla) çağırıyor.
+  Doğrulamadan sonra yeni çift `SessionManager.adopt` ile Keychain'e yazılıyor, eski çift bırakılıyor. Hata eşlemesi:
+  422 → alan hatası, 429 → "x sn sonra" (`Retry-After`), 503 `sms_unavailable` → genel, 400 `invalid_code` → kod alanı
+  temizlenir.
+- Ad: yalnızca `is_new_user` ya da adı boş hesapta gösteriliyor; `PATCH /me` `full_name`. İki alan birleşiyor; her alan
+  en az bir harf içermeli, toplam en fazla 80 karakter. `UserAccount.nameLengthRange` 1…80 oldu. Ad adımında geri ve
+  X yok, modal aşağı çekilerek kapanmıyor. Adsız kalan kayıtlı oturum (`StoredSession.needsName`, Keychain'de) açılışta
+  ve "Plan"da önce ad istiyor.
+- K-30:
+  - `AuthGate` (AuthFeature) plan başlatan tek kapı. `DestinationsActions.authorizePlan` üzerinden çalışıyor; misafirde
+    plan isteği gitmiyor, modal açılıyor, başarılıysa plan kaldığı yerden başlıyor.
+  - Açılış hedefi: `LaunchDestination` (karşılama, ad ya da harita); karşılama seçimi `OnboardingChoiceStore`'da.
+  - Kayıt/giriş akışı `SignInFlow` olarak AuthFeature'ın kendi yığınına taşındı (`Route` silindi). Açılışta misafir
+    düğmesi var; modalda X ve gerekçe metni var, misafir düğmesi yok.
+- Hesap: `RemoteAccountRepository` sözleşmeye bağlı (`GET`/`PATCH`/`DELETE /me`, `POST /auth/logout`). Çıkış ve silme
+  oturumu kapatıyor, yeni misafir açıyor, seçimi sıfırlıyor ve karşılamaya dönüyor. Ayarlar'da:
+  - Misafirde "Hesap" satırı "Giriş yap / Kayıt ol" olur.
+  - E-posta satırı gizli (`supportsEmail` `false`).
+  - Destek kimliği alt bilgisi gizli (`supportID` `nil`).
+- Sinyaller: `APIClient.registrationRequired` (`403 registration_required` → aynı modal). `SessionManager.endings`
+  artık biten oturumun türünü veriyor; kayıtlı oturum bitince ana haritada "Oturumun sona erdi, yeniden giriş yap"
+  şeridi çıkıyor.
+- API-1 artıkları:
+  - `endings` App'te dinleniyor.
+  - `-onsarjResetRoutePreferences` eklendi ve `testChangesPersistAcrossRelaunch` geçiyor.
+  - CLAUDE.md 5.6'daki sözleşme satırı düzeltildi.
+  - Yanıtta olmayan özellik anahtarı kapalı sayılıyor (`AppConfig.isEnabled` artık `Bool`).
+- Fixture: eski camelCase hesap fixture'ı silindi. Yerine sözleşme biçimli, durumlu `FixtureAuthBackend` geldi: kod
+  `123456`, `-onsarjAuthScenario newUser|existingUser|registered`, `-onsarjSkipOnboarding`, `-onsarjResetOnboarding`.
+  Mevcut UI testleri karşılamayı atlıyor; Plan ve Hesap kullananlar kayıtlı oturumla açılıyor.
+
+**Dosyalar**
+- Eklenen:
+  - Domain: `Models/OtpChallenge.swift` (`OtpChallenge`, `PhoneSignInResult`, `PhoneSignInError`),
+    `Protocols/PhoneSignIn.swift`.
+  - AuthService: `RemotePhoneSignIn`, `RemoteAccountRepository`, `OnboardingChoiceStore`, `DTO/PhoneSignInDTOs`,
+    `Fixtures/FixtureAuthBackend` (`InMemorySessionStore` burada).
+  - AuthFeature: `AuthGate`, `AccountAccess`, `LaunchDestination`, `SignInFlow`, `SignInFlowModel`,
+    `PhoneSignInError+Message`, `Components/SignInHeader`.
+  - App: `Navigation/SignInSheet.swift` (modal, `signInModal`, `sessionEndedNotice`).
+  - Testler: `ServicesTests/AuthHarness`, `PhoneSignInTests`, `AccountRepositoryTests`;
+    `FeaturesTests/AuthGateTests` (açılış hedefi dahil), `SignInFlowModelTests`;
+    `OnsarjUITests/SignInPresentationTests`.
+- Değişen:
+  - Domain: `UserAccount` (`supportID`, `fullName` opsiyonel; 1…80), `AccountRepository` (`supportsEmail`),
+    `AccountRepositoryError` (`emailUnsupported`, `registrationRequired`), `StoredSession` (`needsName`), `AppConfig`.
+  - Core: `Networking/APIClient` (`registrationRequired`), `APIError` (yeni kodlar), `DesignSystem/ScreenHeader`
+    (geri oksuz başlık).
+  - Services: `SessionManager` (`restoredSession`, `adopt`, `signOut`, `markNameCompleted`, `needsName`; yenileme
+    sırasında oturum değişirse sonuç yeni oturumu ezmiyor), `KeychainSessionStore` (`needsName`, eski kayıtla uyumlu),
+    `AuthRequests`, `DTO/SessionDTO`, `DTO/SessionMapper`, `UserDefaultsRoutePreferencesStore` (`reset()`).
+  - AuthFeature: `PhoneEntryView`/`Model`, `VerificationCodeView`/`Model`, `NameEntryView`/`Model`. Görünüm aynı; yeni
+    eklenenler: hata satırları, misafir düğmesi, gerekçe metni, modal başlığı.
+  - ProfileFeature: `SettingsView`, `SettingsListPage`, `AccountPage`, `AccountModel`, `AccountField`,
+    `SettingsPreviews`.
+  - RoutePlanningFeature: `DestinationsSources` (`authorizePlan`), `DestinationsView`, `DestinationsPreviews`.
+  - App: `RootView`, `AppRouter`, `RouteSheet`, `SettingsSheet`, `Composition/AppDependencies`,
+    `Composition/BackendDependencies`.
+  - Testler ve belgeler: `Localizable.xcstrings` (13 metin, TR/EN), `OnsarjTests/AppRouterTests`, tüm
+    `OnsarjUITests/*` (açılış argümanları), `AccountSettingsPresentationTests`, `PlanOptionsPresentationTests`, mevcut
+    Services/Features testleri, `CLAUDE.md` (K-30, 5.6), `Docs/Backend/account.md` (sözleşmeye göre yeniden), `Docs/Backend/README.md`,
+    `Docs/Backend/api-inceleme.md` (2.1, soru 9, bölüm 7).
+- Silinen:
+  - `App/Navigation/Route.swift`.
+  - AuthService: `DTO/AccountDTO`, `DTO/AccountMapper`, `DTO/AccountRequestDTOs`, `Fixtures/FixtureAccountBackend`,
+    `Fixtures/FixtureAccountJSON`, `Fixtures/FixtureAccountRepository`, `Fixtures/FixtureSessionBackend`.
+  - AuthFeature: `VerificationCodeError.swift`.
+  - Testler: `ServicesTests/AccountTests`.
+
+**Kararlar**
+- K-30 (proje sahibi) 9.1'e işlendi.
+- Domain değişiklikleri a–e onaylı: `supportID`/`fullName` opsiyonel, `supportsEmail`, 1…80, `PhoneSignIn` ve
+  `OtpChallenge`.
+- Ad adımı zorunlu: geri ve X yok. Uygulama bu adımda kapanırsa kayıtlı ama adsız kalınır; açılışta ve Plan'da ad
+  istenir (proje sahibi).
+- Başarılı kayıt karşılama seçimini tamamlar. Kayıtlı oturumu biten kullanıcı sonraki açılışta misafir olarak
+  haritaya gelir ve şeridi görür (proje sahibi).
+- Kayıt/giriş akışı AuthFeature'ın kendi `NavigationStack`'inde: tek akış hem açılışta hem modalda kullanılıyor.
+  `AppRouter`'ın `path`/`push`/`pop`/`replaceTop` ve `Route` kalktı.
+- `403 registration_required` modalı yalnızca ana harita, Hedefler ya da Ayarlar öndeyken açılır. Başka sayfa
+  açıksa açılmaz; istek hatası o sayfada gösterilir.
+- `POST /auth/logout` `401` dönerse çıkış yerelde tamamlanır (oturum sunucuda zaten geçersiz).
+- `URLProtocolStub` üçüncü kez kopyalanmadı: Services testleri ortak `AuthHarness`'ı kullanıyor.
+
+**Doğrulama**
+- `verify.sh quick` ✓:
+  - `lint 0:03 · build 0:05 · tests(Core) 0:04 · tests(Domain) 0:03 · tests(Features) 0:17 · tests(Services) 0:05 ·
+    toplam 0:37` (Core 10 + 50, Domain 69, Features 101, Services 151).
+  - Son koşu: `lint 0:02 · build 0:08 · tests(Domain) 0:02 · tests(Services) 0:03 · toplam 0:15` (Services 152).
+- `verify.sh ui SignInPresentationTests` (iOS 27) ✓, 3 test: `build 0:05 · ui 1:14 · toplam 1:20`.
+- Değişen mevcut UI testleri:
+  - `verify.sh ui PlanOptionsPresentationTests` ✓ (`testChangesPersistAcrossRelaunch` dahil):
+    `build 0:05 · ui 1:19 · toplam 1:24`.
+  - `verify.sh ui AccountSettingsPresentationTests` ✓: `build 0:04 · ui 0:53 · toplam 0:57`.
+- `OnsarjTests` (`xcodebuild test -only-testing:OnsarjTests`, iOS 27): AppRouterTests ✓.
+- Gerçek test ortamı (SMS gönderen istek yok):
+  - `POST /auth/otp/start` geçersiz numarayla → 422 `validation_failed` (`5ad3836d-…`).
+  - `POST /auth/otp/verify` bilinmeyen `challenge_id` ile → 400 `invalid_code` (`9383f5d0-…`).
+  - Ayrıntı: api-inceleme 7.3.
+- iOS 18 denetimi yapılamadı: iOS 18.3/18.5 çalışma ortamı kurulu ama simülatör cihazı yok. Kural gereği
+  oluşturulmadı.
+
+**Bilinen eksikler**
+- SMS'li gerçek akış (kod gelmesi, var olan numara, adın kaydı, 429) yalnızca proje sahibinin cihaz denemesiyle
+  doğrulanabilir.
+- `expires_in_s` ekranda kullanılmıyor (süresi dolan kod `invalid_code` olarak gösteriliyor).
+- Aşağıdaki işler kapsam dışı bırakıldı:
+  - Kod ekranında 429 sonrasında `Retry-After` kadar sayaç başlatılmıyor; yalnızca mesaj gösteriliyor.
+  - `403` modalı arama, istasyon ve garaj sayfalarının üstünde açılmıyor.
+- Hesap silme sayfasındaki "ad, telefon, e-posta" metni e-postayı anmaya devam ediyor; e-posta kararıyla birlikte
+  ele alınmalı.
+- CLAUDE.md 4. bölümdeki "swift-openapi-generator" satırı, 5.6'daki `openapi-generator-config.yaml` satırı ve
+  `generate-api-client.sh` K-10 ek notuyla ("kod üretimi kullanılmaz") çelişiyor. Bu görevde yalnızca sözleşme
+  satırına izin vardı.
+
+**Sıradaki adım:** Proje sahibinin cihazda kendi numarasıyla SMS denemesi; ardından API-3 (araçlar ve katalog
+backend'e).
+
+---
+
+## Adım 60 — API-1: ağ katmanı, oturum ve misafir girişi, app-config
+
+Tarih: 2026-12-12
+
+**Ne yapıldı**
+- `Networking`: `APIClient` (`Sendable`; URLSession + Codable, üçüncü parti yok), `APIError` (`configurationMissing`,
+  `offline`, `timedOut`, `server(APIServerError)`, `undecodable`, `transport`), `APIRequest`, `APIJSON` (RFC 3339,
+  kesirli/kesirsiz; ad dönüşümü yok, DTO'lar `CodingKeys` ile), `IdempotencyKey`, `HTTPTransport`, `APIConfiguration`
+  (Info.plist `ONSARJ_API_BASE_URL`; geçersizse Debug'da `assertionFailure`, Release'de `configurationMissing`).
+  Başlıklar: `Accept-Language` (arayüz dili, `en`/`tr`), `User-Agent` (sürüm), `Authorization: Bearer`. Zaman aşımı
+  `APIClient.requestTimeout` (30 sn). `X-Request-ID` her hataya ve günlüğe yazılır.
+- `401 invalid_token`: tek yenileme. Eşzamanlı istekler aynı yenilemeyi bekler, her istek bir kez tekrarlanır.
+  `401 invalid_refresh_token` ya da istemci saatine göre geçmiş `refresh_expires_at` (istek atılmadan) oturumu
+  bitirir: Keychain temizlenir, `SessionManager.endings` sinyal verir, yeni misafir oturumu açılır.
+- Oturum: Domain'de `SessionState`, `StoredSession`, `SessionTokens`, `SessionStoring`. Token çifti yalnızca
+  Keychain'de (`Storage/KeychainStore`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`;
+  `AuthService/KeychainSessionStore`). Açılışta saklı oturum kullanılır, yoksa misafir açılır. Açılış başına bir
+  deneme; başarısızsa uygulama yine açılır.
+- App-config (K-14): Domain `AppConfig` (yalnızca `features`, `limits`, `planning`, `connector_types`,
+  `place_categories`) ve `AppConfigProviding`. `RemoteAppConfigProvider` oturumdan bağımsız alır, bellekte tutar.
+  Son bilinen değer `UserDefaults`'ta (gizli bilgi yok); alınamazsa o kullanılır. Tanınmayan soket ve kategori atlanır.
+- `OnsarjCore/Log`: `os.Logger` sarmalayıcısı (CLAUDE.md 6.1). İstekte yalnızca yöntem, sorgusuz yol, durum, süre ve
+  `X-Request-ID`; gövde ve token yazılmaz. K-19 `Telemetry`'den ayrı, yerel günlük.
+- Debug fixture (K-23): `-onsarjBackend fixture` → `FixtureTransport` (ağsız, `Networking/Fixtures`),
+  `FixtureSessionBackend` + `InMemorySessionStore`, `FixtureAppConfigBackend` (ayrı `UserDefaults` suite'i). Bu kipte
+  adres denetlenmez, Keychain'e yazılmaz. Tüm UI testlerine (`OnsarjUITests.testExample` dahil) eklendi.
+
+**Dosyalar**
+- Eklenen:
+  - `Core/Sources/OnsarjCore/Log.swift`
+  - `Core/Sources/Networking/`: `APIClient`, `APIConfiguration`, `APIError`, `APIJSON`, `APIRequest`,
+    `AccessTokenProviding`, `HTTPTransport`, `IdempotencyKey`, `Fixtures/FixtureTransport`
+  - `Core/Sources/Storage/KeychainStore.swift`
+  - `Domain/.../Models/`: `SessionState`, `StoredSession`, `AppConfig`; `Domain/.../Protocols/`: `SessionStoring`,
+    `AppConfigProviding`
+  - `Services/Sources/AuthService/`: `SessionManager`, `KeychainSessionStore`, `AuthRequests`, `DTO/SessionDTO`,
+    `DTO/SessionMapper`, `Fixtures/FixtureSessionBackend`
+  - `Services/Sources/EntitlementService/`: `RemoteAppConfigProvider`, `DTO/AppConfigDTO`, `DTO/AppConfigMapper`,
+    `Fixtures/FixtureAppConfigBackend`
+  - `App/Composition/BackendDependencies.swift`
+  - Testler: `CoreTests/APIClientTests`, `CoreTests/KeychainStoreTests`, `CoreTests/URLProtocolStub`,
+    `ServicesTests/SessionManagerTests`, `ServicesTests/KeychainSessionStoreTests`,
+    `ServicesTests/AppConfigProviderTests`, `ServicesTests/URLProtocolStub`
+  - `Docs/Backend/api-inceleme.md` (`api-inceleme-v1.md`'den taşındı)
+- Değişen: `App/Composition/AppDependencies` (`backend`, `startBackend()`), `App/OnsarjApp` (açılışta `.task`),
+  `App/Support/Info.plist` (`ONSARJ_API_BASE_URL`), `Services/Package.swift` (yalnızca `EntitlementService` →
+  `Networking`, proje sahibinin izniyle), tüm `OnsarjUITests/*.swift` (`-onsarjBackend fixture`), `CLAUDE.md` (6.1 `Log`;
+  9.1'e K-10 ek notu ve K-14; 9.2'den K-10 ve K-14 çıktı), `Docs/Backend/README.md` (sözleşme esas belge),
+  `Docs/Backend/api-inceleme.md` (soru 7–9, bölüm 6).
+- Silinen: `Networking/Networking.swift`, `Storage/Storage.swift`, `EntitlementService/EntitlementService.swift`
+  (yer tutucular).
+- Proje sahibi: `Config/Debug.xcconfig` ve `Release.xcconfig`'e `ONSARJ_API_BASE_URL`; Onsarj hedefine
+  `EntitlementService` ürünü (Xcode).
+
+**Kararlar**
+- K-10 kapandı (ek not: DTO'lar elle, dosya başında şema adı). K-14 kapandı (`GET /app-config`, EntitlementService).
+- `refresh_expires_at` istemcide geçmişse istek atılmaz, oturum biter (proje sahibi); api-inceleme soru 7.
+- Misafir oturumu açılış başına bir kez denenir (proje sahibi); api-inceleme soru 8.
+- `Accept-Language` sistemin bölgesinden değil arayüz dilinden (`Bundle.main.preferredLocalizations`): sunucu mesajı
+  ekrandaki dille aynı olsun diye.
+- `http` adres yalnızca `localhost`/`127.0.0.1` için kabul (sözleşmedeki yerel sunucu); diğer her yer `https`.
+- Ağ oturumu `URLSessionConfiguration.ephemeral`: disk önbelleği ve çerez yok.
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:02 · build 0:07 · tests(Core) 0:03 · toplam 0:12` (Core 10 + 48, Services 143 test;
+  Services aynı içerikle bir önceki koşuda geçti: `lint 0:02 · build 0:04 · tests(Services) 0:02 · toplam 0:08`).
+- Yeni birim testleri (`URLProtocol` taklidi, gerçek ağa çıkmaz): hata şeması, tanınmayan kod, çözülemeyen gövde,
+  `X-Request-ID` (başlık ve gövde), 4 tarih biçimi, başlıklar, sorgu, bağlantı yok/zaman aşımı, adres doğrulaması, tek
+  yenileme ve döngüsüzlük; misafir açma ve yeniden kullanma, tek deneme, 8 eşzamanlı 401 → 1 refresh, refresh reddi,
+  istemcide dolmuş refresh, ağ hatasında oturumun korunması; Keychain yaz/oku/güncelle/sil; app-config eşleme ve son
+  bilinen değer.
+- Gerçek test ortamı (iOS 27 simülatörü): 1. açılış `POST /auth/guest` 201 (`d58428d6-…`), `GET /app-config` 200
+  (`6cb34371-…`); 2. açılış `/auth/guest` yok, saklı oturum, `GET /app-config` 200 (`8a701eb4-…`). Ayrıntı:
+  api-inceleme 6.2.
+- Keychain özniteliği simülatörde doğrulandı: uygulamanın kaydı `RDDBR6PU99.com.onsarj.Onsarj` grubunda, koruma
+  sınıfı `cku` (= `AfterFirstUnlockThisDeviceOnly`). Tercihler dosyasında token izi yok.
+- `verify.sh ui PlanOptionsPresentationTests` (fixture kipi): `testCloseButtonAndSwipeDown` ✓,
+  `testChangesPersistAcrossRelaunch` ✗ — `build 0:08 · ui ✗ 0:50 · toplam 0:58`. Sebep bu görev değil: simülatörde
+  kayıtlı tercihler zaten "En az durak" ve "Otoyollardan kaçın"; test dokununca seçimi kaldırıyor (bataryadaki
+  Adım 59 sorununun benzeri). Simülatör verisine dokunulmadı.
+
+**Bilinen eksikler**
+- `SessionManager.endings` sinyali uygulama katmanında henüz dinlenmiyor; arayüzü API-2'de.
+- Yenileme yalnızca `401` ile tetiklenir; `access_expires_at`'e göre önceden yenileme yok.
+- Yenilenen çift Keychain'e yazılamazsa oturum o açılışta bellekte sürer; sonraki açılışta eski refresh token
+  reddedilir ve oturum biter (günlüğe yazılır).
+- `URLProtocolStub` iki test hedefinde aynı (Core ve Services); ortak test desteği hedefi `Package.swift` değişikliği
+  ister.
+- iOS'taki paket test paketi Keychain yetkisi taşımıyor (`-34018`); Keychain testleri Mac'te koşar, öznitelik
+  simülatörde uygulamanın kaydından doğrulandı.
+- `AppConfig` değerleri henüz hiçbir ekranda kullanılmıyor (özellik gizleme, planlama varsayılanları).
+- `PlanOptionsPresentationTests.testChangesPersistAcrossRelaunch` kayıtlı tercihlere bağımlı.
+- CLAUDE.md 5.6 ağacında `Networking/openapi.yaml` satırı K-10 notuyla artık uyuşmuyor (bölüm 9 dışı; dokunulmadı).
+
+**Sıradaki adım:** API-2 — telefonla giriş (OTP), `/me`, çıkış, hesap silme ve "oturum bitti" arayüzü.
 
 ---
 

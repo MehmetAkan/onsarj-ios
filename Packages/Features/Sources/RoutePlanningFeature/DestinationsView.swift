@@ -58,6 +58,8 @@ public struct DestinationsView<StationDetail: View>: View {
     @State var isPlanExpanded = false
     /// Durak listesinde dokunulan noktanın haritadaki odağı.
     @State var focus: MapRoutePreview.Focus?
+    /// "Plan" izni bekleniyor (kayıt/giriş modalı açık olabilir); ikinci dokunuş yok sayılır.
+    @State private var isAuthorizingPlan = false
     private let catalog: any ChargingNetworkCatalog
     private let actions: DestinationsActions
     private let stationDetail: (Station, _ onBack: @escaping () -> Void) -> StationDetail
@@ -118,7 +120,7 @@ public struct DestinationsView<StationDetail: View>: View {
                 onBack: actions.onBack,
                 onPlanOptions: { path.append(.planOptions) },
                 onPick: actions.onPick,
-                onPlan: { _ in path.append(.planResult) },
+                onPlan: { _ in startPlan() },
                 onIdealHeightChange: { fittedHeight = $0 }
             )
             .navigationDestination(for: Destination.self, destination: destination)
@@ -204,6 +206,19 @@ public struct DestinationsView<StationDetail: View>: View {
     private var planInput: PlanResultModel.Input? {
         guard path.last == .planResult, preferences.isLoaded else { return nil }
         return PlanResultModel.Input(draft: draft, preferences: preferences.preferences)
+    }
+
+    /// "Plan": plan başlatan tek yol (K-30). İzin verilirse plan sonucu açılır ve istek oradan gider; verilmezse
+    /// Hedefler'de kalınır.
+    private func startPlan() {
+        guard !isAuthorizingPlan, !path.contains(.planResult) else { return }
+        isAuthorizingPlan = true
+        Task {
+            defer { isAuthorizingPlan = false }
+            if await actions.authorizePlan() {
+                path.append(.planResult)
+            }
+        }
     }
 
     private func requestPlan(_ input: PlanResultModel.Input?) {

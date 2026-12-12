@@ -5,27 +5,25 @@ import Testing
 @MainActor
 @Suite("NameEntryModel")
 struct NameEntryModelTests {
-    @Test("Değerler baştaki ve sondaki boşluklar kırpılarak verilir")
-    func trimsWhitespace() {
-        let model = NameEntryModel(firstName: "  Ayşe Nur ", lastName: "\tYılmaz\n")
-
-        #expect(model.validName?.firstName == "Ayşe Nur")
-        #expect(model.validName?.lastName == "Yılmaz")
+    private func model(_ firstName: String = "", _ lastName: String = "") -> NameEntryModel {
+        NameEntryModel(firstName: firstName, lastName: lastName) { _ in true }
     }
 
-    @Test("Kırpıldıktan sonra 2 karakterden kısa alan geçersizdir", arguments: ["", " ", "A", "  A  "])
-    func rejectsShorterThanMinimum(firstName: String) {
-        let model = NameEntryModel(firstName: firstName, lastName: "Yılmaz")
+    @Test("Ad ve soyad kırpılır, tek boşlukla birleşir")
+    func joinsTrimmedFields() {
+        #expect(model("  Ayşe Nur ", "\tYılmaz\n").fullName == "Ayşe Nur Yılmaz")
+    }
 
-        #expect(model.validName == nil)
+    @Test("Kırpıldıktan sonra boş alan geçersizdir", arguments: ["", " ", "\n"])
+    func rejectsEmpty(firstName: String) {
+        let model = model(firstName, "Yılmaz")
+        #expect(model.fullName == nil)
         #expect(!model.canContinue)
     }
 
-    @Test("Kırpıldıktan sonra 2 karakter yeterlidir")
-    func acceptsMinimumLength() {
-        let model = NameEntryModel(firstName: " Al ", lastName: "Wu")
-
-        #expect(model.canContinue)
+    @Test("Tek harf yeterlidir")
+    func acceptsSingleLetter() {
+        #expect(model(" A ", "B").fullName == "A B")
     }
 
     @Test(
@@ -33,51 +31,43 @@ struct NameEntryModelTests {
         arguments: ["--", "''", "-' -", "12", ". ."]
     )
     func rejectsInputWithoutLetters(lastName: String) {
-        let model = NameEntryModel(firstName: "Ayşe", lastName: lastName)
-
-        #expect(!model.canContinue)
+        #expect(!model("Ayşe", lastName).canContinue)
     }
 
     @Test("Kesme işareti, tire ve boşluk içeren isimler kabul edilir")
     func acceptsPunctuationInsideNames() {
-        let model = NameEntryModel(firstName: "Jean-Luc", lastName: "O'Connor de la Cruz")
-
-        #expect(model.validName?.firstName == "Jean-Luc")
-        #expect(model.validName?.lastName == "O'Connor de la Cruz")
+        #expect(model("Jean-Luc", "O'Connor de la Cruz").fullName == "Jean-Luc O'Connor de la Cruz")
     }
 
-    @Test("Bir alan en fazla 50 karakter alır; fazlası kesilir")
-    func limitsToMaximumLength() {
-        let model = NameEntryModel()
+    @Test("Birleşik ad 80 karakteri aşarsa Devam kapanır ve uyarı gösterilir")
+    func combinedLimit() {
+        let fits = model(String(repeating: "a", count: 40), String(repeating: "b", count: 39))
+        #expect(fits.fullName?.count == 80)
+        #expect(!fits.isTooLong)
 
-        model.updateFirstName(String(repeating: "a", count: 50))
-        #expect(model.firstName.count == 50)
-
-        model.updateFirstName(String(repeating: "b", count: 60))
-        #expect(model.firstName == String(repeating: "b", count: 50))
-
-        model.updateLastName(String(repeating: "ç", count: 51))
-        #expect(model.lastName.count == 50)
-
-        let initial = NameEntryModel(firstName: String(repeating: "x", count: 70))
-        #expect(initial.firstName.count == 50)
+        let tooLong = model(String(repeating: "a", count: 40), String(repeating: "b", count: 40))
+        #expect(tooLong.isTooLong)
+        #expect(tooLong.fullName == nil)
+        #expect(!tooLong.canContinue)
     }
 
-    @Test("Buton iki alan da geçerli olunca etkinleşir")
-    func enablesContinueWhenBothFieldsAreValid() {
-        let model = NameEntryModel()
-        #expect(!model.canContinue)
+    @Test("Bir alan en fazla 80 karakter alır; fazlası kesilir")
+    func limitsFieldLength() {
+        let model = model()
+        model.updateFirstName(String(repeating: "b", count: 90))
+        #expect(model.firstName.count == 80)
+    }
 
-        model.updateFirstName("Ayşe")
-        #expect(!model.canContinue)
-
-        model.updateLastName("Y")
-        #expect(!model.canContinue)
-
-        model.updateLastName("Yı")
-        #expect(model.canContinue)
-
-        model.updateFirstName(" ")
-        #expect(!model.canContinue)
+    @Test("Kaydetme birleşik adı gönderir; başarısızsa uyarı gösterilir")
+    func save() async {
+        var saved: [String] = []
+        let failing = NameEntryModel(firstName: "Ayşe", lastName: "Kaya") { name in
+            saved.append(name)
+            return false
+        }
+        await failing.save()
+        #expect(saved == ["Ayşe Kaya"])
+        #expect(failing.saveFailed)
+        #expect(!failing.isSaving)
     }
 }

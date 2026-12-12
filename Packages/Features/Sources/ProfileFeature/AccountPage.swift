@@ -3,8 +3,8 @@ import Localization
 import OnsarjDomain
 import SwiftUI
 
-/// Hesap: baş harf rozeti, ad ve telefon; ad soyad, telefon (salt okunur) ve e-posta satırları; "Çıkış yap" ve en
-/// altta "Hesabı sil".
+/// Hesap: baş harf rozeti, ad ve telefon; ad soyad, telefon (salt okunur) ve (hesap destekliyorsa) e-posta satırları;
+/// "Çıkış yap" ve en altta "Hesabı sil".
 ///
 /// Ad ve e-posta değer modalıyla düzenlenir. Telefon giriş kimliğidir, uygulamadan değiştirilemez. "Çıkış yap" onay
 /// ister; oturum kapanınca `onSignedOut` çağrılır. "Hesabı sil" önce ne silineceğini anlatan sayfayı açar.
@@ -63,7 +63,9 @@ struct AccountPage: View {
         VStack(spacing: Spacing.xl) {
             identity(account)
             SettingsCard {
-                SettingsRow(title: Text("account.name", bundle: .onsarj), value: Text(verbatim: account.fullName)) {
+                SettingsRow(
+                    title: Text("account.name", bundle: .onsarj), value: Text(verbatim: account.fullName ?? "")
+                ) {
                     editedField = .name
                 }
                 InsetDivider()
@@ -72,9 +74,11 @@ struct AccountPage: View {
                     value: Text(verbatim: formatPhoneNumber(account.phoneNumber)),
                     note: Text("account.phone.note", bundle: .onsarj)
                 )
-                InsetDivider()
-                SettingsRow(title: Text("account.email", bundle: .onsarj), value: emailValue(account)) {
-                    editedField = .email
+                if model.supportsEmail {
+                    InsetDivider()
+                    SettingsRow(title: Text("account.email", bundle: .onsarj), value: emailValue(account)) {
+                        editedField = .email
+                    }
                 }
             }
             SettingsActionButton(titleKey: "account.signOut") { isSignOutConfirmationPresented = true }
@@ -87,16 +91,18 @@ struct AccountPage: View {
 
     private func identity(_ account: UserAccount) -> some View {
         VStack(spacing: Spacing.sm) {
-            Text(verbatim: AccountInitials.initials(of: account.fullName, locale: locale))
+            Text(verbatim: AccountInitials.initials(of: account.fullName ?? "", locale: locale))
                 .font(Typography.title)
                 .foregroundStyle(Theme.onActionPrimary)
                 .frame(width: badgeSize, height: badgeSize)
                 .background(Theme.actionPrimary, in: Circle())
                 .accessibilityHidden(true)
                 .padding(.bottom, Spacing.xs)
-            Text(verbatim: account.fullName)
-                .font(Typography.headline)
-                .foregroundStyle(Theme.textPrimary)
+            if let fullName = account.fullName {
+                Text(verbatim: fullName)
+                    .font(Typography.headline)
+                    .foregroundStyle(Theme.textPrimary)
+            }
             Text(verbatim: formatPhoneNumber(account.phoneNumber))
                 .font(Typography.secondary)
                 .foregroundStyle(Theme.textSecondary)

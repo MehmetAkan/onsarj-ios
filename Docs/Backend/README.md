@@ -4,12 +4,16 @@ iOS istemcisinin backend'den beklediği uç noktalar, JSON biçimleri ve doğrul
 Buradaki JSON örnekleri istemcideki fixture'larla **birebir aynı alan adlarını** taşır; backend
 bu biçimi verdiğinde istemcide yalnızca depo uygulaması değişir (CLAUDE.md K-23, K-26).
 
-Uç noktalar **öneridir**; OpenAPI sözleşmesi (K-10) geldiğinde o esas alınır ve bu belgeler ona
-göre güncellenir.
+**Esas belge OpenAPI sözleşmesidir:** [onsarj-api.json](onsarj-api.json) (K-10, OpenAPI 3.0.3). Bu klasördeki
+diğer belgeler sözleşmeden önce yazılmış **önerilerdir**; alan adları (`camelCase`) ve hata gövdesi (`field`)
+sözleşmeyle çelişir ve sözleşme geçerlidir (`snake_case`, `fields`, `request_id`). Her alan bağlandığında ilgili belge
+sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-inceleme.md](api-inceleme.md)'de.
 
 | Belge | Kapsam | İstemcideki durum |
 |---|---|---|
-| [account.md](account.md) | Hesap: `GET /me`, `PATCH /me` (ad, e-posta), çıkış, hesap silme | Debug'da fixture, Release'de oturum yok (hata) |
+| [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: `POST /auth/guest`, `POST /auth/refresh`, `GET /app-config` (API-1); diğerleri fixture |
+| [api-inceleme.md](api-inceleme.md) | Sözleşmenin iOS incelemesi: belge hataları, eksikler, sorular | — |
+| [account.md](account.md) | Telefonla giriş (`otp/start`, `otp/verify`), hesap (`GET`/`PATCH`/`DELETE /me`), çıkış (`/auth/logout`) | Bağlı (Adım 61); Debug'da `-onsarjBackend fixture` ile `FixtureAuthBackend` |
 | [vehicles.md](vehicles.md) | Araç listesi, araç oluşturma, varsayılan araç, sürüş profilleri, yazma istekleri | Debug'da fixture, Release'de boş |
 | [vehicle-catalog.md](vehicle-catalog.md) | Araç kataloğu: marka → model → varyant | Debug'da fixture, Release'de boş |
 | [route-preferences.md](route-preferences.md) | Rota planlama tercihleri | Şimdilik cihazda (`UserDefaults`) |

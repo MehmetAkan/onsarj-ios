@@ -87,7 +87,8 @@ private struct DestinationsPreviewHost: View {
                 stationRepository: PreviewStationRepository()
             ),
             actions: DestinationsActions(
-                onBack: {}, onPick: { _ in }, onAddVehicle: {}, onStartDriving: { _ in }, onPreviewChange: { _ in }),
+                onBack: {}, onPick: { _ in }, onAddVehicle: {}, onStartDriving: { _ in }, onPreviewChange: { _ in },
+                authorizePlan: { true }),
             stationDetail: { _, _ in EmptyView() }
         )
     }

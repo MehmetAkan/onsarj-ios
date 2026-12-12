@@ -1,18 +1,23 @@
 import Foundation
 import Observation
+import OnsarjDomain
 
-/// Ad ve soyad ekranının durumu: girilen iki alan ve geçerlilikleri.
+/// Ad ve soyad ekranının durumu: girilen iki alan, geçerlilikleri ve kaydetme.
 ///
-/// Doğrulama bilerek gevşektir. Karakter süzülmez: isimlerde kesme işareti, tire ve boşluk
-/// bulunabilir; katı bir kural geçerli isimleri reddeder.
+/// Doğrulama bilerek gevşektir. Karakter süzülmez: isimlerde kesme işareti, tire ve boşluk bulunabilir; katı bir kural
+/// geçerli isimleri reddeder. Kurallar: her alan kırpıldıktan sonra en az bir karakter ve en az bir harf içerir;
+/// backend'e tek `full_name` gider ("Ad Soyad", tek boşlukla birleşik, kırpılmış) ve bu
+/// `UserAccount.nameLengthRange` sınırını (80) aşamaz. Android aynı kuralı uygular (`Docs/Backend/api-inceleme.md`).
 @MainActor
 @Observable
 final class NameEntryModel {
-    /// Bir alanın, boşluklar kırpıldıktan sonraki en az uzunluğu.
-    static let minLength = 2
+    /// Adı kaydeden kapanış; başarılıysa `true`.
+    typealias SaveHandler = @MainActor (_ fullName: String) async -> Bool
 
-    /// Bir alanın en fazla uzunluğu. Fazlası alana girmez.
-    static let maxLength = 50
+    /// Birleşik adın en fazla uzunluğu. Tek alan da bunu aşamaz; fazlası alana girmez.
+    static var maxLength: Int {
+        UserAccount.nameLengthRange.upperBound
+    }
 
     /// Girilen ad, yazıldığı gibi; en fazla `maxLength` karakter.
     private(set) var firstName: String
@@ -20,9 +25,18 @@ final class NameEntryModel {
     /// Girilen soyad, yazıldığı gibi; en fazla `maxLength` karakter.
     private(set) var lastName: String
 
-    init(firstName: String = "", lastName: String = "") {
+    /// Kaydetme sürüyor.
+    private(set) var isSaving = false
+
+    /// Kaydetme başarısız; uyarı gösterilir, kapatılınca `false`.
+    var saveFailed = false
+
+    @ObservationIgnored private let onSave: SaveHandler
+
+    init(firstName: String = "", lastName: String = "", onSave: @escaping SaveHandler) {
         self.firstName = Self.limited(firstName)
         self.lastName = Self.limited(lastName)
+        self.onSave = onSave
     }
 
     func updateFirstName(_ value: String) {
@@ -33,16 +47,29 @@ final class NameEntryModel {
         lastName = Self.limited(value)
     }
 
-    /// İki alan da geçerliyse kırpılmış değerler; değilse `nil`.
-    var validName: (firstName: String, lastName: String)? {
+    /// İki alan da geçerli ve birleşik ad sınır içindeyse backend'e gidecek ad; değilse `nil`.
+    var fullName: String? {
         let first = Self.trimmed(firstName)
         let last = Self.trimmed(lastName)
-        guard Self.isValid(first), Self.isValid(last) else { return nil }
-        return (first, last)
+        guard Self.isValid(first), Self.isValid(last), !isTooLong else { return nil }
+        return "\(first) \(last)"
+    }
+
+    /// Birleşik ad sınırı aşıyor; alanın altında uyarı gösterilir.
+    var isTooLong: Bool {
+        "\(Self.trimmed(firstName)) \(Self.trimmed(lastName))".count > Self.maxLength
     }
 
     var canContinue: Bool {
-        validName != nil
+        fullName != nil && !isSaving
+    }
+
+    /// Adı kaydeder; başarısızsa uyarı gösterilir.
+    func save() async {
+        guard canContinue, let fullName else { return }
+        isSaving = true
+        defer { isSaving = false }
+        saveFailed = await !onSave(fullName)
     }
 
     private static func limited(_ value: String) -> String {
@@ -53,8 +80,8 @@ final class NameEntryModel {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Kırpılmış değer en az `minLength` karakterdir ve en az bir harf içerir.
+    /// Kırpılmış değer en az bir karakterdir ve en az bir harf içerir.
     private static func isValid(_ trimmed: String) -> Bool {
-        trimmed.count >= minLength && trimmed.contains(where: \.isLetter)
+        trimmed.contains(where: \.isLetter)
     }
 }

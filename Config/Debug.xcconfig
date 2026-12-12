@@ -16,3 +16,5 @@ ONLY_ACTIVE_ARCH = YES
 
 // @testable import için gerekli.
 ENABLE_TESTABILITY = YES
+
+ONSARJ_API_BASE_URL = https:/$()/testapi.onsarj.co/v1

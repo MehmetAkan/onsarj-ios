@@ -1,4 +1,6 @@
+import AuthFeature
 import CoreGraphics
+import Foundation
 import MapEngine
 import Observation
 import OnsarjDomain
@@ -12,19 +14,55 @@ import StationDetailFeature
 @MainActor
 @Observable
 final class AppRouter {
-    /// Uygulamanın hangi akışta olduğu. Her akışın kendi kök ekranı vardır.
+    /// Uygulamanın hangi akışta olduğu (K-30). Her akışın kendi kök ekranı vardır.
     enum Flow: Equatable {
-        /// Karşılama ekranıyla başlayan kayıt akışı.
-        case signUp
+        /// Karşılamayla başlayan kayıt/giriş akışı; atlanamaz.
+        case welcome
+        /// Kayıtlı ama adsız oturum: ad girilmeden haritaya geçilmez.
+        case nameEntry
         /// Ana harita.
         case home
+
+        init(_ destination: LaunchDestination) {
+            switch destination {
+            case .welcome: self = .welcome
+            case .nameEntry: self = .nameEntry
+            case .home: self = .home
+            }
+        }
+    }
+
+    /// Kayıt/giriş modalını sunan sayfa. Aynı anda tek sayfa sunulabildiği için modal, açık olan sayfanın üstünde
+    /// açılır.
+    enum SignInHost: Equatable {
+        /// Ana harita (başka sayfa açık değil).
+        case root
+        /// Hedefler ("Plan").
+        case route
+        /// Ayarlar ("Giriş yap / Kayıt ol").
+        case settings
     }
 
     /// Şu anki akış.
     private(set) var flow: Flow
 
-    /// Kök ekranın üzerindeki ekranlar, alttan üste.
-    var path: [Route] = []
+    /// Kayıt/giriş modalının sunulduğu sayfa; modal açılmadan hemen önce yazılır.
+    var signInHost: SignInHost?
+
+    /// "Oturumun sona erdi" şeridi; her bildirimde yeni kimlik, kapanınca `nil`.
+    var sessionEndedNotice: UUID?
+
+    /// `403 registration_required` için modalın sunulabileceği sayfa: Hedefler ya da Ayarlar açıksa o, hiçbir sayfa
+    /// açık değilse ana harita. Başka bir sayfa (arama, istasyon, garaj…) açıksa `nil`: modal açılmaz, istek hatası o
+    /// sayfada gösterilir.
+    var registrationRequiredHost: SignInHost? {
+        if routeDraft != nil { return .route }
+        if isSettingsPresented { return .settings }
+        let hasOtherSheet =
+            isRouteOpen || isSearchPresented || isPlanOptionsPresented || vehicleSettings != nil || garage != nil
+            || stationSheet != nil
+        return hasOtherSheet ? nil : .root
+    }
 
     /// Arama sayfası ana haritanın üstünde büyük bir modal olarak açık mı (K-25).
     var isSearchPresented = false
@@ -182,43 +220,25 @@ final class AppRouter {
         vehicleRevision += 1
     }
 
-    /// Çıkış yapıldı veya hesap silindi. Giriş akışı henüz yok: Ayarlar kapanır ve ana sayfaya dönülür.
+    /// Çıkış yapıldı veya hesap silindi (K-30): Ayarlar kapanır, karşılamaya dönülür.
     func didSignOut() {
         isSettingsPresented = false
+        flow = .welcome
+    }
+
+    /// Kayıtlı oturum istem dışı bitti (kullanıcı misafir olarak devam eder): ana haritada şerit gösterilir.
+    func sessionDidEnd() {
+        sessionEndedNotice = UUID()
     }
 
     /// - Parameter flow: Açılıştaki akış.
-    init(flow: Flow = .signUp) {
+    init(flow: Flow) {
         self.flow = flow
     }
 
-    /// Kayıt akışını bitirir ve ana haritaya geçer.
-    ///
-    /// Kayıt ekranları yığından tamamen çıkarılır; ana haritadan geri dönerek kayıt
-    /// akışına ulaşılamaz.
-    func completeSignUp() {
-        path.removeAll()
+    /// Açılıştaki kayıt/giriş akışı bitti (misafir seçimi, kayıt ya da ad): ana haritaya geçilir; geri dönülemez.
+    func completeLaunchFlow() {
         flow = .home
-    }
-
-    func push(_ route: Route) {
-        path.append(route)
-    }
-
-    func pop() {
-        guard !path.isEmpty else { return }
-        path.removeLast()
-    }
-
-    /// En üstteki ekranı `route` ile değiştirir; geri dönüldüğünde değiştirilen ekrana
-    /// değil, onun altındakine gidilir. Yığın boşsa `route` eklenir.
-    ///
-    /// Bir daha açılmaması gereken ekranlar için kullanılır (ör. harcanmış SMS kodu ekranı).
-    func replaceTop(with route: Route) {
-        if !path.isEmpty {
-            path.removeLast()
-        }
-        path.append(route)
     }
 }
 
