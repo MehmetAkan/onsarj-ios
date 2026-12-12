@@ -23,7 +23,8 @@ kayıt biçimi de bununla aynıdır, böylece taşıma bir kerelik yüklemeyle y
   "chargeStops": "fewer",
   "avoid": ["tolls", "ferries"],
   "preferredNetworks": ["net_zes", "net_trugo"],
-  "avoidedNetworks": ["net_totalenergies"]
+  "avoidedNetworks": ["net_totalenergies"],
+  "avoidedStationIds": ["st_050"]
 }
 ```
 
@@ -33,15 +34,17 @@ kayıt biçimi de bununla aynıdır, böylece taşıma bir kerelik yüklemeyle y
 | `avoid` | string[] | evet | Kaçınılan yol türleri; sırasızdır. Tanınmayan değer istemcide atlanır | `tolls`, `highways`, `ferries`, `borders` |
 | `preferredNetworks` | string[] | evet | Tercih edilen şarj ağlarının kimlikleri (`charging-networks.md`), **ekleme sırasıyla** | |
 | `avoidedNetworks` | string[] | evet | Kaçınılan şarj ağlarının kimlikleri, ekleme sırasıyla | |
+| `avoidedStationIds` | string[] | hayır | Her yolculukta kaçınılan istasyonlar ([stations.md](stations.md) kimlikleri), ekleme sırasıyla. Yalnızca plandaki "Durağı düzenle" → "Her zaman" ile eklenir; plan seçeneklerinin "Şarj ağları" sayfasında kaldırılır. Alan Adım 56'da eklendi: önceki cihaz kayıtlarında yoktur, istemci boş liste okur. Backend yokluğu boş liste saymalıdır | |
 
 ## Doğrulama kuralları
 
 - Bir ağ aynı anda hem `preferredNetworks` hem `avoidedNetworks` içinde olamaz.
-- Bir listede aynı kimlik iki kez bulunamaz.
+- Bir listede aynı kimlik iki kez bulunamaz (`avoidedStationIds` dahil).
 - İstemci okurken bu kuralları kendisi de uygular: tekrar edenlerden ilki kalır; iki listede geçen ağ
   yalnızca tercih edilenlerde kalır. Backend aynı kuralları uygulamalı veya `422 invalid_value` dönmelidir.
 - Katalogda artık bulunmayan ağ kimliği listeden **silinmez**; istemci onu "Bilinmeyen ağ" olarak gösterir
-  ve kullanıcı kaldırabilir.
+  ve kullanıcı kaldırabilir. Kaldırılmış istasyon kimliği de silinmez; istemci adını istasyon detayından
+  (`GET /stations/{id}`) çözer, çözülemezse "Bilinmeyen istasyon" gösterir.
 
 ## Kaldırılan alan: güçlü tercih
 

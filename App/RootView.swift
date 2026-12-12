@@ -2,11 +2,15 @@ import AuthFeature
 import DesignSystem
 import GarageFeature
 import HomeMapFeature
+import LocationKit
+import MapEngine
 import OnsarjDomain
+import ProfileFeature
 import RoutePlanningFeature
 import SearchFeature
 import StationDetailFeature
 import SwiftUI
+import UIKit
 
 /// Uygulamanın kök görünümü: gezinme yığını ve ekranların `Route` karşılıkları.
 ///
@@ -26,6 +30,11 @@ struct RootView: View {
     @State private var router = AppRouter(flow: Self.opensMapOnLaunch ? .home : .signUp)
     /// İstasyon sayfasının kademesi; sayfanın üst kenarı yalnızca orta kademedeyken haritaya bildirilir.
     @State private var stationSheetDetent: PresentationDetent = .medium
+    /// Görünüm tercihi (Ayarlar → Ekran ve görünüm); pencereye uygulanır, açık modallar dahil tüm uygulamayı etkiler.
+    @AppStorage(AppearancePreference.storageKey) private var storedAppearance = AppearancePreference.system.rawValue
+    /// Harita tercihi (Ayarlar → Ekran ve görünüm → Harita); değişince harita anında geçer.
+    @AppStorage(MapPreference.kindStorageKey) private var storedMapKind = MapStyleKind.standard.rawValue
+    @AppStorage(MapPreference.simplifiedNightStorageKey) private var storedSimplifiedNight = false
 
     var body: some View {
         Group {
@@ -40,30 +49,42 @@ struct RootView: View {
                     vehicleRepository: dependencies.vehicleRepository,
                     batteryLevelStore: dependencies.batteryLevelStore,
                     stationRepository: dependencies.stationRepository,
-                    onMenu: {},
-                    onSearchTapped: { router.isSearchPresented = true },
+                    onMenu: unlessRouteOpen { router.isSettingsPresented = true },
+                    onSearchTapped: unlessRouteOpen { router.isSearchPresented = true },
                     onAssistant: {},
                     onCategory: { _ in },
-                    onOptions: { router.isPlanOptionsPresented = true },
+                    onOptions: unlessRouteOpen { router.isPlanOptionsPresented = true },
                     onSavedPlans: {},
                     onNearbyChargers: { origin in
                         router.openNearbyStations(
                             from: origin.userLocation.map(StationListOrigin.userLocation)
                                 ?? .mapCenter(origin.mapCenter))
                     },
-                    onSavedPlaces: {},
-                    onSwitchVehicle: { router.garage = .vehicles },
-                    onVehicleSettings: { router.vehicleSettings = VehicleSettingsPresentation(vehicleID: $0) },
-                    onAddVehicle: { router.garage = .addVehicle },
+                    onSwitchVehicle: unlessRouteOpen { router.garage = .vehicles },
+                    onVehicleSettings: { id in
+                        guard !router.isRouteOpen else { return }
+                        router.vehicleSettings = VehicleSettingsPresentation(vehicleID: id)
+                    },
+                    onAddVehicle: unlessRouteOpen { router.garage = .addVehicle },
                     selectedStation: Binding(get: { router.selectedStation }, set: router.mapSelectionChanged),
-                    stationSheetTop: router.stationSheet == nil ? nil : router.stationSheetTop,
-                    vehicleRevision: router.vehicleRevision
+                    presentedSheetTop: router.presentedSheetTop,
+                    hidesSheet: router.hidesHomeSheet,
+                    routePreview: router.routePreview,
+                    vehicleRevision: router.vehicleRevision,
+                    mapStyle: MapStyle(MapPreference(storedKind: storedMapKind, simplifiedNight: storedSimplifiedNight))
                 )
-                .sheet(isPresented: $router.isSearchPresented) {
+                .sheet(isPresented: $router.isSearchPresented, onDismiss: router.presentPendingRoute) {
                     searchSheet
                 }
                 .sheet(isPresented: $router.isPlanOptionsPresented) {
                     planOptionsSheet
+                }
+                .sheet(isPresented: $router.isSettingsPresented, onDismiss: router.vehiclesDidChange) {
+                    SettingsSheet(
+                        dependencies: dependencies,
+                        onSignedOut: router.didSignOut,
+                        onClose: { router.isSettingsPresented = false }
+                    )
                 }
                 .sheet(item: $router.vehicleSettings, onDismiss: router.vehiclesDidChange) { presentation in
                     vehicleSettingsSheet(presentation)
@@ -73,12 +94,35 @@ struct RootView: View {
                 }
                 .sheet(
                     isPresented: isStationSheetPresented,
-                    onDismiss: { stationSheetDetent = .medium },
+                    onDismiss: {
+                        stationSheetDetent = .medium
+                        router.presentPendingRoute()
+                    },
                     content: { stationSheet }
                 )
+                .sheet(isPresented: isRouteSheetPresented, onDismiss: router.presentPendingGarage) {
+                    RouteSheet(dependencies: dependencies, router: router)
+                }
             }
         }
         .onsarjDynamicTypeRange()
+        .onChange(of: storedAppearance, initial: true) { _, stored in
+            applyAppearance(AppearancePreference(storedValue: stored))
+        }
+    }
+
+    /// Görünüm tercihini pencerelere uygular; açık modallar ve harita stili anında geçer.
+    private func applyAppearance(_ preference: AppearancePreference) {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                window.overrideUserInterfaceStyle = preference.userInterfaceStyle
+            }
+        }
+    }
+
+    /// Hedefler açıkken ana sayfadan başka bir sayfa açılmaz: aynı anda iki sayfa sunulamaz.
+    private func unlessRouteOpen(_ action: @escaping () -> Void) -> () -> Void {
+        { if !router.isRouteOpen { action() } }
     }
 
     /// İstasyon sayfası (detay veya liste) açık mı. Sayfa kapanınca (X, aşağı çekme) seçim kalkar.
@@ -95,7 +139,7 @@ struct RootView: View {
     /// harita etkileşime açıktır: başka bir pine dokununca seçim değişir ve sayfa kapanmadan o istasyonla yenilenir
     /// (`.id`); boş haritaya dokununca sayfa kapanır. Şimşekten açılan liste odaklı bir ekrandır; harita dokunmaya
     /// kapalıdır. Sayfanın orta kademedeki üst kenarı haritaya bildirilir; seçili pin onun üstünde kalan alanın
-    /// ortasına gelir. Yol tarifi (rota planlama) ve oylar henüz yazılmadı; o istekler boş.
+    /// ortasına gelir. "Yol tarifi al" sayfayı kapatır ve Hedefler'i açar. Oylar henüz yazılmadı; o istek boş.
     private var stationSheet: some View {
         Group {
             switch router.stationSheet {
@@ -105,7 +149,7 @@ struct RootView: View {
                         station: station,
                         repository: dependencies.stationRepository,
                         onClose: router.closeStationSheet,
-                        onDirections: { _ in },
+                        onDirections: router.directionsRequested,
                         onShowReviews: { _ in }
                     )
                     .id(station.id)
@@ -120,7 +164,7 @@ struct RootView: View {
                     onFiltersChange: { router.stationListFilters = $0 },
                     onSelectionChange: router.listSelectionChanged,
                     onClose: router.closeStationSheet,
-                    onDirections: { _ in },
+                    onDirections: router.directionsRequested,
                     onShowReviews: { _ in }
                 )
             case nil:
@@ -138,21 +182,32 @@ struct RootView: View {
         .onsarjDynamicTypeRange()
     }
 
-    /// Arama sayfası. Sonuç listesi ve kayıtlı yer ekranları henüz yazılmadı; o istekler boş.
+    /// Arama sayfası. Bir satır seçilip rota noktasına çözülünce arama kapanır ve Hedefler açılır. Sonuç listesi
+    /// ("Ara") ve kayıtlı yer ekranları henüz yazılmadı; o istekler boş.
     private var searchSheet: some View {
         SearchView(
-            history: dependencies.searchHistory,
-            suggestions: dependencies.searchSuggestions,
+            sources: dependencies.searchSources(),
             onClose: { router.isSearchPresented = false },
             onSubmit: { _ in },
-            onSelect: { _ in },
+            onSelect: router.searchSelected,
             onSetHome: {},
             onSetWork: {},
-            onAddSaved: {},
-            onDeleteHistory: { _ in }
+            onAddSaved: {}
         )
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()
+    }
+
+    // MARK: - Hedefler
+
+    /// Hedefler açık mı. Sayfa aşağı çekilerek kapanırsa geri okuyla aynı iş yapılır: taslak ve rota kalkar.
+    private var isRouteSheetPresented: Binding<Bool> {
+        Binding(
+            get: { router.routeDraft != nil },
+            set: { isPresented in
+                if !isPresented { router.closeRoute() }
+            }
+        )
     }
 
     /// Plan seçenekleri; arama sayfasıyla aynı sunum. Değişiklikler anında kaydedildiği için aşağı
@@ -161,6 +216,7 @@ struct RootView: View {
         PlanOptionsView(
             preferencesStore: dependencies.routePreferencesStore,
             networkCatalog: dependencies.chargingNetworkCatalog,
+            stationRepository: dependencies.stationRepository,
             onClose: { router.isPlanOptionsPresented = false }
         )
         .presentationDragIndicator(.visible)
@@ -236,6 +292,16 @@ struct RootView: View {
                 // gönderilmiyor. Kayıt akışı burada biter ve ana haritaya geçilir.
                 onContinue: { _, _ in router.completeSignUp() }
             )
+        }
+    }
+}
+
+extension MapStyle {
+    /// Ayarlar'daki harita tercihinin stili. Sade gece yalnızca Standart'ta uygulanır (`MapPreference`).
+    fileprivate init(_ preference: MapPreference) {
+        switch preference.kind {
+        case .standard: self = .standard(simplifiedNight: preference.appliesSimplifiedNight)
+        case .satellite: self = .satellite
         }
     }
 }

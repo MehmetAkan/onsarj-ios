@@ -183,6 +183,30 @@ public enum Theme {
 
     /// Küme dairesinin üzerindeki sayı ve çerçeve.
     public static let onMapCluster = Color(light: .white, dark: .white)
+
+    // MARK: - Harita: rota
+
+    /// Hedefler ekranındaki tahmini (ön) rotanın çizgisi. Açık mavi: planlanmış rotadan daha az vurguludur ve
+    /// istasyon pinlerinin yeşilinden ayrılır. Koyu haritada bir basamak koyulaşır; açık ton koyu zeminde parlardı.
+    public static let routeEstimate = Color(light: Palette.blue300, dark: Palette.blue400)
+
+    /// Tahmini rota çizgisinin çerçevesi; çizgiyi yollardan ve sudan ayırır.
+    public static let routeEstimateCasing = Color(light: Palette.blue500, dark: Palette.blue700)
+
+    /// Plan sonucunda seçili rotanın çizgisi. Koyu mavi: tahmini rotadan ve diğer alternatiflerden (açık mavi,
+    /// `routeEstimate`) belirgin biçimde ayrılır. Koyu haritada bir basamak açılır; koyu ton zeminde kaybolurdu.
+    public static let routePlanned = Color(light: Palette.blue600, dark: Palette.blue500)
+
+    /// Seçili planlı rotanın çerçevesi; çizgiyi alternatiflerin ve yolların üstünde ayırır.
+    public static let routePlannedCasing = Color(light: Palette.blue900, dark: Palette.blue950)
+
+    // MARK: - Bilgi
+
+    /// Bilgi rozetinin zemini (ör. plan kartındaki "Önerilen"). Açık mavi; durum (yeşil, sarı) anlamı taşımaz.
+    public static let infoSubtle = Color(light: Palette.blue100, dark: Palette.blue950)
+
+    /// `infoSubtle` zemin üzerindeki metin.
+    public static let onInfoSubtle = Color(light: Palette.blue700, dark: Palette.blue300)
 }
 
 extension Color {

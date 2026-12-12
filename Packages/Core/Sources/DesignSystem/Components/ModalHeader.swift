@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Yığınlı modalların üst çubuğu: ortada başlık, solda isteğe bağlı geri oku veya yuvarlak bir eylem düğmesi
-/// (`LeadingAction`), sağda yuvarlak X.
+/// Yığınlı modalların üst çubuğu: ortada başlık, solda isteğe bağlı geri oku veya yuvarlak bir eylem düğmesi,
+/// sağda yuvarlak X ya da (X'i olmayan modallarda) yuvarlak bir eylem düğmesi (`CircleAction`).
 ///
 /// Sistem gezinme çubuğu yerine kullanılır; düğmeler iOS sürümünden bağımsız olarak aynı görünür
 /// (plan seçenekleri, araç ayarları). X modalın tamamını kapatır. Başlık her zaman ortadadır: iki
@@ -14,9 +14,9 @@ import SwiftUI
 ///             closeLabel: Text("common.close", bundle: .onsarj), onClose: close)
 /// ```
 public struct ModalHeader: View {
-    /// Solda X ile aynı görünen yuvarlak eylem düğmesi (ör. ek filtreler). Geri okuyla birlikte verilmez;
-    /// yığının kök sayfasında kullanılır.
-    public struct LeadingAction {
+    /// X ile aynı görünen yuvarlak eylem düğmesi. Solda (ör. ek filtreler; geri okuyla birlikte verilmez, yığının
+    /// kök sayfasında kullanılır) veya sağda, X'in yerinde (ör. Hedefler'de plan seçenekleri) durur.
+    public struct CircleAction {
         let icon: AppIcon
         let label: Text
         let showsIndicator: Bool
@@ -42,9 +42,14 @@ public struct ModalHeader: View {
     private let title: Text
     private let backLabel: Text?
     private let onBack: (() -> Void)?
-    private let leadingAction: LeadingAction?
-    private let closeLabel: Text
-    private let onClose: () -> Void
+    private let leadingAction: CircleAction?
+    private let trailing: Trailing
+
+    /// Sağdaki düğme.
+    private enum Trailing {
+        case close(label: Text, action: () -> Void)
+        case action(CircleAction)
+    }
 
     @State private var sideWidth: CGFloat = Spacing.minTapTarget
 
@@ -65,8 +70,7 @@ public struct ModalHeader: View {
         self.backLabel = backLabel
         self.onBack = onBack
         leadingAction = nil
-        self.closeLabel = closeLabel
-        self.onClose = onClose
+        trailing = .close(label: closeLabel, action: onClose)
     }
 
     /// Solda yuvarlak eylem düğmesi olan üst çubuk (yığının kökü).
@@ -75,13 +79,27 @@ public struct ModalHeader: View {
     ///   - leadingAction: Soldaki düğme.
     ///   - closeLabel: X'in VoiceOver etiketi.
     ///   - onClose: X'e dokunuldu.
-    public init(_ title: Text, leadingAction: LeadingAction, closeLabel: Text, onClose: @escaping () -> Void) {
+    public init(_ title: Text, leadingAction: CircleAction, closeLabel: Text, onClose: @escaping () -> Void) {
         self.title = title
         backLabel = nil
         onBack = nil
         self.leadingAction = leadingAction
-        self.closeLabel = closeLabel
-        self.onClose = onClose
+        trailing = .close(label: closeLabel, action: onClose)
+    }
+
+    /// Solda geri oku, sağda X yerine yuvarlak eylem düğmesi olan üst çubuk. Modalın kapatılması geri okuyla
+    /// yapılır (ör. Hedefler: geri rotayı bırakır, sağda plan seçenekleri).
+    /// - Parameters:
+    ///   - title: Başlık.
+    ///   - backLabel: Geri okunun VoiceOver etiketi.
+    ///   - onBack: Geri okuna dokunuldu.
+    ///   - trailingAction: Sağdaki düğme.
+    public init(_ title: Text, backLabel: Text, onBack: @escaping () -> Void, trailingAction: CircleAction) {
+        self.title = title
+        self.backLabel = backLabel
+        self.onBack = onBack
+        leadingAction = nil
+        trailing = .action(trailingAction)
     }
 
     public var body: some View {
@@ -97,11 +115,11 @@ public struct ModalHeader: View {
                 if let onBack {
                     backButton(onBack).onGeometryChange(for: CGFloat.self, of: \.size.width, action: measure)
                 } else if let leadingAction {
-                    leadingButton(leadingAction)
+                    circleButton(leadingAction)
                         .onGeometryChange(for: CGFloat.self, of: \.size.width, action: measure)
                 }
                 Spacer(minLength: 0)
-                closeButton.onGeometryChange(for: CGFloat.self, of: \.size.width, action: measure)
+                trailingButton.onGeometryChange(for: CGFloat.self, of: \.size.width, action: measure)
             }
         }
         .frame(minHeight: Spacing.minTapTarget)
@@ -128,19 +146,24 @@ public struct ModalHeader: View {
         .accessibilityLabel(backLabel ?? Text(verbatim: ""))
     }
 
-    private var closeButton: some View {
-        Button(action: onClose) {
-            Self.circle(.close)
+    @ViewBuilder private var trailingButton: some View {
+        switch trailing {
+        case .close(let label, let action):
+            Button(action: action) {
+                Self.circle(.close)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+        case .action(let action):
+            circleButton(action)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(closeLabel)
     }
 
-    private func leadingButton(_ leading: LeadingAction) -> some View {
-        Button(action: leading.action) {
-            Self.circle(leading.icon)
+    private func circleButton(_ action: CircleAction) -> some View {
+        Button(action: action.action) {
+            Self.circle(action.icon)
                 .overlay(alignment: .topTrailing) {
-                    if leading.showsIndicator {
+                    if action.showsIndicator {
                         Circle()
                             .fill(Theme.actionPrimary)
                             .frame(width: Self.indicatorDiameter, height: Self.indicatorDiameter)
@@ -148,7 +171,7 @@ public struct ModalHeader: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(leading.label)
+        .accessibilityLabel(action.label)
     }
 
     /// X ve soldaki eylem düğmesinin ortak yüzeyi: kart zemininde daire.
@@ -178,6 +201,12 @@ public struct ModalHeader: View {
             leadingAction: .init(icon: .options, label: Text(verbatim: "More filters"), showsIndicator: true) {},
             closeLabel: Text(verbatim: "Close"),
             onClose: {}
+        )
+        ModalHeader(
+            Text(verbatim: "Destinations"),
+            backLabel: Text(verbatim: "Back"),
+            onBack: {},
+            trailingAction: .init(icon: .options, label: Text(verbatim: "Plan options")) {}
         )
     }
     .background(Theme.backgroundSheet)

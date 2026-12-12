@@ -1,5 +1,6 @@
 import Foundation
 import OnsarjDomain
+import StationDTO
 
 /// Yakındaki istasyonlar DTO'sunu Domain modeline eşler.
 ///

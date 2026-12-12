@@ -24,6 +24,13 @@ let package = Package(
     ],
     targets: [
         .target(
+            name: "StationDTO",
+            dependencies: [
+                .product(name: "OnsarjCore", package: "Core"),
+                .product(name: "OnsarjDomain", package: "Domain"),
+            ]
+        ),
+        .target(
             name: "AuthService",
             dependencies: [
                 .product(name: "OnsarjCore", package: "Core"),
@@ -46,6 +53,7 @@ let package = Package(
         .target(
             name: "StationService",
             dependencies: [
+                "StationDTO",
                 .product(name: "OnsarjCore", package: "Core"),
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "Telemetry", package: "Core"),
@@ -65,6 +73,7 @@ let package = Package(
         .target(
             name: "RoutePlanningService",
             dependencies: [
+                "StationDTO",
                 .product(name: "OnsarjCore", package: "Core"),
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "Telemetry", package: "Core"),

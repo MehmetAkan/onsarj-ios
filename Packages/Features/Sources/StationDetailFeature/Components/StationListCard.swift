@@ -40,7 +40,7 @@ struct StationListCard: View {
                 // Yerleşim için yer tutucu; asıl düğme kartın üstünde durur.
                 directions.hidden()
             }
-            StationSummaryRow(item: item)
+            StationSummaryRow(item: item, locale: locale)
             if let url = item.photoURL {
                 StationPhoto(url: url)
             }

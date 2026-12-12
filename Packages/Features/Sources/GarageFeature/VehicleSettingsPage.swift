@@ -7,8 +7,12 @@ import SwiftUI
 struct VehicleSettingsPage: View {
     let model: VehicleSettingsModel
     let onEdit: (ValueEditTarget) -> Void
-    let onOpen: (VehicleSettingsView.Destination) -> Void
+    let onOpen: (VehicleSettingsFlow.Destination) -> Void
+    /// `nil`: yığının kökü (ana sayfadan açılan modal), geri oku yok.
+    var onBack: (() -> Void)?
     let onClose: () -> Void
+    /// Araç silindi.
+    let onDeleted: () -> Void
 
     @Environment(\.locale) private var locale
     @State private var isDeleteConfirmationPresented = false
@@ -26,13 +30,13 @@ struct VehicleSettingsPage: View {
                 }
             }
         }
-        .garagePage(Text(verbatim: model.vehicle?.displayName ?? ""), onClose: onClose)
+        .garagePage(Text(verbatim: model.vehicle?.displayName ?? ""), onBack: onBack, onClose: onClose)
         .alert(
             Text("vehicleSettings.delete.confirm", bundle: .onsarj),
             isPresented: $isDeleteConfirmationPresented
         ) {
             Button(role: .destructive) {
-                Task { if await model.deleteVehicle() { onClose() } }
+                Task { if await model.deleteVehicle() { onDeleted() } }
             } label: {
                 Text("common.delete", bundle: .onsarj)
             }

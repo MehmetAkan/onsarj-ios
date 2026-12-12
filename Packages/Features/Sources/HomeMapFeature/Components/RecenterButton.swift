@@ -4,15 +4,13 @@ import SwiftUI
 
 /// "Konumuma dön" butonu.
 ///
-/// Kamera kullanıcıyı izlerken simge dolu, izlemiyorken boştur; Apple Haritalar'daki
-/// alışkanlıkla aynı.
+/// Simge, kamera konumu izlerken de değişmez (harita düğmeleri durumla simge değiştirmez).
 struct RecenterButton: View {
-    let isFollowingUser: Bool
     let action: () -> Void
 
     var body: some View {
         FloatingMapButton(
-            icon: isFollowingUser ? .locateActive : .locate,
+            icon: .recenter,
             accessibilityLabel: "home.map.accessibility.recenter",
             bundle: .onsarj,
             action: action

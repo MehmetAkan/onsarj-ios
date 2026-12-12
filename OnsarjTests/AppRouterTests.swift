@@ -1,3 +1,5 @@
+import OnsarjDomain
+import StationDetailFeature
 import Testing
 
 @testable import Onsarj
@@ -65,5 +67,31 @@ struct AppRouterTests {
         router.pop()
 
         #expect(router.path.isEmpty)
+    }
+
+    @Test("İstasyon detayı açıkken ana sayfanın alt sayfası gizlenir, kapanınca geri gelir")
+    func stationDetailHidesHomeSheet() {
+        let router = AppRouter()
+        let station = Station(
+            id: Station.ID("st_1"), name: "Merkez",
+            network: ChargingNetwork(id: ChargingNetwork.ID("net_zes"), name: "ZES"),
+            coordinate: GeoCoordinate(latitude: 36.9, longitude: 30.7), availability: .available)
+        #expect(!router.hidesHomeSheet)
+
+        router.mapSelectionChanged(station)
+        #expect(router.hidesHomeSheet)
+
+        router.closeStationSheet()
+        #expect(!router.hidesHomeSheet)
+    }
+
+    @Test("Yakındaki istasyonlar listesi açıkken de ana sayfanın alt sayfası gizlenir")
+    func nearbyStationsHideHomeSheet() {
+        let router = AppRouter()
+        router.openNearbyStations(from: .mapCenter(GeoCoordinate(latitude: 36.9, longitude: 30.7)))
+        #expect(router.hidesHomeSheet)
+
+        router.closeStationSheet()
+        #expect(!router.hidesHomeSheet)
     }
 }

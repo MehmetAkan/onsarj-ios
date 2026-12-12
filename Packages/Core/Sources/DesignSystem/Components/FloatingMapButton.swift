@@ -4,13 +4,14 @@ import SwiftUI
 ///
 /// Yükseltilmiş yüzey (`Theme.backgroundElevated`) ve gölgesiyle (`Theme.shadowFloating`)
 /// haritadan ayrılır; simge `Theme.textPrimary` rengindedir. Dokunma alanı
-/// `Spacing.minTapTarget`'tır.
+/// `Spacing.minTapTarget`'tır. Basılıyken hafifçe küçülür ve koyulaşır, bırakınca yaylı geri döner
+/// (`FloatingMapButtonStyle`).
 ///
 /// Simge yalnızca görsel olduğu için VoiceOver etiketi zorunludur.
 ///
 /// ```swift
 /// FloatingMapButton(
-///     icon: .charger,
+///     icon: .nearbyChargers,
 ///     accessibilityLabel: "home.accessibility.nearbyChargers",
 ///     bundle: .onsarj,
 ///     action: onNearbyChargers
@@ -43,9 +44,49 @@ public struct FloatingMapButton: View {
         Button(action: action) {
             icon.floatingMapButtonSurface()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.floatingMap)
         .accessibilityLabel(Text(accessibilityLabel, bundle: bundle))
     }
+}
+
+/// `FloatingMapButton`'ın basma geri bildirimi: basılıyken hafif küçülme ve koyulaşma, bırakınca yaylı
+/// geri dönüş. "Hareketi azalt" açıkken yalnızca koyulaşır. Kendi düğmesini çizen sistem bileşenleri
+/// (ör. `ShareLink`) `.buttonStyle(.floatingMap)` ile aynı davranışı alır.
+public struct FloatingMapButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        PressFeedback(label: configuration.label, isPressed: configuration.isPressed)
+    }
+
+    private struct PressFeedback<Label: View>: View {
+        let label: Label
+        let isPressed: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            label
+                .brightness(isPressed ? Metrics.pressedBrightness : 0)
+                .scaleEffect(isPressed && !reduceMotion ? Metrics.pressedScale : 1)
+                .animation(reduceMotion ? Metrics.reducedMotionAnimation : Metrics.pressAnimation, value: isPressed)
+        }
+    }
+
+    private enum Metrics {
+        /// Basılıyken boyut oranı.
+        static let pressedScale: CGFloat = 0.92
+        /// Basılıyken parlaklık farkı; yüzey ve simge birlikte koyulaşır.
+        static let pressedBrightness: Double = -0.08
+        /// Basma ve yaylı geri dönüş.
+        static let pressAnimation: Animation = .spring(response: 0.25, dampingFraction: 0.6)
+        /// "Hareketi azalt" açıkken yalnızca koyulaşmanın geçişi.
+        static let reducedMotionAnimation: Animation = .easeOut(duration: 0.12)
+    }
+}
+
+extension ButtonStyle where Self == FloatingMapButtonStyle {
+    /// `FloatingMapButton`'ın basma geri bildirimi.
+    public static var floatingMap: FloatingMapButtonStyle { FloatingMapButtonStyle() }
 }
 
 extension View {
@@ -54,7 +95,7 @@ extension View {
     ///
     /// ```swift
     /// ShareLink(item: text) { AppIcon.share.floatingMapButtonSurface() }
-    ///     .buttonStyle(.plain)
+    ///     .buttonStyle(.floatingMap)
     /// ```
     public func floatingMapButtonSurface() -> some View {
         font(Typography.button)
@@ -70,14 +111,14 @@ extension View {
 
 #if DEBUG
 #Preview("FloatingMapButton · açık") {
-    FloatingMapButton(icon: .charger, accessibilityLabel: "Preview", action: {})
+    FloatingMapButton(icon: .nearbyChargers, accessibilityLabel: "Preview", action: {})
         .padding(Spacing.xl)
         .background(Theme.backgroundSubtle)
         .preferredColorScheme(.light)
 }
 
 #Preview("FloatingMapButton · koyu") {
-    FloatingMapButton(icon: .charger, accessibilityLabel: "Preview", action: {})
+    FloatingMapButton(icon: .nearbyChargers, accessibilityLabel: "Preview", action: {})
         .padding(Spacing.xl)
         .background(Theme.backgroundSubtle)
         .preferredColorScheme(.dark)

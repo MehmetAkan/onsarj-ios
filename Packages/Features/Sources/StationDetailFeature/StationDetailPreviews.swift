@@ -43,8 +43,7 @@ struct StationDetailViewPreviews: PreviewProvider {
         StationDetailView(
             model: StationDetailModel(
                 station: PreviewStationDetails.station,
-                repository: PreviewStationRepository(content: content),
-                copyToPasteboard: { _ in }))
+                repository: PreviewStationRepository(content: content)))
     }
 }
 #endif

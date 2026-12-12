@@ -21,15 +21,9 @@ public struct GarageView: View {
         case addVehicle
     }
 
-    enum Destination: Hashable {
-        case brands
-        case models(VehicleBrand)
-        case variants(VehicleModel)
-    }
-
     @State private var garage: GarageModel
     @State private var catalog: AddVehicleModel
-    @State private var path: [Destination] = []
+    @State private var path: [AddVehicleFlow.Destination] = []
     @State private var fittedHeight: CGFloat?
     @State private var detent = PresentationDetent.large
     private let start: Start
@@ -54,15 +48,11 @@ public struct GarageView: View {
 
     public var body: some View {
         NavigationStack(path: $path) {
-            root.navigationDestination(for: Destination.self, destination: destination)
+            root.navigationDestination(for: AddVehicleFlow.Destination.self, destination: flow.destination)
         }
-        .overlay(alignment: .bottom) {
-            if let notice = garage.notice ?? catalog.notice {
-                NoticeBanner(notice: notice) {
-                    garage.dismissNotice()
-                    catalog.dismissNotice()
-                }
-            }
+        .garageNotice(garage.notice ?? catalog.notice) {
+            garage.dismissNotice()
+            catalog.dismissNotice()
         }
         .presentationDetents(detents, selection: $detent)
         .onChange(of: path) { updateDetent() }
@@ -79,21 +69,12 @@ public struct GarageView: View {
                 onIdealHeightChange: { fittedHeight = $0 }
             )
         case .addVehicle:
-            BrandListPage(model: catalog, onBack: nil, onSelect: { path.append(.models($0)) }, onClose: onClose)
+            flow.brands(onBack: nil)
         }
     }
 
-    @ViewBuilder
-    private func destination(_ destination: Destination) -> some View {
-        switch destination {
-        case .brands:
-            BrandListPage(model: catalog, onBack: pop, onSelect: { path.append(.models($0)) }, onClose: onClose)
-        case .models(let brand):
-            ModelListPage(
-                model: catalog, brand: brand, onSelect: { path.append(.variants($0)) }, onBack: pop, onClose: onClose)
-        case .variants(let vehicleModel):
-            VariantListPage(model: catalog, vehicleModel: vehicleModel, onAdded: onClose, onBack: pop, onClose: onClose)
-        }
+    private var flow: AddVehicleFlow {
+        AddVehicleFlow(catalog: catalog, push: { path.append($0) }, pop: pop, onAdded: onClose, onClose: onClose)
     }
 
     /// Araç listesinde içerik yüksekliği, katalog sayfalarında tam yükseklik.

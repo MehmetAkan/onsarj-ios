@@ -1,3 +1,4 @@
+import DesignSystem
 import Foundation
 
 /// Bir değer alanının düzenleme durumu: metin, yerel ayara göre ayrıştırma ve doğrulama.
@@ -90,5 +91,16 @@ struct ValueEditor: Equatable {
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = false
         return formatter
+    }
+}
+
+extension ValueEditor.Kind {
+    /// Giriş alanının içerik türü (klavye ve yazım yardımları).
+    var fieldContent: ValueField.Content {
+        switch self {
+        case .decimal: .decimal
+        case .integer: .integer
+        case .text: .text
+        }
     }
 }

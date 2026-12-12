@@ -103,6 +103,8 @@ struct PreviewStationRepository: StationRepository {
         }
     }
 
+    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
+
     func stationDetail(_ id: Station.ID) async throws -> StationDetail {
         switch content {
         case .loading:

@@ -4,7 +4,9 @@
 // Adlar, koordinatlar ve müsaitlikler ÖRNEKTİR; gerçek istasyonlarla ilgisi yoktur, gerçeklik iddiası
 // taşımaz. Ağ kimlikleri şarj ağı kataloğuyla (`FixtureChargingNetworkCatalog`) aynıdır. `logoUrl` bir
 // adres değil görsel adıdır; `FixtureStationRepository` onu yerel dosya adresine çevirir. Voltrun'un
-// logosu yoktur: pinin şimşekli hali bu kayıtlarla görünür.
+// logosu yoktur: pinin şimşekli hali bu kayıtlarla görünür. `st_050`–`st_062` ve `FixtureRoadsideStationJSON`'daki
+// `st_063`–`st_089` Antalya → Gaziantep rotaları (iç ve kıyı) boyuncadır; rota planı fixture'ı
+// (`RoutePlanningService`) şarj duraklarını ve durak alternatiflerini bu kimliklerle verir.
 #if DEBUG
 extension FixtureStationRepository {
     static let handwrittenJSON = """
@@ -254,6 +256,71 @@ extension FixtureStationRepository {
               "id": "st_049", "name": "Shell Recharge Ankara Eskişehir Yolu", "availability": "available",
               "network": { "id": "net_shell", "name": "Shell Recharge", "logoUrl": "operator-shell" },
               "coordinate": { "latitude": 39.9093, "longitude": 32.7608 }
+            },
+            {
+              "id": "st_050", "name": "ZES Manavgat Otogar", "availability": "available",
+              "network": { "id": "net_zes", "name": "ZES", "logoUrl": "operator-zes" },
+              "coordinate": { "latitude": 36.7870, "longitude": 31.4430 }
+            },
+            {
+              "id": "st_051", "name": "Trugo Hadim Yayla Yolu", "availability": "partial",
+              "network": { "id": "net_trugo", "name": "Trugo", "logoUrl": "operator-togg" },
+              "coordinate": { "latitude": 37.1890, "longitude": 32.2450 }
+            },
+            {
+              "id": "st_052", "name": "Shell Recharge Ereğli Konya Yolu", "availability": "available",
+              "network": { "id": "net_shell", "name": "Shell Recharge", "logoUrl": "operator-shell" },
+              "coordinate": { "latitude": 37.5130, "longitude": 34.0470 }
+            },
+            {
+              "id": "st_053", "name": "ZES Pozantı Otoyol Tesisi", "availability": "partial",
+              "network": { "id": "net_zes", "name": "ZES", "logoUrl": "operator-zes" },
+              "coordinate": { "latitude": 37.4280, "longitude": 34.8730 }
+            },
+            {
+              "id": "st_054", "name": "Trugo Adana Kuzey Çevre Yolu", "availability": "available",
+              "network": { "id": "net_trugo", "name": "Trugo", "logoUrl": "operator-togg" },
+              "coordinate": { "latitude": 37.0000, "longitude": 35.3210 }
+            },
+            {
+              "id": "st_055", "name": "Eşarj Osmaniye Toprakkale", "availability": "available",
+              "network": { "id": "net_esarj", "name": "Eşarj", "logoUrl": "operator-esarj" },
+              "coordinate": { "latitude": 37.0740, "longitude": 36.2470 }
+            },
+            {
+              "id": "st_056", "name": "Voltrun Ceyhan Otoyol", "availability": "unknown",
+              "network": { "id": "net_voltrun", "name": "Voltrun", "logoUrl": null },
+              "coordinate": { "latitude": 37.0280, "longitude": 35.8130 }
+            },
+            {
+              "id": "st_057", "name": "ZES Alanya Kestel", "availability": "partial",
+              "network": { "id": "net_zes", "name": "ZES", "logoUrl": "operator-zes" },
+              "coordinate": { "latitude": 36.5440, "longitude": 31.9990 }
+            },
+            {
+              "id": "st_058", "name": "Trugo Anamur İskele", "availability": "available",
+              "network": { "id": "net_trugo", "name": "Trugo", "logoUrl": "operator-togg" },
+              "coordinate": { "latitude": 36.0750, "longitude": 32.8370 }
+            },
+            {
+              "id": "st_059", "name": "Shell Recharge Silifke Taşucu", "availability": "unavailable",
+              "network": { "id": "net_shell", "name": "Shell Recharge", "logoUrl": "operator-shell" },
+              "coordinate": { "latitude": 36.3770, "longitude": 33.9340 }
+            },
+            {
+              "id": "st_060", "name": "Eşarj Mersin Mezitli", "availability": "available",
+              "network": { "id": "net_esarj", "name": "Eşarj", "logoUrl": "operator-esarj" },
+              "coordinate": { "latitude": 36.7500, "longitude": 34.5500 }
+            },
+            {
+              "id": "st_061", "name": "Eşarj Karaman Larende", "availability": "available",
+              "network": { "id": "net_esarj", "name": "Eşarj", "logoUrl": "operator-esarj" },
+              "coordinate": { "latitude": 37.1700, "longitude": 33.1000 }
+            },
+            {
+              "id": "st_062", "name": "ZES Aksu Doğu Çıkışı", "availability": "available",
+              "network": { "id": "net_zes", "name": "ZES", "logoUrl": "operator-zes" },
+              "coordinate": { "latitude": 36.9450, "longitude": 30.9500 }
             }
           ]
         }

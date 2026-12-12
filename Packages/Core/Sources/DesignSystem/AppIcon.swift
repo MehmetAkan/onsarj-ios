@@ -83,14 +83,33 @@ public enum AppIcon: Sendable, Hashable {
     /// `banknote` (iOS 14)
     case categoryATM
 
-    /// Profil ve menü. `person.fill` (iOS 13)
-    case profile
-    /// Kayıtlı yerler. `bookmark.fill` (iOS 13)
-    case savedPlaces
-    /// Konumuma dön, izleme kapalı. `location` (iOS 13)
-    case locate
-    /// Konumuma dön, kamera konumu izliyor. `location.fill` (iOS 13)
-    case locateActive
+    // Harita düğmeleri: çizgi (dolu olmayan) simgeler; dokununca veya durum değişince değişmez.
+    /// Ana menü. `line.3.horizontal` (iOS 15)
+    case menu
+    /// Yakındaki şarj istasyonları. `bolt` (iOS 13)
+    case nearbyChargers
+    /// Konumuma dön; kamera konumu izlerken de aynı simge. `scope` (iOS 13)
+    case recenter
+
+    // Ayarlar listesi: çizgi (dolu olmayan) simgeler.
+    /// Araç ayarları. `car` (iOS 13)
+    case settingsVehicle
+    /// Şarj ayarları (şarj ağları). `bolt` (iOS 13)
+    case settingsCharging
+    /// Rotalama ayarları (plan seçenekleri). `arrow.triangle.branch` (iOS 14)
+    case settingsRouting
+    /// Ekran ve görünüm. `laptopcomputer.and.iphone` (iOS 14)
+    case settingsDisplay
+    /// Hesap. `person.crop.circle` (iOS 13)
+    case settingsAccount
+    /// Gizlilik ve veri. `checkmark.shield` (iOS 13)
+    case settingsPrivacy
+    /// Destek merkezi. `questionmark.circle` (iOS 13)
+    case settingsSupport
+    /// Hakkında, bilgi. `info.circle` (iOS 13)
+    case about
+    /// Satırın uygulamadan çıkıp tarayıcıyı veya iOS Ayarlar'ı açtığını gösterir. `arrow.up.right.square` (iOS 13)
+    case externalLink
 
     /// Paylaşma. `square.and.arrow.up` (iOS 13)
     case share
@@ -106,6 +125,33 @@ public enum AppIcon: Sendable, Hashable {
     case warning
     /// Puan yıldızı. `star.fill` (iOS 13)
     case rating
+
+    /// Rotada kullanıcının konumu ("Benim konumum"). `scope` (iOS 13)
+    case currentLocation
+    /// Rotada bir yer veya ara durak (iğne). `mappin` (iOS 13)
+    case routeStop
+    /// Rotanın hedefi (bayrak). `flag.fill` (iOS 13)
+    case routeDestination
+    /// Sürükleyerek sıralama tutamacı. `line.3.horizontal` (iOS 15)
+    case reorder
+    /// Rotayı ters çevirme. `arrow.up.arrow.down` (iOS 13)
+    case reverseRoute
+    /// Plan özeti: sürüş süresi. `car` (iOS 13.1)
+    case planDriving
+    /// Plan özeti: şarj süresi. `battery.100.bolt` (iOS 14)
+    case planCharging
+    /// Plan özeti: mesafe. `point.topleft.down.to.point.bottomright.curvepath` (iOS 17)
+    case planDistance
+    /// Plan özeti: şarj durağı sayısı; "daha az durak" avantajı. `ev.charger` (iOS 17)
+    case planChargeStops
+    /// Plan özeti: enerji. `bolt` (iOS 13)
+    case planEnergy
+    /// Plan durak listesi: durakta batarya yüzdesi. `battery.50` (iOS 13)
+    case planBattery
+    /// Plan karşılaştırması: enerji tasarrufu. `leaf` (iOS 14)
+    case planEnergySaving
+    /// Plan karşılaştırması: daha hızlı. `hare` (iOS 13)
+    case planFaster
 
     /// Type 1 soketi. `ev.plug.ac.type.1` (iOS 17)
     case connectorType1
@@ -138,8 +184,28 @@ public enum AppIcon: Sendable, Hashable {
     /// Oyun alanı. `figure.play` (iOS 16)
     case amenityPlayground
 
+    // Durağı düzenle
+    /// Durağın seçenekleri (⋮). `ellipsis` (iOS 13), dikey çizilir; dikey sembol iOS 17'de yok.
+    case stopOptions
+    /// Durağı başka bir istasyonla değiştir. `arrow.triangle.2.circlepath` (iOS 14)
+    case replaceStop
+    /// İstasyondan kaçın. `nosign` (iOS 13)
+    case avoidStation
+    /// Son değişikliği geri al. `arrow.uturn.backward` (iOS 14)
+    case undo
+    /// Rotadan sapma. `arrow.turn.up.right` (iOS 13)
+    case detour
+    /// İstasyonun yola göre yönü. `arrow.triangle.turn.up.right.diamond` (iOS 14)
+    case roadSide
+    /// Planı haritada durak durak gezme. `map` (iOS 13)
+    case planMap
+    /// Durağı haritada yakından incele. `plus.magnifyingglass` (iOS 13)
+    case inspectStop
+
     fileprivate enum Source {
         case symbol(String)
+        /// Sembol, verilen açıyla döndürülmüş.
+        case rotatedSymbol(String, degrees: Double)
         case asset(String, Image.TemplateRenderingMode)
     }
 
@@ -175,10 +241,18 @@ public enum AppIcon: Sendable, Hashable {
         case .categoryPharmacy: .symbol("cross.case")
         case .categoryHotel: .symbol("bed.double")
         case .categoryATM: .symbol("banknote")
-        case .profile: .symbol("person.fill")
-        case .savedPlaces: .symbol("bookmark.fill")
-        case .locate: .symbol("location")
-        case .locateActive: .symbol("location.fill")
+        case .menu: .symbol("line.3.horizontal")
+        case .nearbyChargers: .symbol("bolt")
+        case .recenter: .symbol("scope")
+        case .settingsVehicle: .symbol("car")
+        case .settingsCharging: .symbol("bolt")
+        case .settingsRouting: .symbol("arrow.triangle.branch")
+        case .settingsDisplay: .symbol("laptopcomputer.and.iphone")
+        case .settingsAccount: .symbol("person.crop.circle")
+        case .settingsPrivacy: .symbol("checkmark.shield")
+        case .settingsSupport: .symbol("questionmark.circle")
+        case .about: .symbol("info.circle")
+        case .externalLink: .symbol("arrow.up.right.square")
         case .share: .symbol("square.and.arrow.up")
         case .copy: .symbol("doc.on.doc")
         case .time: .symbol("clock")
@@ -186,6 +260,19 @@ public enum AppIcon: Sendable, Hashable {
         case .directions: .symbol("location.north.fill")
         case .warning: .symbol("exclamationmark.triangle")
         case .rating: .symbol("star.fill")
+        case .currentLocation: .symbol("scope")
+        case .routeStop: .symbol("mappin")
+        case .routeDestination: .symbol("flag.fill")
+        case .reorder: .symbol("line.3.horizontal")
+        case .reverseRoute: .symbol("arrow.up.arrow.down")
+        case .planDriving: .symbol("car")
+        case .planCharging: .symbol("battery.100.bolt")
+        case .planDistance: .symbol("point.topleft.down.to.point.bottomright.curvepath")
+        case .planChargeStops: .symbol("ev.charger")
+        case .planEnergy: .symbol("bolt")
+        case .planBattery: .symbol("battery.50")
+        case .planEnergySaving: .symbol("leaf")
+        case .planFaster: .symbol("hare")
         case .connectorType1: .symbol("ev.plug.ac.type.1")
         case .connectorType2: .symbol("ev.plug.ac.type.2")
         case .connectorCCS1: .symbol("ev.plug.dc.ccs1")
@@ -200,6 +287,28 @@ public enum AppIcon: Sendable, Hashable {
         case .amenityWifi: .symbol("wifi")
         case .amenityParking: .symbol("parkingsign")
         case .amenityPlayground: .symbol("figure.play")
+        case .stopOptions: .rotatedSymbol("ellipsis", degrees: 90)
+        case .replaceStop: .symbol("arrow.triangle.2.circlepath")
+        case .avoidStation: .symbol("nosign")
+        case .undo: .symbol("arrow.uturn.backward")
+        case .detour: .symbol("arrow.turn.up.right")
+        case .roadSide: .symbol("arrow.triangle.turn.up.right.diamond")
+        case .planMap: .symbol("map")
+        case .inspectStop: .symbol("plus.magnifyingglass")
+        }
+    }
+}
+
+extension AppIcon {
+    /// Simgenin `Image` hali. Sistem menüsü (`Menu`) öğenin simgesini yalnızca `Image` olarak tanır; başka bir görünüm
+    /// verilirse öğeyi barındırılmış görünüm olarak çizer ve öğenin VoiceOver etiketi kaybolur (iOS 27'de ölçüldü).
+    /// Döndürülmüş semboller döndürülmeden verilir; menüde yalnızca düz simgeler kullanılır.
+    public var image: Image {
+        switch source {
+        case .symbol(let name), .rotatedSymbol(let name, _):
+            Image(systemName: name)
+        case .asset(let name, let renderingMode):
+            Image(name, bundle: .module).renderingMode(renderingMode)
         }
     }
 }
@@ -209,6 +318,10 @@ extension AppIcon: View {
         switch source {
         case .symbol(let name):
             Image(systemName: name)
+                .accessibilityHidden(true)
+        case .rotatedSymbol(let name, let degrees):
+            Image(systemName: name)
+                .rotationEffect(.degrees(degrees))
                 .accessibilityHidden(true)
         case .asset(let name, let renderingMode):
             AssetIcon(name: name, renderingMode: renderingMode)
@@ -251,10 +364,14 @@ private struct AssetIcon: View {
         .avoidTolls, .avoidHighways, .avoidFerries, .avoidBorders,
         .categoryRestaurant, .categoryCafe, .categoryMosque, .categoryMarket,
         .categoryPharmacy, .categoryHotel, .categoryATM,
-        .profile, .savedPlaces, .locate, .locateActive, .share, .copy, .time, .address, .directions, .warning,
-        .rating, .connectorType1, .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
+        .menu, .nearbyChargers, .recenter, .settingsVehicle, .settingsCharging, .settingsRouting, .settingsDisplay,
+        .about, .externalLink, .share, .copy, .time, .address, .directions, .warning,
+        .rating, .currentLocation, .routeStop, .routeDestination, .reorder, .reverseRoute, .planDriving, .planCharging,
+        .planDistance, .planChargeStops, .planEnergy, .planEnergySaving, .planFaster, .connectorType1,
+        .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
         .connectorNACS, .paymentContactless, .paymentCard, .paymentApp, .paymentRFID, .amenityRestroom,
-        .amenityWifi, .amenityParking, .amenityPlayground,
+        .amenityWifi, .amenityParking, .amenityPlayground, .stopOptions, .replaceStop, .avoidStation, .undo,
+        .detour, .roadSide,
     ]
     return HStack(spacing: Spacing.md) {
         ForEach(icons, id: \.self) { $0 }

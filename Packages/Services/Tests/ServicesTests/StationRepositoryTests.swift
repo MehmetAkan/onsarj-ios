@@ -1,5 +1,6 @@
 import Foundation
 import OnsarjDomain
+import StationDTO
 import Testing
 
 @testable import StationService
@@ -44,8 +45,8 @@ struct StationRepositoryTests {
         let repository = FixtureStationRepository()
         let all = try await repository.stations(in: world)
         let inAntalya = try await repository.stations(in: antalya)
-        #expect(all.count == 49)
-        #expect(inAntalya.count == 40)
+        #expect(all.count == 89)
+        #expect(inAntalya.count == 43)
         #expect(inAntalya.allSatisfy { antalya.contains($0.coordinate) })
         #expect(Set(all.map(\.availability)) == Set(StationAvailability.allCases))
     }

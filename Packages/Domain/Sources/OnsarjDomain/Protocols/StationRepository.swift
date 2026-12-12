@@ -9,4 +9,7 @@ public protocol StationRepository: Sendable {
 
     /// Sorgunun merkezine yakın istasyonlar: süzülmüş, sıralanmış ve `limit` ile sınırlanmış.
     func nearbyStations(_ query: StationQuery) async throws -> [StationListItem]
+
+    /// Adı veya ağının adı sorguyla eşleşen istasyonlar (arama sayfası), en çok `limit` tane.
+    func searchStations(matching query: String, limit: Int) async throws -> [Station]
 }

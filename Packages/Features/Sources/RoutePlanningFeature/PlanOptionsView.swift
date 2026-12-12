@@ -9,55 +9,45 @@ import SwiftUI
 /// Kaydet düğmesi yoktur: her değişiklik hemen saklanır. Her sayfadaki X ve aşağı çekme modalı kapatır;
 /// hiçbir şey kaybolmaz. Üç sayfa aynı `RoutePreferencesModel`'i paylaşır.
 public struct PlanOptionsView: View {
-    enum Destination: Hashable {
-        case networks
-        case picker(NetworkPickerMode)
-    }
-
     @State private var model: RoutePreferencesModel
-    @State private var path: [Destination] = []
+    @State private var path: [RoutePreferencesFlow.Destination] = []
     private let catalog: any ChargingNetworkCatalog
     private let onClose: () -> Void
 
     /// - Parameters:
     ///   - preferencesStore: Tercihlerin deposu.
     ///   - networkCatalog: Şarj ağı kataloğu (ad çözümü ve arama).
+    ///   - stationRepository: Kalıcı kaçınılan istasyonların adları.
     ///   - onClose: X'e dokunuldu; modal kapatılmalı.
     public init(
         preferencesStore: any RoutePreferencesStoring,
         networkCatalog: any ChargingNetworkCatalog,
+        stationRepository: any StationRepository,
         onClose: @escaping () -> Void
     ) {
-        _model = State(initialValue: RoutePreferencesModel(store: preferencesStore, catalog: networkCatalog))
+        _model = State(
+            initialValue: RoutePreferencesModel(
+                store: preferencesStore, catalog: networkCatalog, stationRepository: stationRepository))
         catalog = networkCatalog
         self.onClose = onClose
     }
 
     public var body: some View {
         NavigationStack(path: $path) {
-            PlanOptionsPage(model: model, onEditNetworks: { path.append(.networks) }, onClose: onClose)
-                .navigationDestination(for: Destination.self, destination: destination)
+            flow.planOptions(onBack: nil)
+                .navigationDestination(for: RoutePreferencesFlow.Destination.self, destination: flow.destination)
         }
         .task { await model.load() }
     }
 
-    @ViewBuilder
-    private func destination(_ destination: Destination) -> some View {
-        switch destination {
-        case .networks:
-            ChargingNetworksView(
-                model: model,
-                onAdd: { path.append(.picker($0)) },
-                onBack: pop,
-                onClose: onClose
-            )
-        case .picker(let mode):
-            NetworkPickerView(
-                model: NetworkPickerModel(mode: mode, preferences: model, catalog: catalog),
-                onBack: pop,
-                onClose: onClose
-            )
-        }
+    private var flow: RoutePreferencesFlow {
+        RoutePreferencesFlow(
+            model: model,
+            catalog: catalog,
+            push: { path.append($0) },
+            pop: pop,
+            onClose: onClose
+        )
     }
 
     private func pop() {

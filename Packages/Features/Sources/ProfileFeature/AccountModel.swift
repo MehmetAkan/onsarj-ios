@@ -1,0 +1,82 @@
+import Observation
+import OnsarjDomain
+
+/// Hesabın durumu: Ayarlar listesinin alt bilgisi (destek kimliği), Hesap sayfası ve hesap silme sayfası aynı örneği
+/// paylaşır.
+@MainActor
+@Observable
+final class AccountModel {
+    enum Phase: Equatable {
+        case loading
+        case loaded
+        case failed
+    }
+
+    /// Kullanıcıya uyarı olarak gösterilen başarısız işlem.
+    enum Failure: Equatable {
+        case save
+        case signOut
+        case delete
+    }
+
+    private(set) var phase = Phase.loading
+    private(set) var account: UserAccount?
+    /// Gösterilen uyarı; kapatılınca `nil`.
+    var failure: Failure?
+    /// Çıkış veya silme isteği sürüyor.
+    private(set) var isEndingSession = false
+
+    private let repository: any AccountRepository
+
+    init(repository: any AccountRepository) {
+        self.repository = repository
+    }
+
+    func load() async {
+        if account == nil { phase = .loading }
+        do {
+            account = try await repository.account()
+            phase = .loaded
+        } catch {
+            if account == nil { phase = .failed }
+        }
+    }
+
+    /// Alanı kaydeder; başarısızsa uyarı gösterilir.
+    func save(_ field: AccountField, value: String) async {
+        do {
+            switch field {
+            case .name: account = try await repository.updateName(value)
+            case .email: account = try await repository.updateEmail(value.isEmpty ? nil : value)
+            }
+        } catch {
+            failure = .save
+        }
+    }
+
+    /// Oturumu kapatır. Başarılıysa `true`; değilse uyarı gösterilir.
+    func signOut() async -> Bool {
+        await endSession(.signOut) { try await $0.signOut() }
+    }
+
+    /// Hesabı siler. Başarılıysa `true`; değilse uyarı gösterilir.
+    func deleteAccount() async -> Bool {
+        await endSession(.delete) { try await $0.deleteAccount() }
+    }
+
+    private func endSession(
+        _ failureKind: Failure,
+        _ request: (any AccountRepository) async throws -> Void
+    ) async -> Bool {
+        guard !isEndingSession else { return false }
+        isEndingSession = true
+        defer { isEndingSession = false }
+        do {
+            try await request(repository)
+            return true
+        } catch {
+            failure = failureKind
+            return false
+        }
+    }
+}

@@ -1,0 +1,105 @@
+import DesignSystem
+import LocationKit
+import OnsarjDomain
+import RoutePlanningFeature
+import SearchFeature
+import StationDetailFeature
+import SwiftUI
+
+/// Hedefler (2.9: sistem `.sheet`, içerik yüksekliğinde; kademeleri ve arkadaki haritanın dokunmaya açık
+/// olması `DestinationsView`'dadır). Sayfanın üst kenarı haritaya bildirilir; rota onun üstüne sığdırılır.
+/// Nokta seçimi için arama, bu sayfanın üstünde seçim kipinde açılır. Plan sonucu aynı modalın yığınındadır;
+/// şarj durağının istasyon detayı da oraya itilir ("Yol tarifi al" yok, solda geri). Araç yoksa "Araç ekle"
+/// Hedefler'i kapatır ve garajı açar. "Sürüş" navigasyon yazıldığında bağlanacak; istek boş.
+struct RouteSheet: View {
+    let dependencies: AppDependencies
+    @Bindable var router: AppRouter
+
+    var body: some View {
+        if let current = router.routeDraft {
+            DestinationsView(
+                draft: routeDraftBinding(fallback: current),
+                sources: DestinationsSources(
+                    estimator: dependencies.routeEstimator,
+                    planner: dependencies.routePlanner,
+                    vehicleRepository: dependencies.vehicleRepository,
+                    batteryStore: dependencies.batteryLevelStore,
+                    locationUpdates: { [locationSource = dependencies.locationSource] in
+                        locationSource.locationUpdates()
+                    },
+                    preferencesStore: dependencies.routePreferencesStore,
+                    networkCatalog: dependencies.chargingNetworkCatalog,
+                    stationRepository: dependencies.stationRepository
+                ),
+                actions: DestinationsActions(
+                    onBack: router.closeRoute,
+                    onPick: { router.routePick = $0 },
+                    onAddVehicle: router.addVehicleFromRoute,
+                    onStartDriving: { _ in },
+                    onPreviewChange: { router.routePreview = $0 }
+                ),
+                stationDetail: { station, onBack in
+                    StationDetailView(
+                        station: station,
+                        repository: dependencies.stationRepository,
+                        onBack: onBack,
+                        onClose: router.closeRoute,
+                        onShowReviews: { _ in }
+                    )
+                    // İstasyon listesindeki gibi: detayın kendi başlık şeridi var; sistem çubuğu ikinci geri oku çizer.
+                    .hidesNavigationBar()
+                }
+            )
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).minY
+            } action: {
+                router.routeSheetTop = $0
+            }
+            .presentationDragIndicator(.visible)
+            .sheet(item: $router.routePick) { target in
+                routePickSheet(target, in: router.routeDraft ?? current)
+            }
+            .onsarjDynamicTypeRange()
+        }
+    }
+
+    /// Taslağın bağı. Sayfa kapanırken taslak `nil` olur ama içerik kapanış hareketi boyunca bir süre daha çizilir;
+    /// o sırada son değer okunur ve yazma yok sayılır (kapanan taslak geri gelmez).
+    private func routeDraftBinding(fallback: RouteDraft) -> Binding<RouteDraft> {
+        Binding(
+            get: { router.routeDraft ?? fallback },
+            set: { draft in
+                if router.routeDraft != nil { router.routeDraft = draft }
+            }
+        )
+    }
+
+    /// Arama, seçim kipinde: seçilen satır taslağa yazılır. "Benim konumum" yalnızca taslağı bozmayacaksa sunulur.
+    private func routePickSheet(_ target: RoutePickTarget, in draft: RouteDraft) -> some View {
+        SearchView(
+            sources: dependencies.searchSources(),
+            onClose: { router.routePick = nil },
+            onSubmit: { _ in },
+            onSelect: router.pickSelected,
+            onSetHome: {},
+            onSetWork: {},
+            onAddSaved: {},
+            mode: .pick(
+                title: Self.pickTitle(target.purpose(in: draft)),
+                offersCurrentLocation: target.offersCurrentLocation(in: draft)
+            ),
+            onSelectCurrentLocation: { router.pickSelected(RoutePoint(kind: .currentLocation)) }
+        )
+        .presentationDragIndicator(.visible)
+        .onsarjDynamicTypeRange()
+    }
+
+    private static func pickTitle(_ purpose: RoutePickTarget.Purpose) -> SearchPickTitle {
+        switch purpose {
+        case .addStop: .addStop
+        case .start: .chooseStart
+        case .stop: .chooseStop
+        case .destination: .chooseDestination
+        }
+    }
+}

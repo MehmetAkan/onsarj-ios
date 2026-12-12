@@ -1,7 +1,7 @@
 # Şarj istasyonları (harita, detay ve yakındakiler)
 
-İstemci: `StationRepository` (Domain), `StationDTO` ve `StationMapper`
-(`Packages/Services/Sources/StationService`). Fixture: `FixtureStationRepository` (yalnızca Debug).
+İstemci: `StationRepository` (Domain), `StationDTO` ve `StationMapper` (`Packages/Services/Sources/StationDTO`;
+`StationService` ve plan yanıtındaki şarj durağı istasyonu için `RoutePlanningService` aynı eşlemeyi kullanır). Fixture: `FixtureStationRepository` (yalnızca Debug).
 
 Ana haritada istasyon pinleri ve kümeleri için liste (`GET /stations`), pine dokununca açılan detay sayfası
 için detay (`GET /stations/{id}`), şimşek düğmesiyle açılan yakındaki istasyonlar listesi için
@@ -212,12 +212,17 @@ Yeni değer eklenebilir; istemci tanımadığı değeri `unknown` gösterir.
 
 Debug'daki fixture iki senaryo içerir; başlatma argümanıyla seçilir (`-onsarjStationScenario`):
 
-- `default`: elle yazılmış 49 istasyon — Antalya'da 40 (Muratpaşa, Kepez, Konyaaltı, havalimanı,
-  Aksu, Döşemealtı), İstanbul'da 5, Ankara'da 4. Ağlar: Trugo, ZES, Eşarj, Shell Recharge ve logosuz
+- `default`: elle yazılmış 89 istasyon — Antalya'da 43 (Muratpaşa, Kepez, Konyaaltı, havalimanı,
+  Aksu, Döşemealtı, Serik yolu), İstanbul'da 5, Ankara'da 4 ve Antalya–Gaziantep yollarında 39 (`st_050`–`st_089`).
+  `st_050`–`st_062` plan fixture'ının şarj adaylarıdır; `st_063`–`st_089` (iç ve kıyı yolu boyunca, ~45 km'de bir)
+  yalnızca durak alternatifi olarak önerilir (bkz. [routes.md](routes.md#durak-alternatifleri)). Ağlar: Trugo, ZES, Eşarj, Shell Recharge ve logosuz
   Voltrun. Dört müsaitlik hali karışık.
 - `dense`: Antalya çevresinde sabit tohumla üretilen 1000 istasyon (kümeleme ve performans sınaması).
 
-Detay: elle yazılmış beş istasyonun (`st_001`–`st_004`, `st_012`) zengin detayı var (24 saat / saatli /
+Detay: elle yazılmış beş istasyonun (`st_001`–`st_004`, `st_012`) ve yol istasyonlarının (`st_050`–`st_089`;
+tek CCS2 grubu, plan fixture'ındaki güç, soket sayısı, olanak ve puanla aynı; müsaitlik soket sayısıyla uyumlu)
+detayı elle yazılmıştır. İlk beşin
+zengin detayı var (24 saat / saatli /
 gece yarısını geçen saatler, kısıtlı erişim, birden çok soket türü ve tarife, olanaklı/olanaksız, puanlı/
 puansız, son şarjlı/son şarjsız). Diğer tüm istasyonların (`dense` dahil) detayı istasyon kimliğinden türetilen
 sabit tohumla üretilir. Fixture tarihleri her açılışta şimdiye kaydırılır.
@@ -229,3 +234,40 @@ aynı detaydan gelir; detay sayfasıyla tutarlıdır. `photoUrl` fixture'da her 
 Ad ve koordinatlar örnektir, gerçeklik iddiası yoktur. Fixture'da `logoUrl` bir görsel adıdır
 (`operator-togg`, `operator-zes`, `operator-esarj`, `operator-shell`); Debug kompozisyonu bunu yerel
 `file://` adresine çevirir. Release'de depo boş liste döner.
+
+## Arama: `GET /stations/search` (öneri)
+
+İstemci: `StationRepository.searchStations(matching:limit:)` (Domain); yanıt liste yanıtıyla aynı biçimdir
+(`StationListDTO` → `StationMapper`). Fixture: `FixtureStationRepository+Search.swift` (yalnızca Debug).
+Arama sayfasında yazarken yer önerileriyle (Mapbox Search Box, K-29) **birlikte** istenir; sonuçlar listede yerlerin
+önünde, en çok 3 tane gösterilir. Biri hata verirse diğeri gösterilir.
+
+| Parametre | Zorunlu | Değer |
+|---|---|---|
+| `q` | evet | Kullanıcının yazdığı metin, kırpılmış; boşsa istek atılmaz |
+| `limit` | evet | En çok sonuç; istemci `3` gönderir |
+| `lat`, `lon` | hayır | Kullanıcının konumu; varsa yakındakiler öne alınabilir (istemci şimdilik göndermez) |
+
+Örnek: `GET /stations/search?q=zes&limit=3`
+
+```json
+{
+  "stations": [
+    {
+      "id": "st_002",
+      "name": "ZES Muratpaşa Kaleiçi Otopark",
+      "availability": "unknown",
+      "network": { "id": "net_zes", "name": "ZES", "logoUrl": "https://cdn.example.com/networks/zes.png" },
+      "coordinate": { "latitude": 36.8849, "longitude": 30.7046 }
+    }
+  ]
+}
+```
+
+**Eşleşme** (fixture'ın davranışı, backend için öneri): istasyon adı **veya** ağ adı sorguyu içerir; büyük-küçük harf
+ve aksan duyarsız (`esarj` → `Eşarj`). Adı sorguyla başlayanlar önce. Alan kuralları ve geçersiz kayıt davranışı
+liste yanıtıyla aynıdır.
+
+**Arama geçmişi** cihazda tutulur (`UserDefaultsSearchHistoryStore`, en çok 20 kayıt) ve yalnızca istasyon kimliği,
+adı ve ağ adını taşır; geçmişteki istasyona dokununca konumu `GET /stations/{id}` ile yeniden alınır. Mapbox yer
+sonuçları saklanmaz (K-29).

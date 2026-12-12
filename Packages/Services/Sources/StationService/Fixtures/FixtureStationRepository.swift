@@ -3,6 +3,7 @@
 #if DEBUG
 import Foundation
 import OnsarjDomain
+import StationDTO
 
 /// İstasyonları gömülü JSON'dan veren depo. Gerçek yanıtla aynı yoldan geçer:
 /// `JSONDecoder` → `StationListDTO` → `StationMapper`. Kutu dışındaki istasyonlar döndürülmez.
@@ -71,8 +72,7 @@ public actor FixtureStationRepository: StationRepository {
 
     /// Elle yazılmış detay varsa o (tarihleri şimdiye kaydırılmış), yoksa üretilen detay.
     private func detailFields(for summary: StationDTO) throws -> [String: Any] {
-        let handwritten = try JSONSerialization.jsonObject(with: Data(FixtureStationDetailJSON.details.utf8))
-        guard let id = summary.id, var fields = (handwritten as? [String: Any])?[id] as? [String: Any] else {
+        guard let id = summary.id, var fields = try Self.handwrittenDetail(id) else {
             return StationDetailGenerator.detailFields(for: summary, now: now())
         }
         if let stored = fields["lastSuccessfulChargeAt"] as? String {
@@ -89,10 +89,26 @@ public actor FixtureStationRepository: StationRepository {
         return now().addingTimeInterval(date.timeIntervalSince(anchor)).formatted(.iso8601)
     }
 
+    /// Elle yazılmış detay alanları: genel liste, yol kenarı ve kıyı yolu istasyonları.
+    private static func handwrittenDetail(_ id: String) throws -> [String: Any]? {
+        for json in [
+            FixtureStationDetailJSON.details, FixtureRoadsideStationDetailJSON.details,
+            FixtureCoastalStationDetailJSON.details,
+        ] {
+            let all = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+            if let fields = all?[id] as? [String: Any] { return fields }
+        }
+        return nil
+    }
+
     private func response() throws -> StationListDTO {
         switch scenario {
         case .default:
-            try JSONDecoder().decode(StationListDTO.self, from: Data(Self.handwrittenJSON.utf8))
+            try [Self.handwrittenJSON, Self.roadsideJSON]
+                .reduce(StationListDTO(stations: [])) { list, json in
+                    let next = try JSONDecoder().decode(StationListDTO.self, from: Data(json.utf8))
+                    return StationListDTO(stations: list.stations + next.stations)
+                }
         case .dense:
             DenseStationGenerator.response()
         }

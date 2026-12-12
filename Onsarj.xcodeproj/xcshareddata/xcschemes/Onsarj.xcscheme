@@ -17,6 +17,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "018CDE99306EE71D0021EF7D"
                BuildableName = "Onsarj.app"
+               BlueprintName = "Onsarj"
                ReferencedContainer = "container:Onsarj.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -68,6 +69,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "018CDE99306EE71D0021EF7D"
             BuildableName = "Onsarj.app"
+            BlueprintName = "Onsarj"
             ReferencedContainer = "container:Onsarj.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -84,6 +86,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "018CDE99306EE71D0021EF7D"
             BuildableName = "Onsarj.app"
+            BlueprintName = "Onsarj"
             ReferencedContainer = "container:Onsarj.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

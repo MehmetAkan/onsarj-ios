@@ -1,8 +1,12 @@
+import AuthService
 import Foundation
 import LocationKit
+import MapEngine
 import OnsarjDomain
 import PhoneNumbers
+import PlaceService
 import RoutePlanningService
+import SearchEngine
 import SearchFeature
 import StationService
 import VehicleService
@@ -25,21 +29,91 @@ final class AppDependencies {
     /// (`default`, `noImage`, `noVehicles`, `failure`).
     private(set) lazy var vehicleRepository: any VehicleRepository = makeVehicleRepository()
 
-    /// Arama sayfasının geçmişi ve önerileri. Arama kaynağı henüz kararlaştırılmadı: Debug'da geçici
-    /// tasarım verisi (`SearchDesignFixtures`), Release'de boş liste; uydurma veri dağıtıma girmez.
-    #if DEBUG
-    let searchHistory: @Sendable () async -> [SearchRow] = { SearchDesignFixtures.history() }
-    let searchSuggestions: @Sendable (String) async -> [SearchRow] = { SearchDesignFixtures.suggestions(matching: $0) }
-    #else
-    let searchHistory: @Sendable () async -> [SearchRow] = { [] }
-    let searchSuggestions: @Sendable (String) async -> [SearchRow] = { _ in [] }
-    #endif
+    /// Oturum açmış kullanıcının hesabı. Backend hazır olana kadar Debug'da fixture (K-23, K-26): değişiklikler
+    /// bellektedir, çıkış ve hesap silme yalnızca uygulama açık kaldıkça geçerlidir. Release'de oturum yoktur.
+    private(set) lazy var accountRepository: any AccountRepository = Self.makeAccountRepository()
+
+    private static func makeAccountRepository() -> any AccountRepository {
+        #if DEBUG
+        FixtureAccountRepository()
+        #else
+        SignedOutAccountRepository()
+        #endif
+    }
+
+    /// Yer araması (K-29): Debug'da ve Release'de Mapbox Search Box, erişim belirteci Info.plist'teki
+    /// `MBXAccessToken`'dan. Debug'da başlatma argümanıyla fixture seçilir: `-onsarjPlaceSearch fixture` (UI testleri
+    /// internete bağlı kalmasın diye). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
+    private(set) lazy var placeSearch: any PlaceSearching = Self.makePlaceSearch()
+
+    /// `-onsarjPlaceSearch` argümanının `UserDefaults` anahtarı ve fixture değeri.
+    private static let placeSearchKey = "onsarjPlaceSearch"
+    private static let fixturePlaceSearchValue = "fixture"
+
+    private static func makePlaceSearch() -> any PlaceSearching {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: placeSearchKey) == fixturePlaceSearchValue {
+            return FixturePlaceSearch()
+        }
+        #endif
+        return MapboxPlaceSearch(accessToken: mapboxAccessToken)
+    }
+
+    /// Arama geçmişi; cihazda, yalnızca istasyonlar (K-29).
+    private(set) lazy var searchHistoryStore: any SearchHistoryStoring = UserDefaultsSearchHistoryStore()
+
+    /// Arama sayfasının kaynakları: yer araması, istasyonlar, geçmiş ve konum.
+    func searchSources() -> SearchSources {
+        SearchSources(
+            places: placeSearch, stations: stationRepository, history: searchHistoryStore,
+            locationUpdates: { [locationSource] in locationSource.locationUpdates() })
+    }
+
+    /// Mapbox genel (`pk.`) erişim belirteci; Info.plist'teki `MBXAccessToken`. Yoksa boş: istekler atılmaz.
+    private static var mapboxAccessToken: String {
+        Bundle.main.object(forInfoDictionaryKey: "MBXAccessToken") as? String ?? ""
+    }
 
     /// Araç kartındaki batarya yüzdesi; cihazda saklanır.
     private(set) lazy var batteryLevelStore: any BatteryLevelStoring = UserDefaultsBatteryLevelStore()
 
     /// Kullanıcının rota planlama tercihleri; cihazda saklanır. İleride backend'e taşınır.
     private(set) lazy var routePreferencesStore: any RoutePreferencesStoring = UserDefaultsRoutePreferencesStore()
+
+    /// Hedefler'deki ön rota (tahmini rota): Debug'da ve Release'de Mapbox Directions (K-28), erişim belirteci
+    /// Info.plist'teki `MBXAccessToken`'dan (genel `pk.` belirteci). Debug'da başlatma argümanıyla fixture seçilir:
+    /// `-onsarjRouteEstimator fixture` (UI testleri internete bağlı kalmasın diye). Alınamazsa Hedefler çizgisiz
+    /// çalışır, Plan düğmesi etkilenmez.
+    private(set) lazy var routeEstimator: any RouteEstimating = Self.makeRouteEstimator()
+
+    /// `-onsarjRouteEstimator` argümanının `UserDefaults` anahtarı ve fixture değeri.
+    private static let routeEstimatorKey = "onsarjRouteEstimator"
+    private static let fixtureRouteEstimatorValue = "fixture"
+
+    private static func makeRouteEstimator() -> any RouteEstimating {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: routeEstimatorKey) == fixtureRouteEstimatorValue {
+            return FixtureRouteEstimator()
+        }
+        #endif
+        return MapboxRouteEstimator(accessToken: mapboxAccessToken)
+    }
+
+    /// Şarj duraklı plan (R2). Debug'da fixture (K-23, K-26): istekler bellekteki bir backend gibi yanıtlanır, araç
+    /// ve profil araç deposundan okunur. Senaryo başlatma argümanıyla seçilir: `-onsarjRouteScenario unreachable`
+    /// (her istek "ulaşılamıyor"); varsayılan hesaplanan plan. Release'de hata: backend bağlanana kadar uydurma plan
+    /// dağıtıma girmez; plan sonucu "Rota planlanamadı" gösterir.
+    private(set) lazy var routePlanner: any RoutePlanning = makeRoutePlanner()
+
+    private func makeRoutePlanner() -> any RoutePlanning {
+        #if DEBUG
+        let value = UserDefaults.standard.string(forKey: FixtureRoutePlanScenario.userDefaultsKey)
+        let scenario = FixtureRoutePlanScenario(value: value)
+        return FixtureRoutePlanner(vehicleRepository: vehicleRepository, estimator: routeEstimator, scenario: scenario)
+        #else
+        return UnavailableRoutePlanner()
+        #endif
+    }
 
     /// Şarj ağı kataloğu. Backend hazır olana kadar Debug'da fixture (K-23); Release'de boş liste:
     /// uydurma veri dağıtıma girmez.
@@ -132,6 +206,29 @@ private struct NoVehiclesRepository: VehicleRepository {
     }
 }
 
+/// Release'de, backend bağlanana kadar oturum yoktur: hesap okunamaz, Hesap sayfası hata ve tekrar deneme gösterir.
+private struct SignedOutAccountRepository: AccountRepository {
+    func account() async throws -> UserAccount {
+        throw AccountRepositoryError.notSignedIn
+    }
+
+    func updateName(_ fullName: String) async throws -> UserAccount {
+        throw AccountRepositoryError.notSignedIn
+    }
+
+    func updateEmail(_ email: String?) async throws -> UserAccount {
+        throw AccountRepositoryError.notSignedIn
+    }
+
+    func signOut() async throws {
+        throw AccountRepositoryError.notSignedIn
+    }
+
+    func deleteAccount() async throws {
+        throw AccountRepositoryError.notSignedIn
+    }
+}
+
 /// Release'de, backend bağlanana kadar haritada ve yakındakiler listesinde istasyon yoktur.
 private struct NoStationsRepository: StationRepository {
     func stations(in box: GeoBoundingBox) async throws -> [Station] { [] }
@@ -141,6 +238,8 @@ private struct NoStationsRepository: StationRepository {
     }
 
     func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
+
+    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
 }
 
 /// Release'de, backend bağlanana kadar araç kataloğu boştur.
@@ -148,6 +247,19 @@ private struct EmptyVehicleCatalog: VehicleCatalog {
     func brands() async throws -> [VehicleBrand] { [] }
     func models(of brandID: VehicleBrand.ID) async throws -> [VehicleModel] { [] }
     func variants(of modelID: VehicleModel.ID) async throws -> [VehicleVariant] { [] }
+}
+
+/// Release'de, backend bağlanana kadar plan ve durak alternatifleri yoktur.
+private struct UnavailableRoutePlanner: RoutePlanning {
+    func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
+        throw RoutePlanError.unavailable
+    }
+
+    func alternatives(
+        for stopIndex: Int, in plan: RoutePlan, request: RoutePlanRequest
+    ) async throws -> [StopAlternative] {
+        throw RoutePlanError.unavailable
+    }
 }
 
 /// Release'de, backend bağlanana kadar şarj ağı kataloğu boştur; seçici "Sonuç bulunamadı" gösterir.

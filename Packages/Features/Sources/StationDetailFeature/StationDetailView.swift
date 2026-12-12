@@ -12,12 +12,15 @@ import UIKit
 ///
 /// Sayfa kendi sunumunu yapmaz (CLAUDE.md 5.3 kural 1): kapatma, yol tarifi ve oylar kapanışlarla dışarı
 /// bildirilir. Yakındaki istasyonlar listesinden itildiğinde solda geri düğmesi, sağda paylaş ve kapat durur.
+/// Başka bir özelliğin yığınında itildiğinde (plan sonucundaki şarj durağı) de öyledir ve "Yol tarifi al" çizilmez:
+/// sayfa zaten bir rotanın içinden açılmıştır (proje sahibinin kararı, R2).
 public struct StationDetailView: View {
     @State private var model: StationDetailModel
     private let onBack: (() -> Void)?
     private let onClose: () -> Void
-    private let onDirections: (Station.ID) -> Void
+    private let onDirections: ((Station.ID) -> Void)?
     private let onShowReviews: (Station.ID) -> Void
+    @Environment(\.locale) private var locale
 
     /// - Parameters:
     ///   - station: Pinden bilinen özet; başlık bununla hemen çizilir.
@@ -33,23 +36,50 @@ public struct StationDetailView: View {
         onShowReviews: @escaping (Station.ID) -> Void
     ) {
         self.init(
-            model: StationDetailModel(
-                station: station, repository: repository, copyToPasteboard: Self.copyToPasteboard),
+            model: StationDetailModel(station: station, repository: repository),
             onClose: onClose,
             onDirections: onDirections,
             onShowReviews: onShowReviews
         )
     }
 
-    /// Sistem panosuna yazar.
-    static let copyToPasteboard: @MainActor (String) -> Void = { UIPasteboard.general.string = $0 }
+    /// Başka bir özelliğin yığınında itilen detay: solda geri, sağda paylaş ve kapat; "Yol tarifi al" yok.
+    ///
+    /// - Parameters:
+    ///   - station: Bilinen özet; başlık bununla hemen çizilir.
+    ///   - repository: Detayın kaynağı.
+    ///   - onBack: Geri düğmesi; ev sahibi yığından bu sayfayı çıkarır.
+    ///   - onClose: Kapat (X) düğmesi; ev sahibinin modalını kapatır.
+    ///   - onShowReviews: "Oyları göster".
+    public init(
+        station: Station,
+        repository: any StationRepository,
+        onBack: @escaping () -> Void,
+        onClose: @escaping () -> Void,
+        onShowReviews: @escaping (Station.ID) -> Void
+    ) {
+        self.init(
+            model: StationDetailModel(station: station, repository: repository),
+            onBack: onBack,
+            onClose: onClose,
+            onDirections: nil,
+            onShowReviews: onShowReviews
+        )
+    }
 
-    /// - Parameter onBack: Verilirse solda geri düğmesi çıkar (listeden itilen detay).
+    /// Sistem panosuna yazar.
+    private static func copyToPasteboard(_ text: String) {
+        UIPasteboard.general.string = text
+    }
+
+    /// - Parameters:
+    ///   - onBack: Verilirse solda geri düğmesi çıkar (listeden veya başka bir yığında itilen detay).
+    ///   - onDirections: `nil` ise "Yol tarifi al" çizilmez.
     init(
         model: StationDetailModel,
         onBack: (() -> Void)? = nil,
         onClose: @escaping () -> Void = {},
-        onDirections: @escaping (Station.ID) -> Void = { _ in },
+        onDirections: ((Station.ID) -> Void)? = { _ in },
         onShowReviews: @escaping (Station.ID) -> Void = { _ in }
     ) {
         _model = State(initialValue: model)
@@ -70,7 +100,6 @@ public struct StationDetailView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { topButtons }
         .background(Theme.backgroundSheet)
-        .sensoryFeedback(.success, trigger: model.copyCount)
         .task { await model.load() }
     }
 
@@ -92,7 +121,7 @@ public struct StationDetailView: View {
 
     private var shareButton: some View {
         ShareLink(item: model.shareText) { AppIcon.share.floatingMapButtonSurface() }
-            .buttonStyle(.plain)
+            .buttonStyle(.floatingMap)
             .accessibilityLabel(StationDetailText.localized("stationDetail.share"))
     }
 
@@ -125,14 +154,14 @@ public struct StationDetailView: View {
 
     private func sections(for detail: StationDetail) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xl) {
-            StationSummaryRow(detail: detail)
-            PrimaryButton("stationDetail.directions", icon: .directions, bundle: .onsarj) {
-                onDirections(model.station.id)
+            StationSummaryRow(detail: detail, locale: locale)
+            if let onDirections {
+                PrimaryButton("stationDetail.directions", icon: .directions, bundle: .onsarj) {
+                    onDirections(model.station.id)
+                }
             }
             TimelineView(.periodic(from: .now, by: 60)) { context in
-                StationInfoCard(
-                    detail: detail, now: context.date, isAddressCopied: model.isAddressCopied,
-                    onCopyAddress: model.copyAddress)
+                StationInfoCard(detail: detail, now: context.date) { Self.copyToPasteboard(detail.address) }
             }
             if !detail.connectorGroups.isEmpty {
                 ConnectorsSection(groups: detail.connectorGroups)

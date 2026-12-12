@@ -41,19 +41,21 @@ struct DrivingProfileFormView: View {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 nameField
                 labeled("vehicleSettings.consumption") {
-                    ValueInputField(
+                    ValueField(
                         label: Text("vehicleSettings.consumption", bundle: .onsarj),
-                        editor: $form.consumption,
-                        unitKey: "vehicleSettings.unit.consumption",
+                        text: $form.consumption.text,
+                        unit: Text("vehicleSettings.unit.consumption", bundle: .onsarj),
+                        content: form.consumption.kind.fieldContent,
                         errorText: GarageText.rangeError(form.consumption),
                         isFocused: $isConsumptionFocused
                     )
                 }
                 labeled("vehicleSettings.maxSpeed") {
-                    ValueInputField(
+                    ValueField(
                         label: Text("vehicleSettings.maxSpeed", bundle: .onsarj),
-                        editor: $form.maxSpeed,
-                        unitKey: "vehicleSettings.unit.speed",
+                        text: $form.maxSpeed.text,
+                        unit: Text("vehicleSettings.unit.speed", bundle: .onsarj),
+                        content: form.maxSpeed.kind.fieldContent,
                         errorText: GarageText.rangeError(form.maxSpeed),
                         isFocused: $isMaxSpeedFocused
                     )
@@ -86,10 +88,10 @@ struct DrivingProfileFormView: View {
     @ViewBuilder private var nameField: some View {
         labeled("vehicleSettings.name") {
             if form.isNameEditable {
-                ValueInputField(
+                ValueField(
                     label: Text("drivingProfile.namePlaceholder", bundle: .onsarj),
-                    editor: $form.name,
-                    unitKey: nil,
+                    text: $form.name.text,
+                    content: form.name.kind.fieldContent,
                     errorText: nameError,
                     isFocused: $isNameFocused
                 )

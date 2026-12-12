@@ -2,35 +2,18 @@ import DesignSystem
 import Localization
 import SwiftUI
 
-/// Arama sayfasındaki bir satır: solda türünün simgesi, yanında başlık.
+/// Arama sayfasındaki bir satır: solda türünün simgesi, yanında başlık; konumu alınırken sağda ilerleme göstergesi.
 ///
 /// Şarj istasyonunun simgesi dolu bir dairenin içindedir; diğer türlerin simgesi aynı genişlikte
 /// bir sütunda durur, böylece başlıklar hizalı kalır. VoiceOver başlığı ve satır türünü okur.
 struct SearchRowView: View {
     let row: SearchRow
-
-    /// Simge sütununun genişliği; yazı boyutuyla büyür.
-    @ScaledMetric(relativeTo: .body) private var iconColumn = Spacing.xxl
+    var isResolving = false
 
     var body: some View {
-        HStack(spacing: Spacing.md) {
+        SearchRowLayout(title: Text(row.title), accessibilityValue: kindDescription, isBusy: isResolving) {
             icon
-                .frame(width: iconColumn, height: iconColumn)
-            Text(row.title)
-                .font(Typography.body)
-                .foregroundStyle(Theme.textPrimary)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, Spacing.sm)
-        .frame(minHeight: Spacing.minTapTarget)
-        .contentShape(Rectangle())
-        // Ayırıcı satır içeriğinin sağ kenarında biter; iOS 18 varsayılan olarak ekran kenarına uzatır.
-        .alignmentGuide(.listRowSeparatorTrailing) { dimensions in dimensions[.trailing] }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(row.title))
-        .accessibilityValue(kindDescription)
-        .accessibilityAddTraits(.isButton)
     }
 
     @ViewBuilder private var icon: some View {
@@ -58,5 +41,54 @@ struct SearchRowView: View {
         case .history: Text("search.accessibility.kind.history", bundle: .onsarj)
         case .charger: Text("search.accessibility.kind.charger", bundle: .onsarj)
         }
+    }
+}
+
+/// Seçim kipinin ilk satırı: "Benim konumum".
+struct CurrentLocationRowView: View {
+    var body: some View {
+        SearchRowLayout(
+            title: Text("routePlanning.currentLocation", bundle: .onsarj), accessibilityValue: nil, isBusy: false
+        ) {
+            AppIcon.currentLocation
+                .font(Typography.body)
+                .foregroundStyle(Theme.textSecondary)
+        }
+    }
+}
+
+/// Arama satırlarının ortak yerleşimi: yazı boyutuyla büyüyen simge sütunu ve başlık.
+private struct SearchRowLayout<Icon: View>: View {
+    let title: Text
+    let accessibilityValue: Text?
+    /// Satırın konumu alınıyor: sağda ilerleme göstergesi.
+    let isBusy: Bool
+    @ViewBuilder let icon: Icon
+
+    /// Simge sütununun genişliği; yazı boyutuyla büyür.
+    @ScaledMetric(relativeTo: .body) private var iconColumn = Spacing.xxl
+
+    var body: some View {
+        HStack(spacing: Spacing.md) {
+            icon
+                .frame(width: iconColumn, height: iconColumn)
+            title
+                .font(Typography.body)
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if isBusy {
+                ProgressView()
+            }
+        }
+        .padding(.vertical, Spacing.sm)
+        .frame(minHeight: Spacing.minTapTarget)
+        .contentShape(Rectangle())
+        // Ayırıcı satır içeriğinin sağ kenarında biter; iOS 18 varsayılan olarak ekran kenarına uzatır.
+        .alignmentGuide(.listRowSeparatorTrailing) { dimensions in dimensions[.trailing] }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(accessibilityValue ?? Text(verbatim: ""))
+        .accessibilityAddTraits(.isButton)
     }
 }

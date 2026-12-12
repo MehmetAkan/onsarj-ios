@@ -15,32 +15,17 @@ final class StationDetailModel {
         case failed
     }
 
-    /// "Adres kopyalandı" geri bildiriminin görünme süresi.
-    static let copyFeedbackDuration: Duration = .seconds(2)
-
     let station: Station
     private(set) var state: State = .loading
-    /// Adres kopyalandı geri bildirimi görünüyor mu.
-    private(set) var isAddressCopied = false
-    /// Her kopyalamada artar; titreşim bu değerin değişimine bağlıdır.
-    private(set) var copyCount = 0
 
     @ObservationIgnored private let repository: any StationRepository
-    @ObservationIgnored private let copyToPasteboard: @MainActor (String) -> Void
-    @ObservationIgnored private var feedbackTask: Task<Void, Never>?
 
     /// - Parameters:
     ///   - station: Pinden bilinen özet.
     ///   - repository: Detayın kaynağı.
-    ///   - copyToPasteboard: Metni panoya yazar.
-    init(
-        station: Station,
-        repository: any StationRepository,
-        copyToPasteboard: @escaping @MainActor (String) -> Void
-    ) {
+    init(station: Station, repository: any StationRepository) {
         self.station = station
         self.repository = repository
-        self.copyToPasteboard = copyToPasteboard
     }
 
     var detail: StationDetail? {
@@ -53,20 +38,6 @@ final class StationDetailModel {
             state = .loaded(try await repository.stationDetail(station.id))
         } catch {
             state = .failed
-        }
-    }
-
-    /// Adresi panoya yazar ve kısa bir geri bildirim gösterir.
-    func copyAddress() {
-        guard let detail else { return }
-        copyToPasteboard(detail.address)
-        copyCount += 1
-        isAddressCopied = true
-        feedbackTask?.cancel()
-        feedbackTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.copyFeedbackDuration)
-            guard !Task.isCancelled else { return }
-            self?.isAddressCopied = false
         }
     }
 

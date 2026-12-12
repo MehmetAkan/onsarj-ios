@@ -14,18 +14,22 @@ import SwiftUI
 /// - **Stil:** Ortamın renk temasına göre seçilir ve tema değişince kendiliğinden değişir.
 /// - **Konum göstergesi:** `userLocation` verildikçe çizilir; `nil` iken gizlenir. Harita kendi
 ///   konum yöneticisini çalıştırmaz ve konum izni istemez; izin akışı uygulamanın işidir.
-/// - **Kaynak gösterimi:** Mapbox logosu ve bilgi butonu görünür kalır (CLAUDE.md bölüm 7).
-///   `controlsLayout` verilirse bilgi butonu, pusula ve ölçek çubuğu ekranın üst buton
-///   sırasına göre dizilir (`MapControlsLayout`); verilmezse Mapbox'ın varsayılan yerlerindedir.
+/// - **Kaynak gösterimi:** Mapbox logosu ve bilgi butonu kaldırılmaz (CLAUDE.md bölüm 7). Logo Mapbox'ın
+///   varsayılan yerindedir (sol alt). `controlsLayout` verilirse bilgi butonu, pusula ve ölçek çubuğu ekranın
+///   butonlarına göre dizilir (`MapControlsLayout`); verilmezse Mapbox'ın varsayılan yerlerindedir.
 /// - **İstasyonlar:** `stations` (`MapStations`) stil katmanı olarak, kümelenerek çizilir (CLAUDE.md 5.4).
 ///   Seçim dışarıdan verilir; seçim değişince harita seçili pini, `obscuredBottom` ile kapanan alt şeridin
 ///   üstünde kalan alanın ortasına yumuşakça getirir.
+/// - **Rota:** `route` (`MapRoutePreview`) verilirse çizgi, nokta işaretleri ve etiket stil katmanı olarak çizilir
+///   (`RouteLayer`); çizgi değişince kamera rotanın tamamını kapanan alt şeridin üstüne sığdırır. Plan sonucu
+///   (`MapRoutePlan`) alternatif çizgileri, şarj durakları ve balonlarla çizilir (`RoutePlanLayer`).
 public struct MapView: UIViewRepresentable {
     private let style: MapStyle
     private let camera: MapCamera
     private let userLocation: CLLocation?
     private let controlsLayout: MapControlsLayout?
     private let stations: MapStations
+    private let route: MapRoutePreview?
 
     /// - Parameters:
     ///   - style: Haritanın stili.
@@ -33,18 +37,21 @@ public struct MapView: UIViewRepresentable {
     ///   - userLocation: Kullanıcının son konumu; bilinmiyorsa veya izin yoksa `nil`.
     ///   - controlsLayout: Ekranın üst buton sırası; Mapbox öğeleri ona göre dizilir.
     ///   - stations: Haritadaki istasyonlar, seçim ve dokunma bildirimleri.
+    ///   - route: Önizlenen rota; `nil` ise rota çizilmez.
     public init(
         style: MapStyle = .standard,
         camera: MapCamera,
         userLocation: CLLocation?,
         controlsLayout: MapControlsLayout? = nil,
-        stations: MapStations = MapStations()
+        stations: MapStations = MapStations(),
+        route: MapRoutePreview? = nil
     ) {
         self.style = style
         self.camera = camera
         self.userLocation = userLocation
         self.controlsLayout = controlsLayout
         self.stations = stations
+        self.route = route
     }
 
     /// Haritanın erişilebilirlik kimliği; UI testleri haritaya yakınlaştırma ve kaydırma hareketlerini bununla
@@ -67,10 +74,14 @@ public struct MapView: UIViewRepresentable {
         let container = LayoutReportingView()
         container.addSubview(mapView)
         let coordinator = context.coordinator
-        container.onLayout = { coordinator.applyInitialCameraIfNeeded() }
+        container.onLayout = {
+            coordinator.applyInitialCameraIfNeeded()
+            coordinator.apply(coordinator.appliedControlsLayout)
+        }
         coordinator.attach(to: mapView, displayScale: context.environment.displayScale)
         coordinator.apply(controlsLayout)
         coordinator.apply(stations)
+        coordinator.apply(route, colorScheme: context.environment.colorScheme)
         return container
     }
 
@@ -79,6 +90,7 @@ public struct MapView: UIViewRepresentable {
         context.coordinator.show(userLocation)
         context.coordinator.apply(controlsLayout)
         context.coordinator.apply(stations)
+        context.coordinator.apply(route, colorScheme: context.environment.colorScheme)
     }
 
     /// `MapView` ile harita arasındaki köprü. Dışarıdan kullanılmaz.
@@ -96,8 +108,17 @@ public struct MapView: UIViewRepresentable {
         var lastIdleBox: GeoBoundingBox?
         var lastFollowingReport: Date?
         var cancelables: [AnyCancelable] = []
+        /// Rota katmanı ve son verilen rota (`MapView+Route`).
+        var routeLayer: RouteLayer?
+        var routeAlternativesLayer: RouteAlternativesLayer?
+        var routePlanLayer: RoutePlanLayer?
+        var stopEditLayer: StopEditLayer?
+        var route: MapRoutePreview?
         private var appliedStyle: MapboxMaps.MapStyle?
-        private var appliedControlsLayout: MapControlsLayout?
+        private(set) var appliedControlsLayout: MapControlsLayout?
+        /// Mapbox'ın alt uzaklıkları güvenli alan kılavuzunun alt kenarından ölçülür; kenar değişince (ör. harita
+        /// pencereye girince) öğeler yeniden dizilir.
+        private var appliedSafeAreaBottomY: CGFloat?
 
         /// İlk kamera, harita boyutu belli olunca bir kez uygulanır. Bölgeyi ekrana sığdırmak
         /// için boyut gerekir; o ana kadar gelen kamera istekleri bekler.
@@ -113,6 +134,7 @@ public struct MapView: UIViewRepresentable {
             mapView.viewport.addStatusObserver(self)
             camera.driver = self
             attachStations(to: mapView, displayScale: displayScale)
+            attachRoute(to: mapView, displayScale: displayScale)
         }
 
         /// Kullanıcı izlenecekse kamera doğrudan konuma gider; bölgeye uğrayıp atlamaz.
@@ -158,24 +180,27 @@ public struct MapView: UIViewRepresentable {
             mapView?.mapboxMap.mapStyle = style
         }
 
-        /// Bilgi butonu, pusula ve ölçek çubuğunu üst buton sırasına göre dizer; yalnızca
-        /// yerleşim değiştiğinde. Logo varsayılan yerinde kalır.
+        /// Bilgi butonu, pusula ve ölçek çubuğunu ekranın butonlarına göre dizer (`MapControlsLayout`); logo
+        /// Mapbox'ın varsayılan yerinde kalır. Yalnızca yerleşim veya alt güvenli alan payı değiştiğinde.
         func apply(_ layout: MapControlsLayout?) {
-            guard let mapView, let layout, layout != appliedControlsLayout else { return }
+            guard let mapView, let layout else { return }
+            // Kılavuzun alt kenarı pencere koordinatına çevrilir; SwiftUI'nin bildirdiği harita çerçevesi güvenli
+            // alanı yok sayan haritanın gerçek kenarını vermez.
+            let guideBottom = CGPoint(x: 0, y: mapView.safeAreaLayoutGuide.layoutFrame.maxY)
+            let safeAreaBottomY = mapView.convert(guideBottom, to: nil).y
+            guard layout != appliedControlsLayout || safeAreaBottomY != appliedSafeAreaBottomY else { return }
             appliedControlsLayout = layout
+            appliedSafeAreaBottomY = safeAreaBottomY
+            let margins = layout.ornamentMargins(safeAreaBottomY: safeAreaBottomY)
             var options = mapView.ornaments.options
-            options.attributionButton.position = .topTrailing
-            options.attributionButton.margins = CGPoint(x: layout.horizontalMargin, y: layout.top)
-            options.compass.position = .topTrailing
-            options.compass.margins = CGPoint(
-                x: layout.horizontalMargin,
-                y: layout.top + layout.rowHeight + layout.spacing
-            )
+            if let attribution = margins.attributionButton {
+                options.attributionButton.position = .bottomLeading
+                options.attributionButton.margins = attribution
+            }
             options.scaleBar.position = .topLeading
-            options.scaleBar.margins = CGPoint(
-                x: layout.horizontalMargin + layout.rowHeight + layout.spacing,
-                y: layout.top
-            )
+            options.scaleBar.margins = margins.scaleBar
+            options.compass.position = .topTrailing
+            options.compass.margins = margins.compass
             mapView.ornaments.options = options
         }
 

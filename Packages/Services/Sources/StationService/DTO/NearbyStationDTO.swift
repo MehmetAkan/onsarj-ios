@@ -1,3 +1,5 @@
+import StationDTO
+
 /// Yakındaki istasyonlar yanıtı: `{"stations": [ ... ]}`.
 struct NearbyStationListDTO: Codable {
     var stations: [NearbyStationDTO]
