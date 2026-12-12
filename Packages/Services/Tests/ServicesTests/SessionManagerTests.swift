@@ -26,11 +26,22 @@ struct SessionManagerTests {
         #expect(second.count("/auth/guest") == 0)
     }
 
+    @Test("Açılıştan önce istenen token misafir oturumunu bekler; açılış bir kez çalışır")
+    func accessTokenWaitsForStart() async throws {
+        let harness = try AuthHarness(route: AuthStub.guest(otherwise: AuthStub.error(404, "not_found")))
+        async let token = harness.manager.accessToken()
+        async let started: Void = harness.manager.start()
+        _ = await started
+        #expect(await token == "g-access")
+        #expect(harness.count("/auth/guest") == 1)
+    }
+
     @Test("Misafir açılamazsa durum none kalır ve aynı açılışta yeniden denenmez")
     func guestFailureIsSingleAttempt() async throws {
         let harness = try AuthHarness { _, _ in AuthStub.error(429, "rate_limited") }
         await harness.manager.start()
         #expect(await harness.manager.state == .none)
+        #expect(await harness.manager.accessToken() == nil)
         #expect(harness.count("/auth/guest") == 1)
         #expect(harness.store.load() == nil)
     }

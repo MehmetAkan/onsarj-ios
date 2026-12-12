@@ -15,6 +15,7 @@ public struct Log: Sendable {
         case network
         case session
         case configuration
+        case vehicles
     }
 
     /// Uygulamanın paket kimliği; tüm kategoriler aynı alt sistemdedir.

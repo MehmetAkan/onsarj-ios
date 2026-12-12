@@ -11,11 +11,11 @@ sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-i
 
 | Belge | Kapsam | İstemcideki durum |
 |---|---|---|
-| [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: `POST /auth/guest`, `POST /auth/refresh`, `GET /app-config` (API-1); diğerleri fixture |
+| [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: oturum ve `GET /app-config` (API-1), giriş ve hesap (API-2), katalog, garaj ve profiller (API-3); diğerleri fixture |
 | [api-inceleme.md](api-inceleme.md) | Sözleşmenin iOS incelemesi: belge hataları, eksikler, sorular | — |
 | [account.md](account.md) | Telefonla giriş (`otp/start`, `otp/verify`), hesap (`GET`/`PATCH`/`DELETE /me`), çıkış (`/auth/logout`) | Bağlı (Adım 61); Debug'da `-onsarjBackend fixture` ile `FixtureAuthBackend` |
-| [vehicles.md](vehicles.md) | Araç listesi, araç oluşturma, varsayılan araç, sürüş profilleri, yazma istekleri | Debug'da fixture, Release'de boş |
-| [vehicle-catalog.md](vehicle-catalog.md) | Araç kataloğu: marka → model → varyant | Debug'da fixture, Release'de boş |
+| [vehicles.md](vehicles.md) | Garaj (`/me/vehicles`): liste, ekleme, güncelleme, silme, varsayılan araç; sürüş profilleri | Bağlı (Adım 62); Debug'da `-onsarjBackend fixture` ile `FixtureVehicleBackend` |
+| [vehicle-catalog.md](vehicle-catalog.md) | Araç kataloğu: marka → model → varyant, kaynak atfı | Bağlı (Adım 62); Debug'da `-onsarjBackend fixture` ile `FixtureVehicleBackend` |
 | [route-preferences.md](route-preferences.md) | Rota planlama tercihleri | Şimdilik cihazda (`UserDefaults`) |
 | [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu: arama ve kimlikle getirme | Debug'da fixture, Release'de boş |
 | [stations.md](stations.md) | Şarj istasyonları: bölgeye göre liste, müsaitlik, istasyon detayı (saatler, soketler, tarifeler, olanaklar), yakındakiler (süzgeç ve sıralama) | Debug'da fixture, Release'de boş |
@@ -70,7 +70,7 @@ yalnızca günlük içindir, kullanıcıya gösterilmez (metin istemcinin String
 | 401 | Oturum yok veya süresi doldu (istemci yeniler, tek noktadan) |
 | 404 | Kaynak yok (`vehicle_not_found`, `variant_not_found`, `profile_not_found`) |
 | 409 | Durumla çakışma (`duplicate_profile_name`, `cannot_delete_standard_profile`) |
-| 422 | Geçersiz değer (`invalid_value`, `at_least_one_connector_required`) |
+| 422 | Geçersiz değer (`invalid_value`) |
 
 Kaynağa özel kodlar ilgili belgededir.
 
@@ -80,6 +80,6 @@ Backend'in artık beklememesi veya göndermemesi gereken alanlar:
 
 | Kaynak | Alan | Neden | Yerine |
 |---|---|---|---|
-| Araç | `consumptionWhPerKm` | Tüketim artık sürüş profilinin değeri | `drivingProfiles[].consumptionKwhPer100Km` |
-| Araç | `rangeKm` | Menzil istemcide, etkin profilin tüketimiyle hesaplanıyor | Hesap: `vehicles.md` → Menzil |
+| Araç | `consumptionWhPerKm` | Sözleşmede `consumption_wh_per_km` olarak var; iOS kullanmıyor, tüketim sürüş profilinden | `driving_profiles[].consumption_kwh_per_100km` |
+| Araç | `rangeKm` | Sözleşmede `range_km` olarak var; iOS kullanmıyor, kart menzili batarya yüzdesiyle istemcide hesaplanıyor | `vehicles.md` → Yanıt eşlemesi |
 | Rota tercihleri | `preferredNetworks[].isStrong` ("güçlü tercih") | Özellik kaldırıldı | `preferredNetworks` düz kimlik listesi |

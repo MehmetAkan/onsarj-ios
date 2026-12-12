@@ -8,7 +8,6 @@ import SwiftUI
 @MainActor
 struct VehicleSettingsFlow {
     enum Destination: Hashable {
-        case connectors
         case profiles
         /// `nil`: yeni profil.
         case profileForm(DrivingProfile.ID?)
@@ -32,8 +31,6 @@ struct VehicleSettingsFlow {
     @ViewBuilder
     func destination(_ destination: Destination) -> some View {
         switch destination {
-        case .connectors:
-            ConnectorTypesView(model: model, onBack: pop, onClose: onClose)
         case .profiles:
             DrivingProfilesView(
                 model: model,

@@ -6,8 +6,9 @@ import SwiftUI
 /// Profil formu: ad, referans tüketim ve en yüksek hız. Yeni profil veya mevcut profilin düzenlenmesi.
 ///
 /// "Kaydet" değişiklik yoksa veya değerler geçersizse pasiftir. Standart olmayan profilde altta
-/// "Profili sil" vardır. Kayıt veya silme başarılıysa form kapanır; başarısızsa açık kalır ve kök
-/// görünüm "Değişiklik kaydedilemedi" bildirir.
+/// "Profili sil" vardır. Kayıt veya silme başarılıysa form kapanır; başarısızsa açık kalır. Backend'in reddettiği
+/// alan (aynı ad, aralık dışı değer) o alanın altında gösterilir ve form değişince kalkar; diğer hatalar kök
+/// görünümün bildirimidir ("Değişiklik kaydedilemedi", profil sınırı).
 struct DrivingProfileFormView: View {
     let model: VehicleSettingsModel
     let onDone: () -> Void
@@ -46,7 +47,7 @@ struct DrivingProfileFormView: View {
                         text: $form.consumption.text,
                         unit: Text("vehicleSettings.unit.consumption", bundle: .onsarj),
                         content: form.consumption.kind.fieldContent,
-                        errorText: GarageText.rangeError(form.consumption),
+                        errorText: GarageText.rangeError(form.consumption) ?? serverError(.consumption),
                         isFocused: $isConsumptionFocused
                     )
                 }
@@ -56,7 +57,7 @@ struct DrivingProfileFormView: View {
                         text: $form.maxSpeed.text,
                         unit: Text("vehicleSettings.unit.speed", bundle: .onsarj),
                         content: form.maxSpeed.kind.fieldContent,
-                        errorText: GarageText.rangeError(form.maxSpeed),
+                        errorText: GarageText.rangeError(form.maxSpeed) ?? serverError(.maxSpeed),
                         isFocused: $isMaxSpeedFocused
                     )
                 }
@@ -75,6 +76,14 @@ struct DrivingProfileFormView: View {
                 .padding(.bottom, Spacing.md)
         }
         .garagePage(title, onBack: onDone, onClose: onClose)
+        .onChange(of: form) { model.clearProfileFieldError() }
+        .onAppear { model.clearProfileFieldError() }
+    }
+
+    /// Backend'in reddettiği aralık alanının metni; alanın kendi aralık metnidir.
+    private func serverError(_ field: VehicleSettingsModel.ProfileFieldError) -> String? {
+        guard model.profileFieldError == field else { return nil }
+        return GarageText.rangeText(field == .consumption ? form.consumption : form.maxSpeed)
     }
 
     private var title: Text {
@@ -108,15 +117,24 @@ struct DrivingProfileFormView: View {
     }
 
     private var nameError: String? {
+        switch model.profileFieldError {
+        case .nameTaken: return GarageText.localized("drivingProfile.error.nameTaken")
+        case .name: return Self.nameTooLongText
+        case .consumption, .maxSpeed, nil: break
+        }
         switch form.nameIssue {
         case .tooLong:
-            let format = GarageText.localized("drivingProfile.error.nameTooLong")
-            return String.localizedStringWithFormat(format, DrivingProfile.nameMaxLength)
+            return Self.nameTooLongText
         case .duplicate:
             return GarageText.localized("drivingProfile.error.nameTaken")
         case .empty, nil:
             return nil
         }
+    }
+
+    private static var nameTooLongText: String {
+        String.localizedStringWithFormat(
+            GarageText.localized("drivingProfile.error.nameTooLong"), DrivingProfile.nameMaxLength)
     }
 
     private func labeled(_ key: LocalizedStringKey, @ViewBuilder field: () -> some View) -> some View {

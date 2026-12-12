@@ -2,7 +2,8 @@ import XCTest
 
 /// "Araçlarınız" ve "Araç ekle": karttaki ad ve okla açılır, içerik yüksekliğinde; "Yeni araç ekle"
 /// markalara geçer ve modal tam yüksekliğe çıkar. Togg eklenince kart Togg'a, BYD seçilince BYD'ye
-/// döner. Araç yokken kartın "Araç ekle"si doğrudan markaları açar. Her adımda ekran görüntüsü:
+/// döner. Araç yokken kartın "Araç ekle"si doğrudan markaları açar; varyant listesinin altında verinin kaynak atfı
+/// bir kez görünür. Her adımda ekran görüntüsü:
 /// sunumun iOS sürümleri arasındaki görünümü bunlarla karşılaştırılır (CLAUDE.md 2.9).
 final class GaragePresentationTests: XCTestCase {
     private var app: XCUIApplication!
@@ -61,6 +62,14 @@ final class GaragePresentationTests: XCTestCase {
         XCTAssertTrue(element(containing: "BYD", type: .button).waitForExistence(timeout: 3))
         XCTAssertFalse(element(containing: "Togg", type: .button).exists)
         attachScreenshot("2-arama")
+
+        element(containing: "BYD", type: .button).tap()
+        XCTAssertTrue(element(containing: "Dolphin", type: .button).waitForExistence(timeout: 5))
+        element(containing: "Dolphin", type: .button).tap()
+        let attribution = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "OpenEV Data"))
+        XCTAssertTrue(attribution.firstMatch.waitForExistence(timeout: 5), "Kaynak atfı varyantların altında")
+        XCTAssertEqual(attribution.count, 1, "Aynı atıf bir kez")
+        attachScreenshot("3-varyantlar-atif")
     }
 
     @MainActor

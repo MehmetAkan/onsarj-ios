@@ -8,16 +8,18 @@ import Testing
 struct VehicleMapperTests {
     /// Geçerli bir araç kaydının JSON'u; `overrides` alanları değiştirir, `removing` alanları siler.
     private static func json(_ overrides: [String: Any] = [:], removing removed: [String] = []) throws -> Data {
-        // `colorHex` aracın boya verisidir, arayüz rengi değildir.
+        // `color_hex` aracın boya verisidir, arayüz rengi değildir.
         // swiftlint:disable no_hardcoded_hex_color
         var vehicle: [String: Any] = [
-            "id": "veh_1", "make": "BYD", "model": "Dolphin", "variant": "Standart",
-            "modelYear": 2023, "batteryCapacityKwh": 60.5,
-            "connectors": ["type2", "ccs2"], "maxAcPowerKw": 11,
-            "maxDcPowerKw": 88, "colorHex": "#F2F2F2", "bodyType": "hatchback",
-            "imageUrl": "https://example.com/dolphin.png", "batteryHealthPercent": 95, "isDefault": true,
-            "drivingProfiles": [profile("std", standard: true), profile("hwy", standard: false)],
-            "activeProfileId": "hwy",
+            "id": "veh_1", "variant_id": "var_1", "make": "BYD", "model": "Dolphin", "variant": "Standart",
+            "model_year": 2023, "battery_capacity_kwh": 60.5,
+            "connectors": ["type2", "ccs2"], "max_ac_power_kw": 11,
+            "max_dc_power_kw": 88, "color_hex": "#F2F2F2", "body_type": "hatchback",
+            "image_url": "https://example.com/dolphin.png", "battery_health_percent": 95, "is_default": true,
+            "range_km": 323, "consumption_wh_per_km": 178, "consumption_multiplier": 1,
+            "created_at": "2026-12-12T10:30:00Z",
+            "driving_profiles": [profile("std", standard: true), profile("hwy", standard: false)],
+            "active_profile_id": "hwy",
         ]
         // swiftlint:enable no_hardcoded_hex_color
         vehicle.merge(overrides) { _, new in new }
@@ -26,32 +28,18 @@ struct VehicleMapperTests {
     }
 
     private static func profile(_ id: String, standard: Bool) -> [String: Any] {
-        ["id": id, "name": id, "consumptionKwhPer100Km": 17.8, "maxSpeedKmh": 120, "isStandard": standard]
+        ["id": id, "name": id, "consumption_kwh_per_100km": 17.8, "max_speed_kmh": 120, "is_standard": standard]
     }
 
-    #if DEBUG
-    @Test("Fixture çözülür ve eşlenir")
-    func fixtureDecodes() async throws {
-        let vehicles = try await FixtureVehicleRepository().vehicles()
-        let vehicle = try #require(vehicles.first)
-        #expect(vehicles.count == 1)
-        #expect(vehicle.displayName == "BYD Dolphin")
-        #expect(vehicle.id == Vehicle.ID("veh_fixture_01"))
-        #expect(vehicle.connectors == [.type2, .ccs2])
-        #expect(vehicle.bodyType == .hatchback)
-        #expect(vehicle.imageURL == nil)
-        #expect(vehicle.nickname == nil)
-        #expect(vehicle.isDefault)
-        #expect(vehicle.drivingProfiles.map(\.name) == ["Standart", "Otoyol"])
-        #expect(vehicle.activeProfile.name == "Standart")
-        #expect(vehicle.activeProfile.consumptionKwhPer100Km == 17.8)
-        #expect(vehicle.estimatedRangeKm(at: BatteryLevel(percent: 30)) == 97)
+    /// Yanıtı gerçek yoldaki gibi çözer (`UserVehicleListDTO`) ve eşler.
+    private static func map(_ data: Data, acceptsFileImageURLs: Bool = false) throws -> [Vehicle] {
+        let list = try JSONDecoder().decode(UserVehicleListDTO.self, from: data)
+        return try VehicleMapper.vehicles(from: list, acceptsFileImageURLs: acceptsFileImageURLs)
     }
-    #endif
 
     @Test("Sürüş profilleri ve etkin profil eşlenir")
     func profilesMapped() throws {
-        let vehicle = try #require(try VehicleMapper.vehicles(from: try Self.json()).first)
+        let vehicle = try #require(try Self.map(try Self.json()).first)
         #expect(vehicle.drivingProfiles.map(\.id.rawValue) == ["std", "hwy"])
         #expect(vehicle.standardProfile.id == DrivingProfile.ID("std"))
         #expect(vehicle.activeProfileID == DrivingProfile.ID("hwy"))
@@ -60,8 +48,9 @@ struct VehicleMapperTests {
     @Test("Etkin profil yoksa veya bilinmiyorsa standart profil etkindir", arguments: ["", "yok"])
     func unknownActiveProfileIsStandard(active: String) throws {
         let data =
-            active.isEmpty ? try Self.json(removing: ["activeProfileId"]) : try Self.json(["activeProfileId": active])
-        #expect(try VehicleMapper.vehicles(from: data).first?.activeProfileID == DrivingProfile.ID("std"))
+            active.isEmpty
+            ? try Self.json(removing: ["active_profile_id"]) : try Self.json(["active_profile_id": active])
+        #expect(try Self.map(data).first?.activeProfileID == DrivingProfile.ID("std"))
     }
 
     @Test("Standart profil yoksa, birden fazlaysa veya liste boşsa eşleme hatası verir")
@@ -74,7 +63,7 @@ struct VehicleMapperTests {
         ]
         for profiles in cases {
             #expect(throws: expected) {
-                try VehicleMapper.vehicles(from: try Self.json(["drivingProfiles": profiles]))
+                try Self.map(try Self.json(["driving_profiles": profiles]))
             }
         }
     }
@@ -82,44 +71,53 @@ struct VehicleMapperTests {
     @Test("Profil listesi yoksa eksik alan hatası")
     func missingProfiles() {
         #expect(throws: VehicleMappingError(vehicleID: "veh_1", field: .drivingProfiles, reason: .missing)) {
-            try VehicleMapper.vehicles(from: try Self.json(removing: ["drivingProfiles"]))
+            try Self.map(try Self.json(removing: ["driving_profiles"]))
         }
     }
 
     @Test("Geçerli görsel adresi korunur")
     func validImageURL() throws {
-        let vehicle = try #require(try VehicleMapper.vehicles(from: try Self.json()).first)
+        let vehicle = try #require(try Self.map(try Self.json()).first)
         #expect(vehicle.imageURL == URL(string: "https://example.com/dolphin.png"))
     }
 
     @Test("Tanınmayan konektör atlanır")
     func unknownConnectorSkipped() throws {
         let data = try Self.json(["connectors": ["type2", "megawatt", "ccs2"]])
-        #expect(try VehicleMapper.vehicles(from: data).first?.connectors == [.type2, .ccs2])
+        #expect(try Self.map(data).first?.connectors == [.type2, .ccs2])
     }
 
     @Test("Tanınmayan kasa tipi other olur")
     func unknownBodyTypeIsOther() throws {
-        let data = try Self.json(["bodyType": "roadster"])
-        #expect(try VehicleMapper.vehicles(from: data).first?.bodyType == .other)
+        let data = try Self.json(["body_type": "roadster"])
+        #expect(try Self.map(data).first?.bodyType == .other)
     }
 
     @Test("Boş ve geçersiz görsel adresi nil olur", arguments: ["", "görsel yok", "ftp://example.com/a.png"])
     func invalidImageURLIsNil(imageURL: String) throws {
-        let data = try Self.json(["imageUrl": imageURL])
-        #expect(try VehicleMapper.vehicles(from: data).first?.imageURL == nil)
+        let data = try Self.json(["image_url": imageURL])
+        #expect(try Self.map(data).first?.imageURL == nil)
+    }
+
+    @Test("Kapasite backend'in sağlık uygulanmış değeri olarak olduğu gibi taşınır; menzil sağlığı yeniden çarpmaz")
+    func capacityIsHealthApplied() throws {
+        let vehicle = try #require(try Self.map(try Self.json(["battery_capacity_kwh": 57.5])).first)
+        #expect(vehicle.batteryCapacityKwh == 57.5)
+        #expect(vehicle.batteryHealthPercent == 95)
+        // Etkin profil `hwy`, 17,8 kWh/100 km: 57,5 × 0,30 ÷ 0,178 = 96,9
+        #expect(vehicle.estimatedRangeKm(at: BatteryLevel(percent: 30)) == 97)
     }
 
     @Test("file:// adresi varsayılan olarak reddedilir (backend yolu)")
     func fileURLRejectedByDefault() throws {
-        let data = try Self.json(["imageUrl": "file:///tmp/dolphin.png"])
-        #expect(try VehicleMapper.vehicles(from: data).first?.imageURL == nil)
+        let data = try Self.json(["image_url": "file:///tmp/dolphin.png"])
+        #expect(try Self.map(data).first?.imageURL == nil)
     }
 
     @Test("file:// adresi yalnızca fixture izniyle kabul edilir")
     func fileURLAcceptedWhenAllowed() throws {
-        let data = try Self.json(["imageUrl": "file:///tmp/dolphin.png"])
-        let vehicle = try VehicleMapper.vehicles(from: data, acceptsFileImageURLs: true).first
+        let data = try Self.json(["image_url": "file:///tmp/dolphin.png"])
+        let vehicle = try Self.map(data, acceptsFileImageURLs: true).first
         #expect(vehicle?.imageURL == URL(fileURLWithPath: "/tmp/dolphin.png"))
     }
 
@@ -128,14 +126,14 @@ struct VehicleMapperTests {
         arguments: ["", "görsel yok", "ftp://example.com/a.png", "file://"]
     )
     func otherSchemesStillRejected(imageURL: String) throws {
-        let data = try Self.json(["imageUrl": imageURL])
-        #expect(try VehicleMapper.vehicles(from: data, acceptsFileImageURLs: true).first?.imageURL == nil)
+        let data = try Self.json(["image_url": imageURL])
+        #expect(try Self.map(data, acceptsFileImageURLs: true).first?.imageURL == nil)
     }
 
     @Test("Hatalı renk eşleme hatası verir", arguments: ["F2F2F2", "#F2F2F", "#GGGGGG", "#F2F2F2FF"])
     func invalidColorThrows(colorHex: String) {
         #expect(throws: VehicleMappingError(vehicleID: "veh_1", field: .colorHex, reason: .invalid)) {
-            try VehicleMapper.vehicles(from: try Self.json(["colorHex": colorHex]))
+            try Self.map(try Self.json(["color_hex": colorHex]))
         }
     }
 
@@ -143,21 +141,21 @@ struct VehicleMapperTests {
     func invalidHealthThrows(health: Int) {
         let expected = VehicleMappingError(vehicleID: "veh_1", field: .batteryHealthPercent, reason: .invalid)
         #expect(throws: expected) {
-            try VehicleMapper.vehicles(from: try Self.json(["batteryHealthPercent": health]))
+            try Self.map(try Self.json(["battery_health_percent": health]))
         }
     }
 
     @Test("Eksik zorunlu alan eşleme hatası verir")
     func missingFieldThrows() {
         #expect(throws: VehicleMappingError(vehicleID: "veh_1", field: .batteryCapacityKwh, reason: .missing)) {
-            try VehicleMapper.vehicles(from: try Self.json(removing: ["batteryCapacityKwh"]))
+            try Self.map(try Self.json(removing: ["battery_capacity_kwh"]))
         }
     }
 
     @Test("Kimlik eksikse hata kimliksiz bildirilir")
     func missingIDThrows() {
         #expect(throws: VehicleMappingError(vehicleID: nil, field: .id, reason: .missing)) {
-            try VehicleMapper.vehicles(from: try Self.json(removing: ["id"]))
+            try Self.map(try Self.json(removing: ["id"]))
         }
     }
 }

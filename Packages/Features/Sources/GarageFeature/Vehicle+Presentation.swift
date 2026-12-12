@@ -83,8 +83,18 @@ enum GarageText {
     }
 
     /// Hata satırı: "5 ile 50 arasında bir değer gir".
+    /// "Veri: OpenEV Data (CDLA-Permissive-2.0)"
+    static func attribution(_ attribution: String) -> String {
+        String.localizedStringWithFormat(localized("garage.attribution"), attribution)
+    }
+
     static func rangeError(_ editor: ValueEditor) -> String? {
-        guard editor.isOutOfRange, let bounds = editor.rangeBounds else { return nil }
+        editor.isOutOfRange ? rangeText(editor) : nil
+    }
+
+    /// Alanın geçerli aralığı ("5,0 ile 50,0 arasında bir değer gir"); backend değeri reddettiğinde de gösterilir.
+    static func rangeText(_ editor: ValueEditor) -> String? {
+        guard let bounds = editor.rangeBounds else { return nil }
         let format = String(localized: "vehicleSettings.error.range", bundle: .onsarj)
         return String.localizedStringWithFormat(format, bounds.lower, bounds.upper)
     }

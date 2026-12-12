@@ -14,39 +14,34 @@ struct VehicleMappingError: Error, Equatable {
     /// Hatalı aracın kimliği; kimliğin kendisi eksikse `nil`.
     let vehicleID: String?
     /// Hatalı alanın JSON adı.
-    let field: VehicleDTO.CodingKeys
+    let field: UserVehicleDTO.CodingKeys
     let reason: Reason
 }
 
-/// Backend'in araç kayıtlarını (`VehicleDTO`) Domain modeline (`Vehicle`) çevirir.
+/// Backend'in araç kayıtlarını (`UserVehicleDTO`) Domain modeline (`Vehicle`) çevirir.
 ///
 /// - Tanınmayan konektör atlanır: backend ileride yeni tür ekleyebilir.
 /// - Tanınmayan kasa tipi `other` olur.
 /// - Boş veya geçersiz görsel adresi `nil` olur. Yalnızca sunucusu olan `http(s)` adresleri
 ///   geçerlidir; `file` şeması yalnızca `acceptsFileImageURLs` ile, `#if DEBUG` fixture'ı için
-///   kabul edilir. Gerçek (backend) yol bu parametreyi vermez.
+///   kabul edilir. Gerçek (backend) yol fixture kipinde değilse bu parametreyi vermez.
+/// - Kapasite backend'in **sağlık uygulanmış** değeridir ve olduğu gibi taşınır (`Vehicle.batteryCapacityKwh`).
 /// - Sürüş profilleri: liste yoksa, boşsa, bir profilin alanı eksikse veya standart profil sayısı
-///   birden farklıysa hata. `activeProfileId` yoksa veya bilinmiyorsa standart profil etkindir.
+///   birden farklıysa hata. `active_profile_id` yoksa veya bilinmiyorsa standart profil etkindir.
 /// - Zorunlu alan eksikse, renk `#RRGGBB` değilse veya batarya sağlığı 0…100 dışındaysa
 ///   `VehicleMappingError` fırlatılır; tek hatalı kayıt tüm listeyi düşürür.
 enum VehicleMapper {
     private static let healthRange = 0...100
 
-    /// JSON yanıtını çözer ve eşler.
-    static func vehicles(from data: Data, acceptsFileImageURLs: Bool = false) throws -> [Vehicle] {
-        let list = try JSONDecoder().decode(VehicleListDTO.self, from: data)
-        return try vehicles(from: list, acceptsFileImageURLs: acceptsFileImageURLs)
-    }
-
     /// Çözülmüş yanıtı eşler.
-    /// - Parameter acceptsFileImageURLs: `file://` görsel adreslerini de kabul et. Yalnızca
-    ///   fixture verir; backend'den gelen hatalı bir yerel adres sessizce geçerli sayılmasın diye
-    ///   varsayılan `false`.
-    static func vehicles(from list: VehicleListDTO, acceptsFileImageURLs: Bool) throws -> [Vehicle] {
+    /// - Parameter acceptsFileImageURLs: `file://` görsel adreslerini de kabul et. Yalnızca fixture kipi
+    ///   (`-onsarjBackend fixture`) `true` verir; backend'den gelen hatalı bir yerel adres sessizce geçerli
+    ///   sayılmasın diye gerçek backend'de `false`.
+    static func vehicles(from list: UserVehicleListDTO, acceptsFileImageURLs: Bool) throws -> [Vehicle] {
         try list.vehicles.map { try vehicle(from: $0, acceptsFileImageURLs: acceptsFileImageURLs) }
     }
 
-    static func vehicle(from dto: VehicleDTO, acceptsFileImageURLs: Bool) throws -> Vehicle {
+    static func vehicle(from dto: UserVehicleDTO, acceptsFileImageURLs: Bool) throws -> Vehicle {
         let id = try required(dto.id, .id, in: dto)
         let colorHex = try validated(dto.colorHex, .colorHex, in: dto, where: VehiclePaint.isValidHex)
         let health = try validated(
@@ -68,16 +63,16 @@ enum VehicleMapper {
             maxDcPowerKw: dto.maxDcPowerKw,
             colorHex: colorHex,
             bodyType: BodyType(rawValue: bodyType) ?? .other,
-            imageURL: MediaURL.parse(dto.imageUrl, acceptsFile: acceptsFileImageURLs),
+            imageURL: MediaURL.parse(dto.imageURL, acceptsFile: acceptsFileImageURLs),
             batteryHealthPercent: health,
             isDefault: try required(dto.isDefault, .isDefault, in: dto),
             drivingProfiles: profiles,
             // Eksik veya bilinmeyen kimlikte `Vehicle` standart profili etkin yapar.
-            activeProfileID: DrivingProfile.ID(dto.activeProfileId ?? "")
+            activeProfileID: DrivingProfile.ID(dto.activeProfileID ?? "")
         )
     }
 
-    private static func drivingProfiles(in dto: VehicleDTO) throws -> [DrivingProfile] {
+    private static func drivingProfiles(in dto: UserVehicleDTO) throws -> [DrivingProfile] {
         let list = try required(dto.drivingProfiles, .drivingProfiles, in: dto)
         let invalid = VehicleMappingError(vehicleID: dto.id, field: .drivingProfiles, reason: .invalid)
         let profiles = try list.map { profile in
@@ -99,8 +94,8 @@ enum VehicleMapper {
     /// Zorunlu ve koşulu sağlaması gereken alan; koşul sağlanmazsa `invalid` hatası.
     private static func validated<Value>(
         _ value: Value?,
-        _ field: VehicleDTO.CodingKeys,
-        in dto: VehicleDTO,
+        _ field: UserVehicleDTO.CodingKeys,
+        in dto: UserVehicleDTO,
         where isValid: (Value) -> Bool
     ) throws -> Value {
         let value = try required(value, field, in: dto)
@@ -112,8 +107,8 @@ enum VehicleMapper {
 
     private static func required<Value>(
         _ value: Value?,
-        _ field: VehicleDTO.CodingKeys,
-        in dto: VehicleDTO
+        _ field: UserVehicleDTO.CodingKeys,
+        in dto: UserVehicleDTO
     ) throws -> Value {
         guard let value else {
             throw VehicleMappingError(vehicleID: dto.id, field: field, reason: .missing)

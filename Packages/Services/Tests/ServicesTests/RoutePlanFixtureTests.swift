@@ -22,7 +22,7 @@ struct RoutePlanFixtureTests {
     /// 9 Aralık 2026, 15:00 (İstanbul).
     private static let afternoon = Date(timeIntervalSince1970: 1_796_817_600)
 
-    private let vehicles = FixtureVehicleRepository()
+    private let vehicles = FixtureVehicleHarness().repository
 
     private func request(
         _ points: [RoutePoint], start: Int = 80, chargeStops: ChargeStopStrategy = .optimal, profileIndex: Int = 0

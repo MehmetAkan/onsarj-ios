@@ -1,188 +1,181 @@
-// Geçici (K-26): backend'in araç uç noktalarını bellekte taklit eder; backend bağlanınca silinir.
 #if DEBUG
 import Foundation
+import Networking
 import OnsarjDomain
+import os
 
-/// Araç uç noktalarının bellekteki taklidi (`Docs/Backend/vehicles.md`).
+/// Araç kataloğu, garaj ve sürüş profili uç noktalarının Debug fixture'ı (K-23, K-26): bellekte bir backend gibi
+/// davranır. Yanıtlar sözleşmedeki şemalardır (`VehicleBrand`, `VehicleModel`, `VehicleVariant`, `UserVehicle`,
+/// `Error`); istekler sözleşmedeki kurallarla doğrulanır. Yalnızca `-onsarjBackend fixture` kipinde (UI testleri)
+/// `FixtureTransport` üzerinden kullanılır; gerçek depo ve eşleme kodu böylece testlerde de çalışır.
 ///
-/// İstek DTO'larını alır, backend'in yapacağı gibi doğrular (sınırlar Domain'deki sabitlerdir),
-/// bellekteki DTO'ya uygular ve güncel araç DTO'sunu döner. Hatalar `VehicleRepositoryError`'dır.
-/// Bir referans tipidir; tek örneği `FixtureVehicleRepository` aktörünün içinde yaşar.
-///
-/// `vehicles` ekleme sırasındadır: son eleman en son eklenen araçtır (gerçek backend oluşturma zamanını
-/// kullanır).
-final class FixtureVehicleBackend {
-    private(set) var vehicles: [VehicleDTO]
+/// - Garaj tektir ve oturumdan bağımsızdır (fixture'da kullanıcı ayrımı yoktur); uygulama yeniden açılınca başa döner.
+/// - Kapasite backend'deki gibi **sağlık uygulanmış** döner: varyantın kapasitesi × sağlık, bir ondalık.
+/// - Silinen araç varsayılansa **en eski** kalan araç varsayılan olur. Yeni araç `is_default: true` ile gelirse
+///   (ya da garajdaki ilk araçsa) varsayılan olur.
+/// - Sınırlar sözleşmedekiler: en çok `maxVehicles` araç (`409 garage_full`), araç başına en çok `maxProfiles` profil
+///   (`409 profiles_full`).
+public final class FixtureVehicleBackend: Sendable {
+    /// Sözleşmedeki sınırlar ("En çok 10 araç", "En çok 10 profil").
+    static let maxVehicles = 10
+    static let maxProfiles = 10
 
-    init(vehicles: [VehicleDTO]) {
-        self.vehicles = vehicles
+    struct State {
+        var vehicles: [UserVehicleDTO]
+        /// Araç kimliği → varyantın (sağlıksız) kapasitesi; yanıttaki kapasite bundan hesaplanır.
+        var nominalCapacity: [String: Double]
     }
 
-    /// `PATCH /vehicles/{id}`
-    func patchVehicle(_ id: String, _ request: UpdateVehicleRequestDTO) throws -> VehicleDTO {
-        let index = try vehicleIndex(id)
-        let connectors = request.connectors?.compactMap(ConnectorType.init(rawValue:))
-        let update = VehicleUpdate(
-            nickname: request.nickname,
-            connectors: connectors,
-            batteryHealthPercent: request.batteryHealthPercent,
-            colorHex: request.colorHex
-        )
-        if let error = update.validationError() { throw error }
-        if request.isDefault == false { throw VehicleRepositoryError.invalidValue(.isDefault) }
-        if let profileID = request.activeProfileId {
-            guard vehicles[index].drivingProfiles?.contains(where: { $0.id == profileID }) == true else {
-                throw VehicleRepositoryError.profileNotFound
+    let scenario: FixtureScenario
+    let state: OSAllocatedUnfairLock<State>
+    let catalog: FixtureVehicleCatalogTables
+
+    /// - Parameters:
+    ///   - scenario: Kartın hali (`-onsarjFixtureScenario`).
+    ///   - imageURL: Fixture aracının görseli (yerel dosya); `noImage` senaryosunda kullanılmaz.
+    public init(scenario: FixtureScenario, imageURL: URL?) {
+        self.scenario = scenario
+        // Gömülü JSON derleme zamanında sabittir; çözülemezse fixture'ın kendisi bozuktur.
+        // swiftlint:disable:next force_try
+        catalog = try! FixtureVehicleCatalogTables.decode()
+        var initial = State(vehicles: [], nominalCapacity: [:])
+        if scenario != .noVehicles {
+            // swiftlint:disable:next force_try
+            var vehicle = try! JSONDecoder().decode(UserVehicleDTO.self, from: Data(Self.initialVehicleJSON.utf8))
+            vehicle.imageURL = scenario == .noImage ? nil : imageURL?.absoluteString
+            initial.nominalCapacity[vehicle.id ?? ""] = Self.initialNominalCapacity
+            initial.vehicles = [Self.withDerivedValues(vehicle, nominal: Self.initialNominalCapacity)]
+        }
+        state = OSAllocatedUnfairLock(initialState: initial)
+    }
+
+    public var routes: [FixtureTransport.Route] {
+        catalogRoutes + [
+            .init(.get, "/me/vehicles") { self.authorized($0) { _ in self.listVehicles() } },
+            .init(.post, "/me/vehicles") { self.authorized($0) { self.addVehicle($0) } },
+            .init(.get, "/me/vehicles/{id}") { self.authorized($0) { self.getVehicle($0) } },
+            .init(.patch, "/me/vehicles/{id}") { self.authorized($0) { self.updateVehicle($0) } },
+            .init(.delete, "/me/vehicles/{id}") { self.authorized($0) { self.deleteVehicle($0) } },
+            .init(.post, "/me/vehicles/{id}/driving-profiles") { self.authorized($0) { self.addProfile($0) } },
+            .init(.put, "/me/vehicles/{id}/driving-profiles/{profileId}") {
+                self.authorized($0) { self.updateProfile($0) }
+            },
+            .init(.delete, "/me/vehicles/{id}/driving-profiles/{profileId}") {
+                self.authorized($0) { self.deleteProfile($0) }
+            },
+        ]
+    }
+
+    // MARK: - Garaj
+
+    private func listVehicles() -> FixtureTransport.Response {
+        guard scenario != .failure else { return .error(503, code: "service_unavailable") }
+        return Self.encoded(200, UserVehicleListDTO(vehicles: state.withLock(\.vehicles)))
+    }
+
+    private func getVehicle(_ request: URLRequest) -> FixtureTransport.Response {
+        let id = Self.segment(2, of: request)
+        guard let vehicle = state.withLock({ $0.vehicles.first { $0.id == id } }) else { return Self.notFound }
+        return Self.encoded(200, vehicle)
+    }
+
+    private func addVehicle(_ request: URLRequest) -> FixtureTransport.Response {
+        guard let body = Self.decoded(UserVehicleCreateDTO.self, from: request) else {
+            return Self.invalid(["variant_id": "zorunlu"])
+        }
+        guard let variant = catalog.variants.first(where: { $0.id == body.variantID }) else {
+            return Self.invalid(["variant_id": "katalogda yok"])
+        }
+        guard VehiclePaint.isValidHex(body.colorHex) else { return Self.invalid(["color_hex": "#RRGGBB"]) }
+        return state.withLock { state in
+            guard state.vehicles.count < Self.maxVehicles else { return .error(409, code: "garage_full") }
+            let vehicle = Self.vehicle(from: variant, colorHex: body.colorHex)
+            let id = vehicle.id ?? ""
+            state.nominalCapacity[id] = variant.batteryCapacityKwh ?? 0
+            state.vehicles.append(vehicle)
+            if body.isDefault || state.vehicles.count == 1 { Self.makeDefault(id, in: &state) }
+            return Self.encoded(201, state.vehicles[state.vehicles.count - 1])
+        }
+    }
+
+    private func updateVehicle(_ request: URLRequest) -> FixtureTransport.Response {
+        let id = Self.segment(2, of: request)
+        guard let body = Self.decoded(UserVehicleUpdateDTO.self, from: request) else { return Self.invalid([:]) }
+        if let problems = Self.problems(in: body) { return Self.invalid(problems) }
+        return mutateVehicle(id) { vehicle, state in
+            if let profileID = body.activeProfileID {
+                guard vehicle.drivingProfiles?.contains(where: { $0.id == profileID }) == true else {
+                    return Self.invalid(["active_profile_id": "aracın profili değil"])
+                }
+                vehicle.activeProfileID = profileID
             }
-        }
-        apply(request, connectors: connectors, at: index)
-        return vehicles[index]
-    }
-
-    /// Doğrulanmış güncellemeyi uygular; yalnızca dolu alanlar değişir.
-    private func apply(_ request: UpdateVehicleRequestDTO, connectors: [ConnectorType]?, at index: Int) {
-        if let profileID = request.activeProfileId { vehicles[index].activeProfileId = profileID }
-        if let nickname = request.nickname {
-            let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
-            vehicles[index].nickname = trimmed.isEmpty ? nil : trimmed
-        }
-        if let connectors { vehicles[index].connectors = connectors.map(\.rawValue) }
-        if let health = request.batteryHealthPercent { vehicles[index].batteryHealthPercent = health }
-        if let colorHex = request.colorHex { vehicles[index].colorHex = colorHex.uppercased() }
-        if request.isDefault == true { makeDefault(at: index) }
-    }
-
-    /// `DELETE /vehicles/{id}`: silinen araç varsayılansa kalan araçlardan en son eklenen varsayılan olur.
-    func deleteVehicle(_ id: String) throws {
-        let removed = vehicles.remove(at: try vehicleIndex(id))
-        if removed.isDefault == true, !vehicles.isEmpty {
-            makeDefault(at: vehicles.count - 1)
+            if let nickname = body.nickname {
+                let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+                vehicle.nickname = trimmed.isEmpty ? nil : trimmed
+            }
+            if let colorHex = body.colorHex { vehicle.colorHex = colorHex.uppercased() }
+            if let health = body.batteryHealthPercent { vehicle.batteryHealthPercent = health }
+            if body.isDefault == true, let id = vehicle.id { Self.makeDefault(id, in: &state, current: &vehicle) }
+            return nil
         }
     }
 
-    /// `POST /vehicles`: aracı katalogdaki varyanttan oluşturur. Standart profil varyantın referans
-    /// tüketimi ve `DrivingProfile.defaultMaxSpeedKmh` ile gelir; boya beyaz, batarya sağlığı %100;
-    /// yeni araç varsayılan olur.
-    func postVehicle(_ request: CreateVehicleRequestDTO, catalog: FixtureVehicleCatalog.Tables) throws -> VehicleDTO {
-        guard let variant = catalog.variants.first(where: { $0.id == request.variantId }),
-            let model = catalog.models.first(where: { $0.id == variant.modelId }),
-            let brand = catalog.brands.first(where: { $0.id == model.brandId })
-        else { throw VehicleRepositoryError.variantNotFound }
-        vehicles.append(Self.vehicle(from: variant, model: model, brand: brand))
-        makeDefault(at: vehicles.count - 1)
-        return vehicles[vehicles.count - 1]
+    private func deleteVehicle(_ request: URLRequest) -> FixtureTransport.Response {
+        let id = Self.segment(2, of: request)
+        return state.withLock { state in
+            guard let index = state.vehicles.firstIndex(where: { $0.id == id }) else { return Self.notFound }
+            let removed = state.vehicles.remove(at: index)
+            state.nominalCapacity[id] = nil
+            if removed.isDefault == true, let oldest = state.vehicles.first?.id {
+                Self.makeDefault(oldest, in: &state)
+            }
+            return FixtureTransport.Response(status: 204, body: Data())
+        }
     }
 
-    /// Varyanttan oluşan araç kaydı; tek, standart ve etkin bir profille.
-    private static func vehicle(
-        from variant: VehicleVariantDTO,
-        model: VehicleModelDTO,
-        brand: VehicleBrandDTO
-    ) -> VehicleDTO {
-        let suffix = UUID().uuidString.lowercased()
-        let profileID = "prof_\(suffix)"
-        return VehicleDTO(
-            id: "veh_\(suffix)",
-            make: brand.name,
-            model: model.name,
-            variant: variant.name,
-            modelYear: variant.modelYear,
-            nickname: nil,
-            batteryCapacityKwh: variant.batteryCapacityKwh,
-            connectors: variant.connectors,
-            maxAcPowerKw: variant.maxAcPowerKw,
-            maxDcPowerKw: variant.maxDcPowerKw,
-            colorHex: VehiclePaint.white.hex,
-            bodyType: model.bodyType,
-            imageUrl: variant.imageUrl,
-            batteryHealthPercent: 100,
-            isDefault: false,
-            drivingProfiles: [
-                DrivingProfileDTO(
-                    id: profileID,
-                    name: standardProfileName,
-                    consumptionKwhPer100Km: variant.referenceConsumptionKwhPer100Km,
-                    maxSpeedKmh: DrivingProfile.defaultMaxSpeedKmh,
-                    isStandard: true
-                )
-            ],
-            activeProfileId: profileID
-        )
+    /// Aracı bulur, değiştirir ve güncel halini (türetilen değerler yeniden hesaplanmış) döner. Değiştirici bir hata
+    /// yanıtı dönerse araç değişmez.
+    func mutateVehicle(
+        _ id: String,
+        _ change: (inout UserVehicleDTO, inout State) -> FixtureTransport.Response?
+    ) -> FixtureTransport.Response {
+        // Değiştirici çağıranın senkron kapanışıdır, kilidin dışına kaçmaz.
+        state.withLockUnchecked { state in
+            guard let index = state.vehicles.firstIndex(where: { $0.id == id }) else { return Self.notFound }
+            var vehicle = state.vehicles[index]
+            if let failure = change(&vehicle, &state) { return failure }
+            vehicle = Self.withDerivedValues(vehicle, nominal: state.nominalCapacity[id] ?? 0)
+            state.vehicles[index] = vehicle
+            return Self.encoded(200, vehicle)
+        }
     }
-    /// Backend'in yeni araçta standart profile verdiği ad (veri; istemci metni değil).
-    private static let standardProfileName = "Standart"
 
     /// Aracı varsayılan yapar, diğerlerini varsayılan olmaktan çıkarır.
-    private func makeDefault(at index: Int) {
-        for other in vehicles.indices {
-            vehicles[other].isDefault = other == index
+    private static func makeDefault(_ id: String, in state: inout State) {
+        for index in state.vehicles.indices {
+            state.vehicles[index].isDefault = state.vehicles[index].id == id
         }
     }
 
-    /// `POST /vehicles/{id}/driving-profiles`: yeni kimlik üretir.
-    func postProfile(_ vehicleID: String, _ request: DrivingProfileRequestDTO) throws -> VehicleDTO {
-        let index = try vehicleIndex(vehicleID)
-        try validate(request, profileID: nil, vehicleAt: index)
-        let profile = DrivingProfileDTO(
-            id: "prof_\(UUID().uuidString.lowercased())",
-            name: request.name,
-            consumptionKwhPer100Km: request.consumptionKwhPer100Km,
-            maxSpeedKmh: request.maxSpeedKmh,
-            isStandard: false
-        )
-        vehicles[index].drivingProfiles?.append(profile)
-        return vehicles[index]
+    /// Değiştirilmekte olan araç listeye henüz yazılmadığı için ayrıca işaretlenir.
+    private static func makeDefault(_ id: String, in state: inout State, current: inout UserVehicleDTO) {
+        makeDefault(id, in: &state)
+        current.isDefault = true
     }
 
-    /// `PUT /vehicles/{id}/driving-profiles/{profileId}`
-    func putProfile(_ vehicleID: String, profileID: String, _ request: DrivingProfileRequestDTO) throws -> VehicleDTO {
-        let index = try vehicleIndex(vehicleID)
-        try validate(request, profileID: profileID, vehicleAt: index)
-        let profileIndex = try self.profileIndex(profileID, vehicleAt: index)
-        vehicles[index].drivingProfiles?[profileIndex].name = request.name
-        vehicles[index].drivingProfiles?[profileIndex].consumptionKwhPer100Km = request.consumptionKwhPer100Km
-        vehicles[index].drivingProfiles?[profileIndex].maxSpeedKmh = request.maxSpeedKmh
-        return vehicles[index]
-    }
-
-    /// `DELETE /vehicles/{id}/driving-profiles/{profileId}`: etkin profil silinirse standart etkin olur.
-    func deleteProfile(_ vehicleID: String, profileID: String) throws -> VehicleDTO {
-        let index = try vehicleIndex(vehicleID)
-        let profileIndex = try self.profileIndex(profileID, vehicleAt: index)
-        guard vehicles[index].drivingProfiles?[profileIndex].isStandard != true else {
-            throw VehicleRepositoryError.cannotDeleteStandardProfile
+    /// `UserVehicleUpdate` kuralları; geçerliyse `nil`.
+    private static func problems(in body: UserVehicleUpdateDTO) -> [String: String]? {
+        var problems: [String: String] = [:]
+        if let nickname = body.nickname, nickname.count > nicknameMaxLength { problems["nickname"] = "en çok 40" }
+        if let colorHex = body.colorHex, !VehiclePaint.isValidHex(colorHex) { problems["color_hex"] = "#RRGGBB" }
+        if let health = body.batteryHealthPercent, !Vehicle.batteryHealthRange.contains(health) {
+            problems["battery_health_percent"] = "50–100"
         }
-        vehicles[index].drivingProfiles?.remove(at: profileIndex)
-        if vehicles[index].activeProfileId == profileID {
-            vehicles[index].activeProfileId = vehicles[index].drivingProfiles?.first { $0.isStandard == true }?.id
-        }
-        return vehicles[index]
+        if body.isDefault == false { problems["is_default"] = "yalnızca true" }
+        return problems.isEmpty ? nil : problems
     }
 
-    private func vehicleIndex(_ id: String) throws -> Int {
-        guard let index = vehicles.firstIndex(where: { $0.id == id }) else {
-            throw VehicleRepositoryError.vehicleNotFound
-        }
-        return index
-    }
-
-    private func profileIndex(_ id: String, vehicleAt index: Int) throws -> Int {
-        guard let profileIndex = vehicles[index].drivingProfiles?.firstIndex(where: { $0.id == id }) else {
-            throw VehicleRepositoryError.profileNotFound
-        }
-        return profileIndex
-    }
-
-    /// Doğrulama Domain'in kurallarıyla yapılır; bunun için mevcut kayıt eşlenir.
-    private func validate(_ request: DrivingProfileRequestDTO, profileID: String?, vehicleAt index: Int) throws {
-        let vehicle = try VehicleMapper.vehicle(from: vehicles[index], acceptsFileImageURLs: true)
-        let draft = DrivingProfileDraft(
-            id: profileID.map(DrivingProfile.ID.init),
-            name: request.name,
-            consumptionKwhPer100Km: request.consumptionKwhPer100Km,
-            maxSpeedKmh: request.maxSpeedKmh
-        )
-        if let error = draft.validationError(among: vehicle.drivingProfiles) { throw error }
-    }
+    /// Sözleşmedeki `nickname` üst sınırı (`maxLength: 40`).
+    private static let nicknameMaxLength = 40
 }
 #endif

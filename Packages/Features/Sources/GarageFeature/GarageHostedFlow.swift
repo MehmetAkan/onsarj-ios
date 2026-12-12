@@ -21,6 +21,7 @@ public struct GarageHostedFlow: View {
     private let entry: Entry
     private let repository: any VehicleRepository
     private let catalog: any VehicleCatalog
+    private let limits: GarageLimits
     @Binding private var path: NavigationPath
     private let onVehiclesChanged: () -> Void
     private let onClose: () -> Void
@@ -29,6 +30,7 @@ public struct GarageHostedFlow: View {
     ///   - entry: İlk sayfa.
     ///   - repository: Araç deposu.
     ///   - catalog: Araç kataloğu ("Araç ekle" için).
+    ///   - appConfig: Açılış yapılandırması; garaj ve profil sınırları buradan okunur.
     ///   - path: Ev sahibi yığının yolu; bu sayfa onun son öğesidir.
     ///   - onVehiclesChanged: Araç silindi veya eklendi; ev sahibi kendi listesine dönmeli ve araç bilgisini
     ///     yenilemeli.
@@ -37,6 +39,7 @@ public struct GarageHostedFlow: View {
         entry: Entry,
         repository: any VehicleRepository,
         catalog: any VehicleCatalog,
+        appConfig: any AppConfigProviding,
         path: Binding<NavigationPath>,
         onVehiclesChanged: @escaping () -> Void,
         onClose: @escaping () -> Void
@@ -44,6 +47,7 @@ public struct GarageHostedFlow: View {
         self.entry = entry
         self.repository = repository
         self.catalog = catalog
+        limits = GarageLimits(config: appConfig)
         _path = path
         self.onVehiclesChanged = onVehiclesChanged
         self.onClose = onClose
@@ -53,14 +57,14 @@ public struct GarageHostedFlow: View {
         switch entry {
         case .vehicleSettings(let vehicleID):
             HostedVehicleSettings(
-                model: VehicleSettingsModel(repository: repository, vehicleID: vehicleID),
+                model: VehicleSettingsModel(repository: repository, vehicleID: vehicleID, limits: limits),
                 path: $path,
                 onDeleted: onVehiclesChanged,
                 onClose: onClose
             )
         case .addVehicle:
             HostedAddVehicle(
-                catalog: AddVehicleModel(repository: repository, catalog: catalog),
+                catalog: AddVehicleModel(repository: repository, catalog: catalog, limits: limits),
                 path: $path,
                 onAdded: onVehiclesChanged,
                 onClose: onClose

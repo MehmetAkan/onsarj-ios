@@ -7,7 +7,9 @@ import OnsarjDomain
 ///
 /// - **Açılış (`start`):** saklı oturum varsa kullanılır; yoksa misafir oturumu açılır (`POST /auth/guest`). Misafir
 ///   açılamazsa uygulama yine açılır, durum `none` kalır ve bir sonraki açılışta yeniden denenir (açılış başına bir
-///   deneme). Saklı oturum `init`'te okunur (`restoredSession`); ilk ekran ağ beklemeden seçilir.
+///   deneme). Saklı oturum `init`'te okunur (`restoredSession`); ilk ekran ağ beklemeden seçilir. Token isteyen her
+///   çağrı açılışı bekler (gerekirse başlatır): açılışta ekranların attığı ilk istekler (ör. araç kartı) misafir
+///   oturumu açılmadan token'sız gitmez.
 /// - **Yenileme:** `APIClient` `401 invalid_token` aldığında çağırır. Eşzamanlı istekler tek yenilemeyi bekler.
 ///   Yenilenen çift hemen Keychain'e yazılır; eski refresh token bir daha gönderilmez.
 /// - **Oturumun bitmesi:** refresh `401 invalid_refresh_token` alırsa ya da `refresh_expires_at` istemcinin saatine
@@ -32,6 +34,7 @@ public actor SessionManager: AccessTokenProviding {
     private var session: StoredSession?
     private var refreshTask: Task<SessionTokens, any Error>?
     private var guestTask: Task<Void, Never>?
+    private var startTask: Task<Void, Never>?
 
     /// - Parameters:
     ///   - store: Oturumun güvenli deposu; saklı oturum burada bir kez okunur.
@@ -56,8 +59,17 @@ public actor SessionManager: AccessTokenProviding {
         session?.needsName ?? false
     }
 
-    /// Açılışta bir kez çağrılır.
+    /// Açılış: yalnızca ilk çağrı çalışır, sonrakiler onu bekler (açılış başına bir deneme).
     public func start() async {
+        if startTask == nil {
+            startTask = Task { await restoreOrOpenGuest() }
+        }
+        await startTask?.value
+    }
+
+    private func restoreOrOpenGuest() async {
+        // Açılıştan önce benimsenmiş oturum (`adopt`) korunur.
+        guard session == nil else { return }
         guard let stored = restoredSession else {
             await openGuestSession()
             return
@@ -97,8 +109,13 @@ public actor SessionManager: AccessTokenProviding {
 
     // MARK: - AccessTokenProviding
 
-    public func accessToken() -> String? {
-        session?.tokens.accessToken
+    /// Açılışı ve süren misafir açılışını (çıkış sonrası) bekler; oturum yoksa `nil`.
+    public func accessToken() async -> String? {
+        await start()
+        if let guestTask {
+            await guestTask.value
+        }
+        return session?.tokens.accessToken
     }
 
     public func refreshedAccessToken(replacing rejected: String) async throws -> String {

@@ -2,11 +2,13 @@ import Foundation
 import Observation
 import OnsarjDomain
 
-/// Araç ayarları, sürüş profilleri, profil formu ve konnektör sayfalarının paylaştığı durum.
+/// Araç ayarları, sürüş profilleri ve profil formunun paylaştığı durum.
 ///
 /// Araç kimliğiyle başlar ve aracı depodan okur. Her yazma işleminden dönen `Vehicle` ile durumu
-/// günceller. Çip, boya ve konnektör seçimleri **anında** kaydedilir: ekran seçimi hemen gösterir;
-/// yazma başarısız olursa eski değere döner ve "Değişiklik kaydedilemedi" bildirilir.
+/// günceller. Çip ve boya seçimleri **anında** kaydedilir: ekran seçimi hemen gösterir; yazma başarısız
+/// olursa eski değere döner ve "Değişiklik kaydedilemedi" bildirilir. Konnektörler salt okunurdur (sözleşmede
+/// güncelleme alanı yok). Profil kaydının alan hataları (aynı ad, aralık dışı değer) formda alanın altında
+/// gösterilir (`profileFieldError`); sınır ve standart profil hataları kendi metniyle bildirilir.
 @MainActor
 @Observable
 final class VehicleSettingsModel {
@@ -17,21 +19,33 @@ final class VehicleSettingsModel {
         case failed
     }
 
+    /// Backend'in reddettiği profil alanı; formda alanın altında gösterilir.
+    enum ProfileFieldError: Equatable {
+        /// Aynı adlı profil var (`409 duplicate_profile_name`).
+        case nameTaken
+        case name
+        case consumption
+        case maxSpeed
+    }
+
     private(set) var phase = Phase.loading
     private(set) var vehicle: Vehicle?
     private(set) var notice: GarageNotice?
+    /// Son profil kaydının alan hatası; form değişince temizlenir.
+    private(set) var profileFieldError: ProfileFieldError?
 
     /// Kaydı süren anlık seçimler; ekran bunları gösterir.
     private var pendingProfileID: DrivingProfile.ID?
     private var pendingColorHex: String?
-    private var pendingConnectors: [ConnectorType]?
 
     @ObservationIgnored private let repository: any VehicleRepository
+    @ObservationIgnored private let limits: GarageLimits
     @ObservationIgnored let vehicleID: Vehicle.ID
 
-    init(repository: any VehicleRepository, vehicleID: Vehicle.ID) {
+    init(repository: any VehicleRepository, vehicleID: Vehicle.ID, limits: GarageLimits) {
         self.repository = repository
         self.vehicleID = vehicleID
+        self.limits = limits
     }
 
     func load() async {
@@ -54,12 +68,12 @@ final class VehicleSettingsModel {
         pendingColorHex ?? vehicle?.colorHex
     }
 
-    var connectors: [ConnectorType] {
-        pendingConnectors ?? vehicle?.connectors ?? []
-    }
-
     func dismissNotice() {
         notice = nil
+    }
+
+    func clearProfileFieldError() {
+        profileFieldError = nil
     }
 
     // MARK: - Anında kaydedilenler
@@ -78,24 +92,6 @@ final class VehicleSettingsModel {
         pendingColorHex = nil
     }
 
-    /// Konnektörü ekler veya çıkarır; son seçili tür çıkarılamaz. Sıra `ConnectorType` sırasıdır.
-    func toggleConnector(_ connector: ConnectorType) async {
-        var selected = Set(connectors)
-        if selected.contains(connector) {
-            guard selected.count > 1 else {
-                notice = GarageNotice(kind: .connectorRequired)
-                return
-            }
-            selected.remove(connector)
-        } else {
-            selected.insert(connector)
-        }
-        let ordered = ConnectorType.allCases.filter(selected.contains)
-        pendingConnectors = ordered
-        await write { try await $0.updateVehicle($1, VehicleUpdate(connectors: ordered)) }
-        pendingConnectors = nil
-    }
-
     // MARK: - Kaydet ile kaydedilenler
 
     /// Değer modalının sonucunu kaydeder. Başarılıysa `true`.
@@ -105,10 +101,10 @@ final class VehicleSettingsModel {
         switch target {
         case .consumption:
             guard let value = editor.decimalValue else { return false }
-            return await saveProfile(profile.draft(consumption: value))
+            return await write { try await $0.saveProfile(profile.draft(consumption: value), for: $1) }
         case .maxSpeed:
             guard let value = editor.integerValue else { return false }
-            return await saveProfile(profile.draft(maxSpeed: value))
+            return await write { try await $0.saveProfile(profile.draft(maxSpeed: value), for: $1) }
         case .batteryDegradation:
             guard let value = editor.integerValue else { return false }
             return await write { try await $0.updateVehicle($1, VehicleUpdate(batteryHealthPercent: 100 - value)) }
@@ -117,9 +113,31 @@ final class VehicleSettingsModel {
         }
     }
 
-    /// Profil formunun ve değer modalının profil kaydı. Başarılıysa `true`.
+    /// Profil formunun kaydı. Başarılıysa `true`. Alan hatası `profileFieldError`'a (formda alanın altında),
+    /// diğer hatalar bildirime gider. Değer modalının profil kaydı alan göstermez, `write` ile bildirir.
     func saveProfile(_ draft: DrivingProfileDraft) async -> Bool {
-        await write { try await $0.saveProfile(draft, for: $1) }
+        profileFieldError = nil
+        do {
+            vehicle = try await repository.saveProfile(draft, for: vehicleID)
+            return true
+        } catch {
+            if let field = Self.profileFieldError(for: error) {
+                profileFieldError = field
+            } else {
+                notice = await limits.notice(for: error, fallback: .saveFailed)
+            }
+            return false
+        }
+    }
+
+    private static func profileFieldError(for error: any Error) -> ProfileFieldError? {
+        switch error as? VehicleRepositoryError {
+        case .duplicateProfileName: .nameTaken
+        case .invalidValue(.profileName): .name
+        case .invalidValue(.consumption): .consumption
+        case .invalidValue(.maxSpeed): .maxSpeed
+        default: nil
+        }
     }
 
     @discardableResult
@@ -133,7 +151,7 @@ final class VehicleSettingsModel {
             try await repository.deleteVehicle(vehicleID)
             return true
         } catch {
-            notice = GarageNotice(kind: .saveFailed)
+            notice = await limits.notice(for: error, fallback: .saveFailed)
             return false
         }
     }
@@ -147,7 +165,7 @@ final class VehicleSettingsModel {
             vehicle = try await operation(repository, vehicleID)
             return true
         } catch {
-            notice = GarageNotice(kind: .saveFailed)
+            notice = await limits.notice(for: error, fallback: .saveFailed)
             return false
         }
     }

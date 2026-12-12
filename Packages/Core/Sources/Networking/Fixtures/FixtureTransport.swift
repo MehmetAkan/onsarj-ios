@@ -6,11 +6,13 @@ import Foundation
 /// gerçek ağdaki gibi çalışır.
 ///
 /// Her yanıta `X-Request-ID` eklenir. Tanımsız uç nokta sözleşmedeki `Error` şemasıyla `404 not_found` döner.
+/// Yoldaki `{ad}` biçimli bölüm bir yol parametresidir ve boş olmayan herhangi bir bölümle eşleşir
+/// (ör. "/me/vehicles/{id}"); yanıtlayan değerleri `pathSegments(of:)` ile okur.
 public struct FixtureTransport: HTTPTransport {
     /// Bir uç noktanın fixture'ı.
     public struct Route: Sendable {
         public let method: APIRequest<EmptyResponse>.Method
-        /// Sürüm önekinden sonraki yol (ör. "/auth/guest").
+        /// Sürüm önekinden sonraki yol (ör. "/auth/guest"); `{ad}` bölümleri yol parametresidir.
         public let path: String
         public let respond: @Sendable (URLRequest) async -> Response
 
@@ -22,6 +24,17 @@ public struct FixtureTransport: HTTPTransport {
             self.method = method
             self.path = path
             self.respond = respond
+        }
+
+        /// Yol, sürüm önekinden sonraki istek yoluyla bölüm bölüm eşleşiyor mu.
+        func matches(_ requestPath: String) -> Bool {
+            let pattern = path.split(separator: "/", omittingEmptySubsequences: false)
+            let segments = requestPath.split(separator: "/", omittingEmptySubsequences: false)
+            guard pattern.count == segments.count else { return false }
+            return zip(pattern, segments)
+                .allSatisfy { expected, actual in
+                    expected.hasPrefix("{") && expected.hasSuffix("}") ? !actual.isEmpty : expected == actual
+                }
         }
     }
 
@@ -63,9 +76,9 @@ public struct FixtureTransport: HTTPTransport {
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
-        let prefix = Self.configuration.baseURL?.path() ?? ""
+        let path = Self.relativePath(of: url)
         let route = routes.first { route in
-            route.method.rawValue == request.httpMethod && prefix + route.path == url.path()
+            route.method.rawValue == request.httpMethod && route.matches(path)
         }
         let response = await route?.respond(request) ?? .error(404, code: "not_found")
         var headers = response.headers
@@ -76,6 +89,18 @@ public struct FixtureTransport: HTTPTransport {
                 url: url, statusCode: response.status, httpVersion: "HTTP/1.1", headerFields: headers)
         else { throw URLError(.badServerResponse) }
         return (response.body, http)
+    }
+
+    /// İsteğin sürüm önekinden sonraki yolunun bölümleri; ör. "/me/vehicles/abc" → `["me", "vehicles", "abc"]`.
+    public static func pathSegments(of request: URLRequest) -> [String] {
+        guard let url = request.url else { return [] }
+        return relativePath(of: url).split(separator: "/").map(String.init)
+    }
+
+    private static func relativePath(of url: URL) -> String {
+        let prefix = configuration.baseURL?.path() ?? ""
+        let path = url.path()
+        return path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : path
     }
 }
 #endif

@@ -203,3 +203,101 @@ SMS gönderen istek atılmadı. Kod gönderme yalnızca geçersiz numarayla dene
 | `POST /auth/otp/verify` (bilinmeyen `challenge_id`) | 400 | `9383f5d0-a8a1-4515-9086-7a180f9a9213` | `invalid_code`; iOS `invalidCode`'a eşliyor |
 
 Uyumsuzluk bulunmadı.
+
+---
+
+## 8. API-3 bulguları (2026-12-12): araç kataloğu, garaj, sürüş profilleri
+
+### 8.1 Soru: nominal batarya kapasitesi
+
+Araçlarınız listesinde ad "BYD Dolphin 2023 60,5 kWh" biçiminde. Sağlık düşünce bu sayı da küçülecek ve kullanıcının
+bildiği model kapasitesiyle uyuşmayacak. `UserVehicle`'a nominal kapasite (`nominal_battery_capacity_kwh` gibi)
+eklenebilir mi? Backend cevaplayana kadar gelen değer gösterilir.
+
+Test ortamında doğrulandı: `battery_capacity_kwh` sağlık uygulanmış geliyor (sağlık 100 → 60,5; `PATCH
+battery_health_percent: 80` sonrası 48,4). iOS menzil hesabında sağlığı ikinci kez uygulamıyor.
+
+### 8.2 Bilgi: varsayılan boya rengi
+
+`UserVehicleCreate.color_hex` gönderilmezse backend saf beyazı (`#FFFFFF`) yazıyor. Bu değer iOS'un boya listesinde
+(`VehiclePaint`: siyah, gri, beyaz `#F2F2F2`, mavi, kırmızı, turuncu, sarı, yeşil) yok; araç ayarlarında hiçbir boya
+seçili görünmezdi. iOS her eklemede `#F2F2F2` gönderiyor. Ortak renk listesini iki platform da aynı bilmeli:
+Android aynı sekiz değeri kullanmalı ya da liste backend'den gelmeli.
+
+### 8.3 Görseller (K-24)
+
+Test ortamında hiçbir varyantta ve araçta `image_url` yok (katalogda tüm varyantlar, garajda eklenen araçlar). K-24'e
+göre görseller backend'den gelecekti. iOS adres geldiğinde gösteriyor, yoksa görselsiz kart ve satır çiziyor.
+
+### 8.4 Soru: konnektör düzenleme
+
+`UserVehicleUpdate`'te `connectors` yok; konnektörler varyanttan geliyor. Adaptör kullanan kullanıcı (ör. CHAdeMO
+adaptörü olan CCS araç) bunu nasıl bildirecek? Plan isteğinde konnektörler araçtan mı okunuyor? iOS'ta "Konnektör
+türleri" satırı şimdilik salt okunur; düzenleme sayfası kaldırıldı.
+
+### 8.5 Soru: `consumption_multiplier`
+
+`UserVehicle.consumption_multiplier` test ortamında `1` geliyor; belgede ne zaman değiştiği ve neyi etkilediği yazmıyor.
+iOS DTO'da çözüyor, gösterilmiyor ve hesapta kullanılmıyor. Kullanıcı mı ayarlayacak, plan motoru mu öğrenecek?
+
+### 8.6 Bilgi: standart profilin kimliği
+
+Test ortamında standart profilin `id`'si aracın `id`'siyle aynı geliyor (ör. araç `01a26abe-7239-…`, standart profil
+`01a26abe-7239-…`). `PUT /driving-profiles/{profile_id}` bu kimlikle çalışıyor. iOS kimlikleri opak tuttuğu için sorun
+yok; bilerek mi yapıldığı ve kalıcı mı olduğu belgeye yazılmalı. Standart profil güncellenirken ad değişmeden
+gönderiliyor; test ortamı kabul ediyor.
+
+### 8.7 Bilgi: adı olmayan varyantlar
+
+İlk 100 varyantın 5'inde `variant` `null`. iOS bu satırlarda yalnızca özeti gösteriyor ("2023 · 60,5 kWh · CCS2,
+Type 2").
+
+### 8.8 Bilgi: diğer
+
+- **Marka logosu** hâlâ yok (2.3); satırlarda genel simge var.
+- **`nickname` en çok 40 karakter** (sözleşme). iOS ad alanında sınırı istemcide denetlemiyor; daha uzun ad `422`
+  alır ve "Değişiklik kaydedilemedi" gösterilir.
+- **`app-config.limits`:** test ortamında `max_vehicles` 10, `max_profiles` 10, `max_saved_places` 50,
+  `max_saved_plans` 50. Anahtarlar belgede yok (K-14 açık noktası). iOS `max_vehicles` ve `max_profiles`'ı `409`
+  metninde kullanıyor; anahtar yoksa sayısız metin gösteriyor.
+
+### 8.9 Belge ile gerçek yanıt (test ortamı)
+
+Uygulama (Debug, gerçek backend, iOS 27 simülatörü, yeni misafir oturumu) ile tüm akış:
+1. Marka → model → varyant ve ekleme.
+2. Kart.
+3. Ayarlar: ad, boya, bozulma; yeni profil, standart profilin hızı, profil silme.
+4. İkinci araç ve varsayılan değiştirme.
+5. Silme.
+
+Gövdeler ve token'lar kaydedilmedi.
+
+| İstek | Durum | `X-Request-ID` |
+|---|---|---|
+| `POST /auth/guest` | 201 | `de1b186f-fa01-45e8-b62e-4ae9cbc9ad78` |
+| `GET /app-config` | 200 | `439669a9-13a1-4116-bd83-8a3c278c2e48` |
+| `GET /me/vehicles` (boş garaj) | 200 | `3def5f52-471f-4a97-b254-ef789ffe8c0b` |
+| `GET /vehicle-catalog/brands` | 200 | `f499abfc-940b-4f92-bdb5-f8acc308c8fa` |
+| `GET /vehicle-catalog/brands/byd/models` | 200 | `501ef803-9ed9-44c7-a17b-a401395f828d` |
+| `GET /vehicle-catalog/brands/byd/models/atto-3/variants` | 200 | `9e0c561d-bffd-49a8-bc0e-018c4c4d8f84` |
+| `POST /me/vehicles` (ilk araç) | 201 | `4591778c-2ff8-407b-b85a-154b777b1943` |
+| `PATCH /me/vehicles/{id}` (`nickname`) | 200 | `2ddcd1fa-8a68-4951-a11c-eb2e8dd01d0e` |
+| `PATCH /me/vehicles/{id}` (`color_hex`) | 200 | `cae99abf-4992-4f80-a8bf-f8eee78abfbe` |
+| `PATCH /me/vehicles/{id}` (`battery_health_percent`) | 200 | `3293fcaa-d4ab-48aa-bf1e-3836562f2954` |
+| `POST /me/vehicles/{id}/driving-profiles` | 201 | `f8ca6d1f-5a60-4970-b458-de274ed6bc9f` |
+| `PUT /me/vehicles/{id}/driving-profiles/{standart}` | 200 | `3e057c85-5e3e-43dc-a179-af7c0e5948da` |
+| `DELETE /me/vehicles/{id}/driving-profiles/{profil}` | 200 | `6e97c967-e6f9-4e1d-94ab-4c32bffe8ced` |
+| `POST /me/vehicles` (ikinci araç) | 201 | `2d0c5238-de97-46a9-aa2c-241f3a8a41de` |
+| `PATCH /me/vehicles/{id}` (`is_default: true`) | 200 | `233fe8a3-3ed6-408f-82b4-359b068f2e84` |
+| `DELETE /me/vehicles/{id}` | 204 | `5ceed4ef-7ab6-4c60-b866-071e149b5cfa` |
+
+Ayrıca, kapasite denetimi için curl ile (ayrı misafir oturumu):
+
+| İstek | Durum | `X-Request-ID` |
+|---|---|---|
+| `POST /me/vehicles` | 201 | `c1d1fd79-ac72-4f9f-8e21-83061b336124` |
+| `PATCH /me/vehicles/{id}` (`battery_health_percent: 80`) | 200 | `a539b7b9-f1f0-49da-aa79-853b8190d90c` |
+| `DELETE /me/vehicles/{id}` | 204 | `b60b5e86-5424-4e68-93ad-333271bc9a96` |
+
+Bu yanıtlar şemaya uyuyor. Ara `GET /me/vehicles` istekleri tabloya alınmadı; hepsi 200. Belgeyle tek fark 8.6'daki
+standart profil kimliği. Bu, belgede yazmayan bir davranış; çelişki değil.

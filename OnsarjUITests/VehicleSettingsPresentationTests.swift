@@ -1,8 +1,8 @@
 import XCTest
 
 /// Araç ayarları: karttaki dişliyle açılır; profil değiştirince kartın alt başlığı ve menzili
-/// değişir; değer modalı geçersiz değerde Kaydet'i pasif tutar; aracı silince kart "Araç ekle"ye
-/// döner. Fixture değişiklikleri bellektedir; her açılışta fixture'a döner.
+/// değişir; konnektör satırı salt okunurdur; değer modalı geçersiz değerde Kaydet'i pasif tutar; aracı silince kart
+/// "Araç ekle"ye döner. Fixture değişiklikleri bellektedir; her açılışta fixture'a döner.
 final class VehicleSettingsPresentationTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -22,6 +22,8 @@ final class VehicleSettingsPresentationTests: XCTestCase {
 
         openSettings()
         attachScreenshot("1-ayarlar")
+        XCTAssertTrue(element(containing: "Konnektör türleri").exists)
+        XCTAssertFalse(element(containing: "Konnektör türleri", type: .button).exists, "Konnektör satırı salt okunur")
         app.buttons["Otoyol"].tap()
         XCTAssertTrue(app.buttons["Otoyol"].waitForSelection())
         XCTAssertTrue(element(containing: "20,5 kWh/100 km").waitForExistence(timeout: 3))

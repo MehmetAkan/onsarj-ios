@@ -60,8 +60,8 @@ public struct VehicleVariant: Sendable, Equatable, Hashable, Identifiable {
 
     public let id: ID
     public let modelID: VehicleModel.ID
-    /// Donanım paketi adı, örneğin "Comfort".
-    public let name: String
+    /// Donanım paketi adı, örneğin "Comfort"; katalogda adı olmayan varyantta `nil`.
+    public let name: String?
     public let modelYear: Int
     public let batteryCapacityKwh: Double
     public let connectors: [ConnectorType]
@@ -70,18 +70,21 @@ public struct VehicleVariant: Sendable, Equatable, Hashable, Identifiable {
     /// Yeni aracın standart profilinin tüketimi, kWh/100 km.
     public let referenceConsumptionKwhPer100Km: Double
     public let imageURL: URL?
+    /// Gösterilmesi gereken kaynak atfı, örneğin "OpenEV Data (CDLA-Permissive-2.0)"; gerekmiyorsa `nil`.
+    public let attribution: String?
 
     public init(
         id: ID,
         modelID: VehicleModel.ID,
-        name: String,
+        name: String?,
         modelYear: Int,
         batteryCapacityKwh: Double,
         connectors: [ConnectorType],
         maxAcPowerKw: Double?,
         maxDcPowerKw: Double?,
         referenceConsumptionKwhPer100Km: Double,
-        imageURL: URL?
+        imageURL: URL?,
+        attribution: String?
     ) {
         self.id = id
         self.modelID = modelID
@@ -93,5 +96,6 @@ public struct VehicleVariant: Sendable, Equatable, Hashable, Identifiable {
         self.maxDcPowerKw = maxDcPowerKw
         self.referenceConsumptionKwhPer100Km = referenceConsumptionKwhPer100Km
         self.imageURL = imageURL
+        self.attribution = attribution
     }
 }

@@ -9,12 +9,13 @@ public protocol VehicleRepository: Sendable {
     /// Aracın dolu alanlarını değiştirir.
     func updateVehicle(_ id: Vehicle.ID, _ update: VehicleUpdate) async throws -> Vehicle
 
-    /// Aracı siler. Silinen araç varsayılansa yeni varsayılanı backend seçer: kalan araçlardan en son
-    /// eklenen. İstemci karar vermez.
+    /// Aracı siler. Silinen araç varsayılansa yeni varsayılanı backend seçer: kalan araçlardan **en eski** eklenen.
+    /// İstemci karar vermez.
     func deleteVehicle(_ id: Vehicle.ID) async throws
 
     /// Varyanttan yeni araç oluşturur. Standart profil varyantın referans tüketimi ve 120 km/h ile gelir,
-    /// boya beyazdır; yeni araç varsayılan (etkin) olur. Aynı varyant birden çok kez eklenebilir.
+    /// boya beyazdır (`VehiclePaint.white`); yeni araç varsayılan (etkin) olur. Aynı varyant birden çok kez
+    /// eklenebilir. Garaj doluysa `garageFull`.
     func addVehicle(variantID: VehicleVariant.ID) async throws -> Vehicle
 
     /// Aracı varsayılan (etkin) yapar; diğer araçlar varsayılan olmaktan çıkar.

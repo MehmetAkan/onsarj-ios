@@ -18,5 +18,8 @@ public enum VehicleRepositoryError: Error, Sendable, Equatable {
     case invalidValue(Field)
     case duplicateProfileName
     case cannotDeleteStandardProfile
-    case atLeastOneConnectorRequired
+    /// Garaj dolu (`409 garage_full`); sınır `AppConfig.limits["max_vehicles"]`.
+    case garageFull
+    /// Aracın profil sayısı dolu (`409 profiles_full`); sınır `AppConfig.limits["max_profiles"]`.
+    case profilesFull
 }

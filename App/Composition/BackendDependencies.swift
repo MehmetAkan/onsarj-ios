@@ -4,8 +4,9 @@ import EntitlementService
 import Foundation
 import Networking
 import OnsarjDomain
+import VehicleService
 
-/// Backend bağlantısı: oturum, telefonla giriş, hesap ve açılış yapılandırması.
+/// Backend bağlantısı: oturum, telefonla giriş, hesap, açılış yapılandırması, araç kataloğu ve garaj.
 ///
 /// Adres Info.plist'teki `ONSARJ_API_BASE_URL`'den okunur; boş ya da geçersizse Debug'da açılışta `assertionFailure`,
 /// Release'de istekler `APIError.configurationMissing` ile biter. İki istemci vardır: kimlik uç noktalarının
@@ -16,7 +17,8 @@ import OnsarjDomain
 /// bellekte tutulur, Keychain'e yazılmaz. Fixture argümanları:
 /// - `-onsarjAuthScenario newUser|existingUser|registered` (`FixtureAuthBackend.Scenario`);
 /// - `-onsarjSkipOnboarding YES`: karşılama seçimi yapılmış sayılır (karşılamayı sınamayan UI testleri);
-/// - `-onsarjResetOnboarding YES`: açılışta karşılama seçimi sıfırlanır (karşılamayı sınayan UI testinin ilk açılışı).
+/// - `-onsarjResetOnboarding YES`: açılışta karşılama seçimi sıfırlanır (karşılamayı sınayan UI testinin ilk açılışı);
+/// - `-onsarjFixtureScenario default|noImage|noVehicles|failure`: garajın hali (`FixtureScenario`).
 struct BackendDependencies: Sendable {
     /// Tek oturum yöneticisi. İstem dışı biten oturum `session.endings` ile bildirilir.
     let session: SessionManager
@@ -30,15 +32,21 @@ struct BackendDependencies: Sendable {
     let phoneSignIn: any PhoneSignIn
     /// Kayıtlı kullanıcının hesabı.
     let accountRepository: any AccountRepository
+    /// Oturumun garajı (`/me/vehicles`) ve sürüş profilleri.
+    let vehicleRepository: any VehicleRepository
+    /// Araç kataloğu (`/vehicle-catalog`); yanıtlar bellekte tutulur.
+    let vehicleCatalog: any VehicleCatalog
 
     /// `-onsarjBackend` argümanının `UserDefaults` anahtarı ve fixture değeri.
     private static let backendKey = "onsarjBackend"
     private static let fixtureBackendValue = "fixture"
 
-    static func make() -> BackendDependencies {
+    /// - Parameter fixtureVehicleImage: Fixture kipinde araç görselinin yerel adresi; yalnızca o kipte çağrılır.
+    @MainActor
+    static func make(fixtureVehicleImage: () -> URL?) -> BackendDependencies {
         #if DEBUG
         if UserDefaults.standard.string(forKey: backendKey) == fixtureBackendValue {
-            return makeFixture()
+            return makeFixture(vehicleImage: fixtureVehicleImage())
         }
         #endif
         let configuration = APIConfiguration.fromInfoPlist()
@@ -47,16 +55,23 @@ struct BackendDependencies: Sendable {
         let client = APIClient(configuration: configuration, tokens: session, locale: interfaceLocale)
         return BackendDependencies(
             session: session, client: client, onboarding: OnboardingChoiceStore(),
-            appConfig: RemoteAppConfigProvider(client: client))
+            appConfig: RemoteAppConfigProvider(client: client),
+            vehicleRepository: RemoteVehicleRepository(client: client))
     }
 
     private init(
-        session: SessionManager, client: APIClient, onboarding: OnboardingChoiceStore, appConfig: any AppConfigProviding
+        session: SessionManager,
+        client: APIClient,
+        onboarding: OnboardingChoiceStore,
+        appConfig: any AppConfigProviding,
+        vehicleRepository: any VehicleRepository
     ) {
         self.session = session
         self.client = client
         self.onboarding = onboarding
         self.appConfig = appConfig
+        self.vehicleRepository = vehicleRepository
+        vehicleCatalog = RemoteVehicleCatalog(client: client)
         phoneSignIn = RemotePhoneSignIn(client: client, session: session, onboarding: onboarding)
         accountRepository = RemoteAccountRepository(client: client, session: session, onboarding: onboarding)
     }
@@ -66,11 +81,14 @@ struct BackendDependencies: Sendable {
     private static let resetOnboardingKey = "onsarjResetOnboarding"
     private static let fixtureOnboardingSuite = "onsarj.fixture.onboarding"
 
-    private static func makeFixture() -> BackendDependencies {
+    private static func makeFixture(vehicleImage: URL?) -> BackendDependencies {
         let defaults = UserDefaults.standard
         let scenario = defaults.string(forKey: FixtureAuthBackend.Scenario.userDefaultsKey)
         let auth = FixtureAuthBackend(scenario: FixtureAuthBackend.Scenario(value: scenario))
-        let transport = FixtureTransport(routes: auth.routes + FixtureAppConfigBackend.routes)
+        let vehicles = FixtureVehicleBackend(
+            scenario: FixtureScenario(value: defaults.string(forKey: FixtureScenario.userDefaultsKey)),
+            imageURL: vehicleImage)
+        let transport = FixtureTransport(routes: auth.routes + FixtureAppConfigBackend.routes + vehicles.routes)
         let authClient = APIClient(
             configuration: FixtureTransport.configuration, transport: transport, locale: interfaceLocale)
         let session = SessionManager(store: InMemorySessionStore(auth.initialSession), client: authClient)
@@ -82,7 +100,8 @@ struct BackendDependencies: Sendable {
         if defaults.bool(forKey: skipOnboardingKey) { onboarding.markCompleted() }
         return BackendDependencies(
             session: session, client: client, onboarding: onboarding,
-            appConfig: RemoteAppConfigProvider(client: client, suiteName: FixtureAppConfigBackend.suiteName))
+            appConfig: RemoteAppConfigProvider(client: client, suiteName: FixtureAppConfigBackend.suiteName),
+            vehicleRepository: RemoteVehicleRepository(fixtureClient: client))
     }
     #endif
 

@@ -1,227 +1,119 @@
-# Araçlar ve sürüş profilleri
+# Garaj ve sürüş profilleri
 
-İstemci: `VehicleRepository` (Domain), `VehicleDTO` / `DrivingProfileDTO` / `UpdateVehicleRequestDTO` /
-`DrivingProfileRequestDTO` ve `VehicleMapper` (`Packages/Services/Sources/VehicleService`).
-Fixture: `FixtureVehicleRepository` ve `FixtureVehicleBackend` (yalnızca Debug).
+Yetkili kaynak sözleşmedir: `Docs/Backend/onsarj-api.json` (K-10). Bu belge iOS'un sözleşmeyi nasıl kullandığını
+anlatır. API-3'ten (2026-12-12) önceki öneri biçimi (camelCase alanlar, `connectors` güncellemesi, "en son eklenen
+varsayılan olur" silme kuralı, istemcide hesaplanan menzil) kaldırıldı.
 
-## Uç noktalar (öneri)
+İstemci:
+- Domain: `VehicleRepository`, `Vehicle`, `DrivingProfile`, `DrivingProfileDraft`, `VehicleUpdate`,
+  `VehicleRepositoryError`.
+- `Packages/Services/Sources/VehicleService`: `RemoteVehicleRepository`, `VehicleRequests`, `VehicleErrorMapper`,
+  DTO'lar (`UserVehicleDTO`, `DrivingProfileDTO`, `VehicleRequestDTOs`) ve `VehicleMapper`.
+- Ekranlar: `GarageFeature` (Araçlarınız, Araç ekle, Araç ayarları, Sürüş profilleri, profil formu) ve ana sayfadaki
+  araç kartı (`HomeMapFeature`).
 
-| Yöntem | Yol | Gövde | Yanıt |
-|---|---|---|---|
-| `GET` | `/vehicles` | — | `200` Araç listesi, **ekleme sırasıyla** |
-| `POST` | `/vehicles` | `CreateVehicleRequest` | `201` Araç |
-| `PATCH` | `/vehicles/{vehicleId}` | `UpdateVehicleRequest` | `200` Araç |
-| `DELETE` | `/vehicles/{vehicleId}` | — | `204` |
-| `POST` | `/vehicles/{vehicleId}/driving-profiles` | `DrivingProfileRequest` | `201` Araç |
-| `PUT` | `/vehicles/{vehicleId}/driving-profiles/{profileId}` | `DrivingProfileRequest` | `200` Araç |
-| `DELETE` | `/vehicles/{vehicleId}/driving-profiles/{profileId}` | — | `200` Araç |
+## Uç noktalar
 
-Profil uç noktaları da **aracın tamamını** döner: profil listesi ve `activeProfileId` birlikte değişebilir.
-Etkin profil ve varsayılan araç, araç güncellemesiyle (`PATCH`, `activeProfileId` / `isDefault`) değişir;
-ayrı uç nokta yoktur.
+Hepsi oturum token'ı ister (misafir de olur).
 
-**Tek varsayılan araç kuralı:** kullanıcının en çok bir aracı `isDefault: true` taşır; araç varsa tam olarak
-biri. Varsayılanı değiştiren her işlem (oluşturma, `isDefault: true`, varsayılanın silinmesi) diğerlerini
-`false` yapar. İstemci etkin aracı `isDefault`'tan okur; hiçbiri işaretli değilse listenin ilkini kullanır.
-
-## Araç listesi yanıtı
-
-```json
-{
-  "vehicles": [
-    {
-      "id": "veh_fixture_01",
-      "make": "BYD",
-      "model": "Dolphin",
-      "variant": "Standart",
-      "modelYear": 2023,
-      "nickname": null,
-      "batteryCapacityKwh": 60.5,
-      "connectors": ["type2", "ccs2"],
-      "maxAcPowerKw": 11,
-      "maxDcPowerKw": 88,
-      "colorHex": "#F2F2F2",
-      "bodyType": "hatchback",
-      "imageUrl": "https://…/byd-dolphin.png",
-      "batteryHealthPercent": 95,
-      "isDefault": true,
-      "drivingProfiles": [
-        {
-          "id": "prof_fixture_standard",
-          "name": "Standart",
-          "consumptionKwhPer100Km": 17.8,
-          "maxSpeedKmh": 120,
-          "isStandard": true
-        },
-        {
-          "id": "prof_fixture_highway",
-          "name": "Otoyol",
-          "consumptionKwhPer100Km": 20.5,
-          "maxSpeedKmh": 130,
-          "isStandard": false
-        }
-      ],
-      "activeProfileId": "prof_fixture_standard"
-    }
-  ]
-}
-```
-
-Fixture'da `imageUrl` bir görsel adıdır (`"vehicle-empty-state"`) ve istemci onu yerel dosyaya çevirir;
-backend her zaman `https` adresi verir (K-24).
-
-### Araç alanları
-
-| Alan | Tip | Zorunlu | Açıklama | Geçerli aralık |
+| Yöntem | Yol | Gövde | Yanıt | iOS |
 |---|---|---|---|---|
-| `id` | string | evet | Araç kimliği | |
-| `make` | string | evet | Marka, "BYD" | |
-| `model` | string | evet | Model, "Dolphin" | |
-| `variant` | string \| null | hayır | Donanım paketi, "Standart"; ayarlardaki "Araç" satırında görünür | |
-| `modelYear` | integer | evet | Model yılı | |
-| `nickname` | string \| null | hayır | Kullanıcının verdiği ad | |
-| `batteryCapacityKwh` | number | evet | Kullanılabilir kapasite, kWh | > 0 |
-| `connectors` | string[] | evet | Şarj soketleri: `type1`, `type2`, `ccs1`, `ccs2`, `chademo`, `nacs`. Tanınmayan değer istemcide atlanır | en az 1 |
-| `maxAcPowerKw` | number \| null | hayır | En yüksek AC şarj gücü | |
-| `maxDcPowerKw` | number \| null | hayır | En yüksek DC şarj gücü | |
-| `colorHex` | string | evet | Boya rengi, `#RRGGBB` | `#` + 6 onaltılık rakam |
-| `bodyType` | string | evet | Kasa tipi; tanınmayan değer istemcide `other` | |
-| `imageUrl` | string \| null | hayır | Görsel adresi; geçersizse istemci görselsiz gösterir | `https` |
-| `batteryHealthPercent` | integer | evet | Batarya sağlığı. Arayüz **bozulma** (`100 − sağlık`) gösterir | 0…100 okunur; yazmada 50…100 |
-| `isDefault` | boolean | evet | Varsayılan araç; kart bunu gösterir, yoksa ilk araç | |
-| `drivingProfiles` | DrivingProfile[] | evet | Sürüş profilleri | en az 1; tam olarak 1 `isStandard` |
-| `activeProfileId` | string \| null | hayır | Etkin profil; yoksa veya listede değilse **standart profil** etkindir | |
+| `GET` | `/me/vehicles` | — | `200 {vehicles: [UserVehicle]}` | Kart, Araçlarınız, Araç ayarları (araç listeden seçilir) |
+| `POST` | `/me/vehicles` | `UserVehicleCreate` | `201 UserVehicle` | Varyant satırına dokunmak |
+| `PATCH` | `/me/vehicles/{id}` | `UserVehicleUpdate` | `200 UserVehicle` | Ad, boya, bozulma, etkin profil, varsayılan araç |
+| `DELETE` | `/me/vehicles/{id}` | — | `204` | Araç ayarları → Aracı sil |
+| `POST` | `/me/vehicles/{id}/driving-profiles` | `DrivingProfileInput` | `201 UserVehicle` | Profil ekle |
+| `PUT` | `/me/vehicles/{id}/driving-profiles/{profile_id}` | `DrivingProfileInput` | `200 UserVehicle` | Profil formu, değer modalı (tüketim, hız) |
+| `DELETE` | `/me/vehicles/{id}/driving-profiles/{profile_id}` | — | `200 UserVehicle` | Profili sil |
 
-### Sürüş profili alanları
+`GET /me/vehicles/{id}` kullanılmıyor: araç ayarları aracı listeden alıyor, her yazma aracın tamamını döndürüyor.
 
-| Alan | Tip | Zorunlu | Açıklama | Geçerli aralık |
-|---|---|---|---|---|
-| `id` | string | evet | Profil kimliği; backend üretir | |
-| `name` | string | evet | Profil adı | 1…40 karakter; aynı araçta büyük/küçük harf duyarsız benzersiz |
-| `consumptionKwhPer100Km` | number | evet | Referans tüketim, bir ondalık | 5.0…50.0 |
-| `maxSpeedKmh` | integer | evet | Sürücünün yolculukta çıktığı tahmini en yüksek hız | 50…250 |
-| `isStandard` | boolean | evet | Standart profil; silinemez, adı değişmez | araç başına tam olarak 1 |
+## İstek gövdeleri
 
-### Menzil
-
-Menzil backend'den gelmez; istemci etkin profille hesaplar (çevrimdışıyken de anında güncellenir):
-
-```
-menzil (km) = kapasite × sağlık/100 × batarya yüzdesi/100 ÷ (etkin profilin tüketimi / 100)
-```
-
-Örnek: 60,5 × 0,95 × 0,30 ÷ 0,178 ≈ **97 km**. Backend ileride bu sonucu kendisi verirse istemcide
-yalnızca bu hesap değişir.
-
-## Araç oluşturma: `POST /vehicles`
-
-Araç katalogdaki varyanttan oluşturulur (`vehicle-catalog.md`).
+**Araç ekleme** (`UserVehicleCreate`), her eklemede aynı:
 
 ```json
-{ "variantId": "variant_togg_t10x_v1_rwd" }
+{ "variant_id": "…", "color_hex": "#F2F2F2", "is_default": true }
 ```
 
-| Alan | Tip | Zorunlu | Kural | Hata |
-|---|---|---|---|---|
-| `variantId` | string | evet | Katalogda olmalı | `404 variant_not_found` |
+- Boya bizim beyazımız (`VehiclePaint.white`). Backend'in varsayılanı saf beyaz ve boya listemizde yok; gönderilmezse
+  araç ayarlarında hiçbir boya seçili görünmezdi (`api-inceleme.md` 8.2).
+- `is_default: true`: yeni eklenen araç etkin olur.
 
-Backend aracı şöyle oluşturur:
+**Araç güncelleme** (`UserVehicleUpdate`), yalnızca değişen alan gider:
 
-| Araç alanı | Değer |
-|---|---|
-| `make`, `model`, `variant` | Markanın, modelin ve varyantın `name` alanları |
-| `modelYear`, `batteryCapacityKwh`, `connectors`, `maxAcPowerKw`, `maxDcPowerKw`, `imageUrl` | Varyanttan |
-| `bodyType` | Modelden |
-| `nickname` | `null` |
-| `colorHex` | `#F2F2F2` (beyaz) |
-| `batteryHealthPercent` | `100` |
-| `drivingProfiles` | Tek profil: `isStandard: true`, ad "Standart", `consumptionKwhPer100Km` = varyantın `referenceConsumptionKwhPer100Km`, `maxSpeedKmh` = `120` |
-| `activeProfileId` | O standart profil |
-| `isDefault` | `true`; kullanıcının diğer araçları `false` olur |
-
-Aynı varyant birden çok kez eklenebilir (iki aynı araç); backend engellemez.
-
-Yanıt: `201`, oluşan aracın tamamı.
-
-## Araç güncelleme: `PATCH /vehicles/{vehicleId}`
-
-Yalnızca gövdede bulunan alanlar değişir.
-
-```json
-{
-  "nickname": "Beyaz",
-  "connectors": ["type2", "ccs2"],
-  "batteryHealthPercent": 95,
-  "colorHex": "#2A5CAA",
-  "activeProfileId": "prof_fixture_highway",
-  "isDefault": true
-}
-```
-
-| Alan | Tip | Açıklama | Kural |
-|---|---|---|---|
-| `nickname` | string | Takma ad. **Boş dizge takma adı kaldırır** (`null` olur); baştaki/sondaki boşluk kırpılır | |
-| `connectors` | string[] | Konnektörlerin tamamı (ekleme/çıkarma değil, yeni liste) | en az 1 → değilse `at_least_one_connector_required` |
-| `batteryHealthPercent` | integer | Batarya sağlığı (bozulma 0…50) | 50…100 → değilse `invalid_value` |
-| `colorHex` | string | Boya rengi; istemci 8 hazır boyadan birini gönderir (aşağıda) | `#RRGGBB` → değilse `invalid_value` |
-| `activeProfileId` | string | Etkin profil | aracın profillerinden biri → değilse `profile_not_found` |
-| `isDefault` | boolean | Aracı varsayılan (etkin) yapar; diğer araçlar `false` olur. İstemci yalnızca `true` gönderir (varsayılan seçimi "Araçlarınız"dan yapılır) | yalnızca `true` → `false` gelirse `invalid_value` (`field: "isDefault"`) |
-
-Hazır boyalar (istemcide `VehiclePaint`; backend herhangi bir `#RRGGBB` kabul edebilir):
-siyah `#121212`, gri `#9AA0A6`, beyaz `#F2F2F2`, mavi `#2A5CAA`, kırmızı `#D7303A`, turuncu `#E8641B`,
-sarı `#F5C518`, yeşil `#2E8B3A`. İstemci büyük/küçük harf duyarsız karşılaştırır.
-
-Yanıt: `200`, aracın tamamı (araç listesindeki tek kayıtla aynı biçim).
-
-## Profil ekleme ve düzenleme
-
-`POST /vehicles/{vehicleId}/driving-profiles` (yeni, backend kimlik üretir, `isStandard: false`) ve
-`PUT /vehicles/{vehicleId}/driving-profiles/{profileId}` (düzenleme). Kimlik yoldadır, gövdede değil.
-
-```json
-{
-  "name": "Şehir",
-  "consumptionKwhPer100Km": 15.2,
-  "maxSpeedKmh": 90
-}
-```
-
-| Alan | Tip | Kural | Hata |
-|---|---|---|---|
-| `name` | string | Kırpılmış, 1…40 karakter | `invalid_value` (`field: "name"`) |
-| `name` | | Aynı aracın diğer profilleriyle büyük/küçük harf duyarsız benzersiz (Türkçe `I/ı`, `İ/i` aynı sayılır) | `duplicate_profile_name` |
-| `name` | | Standart profilin adı değiştirilemez (`PUT`'ta aynı ad gönderilir) | `invalid_value` (`field: "name"`) |
-| `consumptionKwhPer100Km` | number | Bir ondalığa yuvarlanır; 5.0…50.0 | `invalid_value` |
-| `maxSpeedKmh` | integer | 50…250 | `invalid_value` |
-
-Yanıt: `201` (ekleme) / `200` (düzenleme), aracın tamamı.
-
-## Profil silme: `DELETE /vehicles/{vehicleId}/driving-profiles/{profileId}`
-
-- Standart profil silinemez → `409 cannot_delete_standard_profile`.
-- Silinen profil etkinse **standart profil** etkin olur.
-
-Yanıt: `200`, aracın tamamı.
-
-## Araç silme: `DELETE /vehicles/{vehicleId}`
-
-Yanıt: `204`. Silinen araç varsayılansa **kalan araçlardan en son eklenen** (en yeni oluşturma zamanı)
-varsayılan olur. Kural backend'dedir; istemci karar vermez, kartı yeniden yükleyip `isDefault`'u okur.
-Kalan araç yoksa varsayılan da yoktur.
-
-## Hata kodları
-
-| `code` | HTTP | İstemcideki karşılık (`VehicleRepositoryError`) |
+| Alan | Ekran | Not |
 |---|---|---|
-| `vehicle_not_found` | 404 | `vehicleNotFound` |
-| `variant_not_found` | 404 | `variantNotFound` |
-| `profile_not_found` | 404 | `profileNotFound` |
-| `invalid_value` | 422 | `invalidValue(field)`; `field`: `name`, `consumptionKwhPer100Km`, `maxSpeedKmh`, `batteryHealthPercent`, `colorHex`, `isDefault` |
-| `duplicate_profile_name` | 409 | `duplicateProfileName` |
-| `cannot_delete_standard_profile` | 409 | `cannotDeleteStandardProfile` |
-| `at_least_one_connector_required` | 422 | `atLeastOneConnectorRequired` |
+| `nickname` | Ad | Boş dizge adı kaldırır |
+| `color_hex` | Boya rengi | `VehiclePaint` listesinden, `#RRGGBB` |
+| `battery_health_percent` | Batarya bozulması | Bozulma `100 − sağlık`; sağlık 50–100 |
+| `active_profile_id` | Profil çipleri | |
+| `is_default` | Araçlarınız'da araca dokunmak | Yalnızca `true` gönderilir |
 
-## Kaldırılan alanlar
+**Profil** (`DrivingProfileInput`): `{name, consumption_kwh_per_100km, max_speed_kmh}`. Sınırlar: ad 1–40 karakter,
+tüketim 5–50, hız 50–250 (Domain'de aynı sınırlar; istemci geçersiz değeri göndermez). Standart profil güncellenirken
+ad değişmeden gönderilir; test ortamı kabul ediyor.
 
-`consumptionWhPerKm` (yerine `drivingProfiles[].consumptionKwhPer100Km`) ve `rangeKm` (menzil istemcide
-hesaplanır). Backend bu alanları göndermemelidir; gönderirse istemci yok sayar.
+## Yanıt eşlemesi (`UserVehicle` → `Vehicle`)
+
+| Alan | iOS |
+|---|---|
+| `battery_capacity_kwh` | `batteryCapacityKwh`. **Sağlık uygulanmış** değer: sağlık 100 → 60,5, sağlık 80 → 48,4 (test ortamında doğrulandı). Menzil hesabı sağlığı ikinci kez uygulamaz. |
+| `range_km`, `consumption_wh_per_km` | Kullanılmıyor. Kart menzili batarya yüzdesiyle değiştiği için istemcide hesaplanır: `kapasite × yüzde ÷ etkin profilin tüketimi`. |
+| `consumption_multiplier` | DTO'da çözülüyor, Domain'e taşınmıyor ve gösterilmiyor. |
+| `connectors` | Salt okunur; tanınmayan tür atlanır. Güncelleme alanı yok (`api-inceleme.md` 8.4). |
+| `image_url` | `http(s)` ise `AsyncImage` ile gösterilir; yoksa görselsiz kart. Test ortamında hiçbir araçta yok (8.3). |
+| `body_type` | Tanınmayan değer `other` olur. |
+| `color_hex` | `#RRGGBB` olmalı, değilse kayıt hatalı sayılır. |
+| `driving_profiles`, `active_profile_id` | Tam olarak bir standart profil olmalı. `active_profile_id` yoksa veya bilinmiyorsa standart profil etkin sayılır. Standart profilin kimliği test ortamında aracın kimliğiyle aynı geliyor (8.6). |
+| `created_at`, `variant_id` | Çözülüyor, ekranda kullanılmıyor. |
+
+Zorunlu alan eksikse veya değer geçersizse tek hatalı kayıt listenin tamamını düşürür ve ekran yükleme hatası
+gösterir. Günlüğe yalnızca alan adı ve aracın kimliği yazılır.
+
+## Kurallar
+
+- **Varsayılan araç:** her zaman tam olarak bir tanedir. İlk araç kendiliğinden varsayılan olur.
+- **Silme:** silinen araç varsayılansa kalanların **en eskisi** (`created_at`) varsayılan olur. Bu backend kuralıdır;
+  iOS bir şey hesaplamaz, silmeden sonra listeyi yeniden okur.
+- **Garaj ve profil sınırları:** `app-config.limits.max_vehicles` ve `max_profiles`. İstemci sınırı önceden
+  denetlemez, backend'in `409` yanıtını gösterir. Sayı yapılandırmadan okunur; yapılandırma alınamadıysa sayısız
+  metin gösterilir.
+- **Batarya yüzdesi** cihazda kalır, backend'e gitmez.
+
+## Hata eşlemesi
+
+Metin `error.code`'dan seçilir; `message` kullanıcıya gösterilmez.
+
+| HTTP / `code` | iOS (`VehicleRepositoryError`) | Ekranda |
+|---|---|---|
+| `409 garage_full` | `garageFull` | "En çok N araç ekleyebilirsin" (N yoksa "Araç sınırına ulaştın") |
+| `409 profiles_full` | `profilesFull` | "En çok N profil ekleyebilirsin" (N yoksa "Profil sınırına ulaştın") |
+| `409 duplicate_profile_name` | `duplicateProfileName` | Profil formunda ad alanının altında |
+| `409 cannot_delete_standard_profile` | `cannotDeleteStandardProfile` | "Standart profil silinemez" |
+| `422`, `fields.variant_id` | `variantNotFound` | "Araç eklenemedi" |
+| `422`, `fields.name` / `consumption_kwh_per_100km` / `max_speed_kmh` | `invalidValue(…)` | Profil formunda ilgili alanın altında (değer modalında genel uyarı) |
+| `422`, diğer alanlar | `invalidValue(…)` | "Değişiklik kaydedilemedi" |
+| `404` | `vehicleNotFound` / `profileNotFound` / `variantNotFound` | "Değişiklik kaydedilemedi" |
+| tanınmayan kod, bağlantı yok | `APIError` olduğu gibi | "Değişiklik kaydedilemedi"; listede "Tekrar dene" |
+
+Tanınmayan sunucu hatasında kod, `message` ve `X-Request-ID` yalnızca günlüğe yazılır, gövde yazılmaz.
+
+**Başarısız yazma:** ekran değeri hemen gösterir (çip, boya). İstek başarısız olursa değer eskisine döner ve
+"Değişiklik kaydedilemedi" çıkar. Çevrimdışı önbellek yok: bağlantı yokken liste yükleme hatası ve "Tekrar dene"
+gösterir.
+
+## Fixture (yalnızca Debug, `-onsarjBackend fixture`)
+
+`FixtureVehicleBackend` (`Fixtures/`) sözleşmedeki uç noktaları `FixtureTransport` üzerinde bellekte bir backend
+gibi uygular: aynı doğrulamalar, aynı hata kodları, aynı silme kuralı. Fixture'da sınır 10 araç ve 10 profildir.
+Kapasite `nominal × sağlık` olarak türetilir, `range_km` ve `consumption_wh_per_km` standart profilden hesaplanır.
+Başlangıç aracı BYD Dolphin 2023: sağlık 95, kapasite 57,5 kWh, profiller Standart (17,8 · 120) ve Otoyol (20,5 · 130).
+
+`-onsarjFixtureScenario`:
+- `default`: başlangıç aracı, görselli;
+- `noImage`: aynı araç, görselsiz;
+- `noVehicles`: boş garaj;
+- `failure`: `GET /me/vehicles` `503 service_unavailable` döner.
+
+Debug ve Release derlemesinin varsayılanı gerçek backend'dir.

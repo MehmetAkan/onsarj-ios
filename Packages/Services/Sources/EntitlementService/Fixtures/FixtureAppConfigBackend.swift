@@ -24,7 +24,7 @@ public enum FixtureAppConfigBackend {
             "max_via_points": 5
           },
           "notifications": { "push_enabled": false, "kinds": [] },
-          "limits": {},
+          "limits": { "max_vehicles": 10, "max_profiles": 10 },
           "features": {}
         }
         """

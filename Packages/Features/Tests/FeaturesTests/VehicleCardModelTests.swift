@@ -113,7 +113,7 @@ struct VehicleCardModelTests {
         #expect(await store.lastVehicleID == Vehicle.ID("veh_1"))
     }
 
-    @Test("Menzil karta doğru yansır: %30 → 97 km (60,5 kWh × %95 ÷ 17,8 kWh/100 km)")
+    @Test("Menzil karta doğru yansır: %30 → 102 km (sağlık uygulanmış 60,5 kWh ÷ 17,8 kWh/100 km)")
     func rangeReflectsLevel() async {
         let model = makeModel(repository: FakeVehicleRepository(result: .success([Self.vehicle()])))
         await model.load()
@@ -122,7 +122,7 @@ struct VehicleCardModelTests {
             Issue.record("Kart yüklenmedi")
             return
         }
-        #expect(vehicle.estimatedRangeKm(at: level) == 97)
+        #expect(vehicle.estimatedRangeKm(at: level) == 102)
     }
 
     @Test("Kartın alt başlığı etkin profilin adıdır")

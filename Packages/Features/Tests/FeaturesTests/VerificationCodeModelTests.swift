@@ -92,6 +92,20 @@ struct VerificationCodeModelTests {
     @Test("Tekrar gönderme başarısızsa hata gösterilir, geri sayım başlamaz ve yeniden denenebilir")
     func resendFailureIsShown() async {
         let recorder = SubmitRecorder()
+        recorder.resendResult = .failure(.smsUnavailable)
+        let model = makeModel(recorder: recorder)
+        let later = start.addingTimeInterval(75)
+
+        model.resend(at: later)
+        await model.resending?.value
+        #expect(model.error == .smsUnavailable)
+        #expect(model.resendCountdownStart == start)
+        #expect(model.resend(at: later))
+    }
+
+    @Test("429 tekrar göndermede Retry-After kadar geri sayım başlar; bitene kadar tekrar gönderilmez")
+    func rateLimitedResendRestartsCountdown() async {
+        let recorder = SubmitRecorder()
         recorder.resendResult = .failure(.rateLimited(retryAfter: 30))
         let model = makeModel(recorder: recorder)
         let later = start.addingTimeInterval(75)
@@ -99,8 +113,34 @@ struct VerificationCodeModelTests {
         model.resend(at: later)
         await model.resending?.value
         #expect(model.error == .rateLimited(retryAfter: 30))
+        #expect(model.remainingResendSeconds(at: later) == 30)
+        #expect(model.resend(at: later.addingTimeInterval(29)) == false)
+        #expect(recorder.resendCount == 1)
+        #expect(model.resend(at: later.addingTimeInterval(30)))
+    }
+
+    @Test("Retry-After bildirilmeyen 429 geri sayımı değiştirmez")
+    func rateLimitedWithoutRetryAfterKeepsCountdown() async {
+        let recorder = SubmitRecorder()
+        recorder.resendResult = .failure(.rateLimited(retryAfter: nil))
+        let model = makeModel(recorder: recorder)
+        let later = start.addingTimeInterval(75)
+
+        model.resend(at: later)
+        await model.resending?.value
         #expect(model.resendCountdownStart == start)
-        #expect(model.resend(at: later))
+        #expect(model.remainingResendSeconds(at: later) == 0)
+    }
+
+    @Test("Doğrulamada 429 alınırsa da Retry-After kadar geri sayım başlar")
+    func rateLimitedSubmitRestartsCountdown() async {
+        let recorder = SubmitRecorder()
+        recorder.error = .rateLimited(retryAfter: 120)
+        let model = makeModel(recorder: recorder)
+
+        model.updateCode("123456")
+        await model.submission?.value
+        #expect(model.remainingResendSeconds(at: .now) > 60)
     }
 
     // MARK: - Kod girişi

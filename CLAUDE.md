@@ -178,7 +178,7 @@ iOS 18 simülatörü; iOS 17 ve 26.x için SDK notları ve dokümantasyon esas a
 | Bağımlılık yönetimi | Yalnızca Swift Package Manager | CocoaPods kullanılmaz |
 | Modülerlik | Yerel Swift Package'lar | Bölüm 5'teki modül haritasına uyulur |
 | Ağ | URLSession + async/await | Harici ağ kütüphanesi eklenmez |
-| API istemcisi | swift-openapi-generator | Backend'in OpenAPI dosyasından üretilir; elle yazılmaz |
+| API istemcisi | Elle yazılan DTO'lar | Kod üretimi yok; her DTO `Docs/Backend/onsarj-api.json`'daki şemaya bağlanır (K-10 ek notu) |
 | Oturum | Keychain | Token'lar **yalnızca** Keychain'de |
 | Ayarlar | UserDefaults / `@AppStorage` | Tema, birim, dil gibi basit tercihler |
 | Yerel önbellek | *Karar bekliyor* (SwiftData / GRDB) | Karar defteri K-06 |
@@ -346,7 +346,6 @@ onsarj-ios/
 │   │   │   │   └── Resources/Localizable.xcstrings
 │   │   │   ├── Networking/
 │   │   │   │   ├── (sözleşme burada değil: Docs/Backend/onsarj-api.json, K-10 ek notu)
-│   │   │   │   ├── openapi-generator-config.yaml
 │   │   │   │   └── Middleware/        token ekleme, yenileme, tekrar deneme, log
 │   │   │   ├── Storage/               Keychain · SwiftData · UserDefaults
 │   │   │   ├── LocationKit/           izin akışı, konum akışı, arka plan yapılandırması
@@ -400,8 +399,7 @@ onsarj-ios/
 ├── Tooling/Scripts/
 │   ├── bootstrap.sh                   yeni geliştirici kurulumu
 │   ├── verify.sh                      görev sonu doğrulaması: quick / tests / ui (6.7)
-│   ├── verify-ios.sh                  tek paketi iOS için ayrı derleme (K-18)
-│   └── generate-api-client.sh
+│   └── verify-ios.sh                  tek paketi iOS için ayrı derleme (K-18)
 │
 ├── ci_scripts/                        Xcode Cloud (kökte olmak ZORUNDA)
 │   ├── ci_post_clone.sh               Mapbox token → .netrc, SwiftLint kurulumu
@@ -527,7 +525,7 @@ Sistem yazı tipi kullanılır, özel yazı tipi yoktur.
 **Simülatör kuralı** (proje sahibinin kararı, 2026-12-07):
 - Asıl test: makinedeki iki iOS 27 simülatörü.
 - Alt sürüm denetimi: tek bir iOS 18 simülatörü (standart boyutlu iPhone).
-- Başka iOS sürümü veya simülatör **indirilmez**; 26.x denetimi yapılmaz.
+- Başka çalışma ortamı indirilmez; kurulu ortamla tek bir iOS 18 cihazı tutulur. 26.x denetimi yapılmaz.
 - UI testleri görev sonunda bir kez koşulur; iOS 18'de yalnızca o görevin ekranları denetlenir.
 - Yukarıdaki SE / Pro Max × yazı boyutu matrisi SwiftUI önizlemeleriyle sağlanır, simülatörle değil.
 

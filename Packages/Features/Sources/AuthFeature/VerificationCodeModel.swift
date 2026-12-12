@@ -115,6 +115,7 @@ final class VerificationCodeModel {
             if error == .invalidCode {
                 self.code = ""
             }
+            restartCountdownIfRateLimited(error, at: .now)
         }
     }
 
@@ -154,8 +155,17 @@ final class VerificationCodeModel {
                 error = nil
             } catch {
                 self.error = error
+                restartCountdownIfRateLimited(error, at: date)
             }
         }
         return true
+    }
+
+    /// `429` sunucunun beklenecek süresini (`Retry-After`) bildirdiyse geri sayım o süreyle `date`'ten yeniden başlar;
+    /// bitene kadar "Kodu tekrar gönder" pasiftir. Süre bildirilmediyse geri sayım değişmez.
+    private func restartCountdownIfRateLimited(_ error: PhoneSignInError, at date: Date) {
+        guard case .rateLimited(let retryAfter?) = error, retryAfter > 0 else { return }
+        resendInterval = TimeInterval(retryAfter)
+        resendCountdownStart = date
     }
 }

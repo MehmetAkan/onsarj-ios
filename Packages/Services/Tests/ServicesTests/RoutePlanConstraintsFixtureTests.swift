@@ -20,7 +20,7 @@ struct RoutePlanConstraintsFixtureTests {
     /// 9 Aralık 2026, 15:00 (İstanbul).
     private static let afternoon = Date(timeIntervalSince1970: 1_796_817_600)
 
-    private let vehicles = FixtureVehicleRepository()
+    private let vehicles = FixtureVehicleHarness().repository
 
     private var planner: FixtureRoutePlanner {
         FixtureRoutePlanner(vehicleRepository: vehicles, estimator: FailingEstimator(), timeZone: Self.istanbul)

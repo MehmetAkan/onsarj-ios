@@ -232,6 +232,7 @@ struct RootView: View {
     private func vehicleSettingsSheet(_ presentation: VehicleSettingsPresentation) -> some View {
         VehicleSettingsView(
             repository: dependencies.vehicleRepository,
+            appConfig: dependencies.appConfig,
             vehicleID: presentation.vehicleID,
             onClose: { router.vehicleSettings = nil }
         )
@@ -245,6 +246,7 @@ struct RootView: View {
         GarageView(
             repository: dependencies.vehicleRepository,
             catalog: dependencies.vehicleCatalog,
+            appConfig: dependencies.appConfig,
             start: presentation == .vehicles ? .vehicles : .addVehicle,
             onClose: { router.garage = nil }
         )

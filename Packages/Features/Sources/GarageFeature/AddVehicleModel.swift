@@ -27,10 +27,12 @@ final class AddVehicleModel {
 
     @ObservationIgnored private let repository: any VehicleRepository
     @ObservationIgnored private let catalog: any VehicleCatalog
+    @ObservationIgnored private let limits: GarageLimits
 
-    init(repository: any VehicleRepository, catalog: any VehicleCatalog) {
+    init(repository: any VehicleRepository, catalog: any VehicleCatalog, limits: GarageLimits) {
         self.repository = repository
         self.catalog = catalog
+        self.limits = limits
     }
 
     /// Aramaya uyan markalar; markalar yüklenmediyse boş.
@@ -61,20 +63,20 @@ final class AddVehicleModel {
         }
     }
 
-    func loadVariants(of modelID: VehicleModel.ID) async {
-        if case .loaded = variants[modelID] { return }
-        variants[modelID] = .loading
+    func loadVariants(of model: VehicleModel) async {
+        if case .loaded = variants[model.id] { return }
+        variants[model.id] = .loading
         do {
-            variants[modelID] = .loaded(try await catalog.variants(of: modelID))
+            variants[model.id] = .loaded(try await catalog.variants(of: model))
         } catch {
-            variants[modelID] = .failed
+            variants[model.id] = .failed
         }
     }
 
     // MARK: - Ekleme
 
-    /// Varyanttan araç ekler. Başarılıysa `true` (modal kapanır); hata olursa "Araç eklenemedi" ve
-    /// sayfada kalınır. Bir ekleme sürerken ikincisi başlamaz.
+    /// Varyanttan araç ekler. Başarılıysa `true` (modal kapanır); hata olursa "Araç eklenemedi" (garaj doluysa
+    /// "En çok N araç ekleyebilirsin") ve sayfada kalınır. Bir ekleme sürerken ikincisi başlamaz.
     func add(_ variant: VehicleVariant) async -> Bool {
         guard addingVariantID == nil else { return false }
         addingVariantID = variant.id
@@ -83,7 +85,7 @@ final class AddVehicleModel {
             _ = try await repository.addVehicle(variantID: variant.id)
             return true
         } catch {
-            notice = GarageNotice(kind: .addFailed)
+            notice = await limits.notice(for: error, fallback: .addFailed)
             return false
         }
     }

@@ -23,8 +23,8 @@ var. Seçim cihazda saklanır, çıkış ve hesap silmede sıfırlanır. Rota pl
 **Ana sayfa:** Alt sayfa kendi bileşenimiz `DetentSheet` (K-22); iOS'un `presentationDetents`
 yapısı kullanılmıyor. **İki kademeli** (küçük, orta; K-25, Adım 33): arama alanı sayfayı
 büyütmez, `onSearchTapped` ile dışarı bildirir; arama ayrı bir ekran olacak. Sayfada arama
-satırı, kategori çipleri, araç kartı (Adım 33) ve alt butonlar var. Araç verisi Debug'da
-fixture'dan, Release'de boş depodan geliyor (backend bekleniyor).
+satırı, kategori çipleri, araç kartı (Adım 33) ve alt butonlar var. Araç verisi, katalog ve sürüş profilleri
+backend'den geliyor (Adım 62); UI testleri `-onsarjBackend fixture` ile sahte backend kullanıyor.
 Harita düğmeleri (Adım 45): sağ üstte menü; sağ kenarda şimşek ve altında konumuma dön (sayfayla kayar);
 Mapbox logosu varsayılan yerinde (sol alt, sayfanın arkasında, sabit); bilgi (i) düğmesi solda, konumuma dön ile
 aynı yükseklikte, sayfayla kayar.
@@ -46,8 +46,8 @@ yalnızca istasyonlar (cihazda, en çok 20, koordinatsız). UI testleri `-onsarj
 `APIClient`, `APIError`), oturum (`AuthService/SessionManager`, Keychain) ve açılış yapılandırması
 (`EntitlementService/RemoteAppConfigProvider`, K-14) bağlı: açılışta saklı oturum ya da yeni misafir oturumu
 (`POST /auth/guest`) ve `GET /app-config`. Adım 61 (API-2): telefonla kayıt/giriş (`otp/start`, `otp/verify`), hesap
-(`/me`, çıkış, silme), `403 registration_required` sinyali ve "oturum sona erdi" şeridi bağlı. Diğer tüm depolar
-(araç, istasyon, plan…) hâlâ fixture'da. UI testleri `-onsarjBackend fixture`
+(`/me`, çıkış, silme), `403 registration_required` sinyali ve "oturum sona erdi" şeridi bağlı. Adım 62 (API-3):
+araç kataloğu, garaj (`/me/vehicles`) ve sürüş profilleri bağlı. Diğer depolar (istasyon, plan…) hâlâ fixture'da. UI testleri `-onsarjBackend fixture`
 ile ağa çıkmadan koşar. Sözleşme bulguları: [Docs/Backend/api-inceleme.md](Docs/Backend/api-inceleme.md).
 
 **İstasyon katmanı (Adım 41):** Haritada şarj istasyonları pin ve küme olarak görünüyor (GeoJSON kaynağı,
@@ -119,6 +119,140 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 62 — API-3: araç kataloğu, garaj ve sürüş profilleri backend'e
+
+Tarih: 2026-12-12
+
+**Ne yapıldı**
+- Katalog sözleşmeye bağlandı (`GET /vehicle-catalog/brands`, `…/{brand}/models`, `…/{brand}/models/{model}/variants`;
+  token'sız).
+  - `RemoteVehicleCatalog` bir actor; yanıtları bellekte tutuyor, başarısız yanıtı tutmuyor.
+  - Tüketim `consumption_wh_per_km ÷ 10`, bir ondalık.
+  - Adı olmayan varyant satırı yalnızca özeti gösteriyor ("2024 · 60,5 kWh · Type 2, CCS2").
+  - Kaynak atfı varyant listesinin altında "Veri: …" olarak çıkıyor; farklı her atıf bir kez. Logo yok, genel simge
+    kaldı.
+- Garaj ve profiller sözleşmeye bağlandı: `RemoteVehicleRepository` (`GET`/`POST /me/vehicles`,
+  `PATCH`/`DELETE /me/vehicles/{id}`, `POST`/`PUT`/`DELETE …/driving-profiles`). `VehicleErrorMapper` hata koduna göre
+  eşliyor:
+  - `409 garage_full` / `profiles_full`: sayı `app-config.limits`'ten (`GarageLimits`); yoksa sayısız metin.
+  - `duplicate_profile_name` ve `422 fields` (ad, tüketim, hız): profil formunda alanın altında.
+  - `cannot_delete_standard_profile`: kendi metniyle bildiriliyor.
+  - Tanınmayan kod: ekranda "Değişiklik kaydedilemedi"; kod, `message` ve `X-Request-ID` yalnızca günlüğe yazılıyor.
+- Her eklemede `{variant_id, color_hex: "#F2F2F2", is_default: true}` gidiyor; varsayılan araç `PATCH is_default`.
+  Silmede backend kuralı geçerli: kalanların en eskisi varsayılan olur.
+  - `Vehicle.batteryCapacityKwh` artık sağlık uygulanmış kapasite (Domain belge yorumu). Menzil sağlığı ikinci kez
+    uygulamıyor; fixture planlayıcı da öyle.
+  - "Konnektör türleri" salt okunur: ok yok, düzenleme sayfası ve ölü kodu silindi.
+- Fixture artık bir sahte backend: `FixtureVehicleBackend` aynı uç noktaları `FixtureTransport` üzerinde bellekte
+  uyguluyor (doğrulama, 409/422, silme kuralı, türetilen kapasite). `FixtureTransport` yol parametresi (`{x}`)
+  destekliyor. Fixture yalnızca `-onsarjBackend fixture` ile seçiliyor; Debug ve Release gerçek backend.
+- Açılış yarışı düzeltildi: `SessionManager.accessToken()` açılışı (gerekirse başlatarak) ve süren misafir açılışını
+  bekliyor. Önceden araç kartının açılıştaki ilk isteği misafir oturumu açılmadan token'sız gidiyor, 401 alıyor ve
+  "Araç yüklenemedi" gösteriyordu. Açılıştan önce benimsenmiş oturum ezilmiyor.
+- API-2 artıkları:
+  - Kod ekranında 429 `Retry-After` kadar sayaç başlatıyor; "Kodu tekrar gönder" o sürede pasif.
+  - Hesap silme metni e-postayı anmıyor.
+  - CLAUDE.md'den kod üretimi satırları kaldırıldı (betik ve yapılandırma dosyası yoktu).
+  - CLAUDE.md 6.7'ye tek iOS 18 cihazı kuralı yazıldı; "iPhone 16 (iOS 18.5)" simülatörü oluşturuldu.
+
+**Dosyalar**
+- Eklenen:
+  - VehicleService:
+    - `RemoteVehicleRepository`, `RemoteVehicleCatalog`, `VehicleRequests`, `VehicleErrorMapper`.
+    - `DTO/UserVehicleDTO`.
+    - `Fixtures/`: `FixtureVehicleBackend+Catalog`, `+Profiles`, `+Support`, `FixtureVehicleCatalogMoreVariantsJSON`.
+  - Testler: `ServicesTests/VehicleHarness`, `VehicleRepositoryTests`, `FixtureVehicleBackendTests`.
+- Değişen:
+  - Domain: `Vehicle` (kapasite yorumu, menzil formülü), `VehicleCatalogModels` (`name` opsiyonel, `attribution`),
+    `VehicleCatalog` (`variants(of: VehicleModel)`), `VehicleUpdate` (`connectors` kaldırıldı),
+    `VehicleRepositoryError` (`garageFull`, `profilesFull`; `atLeastOneConnectorRequired` kaldırıldı),
+    `VehicleRepository` (belge).
+  - Core: `Networking/Fixtures/FixtureTransport` (yol parametresi), `OnsarjCore/Log` (`.vehicles`),
+    `Localizable.xcstrings`:
+    - Yeni: `garage.garageFull`(+`.noLimit`), `drivingProfile.error.profilesFull`(+`.noLimit`),
+      `drivingProfile.error.cannotDeleteStandard`, `garage.attribution`.
+    - Silinen: `vehicleSettings.connectorRequired`.
+    - Değişen: `account.delete.item.account`.
+  - Services:
+    - VehicleService (sözleşmeye göre yeniden yazılanlar): `DTO/VehicleCatalogDTOs`, `DTO/VehicleCatalogMapper`,
+      `DTO/VehicleRequestDTOs`, `DTO/VehicleMapper`, `Fixtures/FixtureVehicleBackend`,
+      `Fixtures/FixtureVehicleCatalogJSON`, `Fixtures/FixtureScenario`.
+    - Diğer: `AuthService/SessionManager`, `EntitlementService/Fixtures/FixtureAppConfigBackend` (`limits`),
+      `RoutePlanningService/Fixtures/FixtureRoutePlanBackend`.
+  - Features:
+    - GarageFeature: `AddVehicleModel`, `VariantListPage`, `Components/CatalogList`, `Components/GarageNotice`
+      (`GarageLimits`), `Components/PreviewGarageSources`, `VehicleSettingsModel`, `VehicleSettingsPage`,
+      `VehicleSettingsFlow`, `VehicleSettingsView`, `GarageView`, `GarageHostedFlow`, `DrivingProfileFormView`,
+      `Vehicle+Presentation`.
+    - AuthFeature: `VerificationCodeModel`.
+  - App: `Composition/AppDependencies`, `Composition/BackendDependencies`, `Composition/FixtureImageExporter`,
+    `RootView`, `Navigation/SettingsSheet`.
+  - Testler:
+    - Domain: `VehicleTests`, `DrivingProfileTests`.
+    - Services: `VehicleCatalogTests` (yeniden), `VehicleMapperTests`, `RoutePlanFixtureTests`, `RoutePlanConstraintsFixtureTests`,
+      `SessionManagerTests`.
+    - Features: `GarageModelTests`, `VehicleSettingsModelTests`, `VehicleCardModelTests`, `TestVehicles`,
+      `VerificationCodeModelTests`.
+    - UI: `GaragePresentationTests` (atıf adımı), `VehicleSettingsPresentationTests` (salt okunur konnektör).
+  - Belgeler: `CLAUDE.md` (4, 5.6, 6.7), `Docs/Backend/vehicles.md` ve `vehicle-catalog.md` (sözleşmeye göre yeniden),
+    `Docs/Backend/README.md`, `Docs/Backend/api-inceleme.md` (bölüm 8).
+- Silinen:
+  - VehicleService: `DTO/VehicleDTO`, `Fixtures/FixtureVehicleRepository`, `Fixtures/FixtureVehicleCatalog`.
+  - GarageFeature: `ConnectorTypesView`.
+  - Testler: `ServicesTests/FixtureScenarioTests`, `FixtureVehicleWriteTests`, `VehicleRequestDTOTests`.
+  - App: `NoVehiclesRepository`, `EmptyVehicleCatalog` (Release yer tutucuları).
+
+**Kararlar**
+- Proje sahibi onayladı:
+  - Domain değişiklikleri a–d.
+  - Sağlık uygulanmış kapasite.
+  - Her eklemede `is_default: true`.
+  - Sınır yoksa sayısız metin.
+  - Tanınmayan kodda "Değişiklik kaydedilemedi", ayrıntı yalnızca günlükte.
+  - `#F2F2F2` gönderimi.
+  - Fixture'ın sahte backend olarak kurulması.
+- `consumption_multiplier` DTO'da çözülüyor, Domain'e taşınmıyor, gösterilmiyor.
+- Profil kaydının `422` alan hatası profil formunda alanın altında gösteriliyor. Değer modalında (tüketim/hız)
+  aynı hata genel uyarı olarak çıkıyor: o modalda alan hatası yeri yok.
+- `GET /me/vehicles/{id}` kullanılmıyor: ayarlar aracı listeden alıyor, yazmalar aracın tamamını döndürüyor.
+- Açık sorular api-inceleme 8'de: nominal kapasite (8.1), konnektör düzenleme (8.4), `consumption_multiplier` (8.5),
+  standart profil kimliği (8.6).
+
+**Doğrulama**
+- `verify.sh quick` ✓ (Core 10 + 50, Domain 69, Features 184, Services 145):
+  `lint 0:02 · build 0:03 · tests(Core) 0:05 · tests(Domain) 0:02 · tests(Features) 0:11 · tests(Services) 0:06 ·
+  toplam 0:30`.
+  - Oturum düzeltmesinden ve geçici testin silinmesinden sonraki son koşu (Services 146):
+    `lint 0:03 · build 0:05 · tests(Services) 0:04 · toplam 0:12`.
+- UI testleri (iOS 27, fixture) ✓:
+  - `verify.sh ui GaragePresentationTests VehicleSettingsPresentationTests`, 4 test: `build 0:06 · ui 1:29 · toplam 1:35`.
+  - `verify.sh ui SettingsPresentationTests` (Ayarlar'daki garaj girişi değişti): `build 0:04 · ui 0:35 · toplam 0:39`.
+- Gerçek test ortamı (Debug, iOS 27, uygulama silinip simülatör anahtar zinciri sıfırlandıktan sonra yeni misafir
+  oturumu):
+  - Akışın tamamı geçti: marka → model → varyant → ekle → kart; ayarlar (ad, boya, bozulma, yeni profil, standart
+    profilin hızı, profil silme); ikinci araç → varsayılan değiştir → birini sil.
+  - Akışı geçici bir XCUITest (`RealBackendGarageRun`) sürdü; koşudan sonra silindi.
+  - Yeni misafir oturumuyla 26 isteğin hepsi 2xx. Durumlar ve `X-Request-ID`'ler api-inceleme 8.9'da; gövde
+    kaydedilmedi.
+  - Sağlık 80 → kapasite 48,4 curl ile doğrulandı.
+- Release fixture denetimi (`xcodebuild build -configuration Release`, genel iOS simülatörü, 104 sn ✓):
+  - İkilide `FixtureVehicleBackend`, `fixtureVehicleCatalog`, `variant_byd_dolphin_standard`, `FixtureTransport`,
+    `FixtureScenario` ve `onsarjFixtureScenario` 0 kez geçiyor.
+  - `RemoteVehicleCatalog` / `vehicle-catalog` mevcut.
+- iOS 18.5 (iPhone 16): `VehicleSettingsPresentationTests/testProfileChangeUpdatesCard` mevcut derlemeyle
+  (`test-without-building`) geçti. Araç ayarları ve araç kartı ekran görüntüleri düzgün; konnektör satırında ok yok.
+
+**Bilinen eksikler**
+- Çevrimdışı önbellek yok (K-26 açık noktası): bağlantı yokken garaj yükleme hatası ve "Tekrar dene" gösteriyor.
+- Ad alanında 40 karakter sınırı istemcide denetlenmiyor; uzun ad `422` alıp "Değişiklik kaydedilemedi" gösterir.
+- `403 registration_required` modalı garaj sayfalarının üstünde açılmıyor (Adım 61 kuralı).
+- Görsel disk önbelleği (K-24) yok; test ortamında `image_url` da yok.
+
+**Sıradaki adım:** api-inceleme 8.1, 8.4, 8.5 ve 8.6'ya backend yanıtı. Ardından bir sonraki bağlantı (istasyonlar
+ya da plan).
 
 ---
 

@@ -21,7 +21,7 @@ actor FakeVehicleCatalog: VehicleCatalog {
             VehicleVariant(
                 id: VehicleVariant.ID($0), modelID: dolphin.id, name: $0, modelYear: 2023, batteryCapacityKwh: 60.5,
                 connectors: [.type2], maxAcPowerKw: nil, maxDcPowerKw: nil, referenceConsumptionKwhPer100Km: 17.8,
-                imageURL: nil)
+                imageURL: nil, attribution: nil)
         }
 
     private(set) var brandCalls = 0
@@ -37,7 +37,7 @@ actor FakeVehicleCatalog: VehicleCatalog {
         return [Self.dolphin]
     }
 
-    func variants(of modelID: VehicleModel.ID) async throws -> [VehicleVariant] {
+    func variants(of model: VehicleModel) async throws -> [VehicleVariant] {
         Self.variants
     }
 }
@@ -115,9 +115,11 @@ struct GarageModelTests {
 struct AddVehicleModelTests {
     private func model(
         repository: any VehicleRepository = FakeVehicleRepository(result: .success([])),
-        catalog: FakeVehicleCatalog = FakeVehicleCatalog()
+        catalog: FakeVehicleCatalog = FakeVehicleCatalog(),
+        limits: [String: Int]? = nil
     ) -> AddVehicleModel {
-        AddVehicleModel(repository: repository, catalog: catalog)
+        AddVehicleModel(
+            repository: repository, catalog: catalog, limits: GarageLimits(config: FakeAppConfig(limits: limits)))
     }
 
     @Test(
@@ -179,6 +181,40 @@ struct AddVehicleModelTests {
         while model.addingVariantID == nil { await Task.yield() }
         await repository.release(failing: false)
         #expect(await task.value)
+    }
+
+    @Test("Garaj doluysa sınır yapılandırmadan gelir; yapılandırma yoksa sayısız metin")
+    func garageFull() async {
+        let repository = FakeVehicleRepository(result: .success([]))
+        await repository.setWriteError(VehicleRepositoryError.garageFull)
+
+        let configured = model(repository: repository, limits: ["max_vehicles": 10])
+        #expect(!(await configured.add(FakeVehicleCatalog.variants[0])))
+        #expect(configured.notice?.kind == .garageFull(limit: 10))
+
+        let unknown = model(repository: repository)
+        #expect(!(await unknown.add(FakeVehicleCatalog.variants[0])))
+        #expect(unknown.notice?.kind == .garageFull(limit: nil))
+    }
+
+    @Test("Varyantlar modelle istenir ve model kimliğiyle tutulur")
+    func variantsByModel() async {
+        let model = model()
+        await model.loadVariants(of: FakeVehicleCatalog.dolphin)
+        #expect(model.variants[FakeVehicleCatalog.dolphin.id] == .loaded(FakeVehicleCatalog.variants))
+    }
+
+    @Test("Atıflar farklı olanlar bir kez, ilk görüldüğü sırayla; atıfsız varyant atlanır")
+    func distinctAttributions() {
+        let variants = [("a", "OpenEV"), ("b", nil), ("c", "Kaynak B"), ("d", "OpenEV")]
+            .map { id, attribution in
+                VehicleVariant(
+                    id: VehicleVariant.ID(id), modelID: FakeVehicleCatalog.dolphin.id, name: nil, modelYear: 2023,
+                    batteryCapacityKwh: 60.5, connectors: [.ccs2, .type2], maxAcPowerKw: nil, maxDcPowerKw: nil,
+                    referenceConsumptionKwhPer100Km: 17.8, imageURL: nil, attribution: attribution)
+            }
+        #expect(VariantListPage.attributions(of: variants) == ["OpenEV", "Kaynak B"])
+        #expect(GarageText.attribution("OpenEV").contains("OpenEV"))
     }
 
     @Test("Model sayısı çoğul kuralıyla biçimlenir")

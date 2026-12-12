@@ -32,16 +32,20 @@ public struct GarageView: View {
     /// - Parameters:
     ///   - repository: Araç deposu; varsayılan seçme ve ekleme buradan yapılır.
     ///   - catalog: Araç kataloğu.
+    ///   - appConfig: Açılış yapılandırması; garaj sınırı (`limits.max_vehicles`) buradan okunur.
     ///   - start: Modalın ilk sayfası.
     ///   - onClose: X'e dokunuldu, araç seçildi veya eklendi; modal kapatılmalı.
     public init(
         repository: any VehicleRepository,
         catalog: any VehicleCatalog,
+        appConfig: any AppConfigProviding,
         start: Start,
         onClose: @escaping () -> Void
     ) {
         _garage = State(initialValue: GarageModel(repository: repository))
-        _catalog = State(initialValue: AddVehicleModel(repository: repository, catalog: catalog))
+        _catalog = State(
+            initialValue: AddVehicleModel(
+                repository: repository, catalog: catalog, limits: GarageLimits(config: appConfig)))
         self.start = start
         self.onClose = onClose
     }

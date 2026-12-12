@@ -1,6 +1,7 @@
 import DesignSystem
 import Foundation
 import Localization
+import OnsarjDomain
 import SwiftUI
 
 /// Garaj ekranlarının altında kısa süre görünen bildirim. Her bildirimin kimliği yenidir; aynı bildirim
@@ -9,23 +10,61 @@ struct GarageNotice: Equatable, Identifiable {
     enum Kind: Equatable {
         /// Yazma başarısız; ekrandaki değer eski haline döndü.
         case saveFailed
-        /// Son konnektör kaldırılmak istendi.
-        case connectorRequired
         /// Katalogdan araç eklenemedi.
         case addFailed
+        /// Garaj dolu; sınır yapılandırmadan, bilinmiyorsa `nil`.
+        case garageFull(limit: Int?)
+        /// Aracın profil sayısı dolu; sınır yapılandırmadan, bilinmiyorsa `nil`.
+        case profilesFull(limit: Int?)
+        /// Standart profil silinemez.
+        case cannotDeleteStandardProfile
     }
 
     let id = UUID()
     let kind: Kind
 
     fileprivate var message: String {
-        let key =
-            switch kind {
-            case .saveFailed: "common.saveFailed"
-            case .connectorRequired: "vehicleSettings.connectorRequired"
-            case .addFailed: "garage.addFailed"
-            }
-        return GarageText.localized(key)
+        switch kind {
+        case .saveFailed: GarageText.localized("common.saveFailed")
+        case .addFailed: GarageText.localized("garage.addFailed")
+        case .garageFull(let limit): Self.limited("garage.garageFull", limit: limit)
+        case .profilesFull(let limit): Self.limited("drivingProfile.error.profilesFull", limit: limit)
+        case .cannotDeleteStandardProfile: GarageText.localized("drivingProfile.error.cannotDeleteStandard")
+        }
+    }
+
+    /// Sınır biliniyorsa sayılı metin ("En çok 10 araç…"), bilinmiyorsa sayısız metin (`<anahtar>.noLimit`).
+    private static func limited(_ key: String, limit: Int?) -> String {
+        guard let limit else { return GarageText.localized("\(key).noLimit") }
+        return String.localizedStringWithFormat(GarageText.localized(key), limit)
+    }
+}
+
+/// Garaj sınırları: backend'in açılış yapılandırmasındaki `limits` (K-14). Yapılandırma alınamadıysa ya da anahtar
+/// yoksa sınır bilinmez (`nil`); istemci sayıyı uydurmaz.
+struct GarageLimits: Sendable {
+    /// `AppConfig.limits` anahtarları (sözleşme: `app-config.limits`).
+    static let maxVehiclesKey = "max_vehicles"
+    static let maxProfilesKey = "max_profiles"
+
+    let config: any AppConfigProviding
+
+    func maxVehicles() async -> Int? {
+        await config.currentConfig()?.limits[Self.maxVehiclesKey]
+    }
+
+    func maxProfiles() async -> Int? {
+        await config.currentConfig()?.limits[Self.maxProfilesKey]
+    }
+
+    /// Yazma hatasının bildirimi: sınır ve standart profil hataları kendi metniyle, diğerleri `fallback`.
+    func notice(for error: any Error, fallback: GarageNotice.Kind) async -> GarageNotice {
+        switch error as? VehicleRepositoryError {
+        case .garageFull: GarageNotice(kind: .garageFull(limit: await maxVehicles()))
+        case .profilesFull: GarageNotice(kind: .profilesFull(limit: await maxProfiles()))
+        case .cannotDeleteStandardProfile: GarageNotice(kind: .cannotDeleteStandardProfile)
+        default: GarageNotice(kind: fallback)
+        }
     }
 }
 

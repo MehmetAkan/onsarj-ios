@@ -36,7 +36,6 @@ extension Vehicle {
     /// Aynı araç, verilen alanlar değişmiş.
     func with(
         nickname: String?? = nil,
-        connectors: [ConnectorType]? = nil,
         colorHex: String? = nil,
         batteryHealthPercent: Int? = nil,
         drivingProfiles: [DrivingProfile]? = nil,
@@ -51,7 +50,7 @@ extension Vehicle {
             modelYear: modelYear,
             nickname: nickname ?? self.nickname,
             batteryCapacityKwh: batteryCapacityKwh,
-            connectors: connectors ?? self.connectors,
+            connectors: connectors,
             maxAcPowerKw: maxAcPowerKw,
             maxDcPowerKw: maxDcPowerKw,
             colorHex: colorHex ?? self.colorHex,
@@ -75,7 +74,8 @@ actor FakeVehicleRepository: VehicleRepository {
     struct Failure: Error {}
 
     private var result: Result
-    private var failsWrites = false
+    /// Yazma işlemlerinin fırlatacağı hata; `nil` ise yazmalar başarılıdır.
+    private var writeError: (any Error)?
     private(set) var callCount = 0
     private(set) var lastUpdate: VehicleUpdate?
     private(set) var lastDraft: DrivingProfileDraft?
@@ -89,7 +89,12 @@ actor FakeVehicleRepository: VehicleRepository {
     }
 
     func setFailsWrites(_ value: Bool) {
-        failsWrites = value
+        writeError = value ? Failure() : nil
+    }
+
+    /// Yazma işlemleri bu hatayı fırlatır (ör. `VehicleRepositoryError.profilesFull`).
+    func setWriteError(_ error: any Error) {
+        writeError = error
     }
 
     func vehicles() async throws -> [Vehicle] {
@@ -105,7 +110,6 @@ actor FakeVehicleRepository: VehicleRepository {
         return try replace(id) {
             $0.with(
                 nickname: update.nickname.map { $0.isEmpty ? nil : $0 },
-                connectors: update.connectors,
                 colorHex: update.colorHex,
                 batteryHealthPercent: update.batteryHealthPercent
             )
@@ -113,7 +117,7 @@ actor FakeVehicleRepository: VehicleRepository {
     }
 
     func deleteVehicle(_ id: Vehicle.ID) async throws {
-        if failsWrites { throw Failure() }
+        if let writeError { throw writeError }
         guard case .success(let vehicles) = result else { throw Failure() }
         result = .success(vehicles.filter { $0.id != id })
     }
@@ -145,7 +149,7 @@ actor FakeVehicleRepository: VehicleRepository {
     }
 
     func addVehicle(variantID: VehicleVariant.ID) async throws -> Vehicle {
-        if failsWrites { throw Failure() }
+        if let writeError { throw writeError }
         guard case .success(let vehicles) = result else { throw Failure() }
         let added = TestVehicles.dolphin(id: "added_\(variantID.rawValue)_\(vehicles.count)", isDefault: true)
         result = .success(vehicles.map { $0.with(isDefault: false) } + [added])
@@ -153,7 +157,7 @@ actor FakeVehicleRepository: VehicleRepository {
     }
 
     func setDefaultVehicle(_ id: Vehicle.ID) async throws -> Vehicle {
-        if failsWrites { throw Failure() }
+        if let writeError { throw writeError }
         guard case .success(let vehicles) = result, vehicles.contains(where: { $0.id == id }) else {
             throw VehicleRepositoryError.vehicleNotFound
         }
@@ -164,7 +168,7 @@ actor FakeVehicleRepository: VehicleRepository {
     }
 
     private func replace(_ id: Vehicle.ID, _ change: (Vehicle) -> Vehicle) throws -> Vehicle {
-        if failsWrites { throw Failure() }
+        if let writeError { throw writeError }
         guard case .success(var vehicles) = result, let index = vehicles.firstIndex(where: { $0.id == id }) else {
             throw VehicleRepositoryError.vehicleNotFound
         }
@@ -172,4 +176,21 @@ actor FakeVehicleRepository: VehicleRepository {
         result = .success(vehicles)
         return vehicles[index]
     }
+}
+
+/// Sınırları ayarlanabilen açılış yapılandırması; `nil` ise yapılandırma hiç alınamamıştır.
+struct FakeAppConfig: AppConfigProviding {
+    let limits: [String: Int]?
+
+    func currentConfig() async -> AppConfig? {
+        limits.map {
+            AppConfig(
+                features: [:], limits: $0,
+                planning: AppConfig.Planning(
+                    defaultMinSOCFraction: 0.1, defaultMaxChargeSOCFraction: 0.8, maxViaPoints: 5),
+                connectorTypes: [], placeCategories: [])
+        }
+    }
+
+    func refresh() async {}
 }

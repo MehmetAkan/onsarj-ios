@@ -17,8 +17,8 @@ import VehicleService
 /// Somut nesneler yalnızca burada oluşturulur ve ekranlara `init` ile verilir.
 @MainActor
 final class AppDependencies {
-    /// Backend bağlantısı: oturum ve açılış yapılandırması. Açılışta `startBackend()` ile bir kez başlar.
-    let backend = BackendDependencies.make()
+    /// Backend bağlantısı: oturum, açılış yapılandırması ve garaj. Açılışta `startBackend()` ile bir kez başlar.
+    private(set) lazy var backend = makeBackend()
     private var didStartBackend = false
 
     /// Oturumu (saklı ya da yeni misafir) ve açılış yapılandırmasını hazırlar. Yalnızca ilk çağrı çalışır; misafir
@@ -37,11 +37,16 @@ final class AppDependencies {
     /// Cihazın konumu ve konum izni. Tek örnek: harita ve ileride navigasyon aynı akışı dinler.
     private(set) lazy var locationSource: any LocationSource = DeviceLocationSource()
 
-    /// Kullanıcının araçları. Backend hazır olana kadar Debug'da fixture (K-23); Release'de boş
-    /// depo: uydurma veri dağıtıma girmez. İlk TestFlight dağıtımından önce gerçek depo gelir.
-    /// Debug'da kartın hali başlatma argümanıyla seçilir: `-onsarjFixtureScenario <değer>`
-    /// (`default`, `noImage`, `noVehicles`, `failure`).
-    private(set) lazy var vehicleRepository: any VehicleRepository = makeVehicleRepository()
+    /// Kullanıcının araçları (`/me/vehicles`). Debug ve Release'de backend; `-onsarjBackend fixture` kipinde
+    /// sahte backend (`BackendDependencies`).
+    var vehicleRepository: any VehicleRepository {
+        backend.vehicleRepository
+    }
+
+    /// Açılış yapılandırması (K-14); garaj ve profil sınırları buradan okunur.
+    var appConfig: any AppConfigProviding {
+        backend.appConfig
+    }
 
     /// Kayıtlı kullanıcının hesabı (`GET`/`PATCH`/`DELETE /me`, çıkış).
     var accountRepository: any AccountRepository {
@@ -154,16 +159,9 @@ final class AppDependencies {
         #endif
     }
 
-    /// Eklenebilecek araçların kataloğu. Debug'da fixture (K-23, K-26), Release'de boş: uydurma veri
-    /// dağıtıma girmez.
-    private(set) lazy var vehicleCatalog: any VehicleCatalog = Self.makeVehicleCatalog()
-
-    private static func makeVehicleCatalog() -> any VehicleCatalog {
-        #if DEBUG
-        return FixtureVehicleCatalog()
-        #else
-        return EmptyVehicleCatalog()
-        #endif
+    /// Eklenebilecek araçların kataloğu (`/vehicle-catalog`); backend kipi `vehicleRepository` ile aynıdır.
+    var vehicleCatalog: any VehicleCatalog {
+        backend.vehicleCatalog
     }
 
     /// Haritadaki şarj istasyonları. Debug'da fixture (K-23, K-26), Release'de boş liste: uydurma veri
@@ -186,53 +184,16 @@ final class AppDependencies {
         #endif
     }
 
-    private func makeVehicleRepository() -> any VehicleRepository {
+    private func makeBackend() -> BackendDependencies {
         #if DEBUG
-        let scenario = FixtureScenario(value: UserDefaults.standard.string(forKey: FixtureScenario.userDefaultsKey))
-        let images = fixtureImages
-        return FixtureVehicleRepository(scenario: scenario) { images[$0] }
+        BackendDependencies.make { self.fixtureImages[FixtureImageExporter.vehicleImageName] }
         #else
-        return NoVehiclesRepository()
+        BackendDependencies.make { nil }
         #endif
     }
 }
 
 #if !DEBUG
-/// Release'de, backend bağlanana kadar araç listesi boştur; kart "Araç ekle" halinde açılır. Liste boş
-/// olduğu için yazma işlemlerinin hedefi de yoktur.
-private struct NoVehiclesRepository: VehicleRepository {
-    func vehicles() async throws -> [Vehicle] { [] }
-
-    func updateVehicle(_ id: Vehicle.ID, _ update: VehicleUpdate) async throws -> Vehicle {
-        throw VehicleRepositoryError.vehicleNotFound
-    }
-
-    func deleteVehicle(_ id: Vehicle.ID) async throws {
-        throw VehicleRepositoryError.vehicleNotFound
-    }
-
-    func saveProfile(_ draft: DrivingProfileDraft, for vehicleID: Vehicle.ID) async throws -> Vehicle {
-        throw VehicleRepositoryError.vehicleNotFound
-    }
-
-    func deleteProfile(_ id: DrivingProfile.ID, for vehicleID: Vehicle.ID) async throws -> Vehicle {
-        throw VehicleRepositoryError.vehicleNotFound
-    }
-
-    func setActiveProfile(_ id: DrivingProfile.ID, for vehicleID: Vehicle.ID) async throws -> Vehicle {
-        throw VehicleRepositoryError.vehicleNotFound
-    }
-
-    /// Katalog Release'de boş olduğu için eklenecek varyant da yoktur.
-    func addVehicle(variantID: VehicleVariant.ID) async throws -> Vehicle {
-        throw VehicleRepositoryError.variantNotFound
-    }
-
-    func setDefaultVehicle(_ id: Vehicle.ID) async throws -> Vehicle {
-        throw VehicleRepositoryError.vehicleNotFound
-    }
-}
-
 /// Release'de, backend bağlanana kadar haritada ve yakındakiler listesinde istasyon yoktur.
 private struct NoStationsRepository: StationRepository {
     func stations(in box: GeoBoundingBox) async throws -> [Station] { [] }
@@ -244,13 +205,6 @@ private struct NoStationsRepository: StationRepository {
     func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
 
     func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
-}
-
-/// Release'de, backend bağlanana kadar araç kataloğu boştur.
-private struct EmptyVehicleCatalog: VehicleCatalog {
-    func brands() async throws -> [VehicleBrand] { [] }
-    func models(of brandID: VehicleBrand.ID) async throws -> [VehicleModel] { [] }
-    func variants(of modelID: VehicleModel.ID) async throws -> [VehicleVariant] { [] }
 }
 
 /// Release'de, backend bağlanana kadar plan ve durak alternatifleri yoktur.

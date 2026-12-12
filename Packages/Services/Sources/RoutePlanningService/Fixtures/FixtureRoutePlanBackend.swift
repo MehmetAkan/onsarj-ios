@@ -129,7 +129,8 @@ enum FixtureRoutePlanBackend {
         return ValidRequest(
             coordinates: coordinates,
             vehicle: FixtureRoutePlanCalculator.Vehicle(
-                usableKwh: vehicle.batteryCapacityKwh * Double(vehicle.batteryHealthPercent) / 100,
+                // Kapasite sağlık uygulanmış gelir (`Vehicle.batteryCapacityKwh`); sağlık yeniden çarpılmaz.
+                usableKwh: vehicle.batteryCapacityKwh,
                 kwhPer100Km: profile.consumptionKwhPer100Km, maxDcPowerKw: vehicle.maxDcPowerKw),
             startPercent: startPercent, departure: departure, chargeStops: dto.preferences?.chargeStops ?? "optimal",
             constraints: constraints)

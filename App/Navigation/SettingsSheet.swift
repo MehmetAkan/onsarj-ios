@@ -94,6 +94,7 @@ struct SettingsSheet: View {
             entry: entry,
             repository: dependencies.vehicleRepository,
             catalog: dependencies.vehicleCatalog,
+            appConfig: dependencies.appConfig,
             path: path,
             onVehiclesChanged: onVehiclesChanged,
             onClose: onClose

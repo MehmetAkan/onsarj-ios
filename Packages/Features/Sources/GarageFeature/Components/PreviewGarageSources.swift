@@ -56,6 +56,16 @@ struct PreviewGarageRepository: VehicleRepository {
     }
 }
 
+/// Önizleme için açılış yapılandırması: hiç alınamamış hal (sınırlar bilinmez).
+struct PreviewAppConfig: AppConfigProviding {
+    func currentConfig() async -> AppConfig? { nil }
+    func refresh() async {}
+}
+
+extension GarageLimits {
+    static let preview = GarageLimits(config: PreviewAppConfig())
+}
+
 /// CLAUDE.md 6.7 test matrisi: iPhone SE ve Pro Max × `Large` ve `xxxLarge` × açık ve koyu.
 struct GaragePreviewMatrix<Content: View>: View {
     private static var devices: [String] { ["iPhone SE (3rd generation)", "iPhone 17 Pro Max"] }
@@ -84,7 +94,8 @@ struct GaragePreviewMatrix<Content: View>: View {
 private struct GaragePageHost<Content: View>: View {
     @State private var model = VehicleSettingsModel(
         repository: PreviewGarageRepository(vehicle: PreviewGarageRepository.dolphin(imageURL: nil)),
-        vehicleID: Vehicle.ID("preview_dolphin")
+        vehicleID: Vehicle.ID("preview_dolphin"),
+        limits: .preview
     )
     @ViewBuilder let content: (VehicleSettingsModel) -> Content
 
@@ -102,6 +113,7 @@ struct VehicleSettingsViewPreviews: PreviewProvider {
                 let vehicle = PreviewGarageRepository.dolphin(imageURL: url)
                 VehicleSettingsView(
                     repository: PreviewGarageRepository(vehicle: vehicle),
+                    appConfig: PreviewAppConfig(),
                     vehicleID: vehicle.id,
                     onClose: {}
                 )
