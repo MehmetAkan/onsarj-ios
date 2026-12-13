@@ -133,8 +133,7 @@ struct DrivingProfileFormView: View {
     }
 
     private static var nameTooLongText: String {
-        String.localizedStringWithFormat(
-            GarageText.localized("drivingProfile.error.nameTooLong"), DrivingProfile.nameMaxLength)
+        GarageText.tooLongText(DrivingProfile.nameMaxLength)
     }
 
     private func labeled(_ key: LocalizedStringKey, @ViewBuilder field: () -> some View) -> some View {

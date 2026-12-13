@@ -5,7 +5,7 @@ import OnsarjDomain
 public struct SearchSources {
     /// Yer önerileri ve seçilen yerin konumu (Mapbox Search Box, K-29).
     public let places: any PlaceSearching
-    /// Ad veya ağ adıyla eşleşen istasyonlar; geçmişteki istasyonun yeniden çözülmesi.
+    /// Geçmişteki istasyonun yeniden çözülmesi (`stationDetail`).
     public let stations: any StationRepository
     /// Arama geçmişi (yalnızca istasyonlar, K-29).
     public let history: any SearchHistoryStoring

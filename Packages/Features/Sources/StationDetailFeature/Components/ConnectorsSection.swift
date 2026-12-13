@@ -2,7 +2,8 @@ import DesignSystem
 import OnsarjDomain
 import SwiftUI
 
-/// "Soketler": her grup bir satır; simge, tür adı, hız sınıfı ve güç, sağda müsaitlik rozeti.
+/// "Soketler": her grup (konnektör türü ve gücü) bir satır; simge, tür adı, hız sınıfı ve güç, sağda rozet. Rozet
+/// grubun ünitelerini sayar: "2/4" (boş/toplam); ünitelerin hiçbirinin durumu bilinmiyorsa gri ve yalnızca toplam.
 struct ConnectorsSection: View {
     let groups: [ConnectorGroup]
     @Environment(\.locale) private var locale
@@ -24,9 +25,7 @@ struct ConnectorsSection: View {
             group.type.icon
                 .font(Typography.sectionTitle)
                 .foregroundStyle(Theme.textSecondary)
-            (Text(StationDetailText.localized(group.type.nameKey)).font(Typography.bodyStrong)
-                + Text(verbatim: " · ").foregroundStyle(Theme.textSecondary)
-                + Text(StationDetailText.speedAndPower(group, locale: locale)).foregroundStyle(Theme.textSecondary))
+            title(group)
                 .font(Typography.body)
                 .foregroundStyle(Theme.textPrimary)
             Spacer(minLength: Spacing.sm)
@@ -42,5 +41,12 @@ struct ConnectorsSection: View {
                     StationDetailText.ratioAccessibility(available: group.available, total: group.total))
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func title(_ group: ConnectorGroup) -> Text {
+        let name = Text(StationDetailText.localized(group.type.nameKey)).font(Typography.bodyStrong)
+        guard let speedAndPower = StationDetailText.speedAndPower(group, locale: locale) else { return name }
+        return name + Text(verbatim: " · ").foregroundStyle(Theme.textSecondary)
+            + Text(speedAndPower).foregroundStyle(Theme.textSecondary)
     }
 }

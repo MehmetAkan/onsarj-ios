@@ -45,12 +45,12 @@ public struct RoutePoint: Sendable, Hashable, Identifiable {
         }
     }
 
-    /// Adın altındaki ikincil satır: yerde alt başlık, istasyonda ağ adı.
+    /// Adın altındaki ikincil satır: yerde alt başlık, istasyonda ağ adı (ağ bilinmiyorsa yok).
     public var subtitle: String? {
         switch kind {
         case .currentLocation: nil
         case .place(_, let subtitle, _): subtitle
-        case .station(let station): station.network.name
+        case .station(let station): station.network?.name
         }
     }
 

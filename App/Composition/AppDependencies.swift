@@ -147,16 +147,9 @@ final class AppDependencies {
         #endif
     }
 
-    /// Şarj ağı kataloğu. Backend hazır olana kadar Debug'da fixture (K-23); Release'de boş liste:
-    /// uydurma veri dağıtıma girmez.
-    private(set) lazy var chargingNetworkCatalog: any ChargingNetworkCatalog = Self.makeChargingNetworkCatalog()
-
-    private static func makeChargingNetworkCatalog() -> any ChargingNetworkCatalog {
-        #if DEBUG
-        return FixtureChargingNetworkCatalog()
-        #else
-        return NoChargingNetworksCatalog()
-        #endif
+    /// Şarj ağı kataloğu (`/charging-networks`); backend kipi `vehicleRepository` ile aynıdır.
+    var chargingNetworkCatalog: any ChargingNetworkCatalog {
+        backend.chargingNetworkCatalog
     }
 
     /// Eklenebilecek araçların kataloğu (`/vehicle-catalog`); backend kipi `vehicleRepository` ile aynıdır.
@@ -164,49 +157,26 @@ final class AppDependencies {
         backend.vehicleCatalog
     }
 
-    /// Haritadaki şarj istasyonları. Debug'da fixture (K-23, K-26), Release'de boş liste: uydurma veri
-    /// dağıtıma girmez. Debug'da yoğunluk başlatma argümanıyla seçilir: `-onsarjStationScenario dense`
-    /// (1000 istasyon); varsayılan elle yazılmış liste.
-    private(set) lazy var stationRepository: any StationRepository = makeStationRepository()
+    /// Şarj istasyonları: harita, yakındakiler ve detay (`/stations`); backend kipi `vehicleRepository` ile aynıdır.
+    var stationRepository: any StationRepository {
+        backend.stationRepository
+    }
 
     #if DEBUG
-    /// Fixture görselleri (araç görseli, ağ logoları); ilk ihtiyaçta bir kez yazılır.
+    /// Fixture görselleri (araç görseli, ağ logoları); fixture backend kurulurken bir kez yazılır.
     private lazy var fixtureImages = FixtureImageExporter.exportImages()
     #endif
 
-    private func makeStationRepository() -> any StationRepository {
-        #if DEBUG
-        let value = UserDefaults.standard.string(forKey: FixtureStationScenario.userDefaultsKey)
-        let images = fixtureImages
-        return FixtureStationRepository(scenario: FixtureStationScenario(value: value)) { images[$0] }
-        #else
-        return NoStationsRepository()
-        #endif
-    }
-
     private func makeBackend() -> BackendDependencies {
         #if DEBUG
-        BackendDependencies.make { self.fixtureImages[FixtureImageExporter.vehicleImageName] }
+        BackendDependencies.make { self.fixtureImages }
         #else
-        BackendDependencies.make { nil }
+        BackendDependencies.make { [:] }
         #endif
     }
 }
 
 #if !DEBUG
-/// Release'de, backend bağlanana kadar haritada ve yakındakiler listesinde istasyon yoktur.
-private struct NoStationsRepository: StationRepository {
-    func stations(in box: GeoBoundingBox) async throws -> [Station] { [] }
-
-    func stationDetail(_ id: Station.ID) async throws -> StationDetail {
-        throw StationRepositoryError.stationNotFound
-    }
-
-    func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
-
-    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
-}
-
 /// Release'de, backend bağlanana kadar plan ve durak alternatifleri yoktur.
 private struct UnavailableRoutePlanner: RoutePlanning {
     func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
@@ -218,11 +188,5 @@ private struct UnavailableRoutePlanner: RoutePlanning {
     ) async throws -> [StopAlternative] {
         throw RoutePlanError.unavailable
     }
-}
-
-/// Release'de, backend bağlanana kadar şarj ağı kataloğu boştur; seçici "Sonuç bulunamadı" gösterir.
-private struct NoChargingNetworksCatalog: ChargingNetworkCatalog {
-    func networks(matching query: String) async throws -> [ChargingNetwork] { [] }
-    func networks(withIDs ids: [ChargingNetwork.ID]) async throws -> [ChargingNetwork] { [] }
 }
 #endif

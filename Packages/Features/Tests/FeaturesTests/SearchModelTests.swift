@@ -4,13 +4,13 @@ import Testing
 
 @testable import SearchFeature
 
-/// Kaydeden sahte kaynaklar: istasyon ve yer araması ayrı ayrı başarısız olabilir.
+/// Kaydeden sahte kaynaklar: yer araması başarısız olabilir; istasyon detayı yalnızca bilinen istasyonlar için
+/// döner.
 private actor FakeSearch: PlaceSearching, StationRepository, SearchHistoryStoring {
     static let gaziantep = GeoCoordinate(latitude: 37.0662, longitude: 37.3833)
 
     var stations: [Station] = []
     var places: [PlaceSuggestion] = []
-    var stationsFail = false
     var placesFail = false
     var resolveFails = false
     private(set) var history: [SearchHistoryEntry] = []
@@ -20,14 +20,12 @@ private actor FakeSearch: PlaceSearching, StationRepository, SearchHistoryStorin
     func set(
         stations: [Station] = [],
         places: [PlaceSuggestion] = [],
-        stationsFail: Bool = false,
         placesFail: Bool = false,
         resolveFails: Bool = false,
         history: [SearchHistoryEntry] = []
     ) {
         self.stations = stations
         self.places = places
-        self.stationsFail = stationsFail
         self.placesFail = placesFail
         self.resolveFails = resolveFails
         self.history = history
@@ -46,24 +44,16 @@ private actor FakeSearch: PlaceSearching, StationRepository, SearchHistoryStorin
         return RoutePoint(kind: .place(name: "Gaziantep", subtitle: "Türkiye", coordinate: Self.gaziantep))
     }
 
-    func stations(in box: GeoBoundingBox) -> [Station] { stations }
+    func stationMap(in box: GeoBoundingBox, zoom: Double) -> StationMapContent { .stations(stations) }
 
     func stationDetail(_ id: Station.ID) throws -> StationDetail {
         guard let station = stations.first(where: { $0.id == id }) else {
             throw StationRepositoryError.stationNotFound
         }
-        return StationDetail(
-            station: station, address: "Adres", openingHours: OpeningHours(schedule: .alwaysOpen, timeZone: .gmt),
-            access: .public,
-            lastSuccessfulChargeAt: nil, connectorGroups: [], tariffs: [], amenities: [], rating: nil)
+        return .minimal(station)
     }
 
     func nearbyStations(_ query: StationQuery) -> [StationListItem] { [] }
-
-    func searchStations(matching query: String, limit: Int) throws -> [Station] {
-        if stationsFail { throw StationRepositoryError.stationNotFound }
-        return Array(stations.prefix(limit))
-    }
 
     func entries() -> [SearchHistoryEntry] { history }
 
@@ -83,7 +73,7 @@ struct SearchModelTests {
     private static func station(_ id: String, network: String = "Trugo") -> Station {
         Station(
             id: Station.ID(id), name: "\(network) İstasyon \(id)",
-            network: ChargingNetwork(id: ChargingNetwork.ID("net_\(network)"), name: network),
+            network: ChargingNetwork(id: ChargingNetwork.ID("network-\(network)"), name: network),
             coordinate: GeoCoordinate(latitude: 36.88, longitude: 30.70), availability: .available)
     }
 
@@ -126,31 +116,24 @@ struct SearchModelTests {
         #expect(model.suggestions.isEmpty)
     }
 
-    @Test("Önce eşleşen istasyonlar (en çok 3), sonra yerler")
-    func mergeOrder() async {
+    @Test("Yazarken yalnızca yer önerileri gelir; istasyonlar aranmaz")
+    func onlyPlaces() async {
         let fake = FakeSearch()
-        await fake.set(
-            stations: (1...5).map { Self.station("st_\($0)") }, places: [Self.place("p1"), Self.place("p2")])
+        await fake.set(stations: [Self.station("st_1")], places: [Self.place("p1"), Self.place("p2")])
         let model = makeModel(fake)
-        model.query = "Gazi"
+        model.query = "Trugo"
         await model.refreshSuggestions()
-        #expect(
-            model.suggestions.map(\.id) == [
-                "station:st_1", "station:st_2", "station:st_3", "place:p1", "place:p2",
-            ])
-        #expect(model.suggestions.first?.row.kind == .charger)
+        #expect(model.suggestions.map(\.id) == ["place:p1", "place:p2"])
     }
 
-    @Test("Biri hata verirse diğeri gösterilir", arguments: [true, false])
-    func oneSourceFails(stationsFail: Bool) async {
+    @Test("Yer araması hata verirse öneri listesi boş kalır")
+    func placesFail() async {
         let fake = FakeSearch()
-        await fake.set(
-            stations: [Self.station("st_1")], places: [Self.place("p1")], stationsFail: stationsFail,
-            placesFail: !stationsFail)
+        await fake.set(places: [Self.place("p1")], placesFail: true)
         let model = makeModel(fake)
         model.query = "Gazi"
         await model.refreshSuggestions()
-        #expect(model.suggestions.map(\.id) == [stationsFail ? "place:p1" : "station:st_1"])
+        #expect(model.suggestions.isEmpty)
     }
 
     @Test("Sayfa açılınca yeni arama oturumu başlar ve geçmiş yüklenir")
@@ -195,25 +178,6 @@ struct SearchModelTests {
         #expect(calls.selected.isEmpty)
     }
 
-    @Test("İstasyon seçilince doğrudan rota noktası olur ve geçmişe yalnızca ad, ağ ve kimlikle yazılır")
-    func selectStation() async throws {
-        let fake = FakeSearch()
-        let station = Self.station("st_1")
-        await fake.set(stations: [station])
-        let calls = Calls()
-        let model = makeModel(fake, calls)
-        model.query = "Trugo"
-        await model.refreshSuggestions()
-
-        await model.select(try #require(model.suggestions.first))
-
-        #expect(calls.selected == [.station(station)])
-        #expect(
-            await fake.history == [
-                SearchHistoryEntry(target: .station(station.id), title: station.name, subtitle: "Trugo")
-            ])
-    }
-
     @Test("Geçmiş satırı seçilince istasyon yeniden çözülür")
     func selectHistory() async throws {
         let fake = FakeSearch()
@@ -226,6 +190,27 @@ struct SearchModelTests {
         await model.select(try #require(model.history.first))
 
         #expect(calls.selected == [.station(station)])
+        #expect(
+            await fake.history == [
+                SearchHistoryEntry(target: .station(station.id), title: station.name, subtitle: "Trugo")
+            ])
+    }
+
+    @Test("Backend'in bulamadığı geçmiş istasyonu sessizce silinir; uyarı yok, seçim bildirilmez")
+    func historyStationNotFound() async throws {
+        let fake = FakeSearch()
+        await fake.set(history: [SearchResults.entry(for: Self.station("st_old"))])
+        let calls = Calls()
+        let model = makeModel(fake, calls)
+        await model.start()
+
+        await model.select(try #require(model.history.first))
+
+        #expect(model.history.isEmpty)
+        #expect(await fake.history.isEmpty)
+        #expect(!model.showsResolveError)
+        #expect(calls.selected.isEmpty)
+        #expect(model.resolvingRowID == nil)
     }
 
     @Test("Geçmiş satırı silinince listeden ve depodan kalkar")
@@ -241,14 +226,18 @@ struct SearchModelTests {
         #expect(await fake.history.isEmpty)
     }
 
-    @Test("İstasyon başlığı: ad ağı içeriyorsa yalnızca ad, yoksa \"Ağ • Ad\"")
+    @Test("İstasyon başlığı: ad ağı içeriyorsa ya da ağ yoksa yalnızca ad, değilse \"Ağ • Ad\"")
     func stationTitle() {
         #expect(SearchResults.title(Self.station("st_1")) == "Trugo İstasyon st_1")
         let plain = Station(
             id: Station.ID("x"), name: "Antalya Dünyagöz Yaşam",
-            network: ChargingNetwork(id: ChargingNetwork.ID("net_trugo"), name: "Trugo"),
+            network: ChargingNetwork(id: ChargingNetwork.ID("network-trugo"), name: "Trugo"),
             coordinate: GeoCoordinate(latitude: 36.85, longitude: 30.75), availability: .available)
         #expect(SearchResults.title(plain) == "Trugo • Antalya Dünyagöz Yaşam")
+        let networkless = Station(
+            id: plain.id, name: plain.name, network: nil, coordinate: plain.coordinate, availability: .unknown)
+        #expect(SearchResults.title(networkless) == "Antalya Dünyagöz Yaşam")
+        #expect(SearchResults.entry(for: networkless).subtitle == nil)
     }
 
     @Test("Ara: kırpılmış sorguyla çağrılır; boşsa çağrılmaz")

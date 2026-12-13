@@ -5,11 +5,13 @@ import OnsarjDomain
 /// Arama sayfasının durumu: sorgu, geçmiş, öneriler ve seçilen satırın çözülmesi.
 ///
 /// İki hal vardır: **başlangıç** (sorgu boş veya yalnızca boşluk) ve **yazma**. Yazarken `debounce` kadar
-/// beklenir, sonra istasyonlar ve yer önerileri **birlikte** istenir; biri hata verirse diğeri gösterilir
-/// (`SearchResults`). Seçim kipinde (`SearchMode.pick`) başlangıç halinde "Benim konumum" satırı da sunulabilir.
+/// beklenir, sonra yer önerileri istenir (`SearchResults`; istasyon adıyla arama backend'de yok). Seçim kipinde
+/// (`SearchMode.pick`) başlangıç halinde "Benim konumum" satırı da sunulabilir.
 ///
-/// **Seçim:** istasyon doğrudan rota noktasıdır; yer önerisi ve geçmiş kaydı çözülür (satırda ilerleme
-/// göstergesi), çözülemezse `showsResolveError`. Seçilen istasyon geçmişe yazılır (K-29: yerler yazılmaz).
+/// **Seçim:** yer önerisi ve geçmiş kaydı çözülür (satırda ilerleme göstergesi), çözülemezse `showsResolveError`.
+/// Geçmişteki istasyon `stationDetail` ile yeniden alınır ve kaydı tazelenir (K-29: yerler geçmişe yazılmaz).
+/// Backend istasyonu bulamazsa kayıt sessizce silinir: satır listeden kalkar, uyarı gösterilmez, sayfa açık kalır
+/// (eski fixture kimliklerinden kalan kayıtlar; proje sahibinin kararı, API-4).
 @MainActor
 @Observable
 final class SearchModel {
@@ -87,12 +89,9 @@ final class SearchModel {
             return
         }
         guard (try? await Task.sleep(for: debounce)) != nil else { return }
-        let (stationSource, placeSource, near) = (sources.stations, sources.places, near)
-        async let stations = try? stationSource.searchStations(matching: query, limit: SearchResults.stationLimit)
-        async let places = try? placeSource.suggestions(for: query, near: near)
-        let items = SearchResults.items(stations: await stations ?? [], places: await places ?? [])
+        let places = (try? await sources.places.suggestions(for: query, near: near)) ?? []
         guard !Task.isCancelled, query == trimmedQuery else { return }
-        suggestions = items
+        suggestions = places.map(SearchResults.item)
     }
 
     /// Temizle düğmesi: sayfa başlangıç haline döner.
@@ -112,9 +111,6 @@ final class SearchModel {
     func select(_ item: SearchItem) async {
         guard resolvingRowID == nil else { return }
         switch item.target {
-        case .station(let station):
-            await sources.history.record(SearchResults.entry(for: station))
-            onSelect(RoutePoint(kind: .station(station)))
         case .place(let id):
             await resolve(item.id) { [places = sources.places] in try await places.resolve(id) }
         case .history(let entry):
@@ -136,6 +132,8 @@ final class SearchModel {
             onSelect(try await work())
         } catch is CancellationError {
             return
+        } catch StationRepositoryError.stationNotFound {
+            await deleteHistory(rowID)
         } catch {
             showsResolveError = true
         }

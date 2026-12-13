@@ -42,10 +42,9 @@ struct PreviewNetworkCatalog: ChargingNetworkCatalog {
 
 /// Önizleme için istasyon deposu: istasyon bilmez; kaçınılan istasyonlar "Bilinmeyen istasyon" görünür.
 struct PreviewStationRepository: StationRepository {
-    func stations(in box: GeoBoundingBox) async throws -> [Station] { [] }
+    func stationMap(in box: GeoBoundingBox, zoom: Double) async throws -> StationMapContent { .stations([]) }
     func stationDetail(_ id: Station.ID) async throws -> StationDetail { throw StationRepositoryError.stationNotFound }
     func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
-    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
 }
 
 /// Önizleme için ön rota kaynağı: noktaları düz çizgiyle birleştirir.

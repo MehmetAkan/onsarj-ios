@@ -4,10 +4,6 @@ import OnsarjDomain
 
 /// Şarj ağı DTO'sunu Domain modeline eşler.
 package enum ChargingNetworkMapper {
-    package static func networks(from list: ChargingNetworkListDTO) throws -> [ChargingNetwork] {
-        try list.networks.enumerated().map { index, dto in try network(from: dto, at: index) }
-    }
-
     /// Kimlik ve ad zorunludur; boş veya yalnızca boşluk olan değer eksik sayılır. Geçersiz logo adresi
     /// hata değildir, logo yok sayılır. `acceptsFileLogoURLs` yalnızca Debug fixture'ları içindir (K-23).
     package static func network(
@@ -24,7 +20,7 @@ package enum ChargingNetworkMapper {
         return ChargingNetwork(
             id: ChargingNetwork.ID(id),
             name: name,
-            logoURL: MediaURL.parse(dto.logoUrl, acceptsFile: acceptsFileLogoURLs)
+            logoURL: MediaURL.parse(dto.logoURL, acceptsFile: acceptsFileLogoURLs)
         )
     }
 }

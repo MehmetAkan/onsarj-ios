@@ -14,6 +14,9 @@ public struct Vehicle: Sendable, Equatable, Hashable, Identifiable {
         }
     }
 
+    /// Kullanıcının verdiği adın en çok karakter sayısı (sözleşmede `nickname` `maxLength`).
+    public static let nicknameMaxLength = 40
+
     public let id: ID
     /// Marka, örneğin "BYD".
     public let make: String

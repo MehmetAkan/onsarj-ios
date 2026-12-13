@@ -2,8 +2,8 @@
 import Foundation
 import OnsarjDomain
 
-/// Önizleme verisi: zengin detay, kısıtlı erişim, tarifesiz/olanaksız/puansız, yükleniyor ve hata halleri.
-/// Değerler örnektir.
+/// Önizleme verisi: zengin detay (backend'in henüz vermediği bölümler dahil), kısıtlı erişim, ağsız ve bilgisiz,
+/// yükleniyor ve hata halleri. Değerler örnektir.
 enum PreviewStationDetails {
     enum Content {
         case rich
@@ -16,7 +16,7 @@ enum PreviewStationDetails {
     static let station = Station(
         id: Station.ID("preview"),
         name: "Kepez Moda Düğün Salonu",
-        network: ChargingNetwork(id: ChargingNetwork.ID("net_trugo"), name: "Trugo"),
+        network: ChargingNetwork(id: ChargingNetwork.ID("preview-trugo"), name: "Trugo"),
         coordinate: GeoCoordinate(latitude: 36.94, longitude: 30.71),
         availability: .available
     )
@@ -31,57 +31,51 @@ enum PreviewStationDetails {
 
     private static let istanbul = TimeZone(identifier: "Europe/Istanbul") ?? .current
 
+    private static func units(
+        _ availability: StationAvailability, count: Int, _ type: ConnectorType, _ power: Double?
+    ) -> [StationUnit] {
+        Array(
+            repeating: StationUnit(
+                availability: availability, connectors: [StationUnit.Connector(type: type, maxPowerKw: power)]),
+            count: count)
+    }
+
     private static var rich: StationDetail {
         StationDetail(
-            station: station, address: "2571. Sokak 4/2, Kepez",
-            openingHours: OpeningHours(schedule: .alwaysOpen, timeZone: istanbul), access: .public,
+            station: station, address: "2571. Sokak 4/2, Kepez", city: "Antalya", access: .public,
+            operatorName: "Örnek Enerji A.Ş.", greenEnergy: true, maxPowerKw: 160,
+            units: units(.available, count: 3, .ccs2, 160) + units(.unavailable, count: 1, .ccs2, 160),
+            rating: RatingSummary(average: 4.6, count: 23), myRating: nil, isFavorite: false,
+            attribution: "Veri: Örnek Açık Veri Kaynağı", lastVerifiedAt: Date().addingTimeInterval(-2 * 86_400),
+            openingHours: OpeningHours(schedule: .alwaysOpen, timeZone: istanbul),
             lastSuccessfulChargeAt: Date().addingTimeInterval(-5 * 3_600),
-            connectorGroups: [ConnectorGroup(type: .ccs2, maxPowerKw: 160, total: 4, available: 4)],
             tariffs: [
                 Tariff(
                     name: "Doğrudan ödeme", paymentMethods: [.contactless, .card],
                     pricePerKwh: Decimal(string: "14.98"), pricePerMinute: nil, currencyCode: "TRY")
             ],
-            amenities: [.food], rating: nil)
+            amenities: [.food, .cafe])
     }
 
     private static var restricted: StationDetail {
         StationDetail(
-            station: station, address: "Kaleiçi Katlı Otoparkı, Muratpaşa/Antalya",
-            openingHours: OpeningHours(schedule: weekly, timeZone: istanbul),
-            access: .restricted(note: "Yalnızca otopark müşterilerine"),
-            lastSuccessfulChargeAt: Date().addingTimeInterval(-26 * 3_600),
-            connectorGroups: [
-                ConnectorGroup(type: .ccs2, maxPowerKw: 60, total: 2, available: 1),
-                ConnectorGroup(type: .type2, maxPowerKw: 22, total: 4, available: nil),
-            ],
-            tariffs: [
-                Tariff(
-                    name: "ZES üyeliği", paymentMethods: [.app, .rfid], pricePerKwh: Decimal(string: "11.49"),
-                    pricePerMinute: nil, currencyCode: "TRY"),
-                Tariff(
-                    name: "Doğrudan ödeme", paymentMethods: [.contactless], pricePerKwh: Decimal(string: "13.99"),
-                    pricePerMinute: Decimal(string: "0.50"), currencyCode: "TRY"),
-            ],
-            amenities: [.cafe, .restroom, .wifi, .parking, .shopping],
-            rating: RatingSummary(average: 4.6, count: 23))
+            station: station, address: "Kaleiçi Katlı Otoparkı, Muratpaşa", city: "Antalya", access: .restricted,
+            operatorName: nil, greenEnergy: nil, maxPowerKw: 60,
+            units: units(.available, count: 1, .ccs2, 60) + units(.unavailable, count: 1, .ccs2, 60)
+                + units(.unknown, count: 4, .type2, 22),
+            rating: nil, myRating: nil, isFavorite: false, attribution: nil,
+            lastVerifiedAt: Date().addingTimeInterval(-9 * 86_400))
     }
 
+    /// Ağı, adresi, erişimi ve canlı verisi olmayan istasyon: başlıkta yalnızca adı, gri "2 ünite".
     private static var bare: StationDetail {
         StationDetail(
-            station: station, address: "Işıklar Caddesi No: 41, Muratpaşa/Antalya",
-            openingHours: OpeningHours(schedule: weekly, timeZone: istanbul), access: .public,
-            lastSuccessfulChargeAt: nil,
-            connectorGroups: [ConnectorGroup(type: .type2, maxPowerKw: 22, total: 2, available: 0)],
-            tariffs: [], amenities: [], rating: nil)
-    }
-
-    private static var weekly: OpeningHours.Schedule {
-        let days: [Weekday] = [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday]
-        guard let opens = TimeOfDay(hour: 8, minute: 0), let closes = TimeOfDay(hour: 22, minute: 0) else {
-            return .alwaysOpen
-        }
-        return .weekly(days.map { OpeningInterval(day: $0, opens: opens, closes: closes) })
+            station: Station(
+                id: station.id, name: "Işıklar Otoparkı", network: nil, coordinate: station.coordinate,
+                availability: .unknown),
+            address: nil, city: nil, access: .unknown, operatorName: nil, greenEnergy: nil, maxPowerKw: nil,
+            units: units(.unknown, count: 2, .type2, nil), rating: nil, myRating: nil, isFavorite: false,
+            attribution: nil, lastVerifiedAt: nil)
     }
 }
 
@@ -90,7 +84,7 @@ struct PreviewStationRepository: StationRepository {
     let content: PreviewStationDetails.Content
     var list: PreviewStationList.Content = .full
 
-    func stations(in box: GeoBoundingBox) async throws -> [Station] { [] }
+    func stationMap(in box: GeoBoundingBox, zoom: Double) async throws -> StationMapContent { .stations([]) }
 
     func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] {
         switch list {
@@ -102,8 +96,6 @@ struct PreviewStationRepository: StationRepository {
             throw CancellationError()
         }
     }
-
-    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
 
     func stationDetail(_ id: Station.ID) async throws -> StationDetail {
         switch content {

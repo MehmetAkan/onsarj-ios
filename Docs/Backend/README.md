@@ -11,14 +11,14 @@ sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-i
 
 | Belge | Kapsam | İstemcideki durum |
 |---|---|---|
-| [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: oturum ve `GET /app-config` (API-1), giriş ve hesap (API-2), katalog, garaj ve profiller (API-3); diğerleri fixture |
+| [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: oturum ve `GET /app-config` (API-1), giriş ve hesap (API-2), katalog, garaj ve profiller (API-3), istasyonlar ve şarj ağları (API-4); diğerleri fixture |
 | [api-inceleme.md](api-inceleme.md) | Sözleşmenin iOS incelemesi: belge hataları, eksikler, sorular | — |
 | [account.md](account.md) | Telefonla giriş (`otp/start`, `otp/verify`), hesap (`GET`/`PATCH`/`DELETE /me`), çıkış (`/auth/logout`) | Bağlı (Adım 61); Debug'da `-onsarjBackend fixture` ile `FixtureAuthBackend` |
 | [vehicles.md](vehicles.md) | Garaj (`/me/vehicles`): liste, ekleme, güncelleme, silme, varsayılan araç; sürüş profilleri | Bağlı (Adım 62); Debug'da `-onsarjBackend fixture` ile `FixtureVehicleBackend` |
 | [vehicle-catalog.md](vehicle-catalog.md) | Araç kataloğu: marka → model → varyant, kaynak atfı | Bağlı (Adım 62); Debug'da `-onsarjBackend fixture` ile `FixtureVehicleBackend` |
 | [route-preferences.md](route-preferences.md) | Rota planlama tercihleri | Şimdilik cihazda (`UserDefaults`) |
-| [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu: arama ve kimlikle getirme | Debug'da fixture, Release'de boş |
-| [stations.md](stations.md) | Şarj istasyonları: bölgeye göre liste, müsaitlik, istasyon detayı (saatler, soketler, tarifeler, olanaklar), yakındakiler (süzgeç ve sıralama) | Debug'da fixture, Release'de boş |
+| [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu (`/charging-networks`): arama ve kimlikle getirme | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
+| [stations.md](stations.md) | Şarj istasyonları: harita (`/stations/map`, backend kümeleri), yakındakiler (`/stations/nearby`, süzgeç ve sıralama), detay (`/stations/{id}`, üniteler) | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
 | [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota, K-28: Mapbox Directions) ve şarj duraklı plan: `POST /routes/plan` (alternatifler, duraklar, varış yüzdeleri) | Debug'da fixture; Release'de ön rota ve plan hata verir |
 
 ## K-26 özeti

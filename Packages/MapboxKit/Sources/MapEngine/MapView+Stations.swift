@@ -28,7 +28,7 @@ extension MapView.Coordinator {
     func apply(_ stations: MapStations) {
         let previous = self.stations
         self.stations = stations
-        stationLayer?.update(stations: stations.stations, selectedID: stations.selectedID)
+        stationLayer?.update(stations: stations.stations, clusters: stations.clusters, selectedID: stations.selectedID)
         guard let id = stations.selectedID else { return }
         let insetChanged = abs(stations.obscuredBottom - previous.obscuredBottom) >= Self.insetChangeThreshold
         guard id != previous.selectedID || insetChanged,
@@ -66,14 +66,14 @@ extension MapView.Coordinator {
         reportVisibleRegion()
     }
 
-    /// Görünen bölgeyi bildirir: harita boşta kaldığında (kamera durup karoları yüklediğinde) ve kamera
-    /// kullanıcıyı izlerken. Bölge değişmediyse bildirmez.
+    /// Görünen bölgeyi ve yakınlaşmayı bildirir: harita boşta kaldığında (kamera durup karoları yüklediğinde) ve
+    /// kamera kullanıcıyı izlerken. Bölge değişmediyse bildirmez.
     private func reportVisibleRegion() {
         guard let mapView, mapView.bounds.width > 0 else { return }
         let box = Self.box(from: mapView.mapboxMap.coordinateBounds(for: mapView.bounds))
         guard box != lastIdleBox else { return }
         lastIdleBox = box
-        stations.onCameraIdle(box)
+        stations.onCameraIdle(box, mapView.mapboxMap.cameraState.zoom)
     }
 
     /// Mapbox sınırlarını Domain kutusuna çevirir. Küre görünümünde veya 180. boylamı geçen görünümde batı

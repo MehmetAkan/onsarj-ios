@@ -22,8 +22,8 @@ kayıt biçimi de bununla aynıdır, böylece taşıma bir kerelik yüklemeyle y
 {
   "chargeStops": "fewer",
   "avoid": ["tolls", "ferries"],
-  "preferredNetworks": ["net_zes", "net_trugo"],
-  "avoidedNetworks": ["net_totalenergies"],
+  "preferredNetworks": ["4e0c7a10-0000-4000-8000-000000000001", "4e0c7a10-0000-4000-8000-000000000002"],
+  "avoidedNetworks": ["4e0c7a10-0000-4000-8000-000000000013"],
   "avoidedStationIds": ["st_050"]
 }
 ```
@@ -42,6 +42,8 @@ kayıt biçimi de bununla aynıdır, böylece taşıma bir kerelik yüklemeyle y
 - Bir listede aynı kimlik iki kez bulunamaz (`avoidedStationIds` dahil).
 - İstemci okurken bu kuralları kendisi de uygular: tekrar edenlerden ilki kalır; iki listede geçen ağ
   yalnızca tercih edilenlerde kalır. Backend aynı kuralları uygulamalı veya `422 invalid_value` dönmelidir.
+- UUID olmayan ağ kimliği (sözleşmeden önceki `net_*` fixture kimlikleri) okunurken bir kez silinir ve tercihler
+  yeniden yazılır (API-4).
 - Katalogda artık bulunmayan ağ kimliği listeden **silinmez**; istemci onu "Bilinmeyen ağ" olarak gösterir
   ve kullanıcı kaldırabilir. Kaldırılmış istasyon kimliği de silinmez; istemci adını istasyon detayından
   (`GET /stations/{id}`) çözer, çözülemezse "Bilinmeyen istasyon" gösterir.

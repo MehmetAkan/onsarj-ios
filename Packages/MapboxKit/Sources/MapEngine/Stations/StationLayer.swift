@@ -7,13 +7,15 @@ import UIKit
 ///
 /// - **Kaynaklar:** tüm istasyonlar kümelenen kaynakta; seçili istasyon ayrıca kümelenmeyen küçük bir
 ///   kaynakta durur, böylece seçili pin hiçbir yakınlaşmada kümeye karışmaz ve seçim değişince binlerce
-///   kayıt yeniden yüklenmez.
+///   kayıt yeniden yüklenmez. Backend'in kümeleri (çok eşleşmede istasyonların yerine gelir) kümelenmeyen ayrı bir
+///   kaynakta, istemci kümeleriyle aynı görsellerle çizilir.
 /// - **Katmanlar** (aşağıdan yukarı): pinler, kümeler, seçili pin. Stilin en üstüne, yer adlarının da
 ///   üstüne eklenir: Standard'ın `top` yuvası şehir ve semt adlarının altında kalır ve adlar pinlerin
 ///   üstüne biner. Kullanıcının konum noktası (`puck`) varsa katmanlar onun altına girer; nokta sonradan
 ///   eklenirse zaten en üste eklenir. Konum noktası pinlerin altında kalmaz.
 /// - **Dokunma:** pine dokununca `onStationTapped`, kümeye dokununca kümenin açıldığı yakınlaşmaya
-///   yumuşak geçiş, boş haritaya dokununca `onMapTapped`.
+///   yumuşak geçiş (backend kümesinde açılma düzeyi bilinmez; `serverClusterZoomStep` kadar yakınlaşılır), boş
+///   haritaya dokununca `onMapTapped`.
 @MainActor
 final class StationLayer {
     var onStationTapped: ((Station.ID) -> Void)?
@@ -24,6 +26,8 @@ final class StationLayer {
         static let puck = "puck"
         static let source = "onsarj-stations"
         static let selectedSource = "onsarj-stations-selected"
+        static let serverClusterSource = "onsarj-station-server-clusters"
+        static let serverClusters = "onsarj-station-server-cluster-symbols"
         static let pins = "onsarj-station-pins"
         static let clusters = "onsarj-station-clusters"
         static let selectedPin = "onsarj-station-selected-pin"
@@ -47,10 +51,14 @@ final class StationLayer {
 
     /// Kümeye dokununca yakınlaşma geçişinin süresi (sn).
     private static let expansionDuration: TimeInterval = 0.5
+    /// Backend kümesine dokununca yakınlaşma adımı: iki düzey, görünen alanın kenarı dörtte birine iner. Backend
+    /// kümelerinin açıldığı düzeyi bildirmez; tek adım yeterince yaklaşır, küme gerekirse yeniden bölünür.
+    static let serverClusterZoomStep: Double = 2
 
     private weak var mapView: MapboxMaps.MapView?
     private let images: StationImageFactory
     private var stations: [Station] = []
+    private var serverClusters: [StationCluster] = []
     private var selectedID: Station.ID?
     private var cancelables: [AnyCancelable] = []
 
@@ -66,12 +74,16 @@ final class StationLayer {
         stations.first { $0.id == id }
     }
 
-    /// İstasyonları ve seçimi haritaya verir; yalnızca değişen kısmı günceller.
-    func update(stations: [Station], selectedID: Station.ID?) {
+    /// İstasyonları, backend kümelerini ve seçimi haritaya verir; yalnızca değişen kısmı günceller.
+    func update(stations: [Station], clusters: [StationCluster], selectedID: Station.ID?) {
         if stations != self.stations {
             self.stations = stations
             images.loadLogos(for: stations)
             pushStations()
+        }
+        if clusters != serverClusters {
+            serverClusters = clusters
+            pushServerClusters()
         }
         if selectedID != self.selectedID {
             self.selectedID = selectedID
@@ -91,7 +103,7 @@ final class StationLayer {
     private func applyVisibility() {
         guard let map = mapView?.mapboxMap else { return }
         let visibility: Visibility = isHidden ? .none : .visible
-        for id in [ID.pins, ID.clusters, ID.selectedPin] where map.layerExists(withId: id) {
+        for id in [ID.pins, ID.clusters, ID.serverClusters, ID.selectedPin] where map.layerExists(withId: id) {
             try? map.setLayerProperty(for: id, property: "visibility", value: visibility.rawValue)
         }
     }
@@ -124,14 +136,20 @@ final class StationLayer {
         source.clusterMaxZoom = Clustering.maxZoom
         var selectedSource = GeoJSONSource(id: ID.selectedSource)
         selectedSource.data = .featureCollection(FeatureCollection(features: []))
+        var serverClusterSource = GeoJSONSource(id: ID.serverClusterSource)
+        serverClusterSource.data = .featureCollection(FeatureCollection(features: []))
         try? map.addSource(source)
         try? map.addSource(selectedSource)
+        try? map.addSource(serverClusterSource)
         let position: LayerPosition? = map.layerExists(withId: ID.puck) ? .below(ID.puck) : nil
         try? map.addLayer(pinLayer(id: ID.pins, source: ID.source, isSelected: false), layerPosition: position)
-        try? map.addLayer(clusterLayer(), layerPosition: position)
+        try? map.addLayer(clusterLayer(id: ID.clusters, source: ID.source), layerPosition: position)
+        try? map.addLayer(
+            clusterLayer(id: ID.serverClusters, source: ID.serverClusterSource), layerPosition: position)
         try? map.addLayer(
             pinLayer(id: ID.selectedPin, source: ID.selectedSource, isSelected: true), layerPosition: position)
         pushStations()
+        pushServerClusters()
         pushSelection()
         applyVisibility()
     }
@@ -149,10 +167,11 @@ final class StationLayer {
         return layer
     }
 
-    /// Küme görselinin adı: ön ek ve sayı yazısı (1000 ve üstü "999+", `StationClusterView.label`).
-    private func clusterLayer() -> SymbolLayer {
+    /// Küme görselinin adı: ön ek ve sayı yazısı (1000 ve üstü "999+", `StationClusterView.label`). İstemci ve
+    /// backend kümeleri aynı katmanı kullanır; ikisinde de sayı `point_count` özelliğindedir.
+    private func clusterLayer(id: String, source: String) -> SymbolLayer {
         let maximum = StationClusterView.Metrics.maximumShownCount
-        var layer = SymbolLayer(id: ID.clusters, source: ID.source)
+        var layer = SymbolLayer(id: id, source: source)
         layer.filter = Exp(.has) { Property.pointCount }
         layer.iconImage = .expression(
             Exp(.concat) {
@@ -191,6 +210,20 @@ final class StationLayer {
         map.updateGeoJSONSource(withId: ID.source, geoJSON: .featureCollection(FeatureCollection(features: features)))
     }
 
+    private func pushServerClusters() {
+        guard let map = mapView?.mapboxMap, map.sourceExists(withId: ID.serverClusterSource) else { return }
+        let features = serverClusters.map { cluster in
+            var feature = Feature(
+                geometry: Point(
+                    CLLocationCoordinate2D(
+                        latitude: cluster.coordinate.latitude, longitude: cluster.coordinate.longitude)))
+            feature.properties = [Property.pointCount: .number(Double(cluster.count))]
+            return feature
+        }
+        map.updateGeoJSONSource(
+            withId: ID.serverClusterSource, geoJSON: .featureCollection(FeatureCollection(features: features)))
+    }
+
     private func pushSelection() {
         guard let map = mapView?.mapboxMap, map.sourceExists(withId: ID.selectedSource) else { return }
         let selected = selectedID.flatMap(station(withID:)).map { [feature(for: $0, isSelected: true)] } ?? []
@@ -201,8 +234,7 @@ final class StationLayer {
     }
 
     private func feature(for station: Station, isSelected: Bool) -> Feature {
-        let image = StationImageKey.pin(
-            network: station.network.id, availability: station.availability, isSelected: isSelected)
+        let image = StationImageKey.pin(for: station, isSelected: isSelected)
         var feature = Feature(
             geometry: Point(
                 CLLocationCoordinate2D(
@@ -229,6 +261,20 @@ final class StationLayer {
                         }
                     )))
         }
+        addClusterInteractions(to: map)
+        cancelables.append(
+            AnyCancelable(
+                map.addInteraction(
+                    TapInteraction { [weak self] _ in
+                        self?.onMapTapped?()
+                        return false
+                    }
+                )))
+    }
+
+    /// İstemcinin ve backend'in kümelerine dokunma: istemci kümesi dağıldığı yakınlaşmaya, backend kümesi sabit bir
+    /// adım yakınlaşır.
+    private func addClusterInteractions(to map: MapboxMap) {
         cancelables.append(
             AnyCancelable(
                 map.addInteraction(
@@ -240,9 +286,9 @@ final class StationLayer {
         cancelables.append(
             AnyCancelable(
                 map.addInteraction(
-                    TapInteraction { [weak self] _ in
-                        self?.onMapTapped?()
-                        return false
+                    TapInteraction(.layer(ID.serverClusters)) { [weak self] feature, context in
+                        self?.zoomIn(on: feature.originalFeature, at: context.coordinate)
+                        return true
                     }
                 )))
     }
@@ -259,5 +305,15 @@ final class StationLayer {
             mapView.camera.ease(to: CameraOptions(center: center, zoom: zoom), duration: Self.expansionDuration)
         }
         mapView.mapboxMap.getGeoJsonClusterExpansionZoom(forSourceId: ID.source, feature: cluster, completion: expand)
+    }
+
+    /// Haritayı backend kümesinin üzerine `serverClusterZoomStep` kadar yakınlaştırır.
+    private func zoomIn(on cluster: Feature, at coordinate: CLLocationCoordinate2D) {
+        guard let mapView else { return }
+        let center: CLLocationCoordinate2D =
+            if case .point(let point)? = cluster.geometry { point.coordinates } else { coordinate }
+        let zoom = min(mapView.mapboxMap.cameraState.zoom + Self.serverClusterZoomStep, Clustering.maxZoom + 1)
+        mapView.viewport.idle()
+        mapView.camera.ease(to: CameraOptions(center: center, zoom: zoom), duration: Self.expansionDuration)
     }
 }

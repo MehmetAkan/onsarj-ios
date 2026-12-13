@@ -33,6 +33,9 @@ final class VehicleSettingsModel {
     private(set) var notice: GarageNotice?
     /// Son profil kaydının alan hatası; form değişince temizlenir.
     private(set) var profileFieldError: ProfileFieldError?
+    /// Değer modalının son kaydında backend'in reddettiği alan (`422 error.fields`); modal açık kalır ve hata
+    /// satırında gösterilir, metin değişince temizlenir.
+    private(set) var valueFieldError: VehicleRepositoryError.Field?
 
     /// Kaydı süren anlık seçimler; ekran bunları gösterir.
     private var pendingProfileID: DrivingProfile.ID?
@@ -76,6 +79,10 @@ final class VehicleSettingsModel {
         profileFieldError = nil
     }
 
+    func clearValueFieldError() {
+        valueFieldError = nil
+    }
+
     // MARK: - Anında kaydedilenler
 
     func selectProfile(_ id: DrivingProfile.ID) async {
@@ -94,27 +101,47 @@ final class VehicleSettingsModel {
 
     // MARK: - Kaydet ile kaydedilenler
 
-    /// Değer modalının sonucunu kaydeder. Başarılıysa `true`.
+    /// Değer modalının sonucunu kaydeder. Başarılıysa `true`. Backend alanı reddederse (`invalidValue`)
+    /// `valueFieldError` dolar ve modal açık kalmalıdır; diğer hatalar bildirime gider.
     func save(_ target: ValueEditTarget, editor: ValueEditor) async -> Bool {
         guard editor.canSave, let vehicle else { return false }
-        let profile = vehicle.activeProfile
+        valueFieldError = nil
+        do {
+            guard let saved = try await persist(target, editor: editor, profile: vehicle.activeProfile) else {
+                return false
+            }
+            self.vehicle = saved
+            return true
+        } catch VehicleRepositoryError.invalidValue(let field) {
+            valueFieldError = field
+            return false
+        } catch {
+            notice = await limits.notice(for: error, fallback: .saveFailed)
+            return false
+        }
+    }
+
+    /// Değeri depoya yazar ve dönen aracı verir; editördeki değer ayrıştırılamıyorsa `nil`.
+    private func persist(
+        _ target: ValueEditTarget, editor: ValueEditor, profile: DrivingProfile
+    ) async throws -> Vehicle? {
         switch target {
         case .consumption:
-            guard let value = editor.decimalValue else { return false }
-            return await write { try await $0.saveProfile(profile.draft(consumption: value), for: $1) }
+            guard let value = editor.decimalValue else { return nil }
+            return try await repository.saveProfile(profile.draft(consumption: value), for: vehicleID)
         case .maxSpeed:
-            guard let value = editor.integerValue else { return false }
-            return await write { try await $0.saveProfile(profile.draft(maxSpeed: value), for: $1) }
+            guard let value = editor.integerValue else { return nil }
+            return try await repository.saveProfile(profile.draft(maxSpeed: value), for: vehicleID)
         case .batteryDegradation:
-            guard let value = editor.integerValue else { return false }
-            return await write { try await $0.updateVehicle($1, VehicleUpdate(batteryHealthPercent: 100 - value)) }
+            guard let value = editor.integerValue else { return nil }
+            return try await repository.updateVehicle(vehicleID, VehicleUpdate(batteryHealthPercent: 100 - value))
         case .nickname:
-            return await write { try await $0.updateVehicle($1, VehicleUpdate(nickname: editor.trimmed)) }
+            return try await repository.updateVehicle(vehicleID, VehicleUpdate(nickname: editor.trimmed))
         }
     }
 
     /// Profil formunun kaydı. Başarılıysa `true`. Alan hatası `profileFieldError`'a (formda alanın altında),
-    /// diğer hatalar bildirime gider. Değer modalının profil kaydı alan göstermez, `write` ile bildirir.
+    /// diğer hatalar bildirime gider.
     func saveProfile(_ draft: DrivingProfileDraft) async -> Bool {
         profileFieldError = nil
         do {

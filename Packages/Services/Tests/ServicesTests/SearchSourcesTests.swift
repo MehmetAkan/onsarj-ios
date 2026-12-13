@@ -3,9 +3,8 @@ import OnsarjDomain
 import Testing
 
 @testable import PlaceService
-@testable import StationService
 
-@Suite("Arama kaynakları: istasyon araması, geçmiş deposu ve sahte yer araması")
+@Suite("Arama kaynakları: geçmiş deposu ve sahte yer araması")
 struct SearchSourcesTests {
     private static func store() -> (UserDefaultsSearchHistoryStore, UserDefaults?) {
         let suite = "onsarj.tests.searchHistory.\(UUID().uuidString)"
@@ -14,23 +13,6 @@ struct SearchSourcesTests {
 
     private static func entry(_ id: String) -> SearchHistoryEntry {
         SearchHistoryEntry(target: .station(Station.ID(id)), title: "İstasyon \(id)", subtitle: "Trugo")
-    }
-
-    @Test("İstasyon araması: ad veya ağ adı, aksan duyarsız; adı sorguyla başlayan önce; sınırlı")
-    func stationSearch() async throws {
-        let repository = FixtureStationRepository()
-        let zes = try await repository.searchStations(matching: "zes", limit: 3)
-        #expect(zes.count == 3)
-        #expect(zes.allSatisfy { $0.network.name == "ZES" })
-
-        let accent = try await repository.searchStations(matching: "esarj", limit: 5)
-        #expect(!accent.isEmpty && accent.allSatisfy { $0.network.name == "Eşarj" })
-        let single = try await repository.searchStations(matching: "Işıklar", limit: 5)
-        #expect(single.map(\.id.rawValue) == ["st_003"])
-
-        let byNetwork = try await repository.searchStations(matching: "Shell Recharge", limit: 10)
-        #expect(byNetwork.allSatisfy { $0.network.name == "Shell Recharge" } && !byNetwork.isEmpty)
-        #expect(try await repository.searchStations(matching: "  ", limit: 3).isEmpty)
     }
 
     @Test("Geçmiş: en yeni başta, aynı hedef öne taşınır, en çok 20 kayıt")

@@ -61,6 +61,8 @@ kod üreticileri bu satırlarda hata verir:
 
 **Not:** Canlı veri yokken tüm istasyonların `unknown` (gri) görüneceğini biliyoruz. Bu beklenen bir durum, sorun değil.
 
+**API-4:** Bu tablodaki bölümler istemcide gizlendi, istasyon adıyla arama kaldırıldı (9.1, 9.7).
+
 ### 2.3 Araç kataloğu
 | Bizde | API | Not |
 |---|---|---|
@@ -90,6 +92,9 @@ kod üreticileri bu satırlarda hata verir:
 1. **Yer sağlayıcısı ve saklama:** `/places/*` arkasında hangi sağlayıcı var (Mapbox Search Box mı)? Mapbox Search Box sonuçları **geçicidir** ve saklanamaz (Mapbox Product Terms, 2026-10-20, md. 1.9(v), 2.7.2). `POST /me/saved-places` ve `POST /me/saved-plans` ise bu aramadan gelen koordinatları backend'de **kalıcı** saklıyor. Bu, sağlayıcının şartlarıyla çelişebilir. Hukuki doğrulama gerekli. Saklanabilir kayıt için sağlayıcının kalıcı geocoding yöntemi gerekebilir.
 2. **Navigasyon:** `POST /journeys` açıklaması Mapbox **Navigation SDK**'yı varsayıyor. Bu kararın proje sahibiyle kesinleşmesi gerekiyor (maliyet: aktif kullanıcı ve yolculuk başına).
 3. **İstasyon kimlikleri:** `network_id` nullable. Ağı olmayan istasyon nasıl gösterilmeli (adı mı, "Bağımsız" mı)?
+   **API-4 (proje sahibinin kararı):** ağı olmayan istasyonda başlıkta yalnızca istasyon adı durur; "Bağımsız" gibi
+   bir ad uydurulmaz. `network_id` var ama `network_name` yoksa da ağ yok sayılır. Test ortamında ağsız istasyon
+   görülmedi (Antalya ve İstanbul'da 1516 istasyon). Android aynı kuralı uygulamalı.
 4. **Özet `status`:** Bir istasyonun ünitelerinden biri dolu, biri boşsa özet `status` ne döner?
 5. **Plan SSE:** `/plans/{id}/events` bir `GET`, ama `Authorization` başlığı gerekiyor. Sorun yok. Yalnızca akışın da `X-Request-ID` taşıdığı teyit edilsin.
 6. **Hız sınırları:** `suggest` için istemci başına sınır nedir? 300 ms bekleme yeterli mi?
@@ -301,3 +306,74 @@ Ayrıca, kapasite denetimi için curl ile (ayrı misafir oturumu):
 
 Bu yanıtlar şemaya uyuyor. Ara `GET /me/vehicles` istekleri tabloya alınmadı; hepsi 200. Belgeyle tek fark 8.6'daki
 standart profil kimliği. Bu, belgede yazmayan bir davranış; çelişki değil.
+
+---
+
+## 9. API-4 bulguları (2026-12-13): istasyonlar ve şarj ağları
+
+### 9.1 Gizlenen bölümler (sözleşmede yok)
+
+İstasyon detayında çalışma saatleri, son başarılı şarj, "Üyelikler ve fiyatlandırma" (tarifeler, fiyat, ödeme
+yöntemleri) ve olanaklar; yakındaki istasyonlar kartında olanak simgeleri ve fotoğraf çizilmiyor. Varsayılan ya da
+tahmini değer gösterilmiyor. Alanlar sözleşmeye eklenirse yalnızca DTO ve eşleme değişir; görünümler hazır (2.2).
+
+### 9.2 Soru: özette müsait ünite sayısı
+
+Özette yalnızca `status` ve `evse_count` var. Liste kartı bu yüzden "2/4" değil, durum rengiyle "4 ünite" gösteriyor;
+detayda müsaitlik ünitelerden sayılıyor. Kartta da "2/4" için özette `available_evse_count` (nullable) gerekli (2.2).
+
+### 9.3 Bilgi: canlı durum yok
+
+Test ortamında 1516 istasyonun hepsi `status: "unknown"`, hiçbir ünitede `status_observed_at` yok. Pinler ve kartlar
+gri, detaydaki soket rozetleri gri ve yalnızca toplamı gösteriyor. `available_only=true` boş liste döndürüyor; ekran
+"Bu filtrelerle istasyon bulunamadı" gösteriyor. Canlı veri gelince istemcide değişiklik gerekmiyor.
+
+### 9.4 Soru: sunucu kümesine dokununca ne olmalı
+
+`StationCluster` yalnızca `count` ve konum taşıyor; kümenin kapsadığı kutu ya da dağıldığı yakınlaşma yok. iOS
+kümeye dokununca haritayı sabit iki düzey yakınlaştırıyor (`StationLayer.serverClusterZoomStep`). Kümeye
+`expansion_zoom` ya da `bbox` eklenebilir mi? Kümeleme eşiği de belgelenmeli: test ortamında 797 istasyonluk bölge
+kümesiz, 3631 istasyonluk bölge (İstanbul, zoom 8) kümeli geldi; eşik `zoom`'a değil eşleşme sayısına bağlı görünüyor
+(Türkiye'nin tamamı zoom 14'te de kümeli).
+
+### 9.5 Bilgi: istemcinin harita istekleri
+
+İstemci yakınlaşma 5'in altında istek atmıyor (proje sahibinin kararı). Kümesiz yanıt alınan bölge yakınlaşmadan
+bağımsız hatırlanıyor; kümeli yanıt yalnızca aynı tam sayı yakınlaşmada. Android aynı kuralı uygulamalı.
+
+### 9.6 Bilgi: eski kimlikler
+
+`GET /charging-networks?ids=` UUID olmayan bir kimlik görünce isteğin tamamını `422 validation_failed` ile reddediyor
+(`fields.ids`). iOS, sözleşmeden önceki fixture kimliklerini (`net_*`) kayıtlı rota tercihlerinden bir kez siliyor;
+aramadaki istasyon geçmişinde eski kimlik (`st_*`) `404` alınca kayıt sessizce siliniyor. Plan hâlâ fixture'dan
+geldiği için (API-6) plandan açılan istasyon detayı gerçek ortamda `404` alıyor.
+
+### 9.7 Bilgi: istasyon adıyla arama
+
+Uç nokta yok (2.2); arama sayfası yazarken yalnızca yer önerisi gösteriyor, istasyonlar yalnızca geçmişte.
+
+
+### 9.8 Gerçek ortam denemesi (`testapi.onsarj.co`, 2026-12-13)
+
+Sözleşmeyle gerçek yanıt arasında alan farkı yok: harita, yakındakiler, detay ve ağ yanıtlarındaki anahtarlar şemayla
+birebir. Detay token'sız da `200` dönüyor (sözleşmede güvenlik isteğe bağlı); uygulama misafir token'ıyla istiyor.
+
+| İstek | Sonuç | X-Request-ID |
+|---|---|---|
+| `GET /stations/map` Antalya merkez, zoom 13 | 200, kümesiz, 237 istasyon | `ce50bd9f-3a90-45fb-a54d-6929cf498746` |
+| `GET /stations/map` Antalya bölgesi, zoom 8 | 200, kümesiz, 797 | `6cff52de-0fd5-44ec-b422-70757991fd1a` |
+| `GET /stations/map` İstanbul bölgesi, zoom 8 | 200, kümeli, toplam 3631, 77 küme | `1b310f5f-4fa1-4233-ae50-fb6904c22913` |
+| `GET /stations/map` Türkiye, zoom 5,2 | 200, kümeli, toplam 13325, 79 küme | `a01b199c-2031-43a5-8eb5-dbed243895fc` |
+| `GET /stations/nearby` `sort=power&min_power_kw=50&min_evse_count=4` | 200, 50 | `0e50f665-050e-4f6d-b3f6-5aaaca69922d` |
+| `GET /stations/nearby` `available_only=true` | 200, 0 (9.3) | `b4c9fab9-d0ba-4fdf-b65b-49225719763f` |
+| `GET /stations/{id}` | 200 | `750a511c-4d8e-45e4-b2e1-ee83d41809ad` |
+| `GET /stations/{id}` eski kimlik (`st_050`) | 404 `not_found` | `554585e5-357a-4a9f-942a-ae55746edf3e` |
+| `GET /charging-networks` | 200, 177 ağ, hiçbirinde logo yok | `03d0b95b-b79c-44a7-904e-540f6035f2c0` |
+| `GET /charging-networks?query=ESARJ` | 200, "Eşarj" (aksan ve büyük harf duyarsız) | `7f5b9bcb-0f95-4b8b-b0c1-ac8cb3f42be7` |
+| `GET /charging-networks?ids=` (2 var, 1 yok) | 200, 2 ağ; bilinmeyen kimlik sessizce atlanıyor | `c776c6b0-7e19-4505-96fa-b025c5b1f8a2` |
+| `GET /charging-networks?ids=net_zes` | 422 `validation_failed`, `fields.ids` (9.6) | `f827f2e9-378f-42f8-bb6a-8f157dfb33fe` |
+| Uygulama (iOS 27): listeden detay `GET /stations/01a260af-…` | 200 | `9b05c2fe-4bbb-4d9d-98f4-732c90f561b4` |
+| Uygulama (iOS 18): Antalya ve İstanbul'da uzaklaşma, 16 harita isteği | hepsi 200; ör. son İstanbul isteği | `bc5abfcc-7f36-4b28-b9f2-e16a6d254fc5` |
+
+Antalya ve İstanbul'daki 1516 istasyonda: her istasyonun ağ kimliği ve adı var; `network_logo_url` hep `null`;
+`max_power_kw` ve `evse_count` hep dolu; konnektör türleri `type2`, `ccs2`, `chademo`.

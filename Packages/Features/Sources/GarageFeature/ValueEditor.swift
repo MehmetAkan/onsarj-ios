@@ -10,8 +10,8 @@ struct ValueEditor: Equatable {
         /// Ondalıklı sayı; bir ondalığa yuvarlanarak denetlenir.
         case decimal(ClosedRange<Double>)
         case integer(ClosedRange<Int>)
-        /// Serbest metin; boş bırakılabilir.
-        case text
+        /// Serbest metin; boş bırakılabilir, kırpılmış hali en çok `maxLength` karakter olur.
+        case text(maxLength: Int)
     }
 
     let kind: Kind
@@ -46,7 +46,7 @@ struct ValueEditor: Equatable {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Alan dolu ama değer ayrıştırılamıyor veya aralık dışında: hata satırı gösterilir.
+    /// Alan dolu ama değer ayrıştırılamıyor, aralık dışında ya da metin fazla uzun: hata satırı gösterilir.
     var isOutOfRange: Bool {
         !trimmed.isEmpty && !isValid
     }
@@ -55,7 +55,7 @@ struct ValueEditor: Equatable {
         switch kind {
         case .decimal(let range): decimalValue.map(range.contains) ?? false
         case .integer(let range): integerValue.map(range.contains) ?? false
-        case .text: true
+        case .text(let maxLength): trimmed.count <= maxLength
         }
     }
 

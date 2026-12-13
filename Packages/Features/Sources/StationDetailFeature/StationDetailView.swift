@@ -6,9 +6,11 @@ import UIKit
 
 /// Haritada bir pine dokununca açılan istasyon detay sayfası.
 ///
-/// Yukarıdan aşağı: paylaş ve kapat düğmeleri, başlık (ağ ve istasyon adı), özet satırı, "Yol tarifi al",
-/// bilgi kartı, soketler, fiyatlandırma, olanaklar, derecelendirme. Başlık pinden bilinen özetle hemen görünür;
-/// detay yüklenirken geri kalanı iskelet olarak çizilir, yüklenemezse hata ve "Tekrar dene" gösterilir.
+/// Yukarıdan aşağı: paylaş ve kapat düğmeleri, başlık (ağ ve istasyon adı; ağ bilinmiyorsa yalnızca istasyon adı),
+/// özet satırı, "Yol tarifi al", bilgi kartı, soketler, fiyatlandırma, olanaklar, derecelendirme ve en altta kaynak
+/// bilgisi. Backend'in vermediği bölüm (çalışma saatleri, fiyatlandırma, olanaklar, son başarılı şarj) çizilmez.
+/// Başlık pinden bilinen özetle hemen görünür; detay yüklenirken geri kalanı iskelet olarak çizilir, yüklenemezse
+/// hata ve "Tekrar dene" gösterilir.
 ///
 /// Sayfa kendi sunumunu yapmaz (CLAUDE.md 5.3 kural 1): kapatma, yol tarifi ve oylar kapanışlarla dışarı
 /// bildirilir. Yakındaki istasyonlar listesinden itildiğinde solda geri düğmesi, sağda paylaş ve kapat durur.
@@ -127,13 +129,15 @@ public struct StationDetailView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(verbatim: model.station.network.name)
+            Text(verbatim: model.station.network?.name ?? model.station.name)
                 .font(Typography.title)
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: model.station.name)
-                .font(Typography.body)
-                .foregroundStyle(Theme.textSecondary)
+            if model.station.network != nil {
+                Text(verbatim: model.station.name)
+                    .font(Typography.body)
+                    .foregroundStyle(Theme.textSecondary)
+            }
         }
     }
 
@@ -160,17 +164,22 @@ public struct StationDetailView: View {
                     onDirections(model.station.id)
                 }
             }
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                StationInfoCard(detail: detail, now: context.date) { Self.copyToPasteboard(detail.address) }
+            if StationInfoCard.hasContent(detail) {
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    StationInfoCard(detail: detail, now: context.date) { Self.copyToPasteboard($0) }
+                }
             }
             if !detail.connectorGroups.isEmpty {
                 ConnectorsSection(groups: detail.connectorGroups)
             }
-            TariffsSection(tariffs: detail.tariffs)
-            if !detail.amenities.isEmpty {
-                AmenitiesSection(amenities: detail.amenities) { onShowReviews(model.station.id) }
+            if let tariffs = detail.tariffs {
+                TariffsSection(tariffs: tariffs)
+            }
+            if let amenities = detail.amenities, !amenities.isEmpty {
+                AmenitiesSection(amenities: amenities) { onShowReviews(model.station.id) }
             }
             RatingSection(rating: detail.rating)
+            StationSourceFooter(detail: detail)
         }
     }
 

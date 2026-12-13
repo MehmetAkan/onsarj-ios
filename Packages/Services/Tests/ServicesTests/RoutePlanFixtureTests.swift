@@ -1,4 +1,5 @@
 import Foundation
+import Networking
 import OnsarjDomain
 import StationService
 import Testing
@@ -197,9 +198,13 @@ struct RoutePlanFixtureTests {
         #expect(fewest[0].chargeStopCount == optimal.map(\.chargeStopCount).min())
     }
 
-    @Test("Şarj adayları istasyon fixture'ındaki kayıtlarla aynıdır")
+    @Test("Şarj adayları istasyon fixture'ındaki kayıtlarla aynıdır: ad, ağ, konum, güç ve ünite sayıları")
     func chargersMatchStations() async throws {
-        let stations = FixtureStationRepository()
+        let backend = FixtureStationBackend(scenario: .default) { _ in nil }
+        let client = APIClient(
+            configuration: FixtureTransport.configuration, transport: FixtureTransport(routes: backend.routes),
+            tokens: StaticTokens())
+        let stations = RemoteStationRepository(fixtureClient: client)
         let records = try [FixtureRoutePlanBackend.chargersJSON, FixtureRoutePlanBackend.roadsideChargersJSON]
             .flatMap {
                 try JSONDecoder().decode(ChargerList.self, from: Data($0.utf8)).chargers
@@ -209,14 +214,11 @@ struct RoutePlanFixtureTests {
             let station = try RoutePlanMapper.station(from: record.station)
             let detail = try await stations.stationDetail(station.id)
             #expect(detail.station.name == station.name)
-            #expect(detail.station.network.id == station.network.id)
+            #expect(detail.station.network?.id == station.network?.id)
             #expect(detail.station.coordinate == station.coordinate)
-            #expect(detail.station.availability == station.availability)
-            #expect(detail.availability == station.availability)
             #expect(detail.maxPowerKw == record.chargerPowerKw)
-            #expect(detail.availableCount == record.availableCount && detail.totalCount == record.totalCount)
-            #expect(detail.amenities.map(\.rawValue) == record.amenities)
-            #expect(detail.rating?.average == record.rating?.average && detail.rating?.count == record.rating?.count)
+            #expect(detail.unitCount == record.totalCount)
+            #expect(detail.availableUnitCount == record.availableCount)
         }
     }
 

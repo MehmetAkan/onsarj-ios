@@ -4129,24 +4129,6 @@
         }
       }
     },
-    "search.accessibility.kind.charger" : {
-      "comment" : "Arama sayfası, VoiceOver: satır türü, şarj istasyonu.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Charging station"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Şarj istasyonu"
-          }
-        }
-      }
-    },
     "search.accessibility.kind.history" : {
       "comment" : "Arama sayfası, VoiceOver: satır türü, geçmiş araması.",
       "extractionState" : "manual",
@@ -5390,19 +5372,19 @@
       }
     },
     "stationDetail.access.restricted" : {
-      "comment" : "İstasyon detayı: kısıtlı erişim rozetinin VoiceOver etiketi; %@ backend notu.",
+      "comment" : "İstasyon detayı, bilgi kartı: istasyon herkese açık değil.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restricted access: %@"
+            "value" : "Restricted access"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kısıtlı erişim: %@"
+            "value" : "Kısıtlı erişim"
           }
         }
       }
@@ -5588,19 +5570,19 @@
       }
     },
     "stationDetail.availability.accessibility" : {
-      "comment" : "İstasyon detayı: müsaitliğin VoiceOver etiketi.",
+      "comment" : "İstasyon detayı: müsaitliğin VoiceOver etiketi. %1$lld müsait ünite, %2$lld toplam ünite.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld of %2$lld connectors available"
+            "value" : "%1$lld of %2$lld chargers available"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld soketin %1$lld tanesi müsait"
+            "value" : "%2$lld ünitenin %1$lld tanesi müsait"
           }
         }
       }
@@ -5623,38 +5605,62 @@
         }
       }
     },
-    "stationDetail.availability.unknownAccessibility" : {
-      "comment" : "İstasyon detayı: canlı veri yokken VoiceOver etiketi.",
+    "stationDetail.availability.total" : {
+      "comment" : "İstasyon detayı: ünitelerin hiçbirinin durumu bilinmiyorsa soket satırında yalnızca toplam ünite sayısı (gri rozet).",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld connectors, availability unknown"
+            "value" : "%lld"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld soket, müsaitlik bilgisi yok"
+            "value" : "%lld"
           }
         }
       }
     },
-    "stationDetail.availability.unknownRatio" : {
-      "comment" : "İstasyon detayı: canlı veri yokken toplam soket.",
+    "stationDetail.availability.unknownAccessibility" : {
+      "comment" : "İstasyon detayı: ünitelerin durumu bilinmiyorken VoiceOver etiketi. %lld toplam ünite; çoğul kurallı.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "–/%lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld charger, availability unknown"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld chargers, availability unknown"
+                }
+              }
+            }
           }
         },
         "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "–/%lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ünite, müsaitlik bilgisi yok"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ünite, müsaitlik bilgisi yok"
+                }
+              }
+            }
           }
         }
       }
@@ -5727,6 +5733,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yol tarifi al"
+          }
+        }
+      }
+    },
+    "stationDetail.greenEnergy" : {
+      "comment" : "İstasyon detayı, bilgi kartı: istasyon yenilenebilir enerji kullanıyor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renewable energy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenilenebilir enerji"
           }
         }
       }
@@ -5821,6 +5845,24 @@
         }
       }
     },
+    "stationDetail.lastVerified" : {
+      "comment" : "İstasyon detayı, alttaki kaynak bilgisi: verinin son doğrulandığı tarih. %@ kısa tarih (12 Ara 2026).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last verified: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son doğrulama: %@"
+          }
+        }
+      }
+    },
     "stationDetail.loadFailed" : {
       "comment" : "İstasyon detayı: detay yüklenemedi.",
       "extractionState" : "manual",
@@ -5871,6 +5913,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Değerlendirme yok"
+          }
+        }
+      }
+    },
+    "stationDetail.operator" : {
+      "comment" : "İstasyon detayı, alttaki kaynak bilgisi: istasyonun işletmecisi. %@ işletmeci adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operator: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İşletmeci: %@"
           }
         }
       }
@@ -6163,6 +6223,60 @@
         }
       }
     },
+    "stationDetail.status.available" : {
+      "comment" : "Yakındaki istasyonlar kartı: durumun VoiceOver metni.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "available"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "müsait"
+          }
+        }
+      }
+    },
+    "stationDetail.status.unavailable" : {
+      "comment" : "Yakındaki istasyonlar kartı: durumun VoiceOver metni (dolu, rezerve ya da hizmet dışı).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not available"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "müsait değil"
+          }
+        }
+      }
+    },
+    "stationDetail.status.unknown" : {
+      "comment" : "Yakındaki istasyonlar kartı: canlı durum yokken VoiceOver metni.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "status unknown"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "durum bilinmiyor"
+          }
+        }
+      }
+    },
     "stationDetail.tariffs" : {
       "comment" : "İstasyon detayı: fiyat kartının başlığı.",
       "extractionState" : "manual",
@@ -6181,38 +6295,62 @@
         }
       }
     },
-    "stationList.card.accessibility" : {
-      "comment" : "Yakındaki istasyonlar listesi: kartın VoiceOver etiketi: ağ, istasyon, uzaklık, hız ve güç, müsaitlik.",
+    "stationDetail.units" : {
+      "comment" : "İstasyon ünite sayısı (yakındaki istasyonlar kartı; detayda durum bilinmiyorsa). %lld sayı; çoğul kurallı.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$@, %3$@, %4$@, %5$@"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld charger"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld chargers"
+                }
+              }
+            }
           }
         },
         "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$@, %3$@, %4$@, %5$@"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ünite"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ünite"
+                }
+              }
+            }
           }
         }
       }
     },
-    "stationList.card.accessibilityNoDistance" : {
-      "comment" : "Yakındaki istasyonlar listesi: uzaklık bilinmiyorken kartın VoiceOver etiketi: ağ, istasyon, hız ve güç, müsaitlik.",
+    "stationList.card.separator" : {
+      "comment" : "Yakındaki istasyonlar kartı: VoiceOver etiketindeki parçaların ayracı.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, %3$@, %4$@"
+            "value" : ", "
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, %3$@, %4$@"
+            "value" : ", "
           }
         }
       }
@@ -6231,6 +6369,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "stationList.card.units.accessibility" : {
+      "comment" : "Yakındaki istasyonlar kartı: ünite sayısı ve durumun VoiceOver metni. %1$lld ünite sayısı, %2$@ durum.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargers: %1$lld, %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld ünite, %2$@"
           }
         }
       }
@@ -6595,60 +6751,6 @@
         }
       }
     },
-    "stationList.stalls" : {
-      "comment" : "Yakındaki istasyonlar listesi: soket sayısı çipi (varsayılan).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stalls"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soket"
-          }
-        }
-      }
-    },
-    "stationList.stalls.minimum" : {
-      "comment" : "Yakındaki istasyonlar listesi: en az soket sayısı seçeneği (\"4+\").",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld+"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld+"
-          }
-        }
-      }
-    },
-    "stationList.stalls.selected" : {
-      "comment" : "Yakındaki istasyonlar listesi: soket sayısı seçiliyken çip; %@ seçenek (\"4+\").",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stalls: %@"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soket: %@"
-          }
-        }
-      }
-    },
     "stationList.title" : {
       "comment" : "Yakındaki istasyonlar listesi: başlık.",
       "extractionState" : "manual",
@@ -6663,6 +6765,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Şarj istasyonları"
+          }
+        }
+      }
+    },
+    "stationList.units" : {
+      "comment" : "Yakındaki istasyonlar: en az ünite sayısı süzgecinin çipi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargers"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ünite"
+          }
+        }
+      }
+    },
+    "stationList.units.minimum" : {
+      "comment" : "Yakındaki istasyonlar: ünite süzgecinin seçeneği. %lld en az ünite sayısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+"
+          }
+        }
+      }
+    },
+    "stationList.units.selected" : {
+      "comment" : "Yakındaki istasyonlar: seçili ünite süzgecinin çip başlığı. %@ seçenek (4+).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargers: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ünite: %@"
           }
         }
       }
@@ -6933,6 +7089,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Düzenle"
+          }
+        }
+      }
+    },
+    "vehicleSettings.error.invalidValue" : {
+      "comment" : "Araç ayarları, değer modalı: backend değeri tanınmayan bir sebeple reddetti.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This value couldn't be saved. Check it and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu değer kaydedilemedi. Kontrol edip tekrar dene."
           }
         }
       }

@@ -37,12 +37,14 @@ struct StopAlternativeCard: View {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 StopEditCardParts.label(
                     PlanTimelineText.format("routePlanning.editStop.alternativeNumber", locale: locale, number))
-                Text(verbatim: alternative.station.network.name)
+                Text(verbatim: alternative.station.network?.name ?? alternative.station.name)
                     .font(Typography.bodyStrong)
                     .foregroundStyle(Theme.textPrimary)
-                Text(verbatim: alternative.station.name)
-                    .font(Typography.secondary)
-                    .foregroundStyle(Theme.textSecondary)
+                if alternative.station.network != nil {
+                    Text(verbatim: alternative.station.name)
+                        .font(Typography.secondary)
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: PlanFormat.delta(minutes: alternative.tripDeltaMinutes, locale: locale))

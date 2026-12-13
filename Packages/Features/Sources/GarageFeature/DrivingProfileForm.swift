@@ -17,7 +17,8 @@ struct DrivingProfileForm: Equatable {
         self.profile = profile
         profiles = vehicle.drivingProfiles
         let values = profile ?? vehicle.standardProfile
-        name = ValueEditor(kind: .text, text: profile?.name ?? "", locale: locale)
+        name = ValueEditor(
+            kind: .text(maxLength: DrivingProfile.nameMaxLength), text: profile?.name ?? "", locale: locale)
         consumption = .consumption(values.consumptionKwhPer100Km, locale: locale)
         maxSpeed = .maxSpeed(values.maxSpeedKmh, locale: locale)
     }

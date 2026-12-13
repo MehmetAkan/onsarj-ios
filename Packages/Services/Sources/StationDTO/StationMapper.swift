@@ -1,16 +1,8 @@
 import Foundation
 import OnsarjDomain
 
-/// İstasyon DTO'sunu Domain modeline eşler.
+/// Plan fixture'ının istasyon DTO'sunu (`StationDTO`) Domain modeline eşler; API-6'da silinir.
 package enum StationMapper {
-    /// Tek bir kayıt eşlenemezse tüm yanıt geçersiz sayılır.
-    package static func stations(from list: StationListDTO, acceptsFileLogoURLs: Bool = false) throws -> [Station] {
-        try list.stations.enumerated()
-            .map { index, dto in
-                try station(from: dto, at: index, acceptsFileLogoURLs: acceptsFileLogoURLs)
-            }
-    }
-
     package static func station(from dto: StationDTO, at index: Int, acceptsFileLogoURLs: Bool) throws -> Station {
         let error = { (field: String, reason: StationMappingError.Reason) in
             StationMappingError(index: index, field: field, reason: reason)

@@ -30,15 +30,15 @@ Mapbox logosu varsayılan yerinde (sol alt, sayfanın arkasında, sabit); bilgi 
 aynı yükseklikte, sayfayla kayar.
 
 **Arama sayfası (Adım 36; gerçek arama Adım 55, K-29):** Ana sayfadaki arama alanından sistem `.sheet`'i olarak açılıyor.
-Yazarken 300 ms sonra eşleşen istasyonlar (en çok 3, `StationRepository.searchStations`; Debug'da fixture) ve Mapbox
-Search Box yer önerileri birlikte geliyor; yer seçilince konumu `/retrieve` ile alınıp Hedefler açılıyor. Geçmişte
-yalnızca istasyonlar (cihazda, en çok 20, koordinatsız). UI testleri `-onsarjPlaceSearch fixture` ile internetsiz.
+Yazarken 300 ms sonra Mapbox Search Box yer önerileri geliyor (backend'de istasyon adıyla arama yok, Adım 63); yer
+seçilince konumu `/retrieve` ile alınıp Hedefler açılıyor. Geçmişte yalnızca istasyonlar (cihazda, en çok 20,
+koordinatsız); seçilince `GET /stations/{id}` ile çözülüyor, `404` alan kayıt sessizce siliniyor. UI testleri `-onsarjPlaceSearch fixture` ile internetsiz.
 **Sırada:** "Ara" ile sonuç listesi ekranı; kayıtlı yerler (Ev, İş).
 
 **Plan seçenekleri (Adım 37):** Ana sayfadaki "Seçenekler"den, arama sayfasıyla aynı sistem `.sheet`'iyle açılıyor;
 şarj ağları ve ağ seçici aynı modal içinde yığınla açılıyor. Güçlü tercih (kalp) Adım 38'de kaldırıldı. Kaydet düğmesi yok, her değişiklik anında
-`UserDefaults`'a yazılıyor (`RoutePreferencesStoring` arkasında; ileride backend). Şarj ağları Debug'da fixture'dan
-(`FixtureChargingNetworkCatalog`, K-23), Release'de boş katalog.
+`UserDefaults`'a yazılıyor (`RoutePreferencesStoring` arkasında; ileride backend). Şarj ağları backend'den
+(`GET /charging-networks`, Adım 63).
 
 **Backend sözleşme notları:** [Docs/Backend/README.md](Docs/Backend/README.md)
 
@@ -47,12 +47,14 @@ yalnızca istasyonlar (cihazda, en çok 20, koordinatsız). UI testleri `-onsarj
 (`EntitlementService/RemoteAppConfigProvider`, K-14) bağlı: açılışta saklı oturum ya da yeni misafir oturumu
 (`POST /auth/guest`) ve `GET /app-config`. Adım 61 (API-2): telefonla kayıt/giriş (`otp/start`, `otp/verify`), hesap
 (`/me`, çıkış, silme), `403 registration_required` sinyali ve "oturum sona erdi" şeridi bağlı. Adım 62 (API-3):
-araç kataloğu, garaj (`/me/vehicles`) ve sürüş profilleri bağlı. Diğer depolar (istasyon, plan…) hâlâ fixture'da. UI testleri `-onsarjBackend fixture`
+araç kataloğu, garaj (`/me/vehicles`) ve sürüş profilleri bağlı. Adım 63 (API-4): istasyonlar (harita, yakındakiler,
+detay) ve şarj ağları bağlı. Plan (API-6) hâlâ fixture'da. UI testleri `-onsarjBackend fixture`
 ile ağa çıkmadan koşar. Sözleşme bulguları: [Docs/Backend/api-inceleme.md](Docs/Backend/api-inceleme.md).
 
-**İstasyon katmanı (Adım 41):** Haritada şarj istasyonları pin ve küme olarak görünüyor (GeoJSON kaynağı,
-kaynak düzeyinde kümeleme, sembol katmanları; CLAUDE.md 5.4). Veri Debug'da fixture'dan
-(`-onsarjStationScenario dense` ile 1000 istasyon), Release'de boş depodan.
+**İstasyon katmanı (Adım 41; backend Adım 63):** Haritada şarj istasyonları pin ve küme olarak görünüyor (GeoJSON
+kaynağı, kaynak düzeyinde kümeleme, sembol katmanları; CLAUDE.md 5.4). Veri `GET /stations/map`'ten; backend çok
+eşleşmede kendi kümelerini döndürüyor, onlar ayrı bir katmanda çiziliyor. Fixture kipinde `FixtureStationBackend`
+(`-onsarjStationScenario dense` ile 2400 istasyon).
 
 **İstasyon detayı (Adım 42):** Pine dokununca sistem `.sheet` orta kademede açılıyor (orta/büyük); harita orta
 kademede etkileşime açık, başka pine dokununca sayfa o istasyonla yenileniyor; sayfa kapanınca pin seçimi kalkıyor.
@@ -119,6 +121,137 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 63 — API-4: istasyonlar ve şarj ağları backend'e
+
+Tarih: 2026-12-13
+
+**Ne yapıldı**
+- Harita `GET /stations/map`'e bağlandı (`bbox` + `zoom`). 300 ms bekleme, iptal ve bölge belleği korundu.
+  - Yakınlaşma 5'in altında istek atılmıyor.
+  - `clustered: false`: istasyonlar gelir, istemci kümeler.
+  - `clustered: true`: backend kümeleri ayrı bir katmanda çizilir; dokununca harita sabit iki düzey yakınlaşır
+    (`StationLayer.serverClusterZoomStep`).
+  - Pin rengi: `available` yeşil; `occupied`, `reserved`, `out_of_service` kırmızı; diğerleri gri. Logo
+    `network_logo_url`'den, yoksa şimşek; pin önbelleği ağ kimliği + logo adresine bağlı.
+- Yakındakiler `GET /stations/nearby`'ye bağlandı. Kart: güç, durum rengi, "N ünite", uzaklık; olanaklar ve fotoğraf
+  gizli. Süzgeç çipi "Ünite" / "Chargers".
+- Detay `GET /stations/{id}`'ye bağlandı.
+  - Başlıkta ağ yoksa yalnızca istasyon adı.
+  - Erişim rozeti (`unknown` gizli), "Adres, Şehir", "Yenilenebilir enerji" satırı.
+  - Soketler tür + güce göre gruplanıp ünitelerden sayılıyor; durum hiç bilinmiyorsa gri ve yalnızca toplam.
+  - Puan ya da "Değerlendirme yok"; altta atıf, işletmeci, son doğrulama.
+  - Çalışma saatleri, son şarj, tarifeler ve olanaklar çizilmiyor (Domain'de isteğe bağlı). `is_favorite` ve
+    `my_rating` eşleniyor, arayüzü yok.
+- Şarj ağları `GET /charging-networks`'e bağlandı (arama `query`, ad çözme `ids`). Kayıtlı rota tercihlerindeki UUID
+  olmayan ağ kimlikleri bir kez siliniyor.
+- Arama: istasyon adıyla arama kaldırıldı (uç nokta yok). Geçmişteki istasyon `GET /stations/{id}` ile çözülüyor;
+  `404` alan kayıt sessizce siliniyor, sayfa açık kalıyor.
+- API-3 artıkları: takma ad 40 karakterle sınırlı. Değer modalında backend'in reddettiği alan (`422 fields`) modalın
+  hata satırında gösteriliyor ve modal açık kalıyor: tüketim/hız/bozulmada alanın aralık metni, diğerlerinde genel
+  metin; `message` yalnızca günlükte.
+- Fixture bir sahte backend: `FixtureStationBackend` üç istasyon ucunu ve ağ ucunu `FixtureTransport` üzerinde sözleşme
+  biçiminde yanıtlıyor. Eski Domain biçimli fixture'lar, `NoStationsRepository` ve `NoChargingNetworksCatalog` silindi.
+- Önceden kalan test hatası düzeltildi: `StopEditPresentationTests` bataryayı eski araç kimliğiyle (`veh_fixture_01`)
+  sabitliyordu; Adım 62'de fixture aracının kimliği UUID oldu, batarya %30'da kaldı, ilk durak atlanınca menzil
+  yetmedi ve "Her zaman" kaçınma planı alınamadı. Test artık `FixtureVehicleBackend`'in araç kimliğini kullanıyor.
+
+**Dosyalar**
+- Eklenen:
+  - Domain: `Models/StationCluster`, `Models/StationUnit`; test `GeoDistanceTests`.
+  - Services/StationService: `RemoteStationRepository`, `RemoteChargingNetworkCatalog`, `StationRequests`,
+    `DTO/StationSummaryDTO`, `DTO/StationSummaryMapper`, `Fixtures/FixtureStationBackend` (+`Queries`),
+    `Fixtures/FixtureChargingNetworks`, `Fixtures/FixtureStationRecords`, `Fixtures/FixtureStationPart1…5JSON`.
+  - Features: `StationDetailFeature/Components/StationSourceFooter`.
+  - Testler: `ServicesTests/StationHarness`, `FixtureStationBackendTests`.
+- Silinen:
+  - StationService: `DTO/NearbyStationDTO`, `NearbyStationMapper`, `NearbyStationsRequest`;
+    `Fixtures/FixtureStationRepository` (+`Nearby`, `Search`), `FixtureStationJSON`, `FixtureStationDetailJSON`,
+    `FixtureCoastalStationDetailJSON`, `FixtureRoadsideStationDetailJSON`, `FixtureRoadsideStationJSON`,
+    `StationDetailGenerator`, `FixtureChargingNetworkCatalog`.
+  - Testler: `DomainTests/StationQueryTests`, `ServicesTests/NearbyStationsTests`.
+  - App: `NoStationsRepository`, `NoChargingNetworksCatalog` (`AppDependencies` içinde).
+- Değişen:
+  - Domain: `Station`, `StationDetail`, `StationListItem`, `StationQuery`, `StationSort`, `StationAvailability`,
+    `ConnectorGroup`, `ChargingSpeed`, `RoutePoint`, `Vehicle` (`nicknameMaxLength`), `Protocols/StationRepository`.
+  - Core: `DesignSystem/AppIcon` (`greenEnergy`), `OnsarjCore/Log` (`.stations`), `Localizable.xcstrings`:
+    - Yeni: `stationDetail.status.*`, `stationDetail.units` (çoğul), `stationDetail.greenEnergy`,
+      `stationDetail.operator`, `stationDetail.lastVerified`, `stationDetail.availability.total`,
+      `stationList.units*`, `stationList.card.units.accessibility`, `stationList.card.separator`,
+      `vehicleSettings.error.invalidValue`.
+    - Değişen: `stationDetail.access.restricted` ("Kısıtlı erişim"), `stationDetail.availability.*accessibility`.
+    - Silinen: `stationDetail.availability.unknownRatio`, `stationList.card.accessibility`(+`NoDistance`),
+      `stationList.stalls*`, `search.accessibility.kind.charger`.
+  - Services: `StationDTO/` (`ChargingNetworkDTO`, `ChargingNetworkMapper`, `StationDTO`, `StationMapper`),
+    StationService (`DTO/StationDetailDTO`, `StationDetailMapper`, `Fixtures/DenseStationGenerator`,
+    `FixtureStationScenario`), RoutePlanningService (`UserDefaultsRoutePreferencesStore`, plan fixture'larındaki ağ
+    kimlikleri).
+  - MapboxKit/MapEngine: `MapStations`, `MapView+Stations`, `Stations/StationLayer`, `StationImageFactory`,
+    `StationImageKey`.
+  - Features:
+    - HomeMapFeature: `StationFeed`, `HomeMapModel`, `HomeMapView`.
+    - StationDetailFeature: `StationDetailView`, `StationDetailModel`, `StationDetail+Presentation`,
+      `StationList+Presentation`, `StationListFilters`, `StationShareText`, `Components/` (`StationInfoCard`,
+      `ConnectorsSection`, `StationSummaryRow+Station`, `StationListCard`, `StationFilterBar`, yer tutucular ve
+      önizleme verileri).
+    - SearchFeature: `SearchModel`, `SearchResults`, `SearchRow`, `SearchSources`, `Components/SearchRowView`,
+      `Components/PreviewSearchSources`.
+    - GarageFeature: `ValueEditor`, `ValueEditTarget`, `ValueEditorSheet`, `VehicleSettingsModel`,
+      `VehicleSettingsFlow`, `DrivingProfileForm`, `DrivingProfileFormView`, `Vehicle+Presentation`.
+    - RoutePlanningFeature: `StopEdit+Presentation`, `Components/` (`NetworkRow`, `ChargeStopCard`, `PlanStopRow`,
+      `StopAlternativeCard`, `PreviewRoutePlanningSources`).
+  - App: `Composition/AppDependencies`, `Composition/BackendDependencies`.
+  - Testler: Domain `StationDetailTests`; Services `StationRepositoryTests`, `StationDetailTests`,
+    `ChargingNetworkCatalogTests`, `RoutePreferencesStoreTests`, `RoutePlanTests`, `RoutePlanFixtureTests`,
+    `SearchSourcesTests`; Features `StationFeedTests`, `HomeMapModelTests`, `StationDetailModelTests`,
+    `StationListModelTests`, `SearchModelTests`, `VehicleSettingsModelTests`, `PlanTestSources`; UI
+    `StopEditPresentationTests`.
+  - Belgeler: `Docs/Backend/stations.md`, `charging-networks.md` (sözleşmeye göre yeniden), `README.md`, `routes.md`,
+    `route-preferences.md`, `api-inceleme.md` (bölüm 9, 2.2 notu, 3. bölüm 3. soru notu).
+
+**Kararlar** (proje sahibinin onayıyla)
+- Harita yakınlaşma 5'in altında istek atmaz. Sunucu kümesine dokununca sabit iki düzey yakınlaşma.
+- Ağı olmayan istasyonda başlıkta yalnızca istasyon adı; `network_id` var ama ad yoksa da ağ yok sayılır.
+- Kartta ve süzgeçte "Ünite" (İngilizce "Chargers").
+- Geçmişteki istasyon `404` alırsa kayıt sessizce silinir, sayfa açık kalır.
+- Fixture ağ kimlikleri sabit UUID (`4e0c7a10-0000-4000-8000-0000000000NN`).
+- Takma ad `422`'si: Domain'de `.nickname` alanı yok, bu yüzden ayrı tanınmıyor; istemci sınırı (40) sayesinde
+  ulaşılamaz, ulaşılırsa genel bildirim çıkar.
+
+**Doğrulama**
+- `verify.sh quick` (lint, uygulama derlemesi, değişen paketlerin testleri): tüm paketlerin testleri ilk koşuda geçti, yalnızca Features'ta iki
+  eski beklenti düştü (MapboxKit 20, Services 137 test; Core ve Domain geçti; o koşu toplam 11:16). Beklentiler yeni
+  davranışa göre düzeltildi. Son koşu: swiftlint ve swift-format temiz, Features 187 test geçti; `lint 0:03 · build
+  0:04 · tests(Features) 0:13 · toplam 0:20` (diğer paketler değişmediği için önbellekten).
+- `verify.sh ui StationDetailPresentationTests StationListPresentationTests StopEditPresentationTests` (iOS 27):
+  5 test geçti. İlk koşuda `testReplaceUndoAndAvoid` yukarıdaki eski batarya anahtarı yüzünden düştü; düzeltmeden
+  sonra `verify.sh ui StopEditPresentationTests`: 3/3 geçti (build 0:03 · ui 3:15 · toplam 3:19).
+- iOS 18.5 (iPhone 16): `StationDetailPresentationTests` mevcut derlemeyle (`test-without-building`) geçti; detayın
+  büyük kademe ekran görüntüsü düzgün.
+- Release derlemesi: ikilide `fixture` geçen dizge 0.
+- Gerçek ortam (`testapi.onsarj.co`), geçici bir UI testiyle (görev sonunda silindi):
+  - Antalya ve İstanbul'da uzaklaşma (iOS 18): 16 harita isteği, hepsi 200. İstanbul'da sunucu kümeleri görünüyor.
+  - Liste ve süzgeçler: sıralama ve süzgeç istekleri 200, kartlar doğru (güç, "N ünite", uzaklık, gri durum).
+  - Listeden detay (iOS 27): 200; ağ adı, erişim, adres, soket rozeti, "Değerlendirme yok", atıf, işletmeci ve son
+    doğrulama görünüyor.
+  - Ağ araması: "zes" → ZES, "şarj" → 39 ağ.
+  - İstek kimlikleri: `api-inceleme.md` 9.8.
+
+**Bilinen eksikler ve açık noktalar**
+- `StationAvailability.partial` yalnızca plan fixture'ı için kaldı; API-6'da (plan backend'e) kaldırılacak.
+- Eski `StationDTO` (`Packages/Services/Sources/StationDTO/StationDTO.swift`) yalnızca plan fixture'ı için kaldı;
+  API-6'da silinecek.
+- Plan hâlâ fixture'da: gerçek ortamda plandan açılan istasyon detayı `404` alır ve sayfa mevcut hata durumunu
+  gösterir.
+- Gerçek ortamda canlı durum yok (hepsi `unknown`), `available_only` boş liste döndürüyor; logo yok (api-inceleme
+  9.3).
+- Sunucu kümesinde dağılma yakınlaşması yok; iOS sabit +2 kullanıyor (api-inceleme 9.4).
+- Kartta "2/4" için özette `available_evse_count` gerekiyor (api-inceleme 9.2).
+- `stationList.moreFilters.active` dizgesi önceden beri kullanılmıyor; bu görevde dokunulmadı.
+
+**Sıradaki adım:** API-5 ya da API-6 (plan backend'e); API-6'da `partial` ve eski `StationDTO` silinir.
 
 ---
 

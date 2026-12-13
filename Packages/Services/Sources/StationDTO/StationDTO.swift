@@ -1,14 +1,6 @@
-/// İstasyon listesi yanıtı: `{"stations": [ ... ]}`.
-package struct StationListDTO: Codable {
-    package var stations: [StationDTO]
-
-    package init(stations: [StationDTO]) {
-        self.stations = stations
-    }
-}
-
-/// Backend'in istasyon kaydı, JSON'daki haliyle. Alanlar isteğe bağlı çözülür; eksik alan eşlemede
-/// (`StationMapper`) yakalanır.
+/// Plan fixture'ının istasyon kaydı (eski, sözleşme öncesi biçim). İstasyon uçları sözleşmedeki `StationSummary`'yi
+/// kullanır (`StationService`); bu tip yalnızca plan fixture'ı backend'e bağlanana kadar (API-6) kalır ve o görevde
+/// silinir. Alanlar isteğe bağlı çözülür; eksik alan eşlemede (`StationMapper`) yakalanır.
 package struct StationDTO: Codable {
     package let id: String?
     package let name: String?

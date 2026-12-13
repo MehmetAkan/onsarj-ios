@@ -1,40 +1,25 @@
-/// Bir istasyondaki aynı türden ve aynı güçteki soketler.
+/// Bir istasyondaki aynı türden ve aynı güçteki konnektörlerin üniteleri.
 public struct ConnectorGroup: Sendable, Hashable {
     public let type: ConnectorType
-    /// Soket başına en yüksek güç (kW).
-    public let maxPowerKw: Double
-    /// Soket sayısı.
+    /// Konnektörün en yüksek gücü (kW); backend bilmiyorsa `nil`.
+    public let maxPowerKw: Double?
+    /// Bu konnektörü taşıyan ünite sayısı.
     public let total: Int
-    /// Boş soket sayısı; canlı veri yoksa `nil`.
+    /// Bunlardan boş olanların sayısı; ünitelerin hepsinin durumu bilinmiyorsa `nil`.
     public let available: Int?
 
-    public init(type: ConnectorType, maxPowerKw: Double, total: Int, available: Int?) {
+    public init(type: ConnectorType, maxPowerKw: Double?, total: Int, available: Int?) {
         self.type = type
         self.maxPowerKw = maxPowerKw
         self.total = total
         self.available = available
     }
 
-    /// Haritadaki pinle aynı kural: hepsi boş → müsait, en az biri boş → kısmen, hiçbiri → müsait değil,
-    /// canlı veri yok → bilinmiyor.
+    /// Rozetin rengi: en az bir boş ünite → müsait, hiç yok → müsait değil, durum bilinmiyor → gri.
     public var availability: StationAvailability {
-        StationAvailability(available: available, total: total)
+        StationAvailability(availableUnits: available)
     }
 
-    public var speed: ChargingSpeed { ChargingSpeed(powerKw: maxPowerKw) }
-}
-
-extension StationAvailability {
-    /// Boş ve toplam soket sayısından müsaitlik. `available` `nil` ise canlı veri yoktur.
-    public init(available: Int?, total: Int) {
-        guard let available, total > 0 else {
-            self = .unknown
-            return
-        }
-        switch available {
-        case total...: self = .available
-        case 1...: self = .partial
-        default: self = .unavailable
-        }
-    }
+    /// Güce göre hız sınıfı; güç bilinmiyorsa `nil`.
+    public var speed: ChargingSpeed? { maxPowerKw.map(ChargingSpeed.init(powerKw:)) }
 }

@@ -13,7 +13,7 @@ struct StationFilterBar: View {
             HStack(spacing: Spacing.sm) {
                 sortMenu
                 speedMenu
-                stallsMenu
+                unitsMenu
                 networksMenu
             }
             .padding(.horizontal, Spacing.screenMargin)
@@ -58,12 +58,12 @@ struct StationFilterBar: View {
         }
     }
 
-    private var stallsMenu: some View {
-        let stalls = model.filters.minimumStalls
+    private var unitsMenu: some View {
+        let units = model.filters.minimumUnits
         return Menu {
-            Picker(selection: $model.filters.minimumStalls) {
-                ForEach(StationListFilters.stallOptions, id: \.self) { option in
-                    Text(StationListText.stallOption(option)).tag(option)
+            Picker(selection: $model.filters.minimumUnits) {
+                ForEach(StationListFilters.unitOptions, id: \.self) { option in
+                    Text(StationListText.unitOption(option)).tag(option)
                 }
             } label: {
                 EmptyView()
@@ -71,9 +71,9 @@ struct StationFilterBar: View {
             .pickerStyle(.inline)
         } label: {
             chip(
-                nameKey: "stationList.stalls", selectedKey: "stationList.stalls.selected",
-                value: stalls.map { StationListText.stallOption($0) },
-                accessibilityValue: StationListText.stallOption(stalls))
+                nameKey: "stationList.units", selectedKey: "stationList.units.selected",
+                value: units.map { StationListText.unitOption($0) },
+                accessibilityValue: StationListText.unitOption(units))
         }
     }
 

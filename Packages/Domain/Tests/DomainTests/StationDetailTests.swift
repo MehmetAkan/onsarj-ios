@@ -15,51 +15,78 @@ struct StationDetailTests {
     }
 
     @Test(
-        "Grup müsaitliği pin kuralıyla aynı",
+        "Müsaitlik: en az bir boş ünite yeşil, hiç yok kırmızı, bilinmiyor gri; kısmen yok",
         arguments: [
-            (4, StationAvailability.available), (1, .partial), (0, .unavailable), (nil, .unknown),
+            (4, StationAvailability.available), (1, .available), (0, .unavailable), (nil, .unknown),
         ] as [(Int?, StationAvailability)])
     func groupAvailability(available: Int?, expected: StationAvailability) {
         #expect(ConnectorGroup(type: .ccs2, maxPowerKw: 160, total: 4, available: available).availability == expected)
+        #expect(StationAvailability(availableUnits: available) == expected)
     }
 
-    @Test("İstasyon toplamları, en yüksek güç ve hız")
-    func totals() {
-        let detail = Self.detail(groups: [
-            ConnectorGroup(type: .ccs2, maxPowerKw: 160, total: 4, available: 3),
-            ConnectorGroup(type: .type2, maxPowerKw: 22, total: 2, available: 0),
+    @Test("Konnektörler tür ve güce göre gruplanır; grup üniteleri ve boş olanları sayar")
+    func grouping() {
+        let detail = Self.detail(units: [
+            Self.unit(.available, [(.ccs2, 180), (.chademo, 50)]),
+            Self.unit(.unavailable, [(.ccs2, 180)]),
+            Self.unit(.unknown, [(.ccs2, 180)]),
+            Self.unit(.available, [(.type2, 22)]),
+            Self.unit(.unavailable, [(.type2, nil)]),
         ])
-        #expect(detail.totalCount == 6)
-        #expect(detail.availableCount == 3)
-        #expect(detail.availability == .partial)
-        #expect(detail.maxPowerKw == 160)
-        #expect(detail.speed == .ultraFast)
+        #expect(
+            detail.connectorGroups == [
+                ConnectorGroup(type: .ccs2, maxPowerKw: 180, total: 3, available: 1),
+                ConnectorGroup(type: .chademo, maxPowerKw: 50, total: 1, available: 1),
+                ConnectorGroup(type: .type2, maxPowerKw: 22, total: 1, available: 1),
+                ConnectorGroup(type: .type2, maxPowerKw: nil, total: 1, available: 0),
+            ])
+        #expect(detail.unitCount == 5)
+        #expect(detail.availableUnitCount == 2)
+        #expect(detail.availability == .available)
     }
 
-    @Test("Bir grubun canlı verisi yoksa toplam bilinmiyor")
-    func unknownTotals() {
-        let detail = Self.detail(groups: [
-            ConnectorGroup(type: .ccs2, maxPowerKw: 60, total: 2, available: 2),
-            ConnectorGroup(type: .chademo, maxPowerKw: 50, total: 1, available: nil),
+    @Test("Bir grubun bütün üniteleri bilinmiyorsa grup gri ve yalnızca toplam; özet de öyle")
+    func allUnknown() {
+        let detail = Self.detail(units: [
+            Self.unit(.unknown, [(.ccs2, 120)]),
+            Self.unit(.unknown, [(.ccs2, 120)]),
         ])
-        #expect(detail.availableCount == nil)
+        #expect(detail.connectorGroups == [ConnectorGroup(type: .ccs2, maxPowerKw: 120, total: 2, available: nil)])
+        #expect(detail.connectorGroups.first?.availability == .unknown)
+        #expect(detail.availableUnitCount == nil)
         #expect(detail.availability == .unknown)
     }
 
-    static func detail(groups: [ConnectorGroup]) -> StationDetail {
+    @Test("Durumu bilinen ünite varsa bilinmeyenler boş sayılmaz")
+    func mixedUnknown() {
+        let detail = Self.detail(units: [Self.unit(.unknown, [(.ccs2, 60)]), Self.unit(.unavailable, [(.ccs2, 60)])])
+        #expect(detail.availableUnitCount == 0)
+        #expect(detail.availability == .unavailable)
+    }
+
+    @Test("Adres ve şehir birleşir; şehir adreste geçiyorsa tekrarlanmaz")
+    func fullAddress() {
+        #expect(Self.detail(units: [], address: "Lara Cd. 1", city: "Antalya").fullAddress == "Lara Cd. 1, Antalya")
+        #expect(
+            Self.detail(units: [], address: "Lara Cd. 1, Antalya", city: "Antalya").fullAddress
+                == "Lara Cd. 1, Antalya")
+        #expect(Self.detail(units: [], address: nil, city: "Antalya").fullAddress == "Antalya")
+        #expect(Self.detail(units: [], address: nil, city: nil).fullAddress == nil)
+    }
+
+    static func unit(_ availability: StationAvailability, _ connectors: [(ConnectorType, Double?)]) -> StationUnit {
+        StationUnit(
+            availability: availability,
+            connectors: connectors.map { StationUnit.Connector(type: $0.0, maxPowerKw: $0.1) })
+    }
+
+    static func detail(units: [StationUnit], address: String? = "A", city: String? = nil) -> StationDetail {
         StationDetail(
             station: Station(
                 id: Station.ID("st"), name: "S", network: ChargingNetwork(id: ChargingNetwork.ID("n"), name: "N"),
                 coordinate: GeoCoordinate(latitude: 0, longitude: 0), availability: .unknown),
-            address: "A",
-            openingHours: OpeningHours(schedule: .alwaysOpen, timeZone: .gmt),
-            access: .public,
-            lastSuccessfulChargeAt: nil,
-            connectorGroups: groups,
-            tariffs: [],
-            amenities: [],
-            rating: nil
-        )
+            address: address, city: city, access: .public, operatorName: nil, greenEnergy: nil, maxPowerKw: 180,
+            units: units, rating: nil, myRating: nil, isFavorite: false, attribution: nil, lastVerifiedAt: nil)
     }
 }
 

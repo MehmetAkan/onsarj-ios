@@ -49,7 +49,9 @@ enum ValueEditTarget: String, Identifiable, Hashable {
                 locale: locale
             )
         case .nickname:
-            ValueEditor(kind: .text, text: vehicle.nickname ?? vehicle.displayName, locale: locale)
+            ValueEditor(
+                kind: .text(maxLength: Vehicle.nicknameMaxLength), text: vehicle.nickname ?? vehicle.displayName,
+                locale: locale)
         }
     }
 }

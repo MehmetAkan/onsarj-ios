@@ -9,6 +9,9 @@ import OnsarjDomain
 /// stratejisi varsayılana (`optimal`) düşer. Tercih edilen ağlar eski biçimde (`{"id": …, "isStrong": …}`,
 /// güçlü tercih kaldırılmadan önce) kayıtlıysa yalnızca kimlik okunur.
 ///
+/// **Eski ağ kimlikleri:** backend'den önceki fixture kimlikleri (`net_zes` gibi, UUID olmayan) okunurken atılır ve
+/// kayıt temizlenmiş haliyle geri yazılır. Böylece geçiş bir kez olur; sonraki okumalarda atılacak kimlik kalmaz.
+///
 /// **Eşzamanlılık:** `UserDefaultsBatteryLevelStore` ile aynı yaklaşım: depo yalnızca suite adını
 /// tutar ve her çağrıda `UserDefaults`'u o adla açar; `@unchecked Sendable` kullanılmaz.
 public struct UserDefaultsRoutePreferencesStore: RoutePreferencesStoring {
@@ -28,7 +31,24 @@ public struct UserDefaultsRoutePreferencesStore: RoutePreferencesStoring {
         else {
             return .default
         }
-        return record.preferences
+        let stored = record.preferences
+        let cleaned = Self.droppingLegacyNetworkIDs(stored)
+        if cleaned != stored {
+            await save(cleaned)
+        }
+        return cleaned
+    }
+
+    /// Ağ kimliklerinden UUID olmayanları atar (sözleşmede ağ kimliği `uuid`).
+    static func droppingLegacyNetworkIDs(_ preferences: RoutePreferences) -> RoutePreferences {
+        let isUUID = { (id: ChargingNetwork.ID) in UUID(uuidString: id.rawValue) != nil }
+        return RoutePreferences(
+            chargeStops: preferences.chargeStops,
+            avoid: preferences.avoid,
+            preferredNetworks: preferences.preferredNetworks.filter(isUUID),
+            avoidedNetworks: preferences.avoidedNetworks.filter(isUUID),
+            avoidedStationIDs: preferences.avoidedStationIDs
+        )
     }
 
     public func save(_ preferences: RoutePreferences) async {

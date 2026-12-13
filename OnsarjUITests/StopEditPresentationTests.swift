@@ -36,11 +36,14 @@ final class StopEditPresentationTests: XCTestCase {
         app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
     }
 
+    /// Fixture garajının ilk aracı (`FixtureVehicleBackend`, varsayılan araç).
+    private static let fixtureVehicleID = "6f1c2a4e-0b7d-4c55-9a31-000000000001"
+
     /// Fixture aracının batarya kaydını (`UserDefaultsBatteryLevelStore` biçimi) bu çalıştırma için verir.
     private static func batteryArguments(percent: Int) -> [String] {
         let json = "{\"percent\":\(percent),\"recordedAt\":\(Date().timeIntervalSinceReferenceDate)}"
         let hex = Data(json.utf8).map { String(format: "%02x", $0) }.joined()
-        return ["-onsarj.batteryLevel.veh_fixture_01", "<\(hex)>"]
+        return ["-onsarj.batteryLevel.\(fixtureVehicleID)", "<\(hex)>"]
     }
 
     @MainActor

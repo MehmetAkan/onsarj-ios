@@ -126,7 +126,8 @@ struct HomeMapModelTests {
         model.stationFeed.cameraDidIdle(
             GeoBoundingBox(
                 southWest: GeoCoordinate(latitude: 36.85, longitude: 30.65),
-                northEast: GeoCoordinate(latitude: 36.95, longitude: 30.75)))
+                northEast: GeoCoordinate(latitude: 36.95, longitude: 30.75)),
+            zoom: 12)
         await model.stationFeed.pendingLoad?.value
         #expect(model.station(withID: Station.ID("a"))?.name == "a")
         #expect(model.station(withID: Station.ID("b")) == nil)

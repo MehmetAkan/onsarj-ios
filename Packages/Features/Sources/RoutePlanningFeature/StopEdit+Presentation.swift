@@ -101,9 +101,11 @@ enum StopEditText {
         }
     }
 
-    /// Şeritte istasyonun kısa adı: ağlar farklıysa ağın adı ("ZES yerine Trugo"), aynıysa istasyonun adı.
+    /// Şeritte istasyonun kısa adı: ağlar farklıysa ağın adı ("ZES yerine Trugo"); aynıysa ya da ağ bilinmiyorsa
+    /// istasyonun adı.
     private static func name(of station: Station, comparedTo other: Station) -> String {
-        station.network.id == other.network.id ? station.name : station.network.name
+        guard let network = station.network, network.id != other.network?.id else { return station.name }
+        return network.name
     }
 }
 

@@ -161,7 +161,7 @@ plandır. Plan seçenekleri değişince plan bir kez yeniden istenir.
   "drivingProfileId": "prof_fixture_standard",
   "startBatteryPercent": 80,
   "departureTime": "2026-12-09T15:00:00+03:00",
-  "preferences": { "chargeStops": "optimal", "avoid": ["tolls"], "preferredNetworks": ["net_zes"], "avoidedNetworks": [],
+  "preferences": { "chargeStops": "optimal", "avoid": ["tolls"], "preferredNetworks": ["4e0c7a10-0000-4000-8000-000000000001"], "avoidedNetworks": [],
                    "avoidedStationIds": ["st_053"] },
   "constraints": {
     "replacedStops": [ { "originalStationId": "st_050", "replacementStationId": "st_063" } ],
@@ -227,7 +227,7 @@ Aralık dışı değer `422 invalid_value` (`field` ile). Değiştirilen veya sa
           "legToNext": { "durationMinutes": 76, "distanceKm": 103.4 } },
         { "id": "plan_1_s1", "type": "charge",
           "station": { "id": "st_050", "name": "ZES Manavgat Otogar", "availability": "available",
-                       "network": { "id": "net_zes", "name": "ZES", "logoUrl": "https://…/zes.png" },
+                       "network": { "id": "4e0c7a10-0000-4000-8000-000000000001", "name": "ZES", "logo_url": "https://…/zes.png" },
                        "coordinate": { "latitude": 36.7870, "longitude": 31.4430 } },
           "coordinate": { "latitude": 36.7870, "longitude": 31.4430 },
           "arrivalTime": "2026-12-09T16:16:00+03:00", "departureTime": "2026-12-09T16:37:00+03:00",
@@ -269,7 +269,7 @@ Aralık dışı değer `422 invalid_value` (`field` ile). Değiştirilen veya sa
 |---|---|---|
 | `type` | `origin` \| `waypoint` \| `charge` \| `destination` | |
 | `pointIndex` | tamsayı \| `null` | `origin`, `waypoint`, `destination` için istekteki `points` sırası. |
-| `station` | nesne \| `null` | Yalnızca `charge`; [stations.md](stations.md)'deki liste öğesiyle aynı biçim, aynı kimlikler. İstemci aynı DTO ve eşlemeyle çözer (`StationDTO` hedefi: `StationDTO`, `StationMapper`); eşlenemeyen istasyon planı geçersiz kılar. |
+| `station` | nesne \| `null` | Yalnızca `charge`; `{id, name, availability, network: {id, name, logo_url}, coordinate}`. Kimlikler istasyon fixture'ıyla aynı. İstemci `StationDTO` hedefindeki `StationDTO` ve `StationMapper` ile çözer (plan backend'e bağlanınca, API-6'da silinir); eşlenemeyen istasyon planı geçersiz kılar. |
 | `arrivalTime`, `departureTime` | ISO 8601, saat dilimi farkıyla \| `null` | Başlangıçta varış, hedefte ayrılış yok. Gün değişimi (gece yarısı) istemcide saat diliminden hesaplanır. |
 | `arrivalBatteryPercent`, `departureBatteryPercent` | tamsayı 0–100 \| `null` | |
 | `charge` | nesne \| `null` | Yalnızca `charge` durağında zorunlu: `chargeMinutes`, `chargerPowerKw`, `availableCount` (canlı veri yoksa `null`), `totalCount`, `amenities`, `rating` (`null` olabilir). |
@@ -358,7 +358,7 @@ plan_not_found` döner; istemci planı yeniden ister. Plan saklanmayacaksa yedek
   "alternatives": [
     {
       "station": { "id": "st_063", "name": "Trugo Aksu Kundu Kavşağı", "availability": "available",
-                   "network": { "id": "net_trugo", "name": "Trugo", "logoUrl": "https://…/trugo.png" },
+                   "network": { "id": "4e0c7a10-0000-4000-8000-000000000002", "name": "Trugo", "logo_url": "https://…/trugo.png" },
                    "coordinate": { "latitude": 36.9350, "longitude": 30.8800 } },
       "chargerPowerKw": 160, "availableCount": 4, "totalCount": 4,
       "amenities": ["food", "cafe", "restroom"], "rating": { "average": 4.3, "count": 28 },
@@ -371,7 +371,7 @@ plan_not_found` döner; istemci planı yeniden ister. Plan saklanmayacaksa yedek
 
 | Alan | Tür | Not |
 |---|---|---|
-| `station` | nesne | [stations.md](stations.md)'deki liste öğesiyle aynı biçim ve kimlikler. |
+| `station` | nesne | Durak istasyonuyla aynı biçim ve kimlikler (`StationDTO`). |
 | `chargerPowerKw`, `availableCount`, `totalCount`, `amenities`, `rating` | | Plan durağındaki `charge` ile aynı anlam ve kurallar; istasyon detayıyla tutarlı. |
 | `tripDeltaMinutes` | tamsayı | Durak bu istasyonla değiştirilirse yolculuğun toplam süresindeki fark (negatif: kısalır). **Backend hesaplar**: durak değiştirilmiş planı yeniden hesaplar (sapma dahil). |
 | `detourMinutes` | tamsayı ≥ 0 | Rotadan çıkıp istasyona gidip dönmenin süresi. |

@@ -24,8 +24,8 @@ struct RoutePreferencesStoreTests {
             let preferences = RoutePreferences(
                 chargeStops: .fewest,
                 avoid: [.tolls, .borders],
-                preferredNetworks: [ChargingNetwork.ID("b"), ChargingNetwork.ID("a")],
-                avoidedNetworks: [ChargingNetwork.ID("z"), ChargingNetwork.ID("c")]
+                preferredNetworks: [network("b"), network("a")],
+                avoidedNetworks: [network("f"), network("c")]
             )
             await store.save(preferences)
             #expect(await store.load() == preferences)
@@ -55,11 +55,13 @@ struct RoutePreferencesStoreTests {
     @Test("Kaçınılan istasyonlar eklenmeden önceki kayıt bozulmadan okunur")
     func recordWithoutAvoidedStations() async {
         await withStore { store in
-            write(#"{"chargeStops":"fewer","avoid":["tolls"],"preferredNetworks":["a"],"avoidedNetworks":["b"]}"#)
+            write(
+                #"{"chargeStops":"fewer","avoid":["tolls"],"preferredNetworks":["\#(network("a").rawValue)"],"#
+                    + #""avoidedNetworks":["\#(network("b").rawValue)"]}"#)
             let preferences = await store.load()
             #expect(preferences.chargeStops == .fewer && preferences.avoid == [.tolls])
-            #expect(preferences.preferredNetworks == [ChargingNetwork.ID("a")])
-            #expect(preferences.avoidedNetworks == [ChargingNetwork.ID("b")])
+            #expect(preferences.preferredNetworks == [network("a")])
+            #expect(preferences.avoidedNetworks == [network("b")])
             #expect(preferences.avoidedStationIDs.isEmpty)
         }
     }
@@ -85,14 +87,15 @@ struct RoutePreferencesStoreTests {
             write(
                 """
                 {"chargeStops":"fewer","avoid":["tolls","unpaved","ferries"],
-                 "preferredNetworks":["zes"],"avoidedNetworks":["trugo"]}
+                 "preferredNetworks":["4e0c7a10-0000-4000-8000-000000000001"],
+                 "avoidedNetworks":["4e0c7a10-0000-4000-8000-000000000002"]}
                 """
             )
             let expected = RoutePreferences(
                 chargeStops: .fewer,
                 avoid: [.tolls, .ferries],
-                preferredNetworks: [ChargingNetwork.ID("zes")],
-                avoidedNetworks: [ChargingNetwork.ID("trugo")]
+                preferredNetworks: [ChargingNetwork.ID("4e0c7a10-0000-4000-8000-000000000001")],
+                avoidedNetworks: [ChargingNetwork.ID("4e0c7a10-0000-4000-8000-000000000002")]
             )
             #expect(await store.load() == expected)
         }
@@ -104,11 +107,15 @@ struct RoutePreferencesStoreTests {
             write(
                 """
                 {"chargeStops":"optimal","avoid":[],
-                 "preferredNetworks":[{"id":"zes","isStrong":true},{"id":"trugo","isStrong":false}],
+                 "preferredNetworks":[{"id":"4e0c7a10-0000-4000-8000-000000000001","isStrong":true},
+                                      {"id":"4e0c7a10-0000-4000-8000-000000000002","isStrong":false}],
                  "avoidedNetworks":[]}
                 """
             )
-            let expected = RoutePreferences(preferredNetworks: [ChargingNetwork.ID("zes"), ChargingNetwork.ID("trugo")])
+            let expected = RoutePreferences(preferredNetworks: [
+                ChargingNetwork.ID("4e0c7a10-0000-4000-8000-000000000001"),
+                ChargingNetwork.ID("4e0c7a10-0000-4000-8000-000000000002"),
+            ])
             #expect(await store.load() == expected)
         }
     }
@@ -120,4 +127,29 @@ struct RoutePreferencesStoreTests {
             #expect(await store.load() == .default)
         }
     }
+
+    @Test("Eski (UUID olmayan) ağ kimlikleri bir kez atılır ve kayıt temizlenmiş haliyle yazılır")
+    func dropsLegacyNetworkIDs() async throws {
+        let zes = "4e0c7a10-0000-4000-8000-000000000001"
+        try await withStore { store in
+            write(
+                #"{"chargeStops":"fewer","avoid":[],"preferredNetworks":["net_zes","\#(zes)"],"#
+                    + #""avoidedNetworks":["net_trugo"],"avoidedStationIds":["st_001"]}"#)
+            let preferences = await store.load()
+            #expect(preferences.preferredNetworks == [ChargingNetwork.ID(zes)])
+            #expect(preferences.avoidedNetworks.isEmpty)
+            #expect(preferences.avoidedStationIDs == [Station.ID("st_001")])
+            #expect(preferences.chargeStops == .fewer)
+            let data = try #require(
+                UserDefaults(suiteName: suiteName)?.data(forKey: UserDefaultsRoutePreferencesStore.key))
+            let stored = try #require(String(bytes: data, encoding: .utf8))
+            #expect(!stored.contains("net_"))
+            #expect(await store.load() == preferences)
+        }
+    }
+}
+
+/// Testlerin ağ kimliği: son hanesi verilen UUID (yalnızca UUID biçimli kimlikler okunur).
+private func network(_ suffix: String) -> ChargingNetwork.ID {
+    ChargingNetwork.ID("00000000-0000-4000-8000-00000000000\(suffix)")
 }

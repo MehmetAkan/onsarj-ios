@@ -19,23 +19,36 @@ enum StationDetailText {
         format("stationDetail.power", kilowatts.formatted(.number.precision(.fractionLength(0...1)).locale(locale)))
     }
 
-    /// "Çok hızlı (160 kW)"
-    static func speedAndPower(_ group: ConnectorGroup, locale: Locale) -> String {
-        format(
-            "stationDetail.connector.speedPower", localized(group.speed.nameKey),
-            power(group.maxPowerKw, locale: locale))
+    /// "Çok hızlı (160 kW)"; güç bilinmiyorsa `nil` (satırda yalnızca konnektör türü kalır).
+    static func speedAndPower(_ group: ConnectorGroup, locale: Locale) -> String? {
+        guard let kilowatts = group.maxPowerKw, let speed = group.speed else { return nil }
+        return format("stationDetail.connector.speedPower", localized(speed.nameKey), power(kilowatts, locale: locale))
     }
 
-    /// "4/4" ya da canlı veri yoksa "–/4".
+    /// "2/4" ya da ünitelerin durumu bilinmiyorsa yalnızca toplam: "4".
     static func ratio(available: Int?, total: Int) -> String {
-        guard let available else { return format("stationDetail.availability.unknownRatio", total) }
+        guard let available else { return format("stationDetail.availability.total", total) }
         return format("stationDetail.availability.ratio", available, total)
     }
 
-    /// "4 soketin 4 tanesi müsait"
+    /// "4 ünitenin 2 tanesi müsait" ya da "4 ünite, müsaitlik bilgisi yok"
     static func ratioAccessibility(available: Int?, total: Int) -> String {
         guard let available else { return format("stationDetail.availability.unknownAccessibility", total) }
         return format("stationDetail.availability.accessibility", available, total)
+    }
+
+    /// "4 ünite"
+    static func units(_ count: Int) -> String {
+        format("stationDetail.units", count)
+    }
+
+    /// Durumun VoiceOver metni: "müsait", "müsait değil", "durum bilinmiyor".
+    static func status(_ availability: StationAvailability) -> String {
+        switch availability {
+        case .available, .partial: localized("stationDetail.status.available")
+        case .unavailable: localized("stationDetail.status.unavailable")
+        case .unknown: localized("stationDetail.status.unknown")
+        }
     }
 
     /// "₺14,98/kWh"

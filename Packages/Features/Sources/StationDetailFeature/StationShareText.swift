@@ -14,7 +14,7 @@ enum StationShareText {
     }()
 
     static func text(for station: Station, address: String?) -> String {
-        [station.name, station.network.name, address, mapsURL(for: station)?.absoluteString]
+        [station.name, station.network?.name, address, mapsURL(for: station)?.absoluteString]
             .compactMap { $0 }
             .joined(separator: "\n")
     }

@@ -183,6 +183,8 @@ public enum AppIcon: Sendable, Hashable {
     case amenityParking
     /// Oyun alanı. `figure.play` (iOS 16)
     case amenityPlayground
+    /// İstasyonda yenilenebilir enerji. `leaf` (iOS 14)
+    case greenEnergy
 
     // Durağı düzenle
     /// Durağın seçenekleri (⋮). `ellipsis` (iOS 13), dikey çizilir; dikey sembol iOS 17'de yok.
@@ -287,6 +289,7 @@ public enum AppIcon: Sendable, Hashable {
         case .amenityWifi: .symbol("wifi")
         case .amenityParking: .symbol("parkingsign")
         case .amenityPlayground: .symbol("figure.play")
+        case .greenEnergy: .symbol("leaf")
         case .stopOptions: .rotatedSymbol("ellipsis", degrees: 90)
         case .replaceStop: .symbol("arrow.triangle.2.circlepath")
         case .avoidStation: .symbol("nosign")
@@ -370,8 +373,8 @@ private struct AssetIcon: View {
         .planDistance, .planChargeStops, .planEnergy, .planEnergySaving, .planFaster, .connectorType1,
         .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
         .connectorNACS, .paymentContactless, .paymentCard, .paymentApp, .paymentRFID, .amenityRestroom,
-        .amenityWifi, .amenityParking, .amenityPlayground, .stopOptions, .replaceStop, .avoidStation, .undo,
-        .detour, .roadSide,
+        .amenityWifi, .amenityParking, .amenityPlayground, .greenEnergy, .stopOptions, .replaceStop, .avoidStation,
+        .undo, .detour, .roadSide,
     ]
     return HStack(spacing: Spacing.md) {
         ForEach(icons, id: \.self) { $0 }

@@ -43,6 +43,6 @@ final class StationDetailModel {
 
     /// Paylaşım metni; adres yüklenmediyse adressiz.
     var shareText: String {
-        StationShareText.text(for: station, address: detail?.address)
+        StationShareText.text(for: station, address: detail?.fullAddress)
     }
 }

@@ -109,16 +109,40 @@ struct VehicleSettingsModelTests {
         #expect(model.notice?.kind == .saveFailed)
     }
 
-    @Test("Değer modalındaki profil kaydının alan hatası formda değil bildirimde görünür")
-    func valueSheetErrorsAreNotices() async {
+    @Test("Değer modalında backend'in reddettiği alan modalın hata satırına gider; diğer hatalar bildirime")
+    func valueSheetFieldErrors() async {
         let repository = repository()
         let model = await loadedModel(repository)
         await repository.setWriteError(VehicleRepositoryError.invalidValue(.consumption))
         var editor = ValueEditTarget.consumption.editor(for: TestVehicles.dolphin(), locale: turkish)
         editor.text = "16,4"
         #expect(!(await model.save(.consumption, editor: editor)))
+        #expect(model.valueFieldError == .consumption)
         #expect(model.profileFieldError == nil)
+        #expect(model.notice == nil)
+        #expect(GarageText.serverFieldError(.consumption, editor: editor) == GarageText.rangeText(editor))
+        #expect(
+            GarageText.serverFieldError(.colorHex, editor: editor)
+                == GarageText.localized("vehicleSettings.error.invalidValue"))
+
+        model.clearValueFieldError()
+        #expect(model.valueFieldError == nil)
+        await repository.setWriteError(VehicleRepositoryError.vehicleNotFound)
+        #expect(!(await model.save(.consumption, editor: editor)))
+        #expect(model.valueFieldError == nil)
         #expect(model.notice?.kind == .saveFailed)
+    }
+
+    @Test("Takma ad en çok 40 karakter; fazlası kaydedilemez ve hata satırı gösterir")
+    func nicknameLimit() {
+        var editor = ValueEditTarget.nickname.editor(for: TestVehicles.dolphin(), locale: turkish)
+        editor.text = String(repeating: "a", count: Vehicle.nicknameMaxLength)
+        #expect(editor.isValid && !editor.isOutOfRange)
+        editor.text = String(repeating: "a", count: Vehicle.nicknameMaxLength + 1)
+        #expect(!editor.canSave)
+        #expect(GarageText.rangeError(editor) == GarageText.tooLongText(Vehicle.nicknameMaxLength))
+        editor.text = "  " + String(repeating: "a", count: Vehicle.nicknameMaxLength) + "  "
+        #expect(editor.isValid)
     }
 
     @Test("Değer modalı: tüketim etkin profile kaydedilir, bozulma sağlığa çevrilir")
