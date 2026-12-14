@@ -127,6 +127,107 @@ Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasın�
 
 ---
 
+## Adım 66 — Backend güncellemesinin doğrulanması (YARIM; proje sahibi durdurdu)
+
+Tarih: 2026-12-14 · **Durum: yarım.** Bu kayıt nerede kalındığını ve kalan işi tutar; iş bitince aynı başlık
+tamamlanır.
+
+**Ne yapıldı**
+- **API-5'ten kalanlar (0. madde, bitti):**
+  - `Packages/Services/Package.swift`'teki kullanılmayan `.package(path: "../MapboxKit")` satırı silindi.
+    Services'ta MapboxKit kullanan hedef yok; derleme uyarısız.
+  - Ağ günlüğü yolu **şablon** olarak yazıyor (`/places/retrieve/{id}`, `/stations/{id}`, `/me/vehicles/{id}`…).
+    `APIRequest`'e `pathParameters` ve `pathTemplate` eklendi; Vehicle, Station ve Place istekleri şablona çevrildi;
+    üç ayrı kodlama yardımcısı kalktı.
+  - CLAUDE.md 6.1'e kural cümlesi eklendi.
+  - Testin ortaya çıkardığı eski hata düzeltildi: `APIClient` kodlanmış yolu `appending(path:)` ile ikinci kez
+    kodluyordu (`%2F` → `%252F`). Adres artık `percentEncodedPath` ile kuruluyor.
+- **Sözleşme (1. madde, bitti):**
+  - Backend sözleşmesi `Docs/Backend/onsarj-api-v2.json` adıyla geldi; `onsarj-api.json` eski sürüm olarak duruyor.
+  - Yerel betikle (Python standart kütüphanesi) yapı denetimi: v1'de bilinen 6 bozuk satır bulundu, v2'de sorun yok.
+  - v1 → v2 farkı çıkarıldı: kalkan ya da türü değişen alan yok, **kırıcı değişiklik yok**.
+- **Madde madde durum (2. madde, bitti):** test ortamında misafir oturumuyla ham doğrulama yapıldı:
+  - istasyonlar, tercihler, yerler;
+  - Antalya → Karaman → Gaziantep planı (SSE, `GET /plans/{id}`);
+  - durak alternatifleri ve altı kısıt.
+
+  Plan eklerinin hepsi çözülmüş.
+- **Bağlı özellikler (3. madde, kısmen):**
+  - Birim testleri geçti.
+  - İlgili 9 UI sınıfı (iOS 27, fixture) geçti.
+  - Gerçek ortam turu yarıda kesildi (aşağıda).
+- **Belgeler (4. madde, bitti; tur sonucu hariç):**
+  - `api-inceleme.md`: çözülen maddelere "Çözüldü (2026-12-14)" notları ve yeni bölüm 11 (11.1–11.6).
+  - `plan-gereksinimleri.md`: "Durum (2026-12-14)" tablosu.
+
+**Dosyalar**
+- Değişen:
+  - `Packages/Services/Package.swift`
+  - `Packages/Core/Sources/Networking/APIRequest.swift`, `Packages/Core/Sources/Networking/APIClient.swift`
+  - `Packages/Core/Tests/CoreTests/APIClientTests.swift` (iki test)
+  - `Packages/Services/Sources/VehicleService/VehicleRequests.swift`
+  - `Packages/Services/Sources/StationService/StationRequests.swift`
+  - `Packages/Services/Sources/PlaceService/PlaceRequests.swift`
+  - `CLAUDE.md` (6.1)
+  - `Docs/Backend/api-inceleme.md`, `Docs/Backend/plan-gereksinimleri.md`
+- **Geçici, silinecek:** `OnsarjUITests/RealEnvTourProbe.swift`. Gerçek backend'e giden tur probe'u; kesinti
+  sırasında kopyalandı ve depoda kaldı. Kopyası:
+  `/private/tmp/claude-501/s/537769066581/scratchpad/v2/RealEnvTourProbe.swift`.
+
+**Kararlar ve açık noktalar**
+- **Esas sözleşme dosyası:** `onsarj-api-v2.json` mı, `onsarj-api.json`'un üzerine mi konacak? K-10 ek notu ve DTO
+  başlıkları `onsarj-api.json` diyor. Proje sahibi karar verecek.
+- **Backend'e iletilecekler** (`api-inceleme.md` 11.4, 11.6):
+  - `info.version` artırılmamış.
+  - `422` alan adları tutarsız.
+  - UUID olmayan ağ kimliği hâlâ `400`.
+  - Bilinmeyen yer kimliği hâlâ `500`.
+  - Öneride ad tekrarı sürüyor.
+  - `suggest` `limit` yok sayılıyor.
+- **İstasyonların silinmesi:** `PUT /me/route-preferences` `avoided_station_ids` göndermezse kayıtlı istasyonları
+  siliyor. iOS şu an göndermiyor; API-6'da istasyonlar backend'e taşınınca kalkar.
+
+**Doğrulama**
+- `verify.sh quick` (0. madde sonrası): `lint 0:02 · build 0:11 · tests(Core) 0:02 · tests(Services) 0:03 · toplam
+  0:20`.
+- `verify.sh tests`:
+  - Core 62 test, `0:03`;
+  - Domain 64 test, `0:01`;
+  - Services 153 test, `0:03`;
+  - Features 194 test, `0:15`.
+
+  Hepsi geçti.
+- `verify.sh ui` (iOS 27) şu sınıflarla koştu: `SignInPresentationTests`, `AccountSettingsPresentationTests`,
+  `GaragePresentationTests`, `VehicleSettingsPresentationTests`, `StationLayerPresentationTests`,
+  `StationDetailPresentationTests`, `StationListPresentationTests`, `PlanOptionsPresentationTests`,
+  `SearchPresentationTests`. 20/20 geçti (`build 0:08 · ui 9:55 · toplam 10:04`).
+- Test ortamı istekleri ve `X-Request-ID`'ler: `api-inceleme.md` 11.6 ve `plan-gereksinimleri.md`.
+
+**Kalan iş (sırayla)**
+1. **Gerçek ortam turu:**
+   - `./Tooling/Scripts/verify.sh ui RealEnvTourProbe` (iOS 27, Debug, gerçek backend, misafir).
+   - Tur: açılış, araç kartı, harita pinleri, yakındakiler → istasyon detayı, arama ("İzmir"), plan seçenekleri →
+     şarj ağları.
+   - Ekran görüntüleri `ui-last.xcresult`'tan çıkarılıp bakılacak.
+   - Uygulama günlüğünden yöntem, yol şablonu, durum ve `X-Request-ID` alınacak:
+     `log show --predicate 'subsystem == "com.onsarj.Onsarj"'`, başlangıç anı tur başlangıcı.
+   - Kırılma çıkarsa: sözleşmedeki kırıcı değişiklikten kaynaklanıyorsa yalnızca eşleme düzeltilir, değilse durup
+     raporlanır.
+2. **Probe'u silmek:** tur biter bitmez `OnsarjUITests/RealEnvTourProbe.swift` silinir.
+3. **`api-inceleme.md` 11.7:** "Gerçek ortam turu" bölümü yazılacak. 11.3 bu bölüme başvuruyor ama bölüm henüz yok.
+4. **iOS 18:** görevin ekranı yok (yeni ekran eklenmedi). Gerekmiyor; raporda belirtilecek.
+5. **Kapanış:** `verify.sh quick`, ardından bu kaydın tamamlanması ve görev raporu. Rapor şunları içerecek:
+   - sözleşme doğrulama sonucu ve değişiklik özeti;
+   - kırıcı değişiklik (yok) ve madde madde tablo;
+   - hemen bağlanabilecek alanlar (`api-inceleme.md` 11.5);
+   - API-6'ya hazırlık;
+   - verify.sh süreleri.
+
+**Sıradaki adım:** kalan iş 1–5, ardından API-6 (plan bağlantısı). Backend tarafı hazır: plan eklerinin hepsi
+sözleşmede ve test ortamında doğrulandı.
+
+---
+
 ## Adım 65 — API-5: rota tercihleri ve yer araması backend'e
 
 Tarih: 2026-12-13

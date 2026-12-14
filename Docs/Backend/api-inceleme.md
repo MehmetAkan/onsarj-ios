@@ -37,6 +37,8 @@ kod üreticileri bu satırlarda hata verir:
 
 **İstek:** Belge bir OpenAPI doğrulayıcısından (örn. `swagger-cli validate`, Redocly) geçirilsin.
 
+**Çözüldü (2026-12-14)**: v2'de altı satırın hepsi düzeldi; yapı denetiminde sorun yok (11.1).
+
 ---
 
 ## 2. Ekranlarımızda kullanılan ama API'de olmayan veriler
@@ -51,9 +53,9 @@ kod üreticileri bu satırlarda hata verir:
 ### 2.2 İstasyonlar
 | Bizde | API | Not |
 |---|---|---|
-| Müsaitlik: müsait / **kısmen dolu** / dolu / bilinmiyor + `2/4` | Özette tek `status` + `evse_count` | Pinin rengi ve `2/4` için özette **`available_evse_count` (nullable)** gerekli. Çok üniteli istasyonda özet `status`'un nasıl hesaplandığı da belgelenmeli. |
+| Müsaitlik: müsait / **kısmen dolu** / dolu / bilinmiyor + `2/4` | Özette tek `status` + `evse_count` | Pinin rengi ve `2/4` için özette **`available_evse_count` (nullable)** gerekli. Çok üniteli istasyonda özet `status`'un nasıl hesaplandığı da belgelenmeli. **Çözüldü (2026-12-14)**: `available_evse_count` eklendi (son 15 dk'da gözlenen müsait ünite; canlı veri yoksa `null`). Özet `status`'un hesabı hâlâ yazmıyor (soru 4). |
 | Çalışma saatleri (24 saat / saatli, "Kapanış 22:00") | Yok | Detayda bölüm var. |
-| Olanaklar (yemek, kafe, WC…) | Yok | Detayda, listede ve durak düzenlemede **süzgeç** olarak kullanılıyor. |
+| Olanaklar (yemek, kafe, WC…) | Yok | Detayda, listede ve durak düzenlemede **süzgeç** olarak kullanılıyor. **Çözüldü (2026-12-14)**: `Amenity`, özet ve detayda `amenities`, `nearby` ve durak alternatiflerinde süzgeç. Test ortamında değer hep boş (kaynaklar vermiyor). |
 | Tarifeler, fiyat, ödeme yöntemleri | Yok | Detayda "Üyelikler ve fiyatlandırma" bölümü. |
 | Son başarılı şarj | Yok | Detayda. |
 | İstasyon fotoğrafı | Yok | Yakındaki istasyonlar listesinde. |
@@ -71,12 +73,12 @@ kod üreticileri bu satırlarda hata verir:
 ### 2.4 Planlama: en büyük farklar
 | Bizde | API | Not |
 |---|---|---|
-| **En çok 3 alternatif** (Önerilen / En hızlı / En az durak) ve karşılaştırma ("−14 dk · Enerji tasarrufu") | Tek sonuç | Plan sonucu ekranı alternatiflerle tasarlandı. |
-| Durak başına **varış/çıkış saati** ve "Gün 2" ayracı | Yalnızca süreler; `departure_time` yok | İstemci saati süreleri toplayarak üretebilir, ama Android ile aynı sonucu vermesi için durak başına `eta` ve istekte `departure_time` önerilir. |
-| **Durağı düzenle** kısıtları: istasyon değiştir, bu yolculukta kaçın, sabitle, en az mola süresi, durak çıkış yüzdesi, yalnızca yol yönü | Yok | Ekran tamamlandı. |
-| **Kalıcı kaçınılan istasyonlar** | `RoutePreferences`'ta yalnızca ağlar var | `avoided_station_ids` önerilir. |
-| **Durak alternatifleri** (toplam süre etkisi, sapma, yol yönü / U dönüşü) | Uç nokta yok | Örn. `GET /plans/{id}/charge-stops/{index}/alternatives`. Yol yönü ve süre etkisi istemcide doğru hesaplanamaz. |
-| Şarj durağında müsaitlik, olanak, puan | `ChargeStop`'ta yok | Durak kartında gösteriliyor. Ya `ChargeStop`'a eklensin ya da her durak için ayrı detay isteği atılacak (tercih edilmez). |
+| **En çok 3 alternatif** (Önerilen / En hızlı / En az durak) ve karşılaştırma ("−14 dk · Enerji tasarrufu") | Tek sonuç | Plan sonucu ekranı alternatiflerle tasarlandı. **Çözüldü (2026-12-14)**: `alternatives` (en çok 2), `label`, `comparison`. |
+| Durak başına **varış/çıkış saati** ve "Gün 2" ayracı | Yalnızca süreler; `departure_time` yok | İstemci saati süreleri toplayarak üretebilir, ama Android ile aynı sonucu vermesi için durak başına `eta` ve istekte `departure_time` önerilir. **Çözüldü (2026-12-14)**: `departure_time`, `RoutePoint.eta` / `etd`. |
+| **Durağı düzenle** kısıtları: istasyon değiştir, bu yolculukta kaçın, sabitle, en az mola süresi, durak çıkış yüzdesi, yalnızca yol yönü | Yok | Ekran tamamlandı. **Çözüldü (2026-12-14)**: `PlanCreate.constraints` (`PlanConstraints`), sert kısıt. |
+| **Kalıcı kaçınılan istasyonlar** | `RoutePreferences`'ta yalnızca ağlar var | `avoided_station_ids` önerilir. **Çözüldü (2026-12-14)** (10.2). |
+| **Durak alternatifleri** (toplam süre etkisi, sapma, yol yönü / U dönüşü) | Uç nokta yok | Örn. `GET /plans/{id}/charge-stops/{index}/alternatives`. Yol yönü ve süre etkisi istemcide doğru hesaplanamaz. **Çözüldü (2026-12-14)**: uç nokta eklendi. |
+| Şarj durağında müsaitlik, olanak, puan | `ChargeStop`'ta yok | Durak kartında gösteriliyor. Ya `ChargeStop`'a eklensin ya da her durak için ayrı detay isteği atılacak (tercih edilmez). **Çözüldü (2026-12-14)**: `ChargeStop.station` (`StationSummary`). |
 | Plan için sürüş profili seçimi | Yalnızca aracın etkin profili | Uygun; yalnızca bilgi. |
 
 ### 2.5 Yer araması ve kategoriler
@@ -97,6 +99,8 @@ kod üreticileri bu satırlarda hata verir:
    görülmedi (Antalya ve İstanbul'da 1516 istasyon). Android aynı kuralı uygulamalı.
 4. **Özet `status`:** Bir istasyonun ünitelerinden biri dolu, biri boşsa özet `status` ne döner?
 5. **Plan SSE:** `/plans/{id}/events` bir `GET`, ama `Authorization` başlığı gerekiyor. Sorun yok. Yalnızca akışın da `X-Request-ID` taşıdığı teyit edilsin.
+   **Çözüldü (2026-12-14)**: test ortamında akış yanıtı `X-Request-ID` taşıyor (`28cebb90-38b6-4254-a3f8-b848f13281c2`). Başlık
+   belgede hâlâ tanımlı değil (6.1 madde 1).
 6. **Hız sınırları:** `suggest` için istemci başına sınır nedir? 300 ms bekleme yeterli mi?
 7. **Refresh süresi istemcide dolmuşsa:** `refresh_expires_at` istemcinin saatine göre geçmişse ne yapılmalı? Belge
    söylemiyor. iOS şu an **istek atmadan** oturumu bitiriyor: Keychain temizlenir, yeni misafir oturumu açılır. Saat
@@ -322,6 +326,8 @@ tahmini değer gösterilmiyor. Alanlar sözleşmeye eklenirse yalnızca DTO ve e
 Özette yalnızca `status` ve `evse_count` var. Liste kartı bu yüzden "2/4" değil, durum rengiyle "4 ünite" gösteriyor;
 detayda müsaitlik ünitelerden sayılıyor. Kartta da "2/4" için özette `available_evse_count` (nullable) gerekli (2.2).
 
+**Çözüldü (2026-12-14)**: alan eklendi (2.2). Bağlanması ayrı görev (11.5).
+
 ### 9.3 Bilgi: canlı durum yok
 
 Test ortamında 1516 istasyonun hepsi `status: "unknown"`, hiçbir ünitede `status_observed_at` yok. Pinler ve kartlar
@@ -386,11 +392,17 @@ Antalya ve İstanbul'daki 1516 istasyonda: her istasyonun ağ kimliği ve adı v
 retrieve için kullanılır"` ve ayrı bir anahtar olarak `"saklanmaz.": null`. JSON geçerli ama şemada anlamsız bir anahtar
 var; açıklama "… kullanılır, saklanmaz." olmalı.
 
+**Çözüldü (2026-12-14)**: v2'de düzeldi.
+
 ### 10.2 Soru: kalıcı kaçınılan istasyonlar
 
 Plandaki "Durağı düzenle" → "Her zaman" ile eklenen istasyonlar (`avoided_station_ids`) `RoutePreferences` şemasında
 yok. İstemci onları şimdilik cihazda tutuyor; kullanıcı cihaz değiştirince kaybolur. Plan isteğine (`POST /routes/plan`)
 nasıl gideceği de belirsiz. API-6'da (plan) konuşulacak.
+
+**Çözüldü (2026-12-14)**: `RoutePreferences.avoided_station_ids` (≤50, sert kısıt) eklendi; planda kullanılmadığı test ortamında
+doğrulandı. İstasyonlar API-6'da cihazdan backend'e taşınacak; dikkat: `PUT` nesnenin tamamıdır, alanı göndermeyen
+istemci kayıtlı istasyonları siler (11.4).
 
 ### 10.3 Bilgi: "kayıt yok" ile "varsayılanlar" ayırt edilemiyor
 
@@ -398,6 +410,9 @@ nasıl gideceği de belirsiz. API-6'da (plan) konuşulacak.
 için istemci varsayılan yanıtı "kayıt yok" sayıyor: cihazdaki kayıt varsayılan değilse `PUT` ile taşınıyor. Kullanıcı
 başka bir cihazda tercihlerini bilerek varsayılana döndürdüyse eski cihazdaki kayıt onları bir kez ezer. Backend bir
 `updated_at` ya da `is_default` alanı verirse bu belirsizlik kalkar (isteğe bağlı).
+
+**Çözüldü (2026-12-14)**: yanıt `StoredRoutePreferences`; kayıt yoksa `updated_at: null`, varsayılana bilerek dönülünce dolu (test
+ortamında doğrulandı). iOS geçiş kuralı henüz buna çevrilmedi (11.5).
 
 ### 10.4 Bilgi: misafir kaydı
 
@@ -412,6 +427,12 @@ uyumlu.
 | `GET /places/retrieve/{id}`, bilinmeyen kimlik | `404` | `500 internal_error` | `a253dcee-c07a-44f7-ac6c-ca83b2177a6b` |
 | `GET /places/suggest`, sonuç sayısı | `limit` yok, belirtilmemiş | 8 sonuç | `f56a6d16-66a9-46b5-8b69-8fd6c30afab7` |
 | `suggest` adres önerilerinde `address` | — | Adı da içeriyor ("X Sokak, Selçuk, X Sokak, …"); satırda ad iki kez görünüyor | `63049a97-af65-43a3-a2bd-496d25c28d60` |
+
+**Durum (2026-12-14):** UUID biçimli bilinmeyen ağ artık `422` (`6e2f16f4-4b72-4edb-b71c-0e9db4d8bb12`), ama UUID
+olmayan değer hâlâ `400 invalid_json` (`aabb7a0e-0bd2-476b-bfc8-dd29fd65789b`): Açık. Bilinmeyen yer kimliği hâlâ `500`
+(`464081b9-c982-42d4-bf5a-63386bc4e54b`): Açık. `limit` belgede yok, gönderilen `limit=3` yok sayılıyor (8 sonuç,
+`ed16ffa7-5421-40e6-9be5-ccf4a710a1b0`): Açık. Adres önerilerinde ad tekrarı sürüyor (5 öneriden 4'ünde,
+`798144f3-0f8e-4dca-89dd-7f4b3890b0d9`): Açık.
 
 İstemci bunları telafi etmiyor: `400` ve `500` "kaydedilemedi" / "yer alınamadı" olarak görünüyor; satır "ad, adres"
 biçiminde gösteriliyor. Önerilen: geçersiz değerde `422`, bilinmeyen kimlikte `404`, öneride `address` adı tekrar
@@ -450,3 +471,154 @@ durak stratejisi, kaçınma ve ağ değişikliği → yeniden açılış → ter
 Önerilerin ilk isteği sayfanın 300 ms beklemesinden ve 2 karakter sınırından sonra gidiyor; yazma boyunca tek
 `suggest` görüldü. Açılıştaki ilk `GET` `401 invalid_token` aldı, token yenilenip tekrarlandı (`b5eaddf2-…` →
 `8839b1e8-…`).
+
+---
+
+## 11. Backend güncellemesi (2026-12-14): sözleşme v2 doğrulaması
+
+Backend'in güncel sözleşmesi `Docs/Backend/onsarj-api-v2.json` adıyla teslim edildi; `onsarj-api.json` eski sürüm
+olarak duruyor (11.4 madde 4). Bu bölüm neyin gerçekten değiştiğini ve test ortamındaki karşılığını kaydeder.
+
+### 11.1 Sözleşme doğrulaması
+
+**Yöntem:** üçüncü parti araç kurulmadı. Python standart kütüphanesiyle yazılan bir betik denetledi:
+- JSON ayrıştırma ve yinelenen anahtarlar;
+- OpenAPI 3.0.3 nesnelerinde izinli anahtarlar (kök, `info`, yol, işlem, parametre, istek gövdesi, yanıt, başlık,
+  şema, `components`) ve `null` değerli anahtarlar;
+- tüm `$ref`'lerin çözülmesi;
+- yoldaki `{ad}` ile path parametrelerinin eşleşmesi ve `required: true` olması;
+- yanıt kodlarının biçimi ve `operationId` tekliği;
+- `required` listesindeki alanların tanımlı olması (`allOf` komşuları dahil);
+- `array` şemalarında `items` bulunması.
+
+Betik v1'de bölüm 1'deki altı bozuk satırın hepsini buluyor (14 bulgu), v2'de **sorun yok**. v2: OpenAPI 3.0.3, 48
+yol, 66 işlem, 63 şema. Bu, resmî bir doğrulayıcının (Redocly, `swagger-cli`) yerine geçmez; tür ve biçim
+kurallarının hepsini kapsamaz.
+
+### 11.2 Değişiklik özeti (v1 → v2)
+
+Kalkan uç nokta, şema ya da alan yok; adı ya da türü değişen alan yok. Kalkan yalnızca bölüm 1'deki bozuk anahtarlar.
+
+- **Yeni uç nokta:** `GET /plans/{id}/charge-stops/{waypoint_index}/alternatives`.
+- **Değişen yanıt:** `GET` ve `PUT /me/route-preferences` artık `StoredRoutePreferences` döndürüyor
+  (`RoutePreferences` + `updated_at`). `PUT` açıklamasına "bilinmeyen ağ veya istasyon `422`" eklendi.
+- **Yeni şemalar:** `Amenity`, `RatingBrief`, `PlanComparison`, `PlanConstraints`, `StationReplacement`,
+  `ChargeStopAlternative`, `StoredRoutePreferences`.
+- **Yeni parametre:** `Amenities` (`GET /stations/nearby` ve durak alternatifleri).
+- **Yeni alanlar:**
+  - `StationSummary`: `available_evse_count`, `amenities`, `rating` (zorunlu; `StationDetail` ve haritadaki
+    istasyonlar da taşıyor).
+  - `ChargeStop`: `station`, `stop_duration_s`.
+  - `Plan`: `alternatives`.
+  - `PlanResult`: `label`, `comparison`.
+  - `PlanSummary`: `wait_duration_s`; toplam süre formülüne eklendi.
+  - `RoutePoint`: `eta`, `etd`.
+  - `PlanCreate`: `departure_time`, `constraints`.
+  - `PlanRequest`: `departure_time`, `constraints`.
+  - `RoutePreferences`: `avoided_station_ids`.
+- **Açıklamalar:**
+  - `PlanWarning.code`'a `constraints_unsatisfiable` ve `constraint_station_unavailable` eklendi.
+  - Bozuk açıklamalar düzeldi.
+- **Değişmeyenler:**
+  - `info.version` hâlâ `1.0.0`.
+  - `X-Request-ID` başlığı tanımsız.
+  - `features` ve `limits` anahtar listesi yok.
+
+### 11.3 Kırıcı değişiklik
+
+**Yok.** iOS'un çözdüğü yanıtlara eklenen zorunlu alanlar (`StationSummary`, `StoredRoutePreferences`) DTO'larda
+bilinmeyen anahtar olarak atlanıyor. Gerçek ortam turunda (11.7) bağlı ekranlar sorunsuz çalıştı.
+
+### 11.4 Yeni bulgular
+
+1. **`422` alan adları tutarsız** (`PUT /me/route-preferences`):
+   - bilinmeyen istasyon `fields.avoided_station_ids` (`c1b218d7-4540-4c84-89b2-ae07d079b9a1`);
+   - bilinmeyen ağ `fields.preferences` (`6e2f16f4-4b72-4edb-b71c-0e9db4d8bb12`);
+   - 51 istasyon `fields.preferences.avoided_station_ids` (`4303e2c9-1568-4b63-81e0-ef3dc6566c77`).
+
+   Öneri: alan yolu her zaman gövdedeki ad olsun (`avoided_network_ids`, `avoided_station_ids`).
+2. **`PUT` nesnenin tamamıdır:** `avoided_station_ids` göndermeyen istek kayıtlı istasyonları siliyor
+   (`ab330441-51a8-49b3-837c-3a7078b251f0`). Sözleşmeyle uyumlu. Ancak iOS şu an alanı göndermiyor; başka bir
+   istemcinin (Android) kaydettiği istasyonları siler. İstasyonlar API-6'da backend'e taşınınca kendiliğinden kalkar.
+3. **Sürüm numarası:** sözleşme değiştiği hâlde `info.version` `1.0.0`. Değişikliklerin izlenebilmesi için artırılmalı
+   (ör. `1.1.0`).
+4. **Dosya adı:** sözleşme ayrı bir dosyayla (`onsarj-api-v2.json`) geldi. K-10 ek notu ve DTO başlıkları
+   `onsarj-api.json`'a başvuruyor. Hangisinin esas olacağına proje sahibi karar verecek.
+5. **Bilgi:** `StationDetail`, `StationSummary`'deki `rating`'i (`RatingBrief`) `allOf` ile `RatingSummary`'ye
+   genişletiyor. Geçerli, çünkü `RatingSummary` `RatingBrief`'in alanlarını içeriyor. Kod üreticileri bu tür alan
+   ezmesinde uyarı verebilir.
+
+### 11.5 Hemen bağlanabilecek alanlar (bu görevde bağlanmadı)
+
+| Alan | Ekran | Gereken |
+|---|---|---|
+| `StationSummary.amenities` | Yakındaki istasyonlar kartındaki olanak simgeleri | Yalnızca DTO ve eşleme; `StationListItem.amenities` hazır |
+| `StationDetail.amenities` | Detaydaki "Olanaklar" bölümü | Yalnızca DTO ve eşleme; `StationDetail.amenities` hazır |
+| `StoredRoutePreferences.updated_at` | Rota tercihlerinin tek seferlik geçişi | Yalnızca `RemoteRoutePreferencesStore`; "varsayılan = kayıt yok" yerine `updated_at == null` (10.3 belirsizliği kalkar) |
+| `StationSummary.available_evse_count` | Liste kartında "2/4", pinde "kısmen dolu" | Domain'de sayı alanı yok (`Station`, `StationListItem`); Domain değişikliği |
+| `amenities` süzgeci (`/stations/nearby`) | Yakındaki istasyonlar ek filtreleri | `StationQuery`'de alan yok; Domain değişikliği |
+| `RoutePreferences.avoided_station_ids` | Şarj ağları sayfasındaki kalıcı kaçınılan istasyonlar | Cihazdan backend'e taşıma; API-6 ile |
+| Plan alanları (`eta`/`etd`, `alternatives`, `label`, `comparison`, `ChargeStop.station`, `constraints`, durak alternatifleri) | Plan sonucu, durak listesi, Durağı düzenle | API-6 |
+
+Test ortamında `amenities` hep boş, `available_evse_count` ve `rating` hep `null`. Bağlansa da ekranda şimdilik bir şey
+değişmez.
+
+### 11.6 Madde madde durum
+
+"Bilgi" satırları backend'den bir şey beklemiyor. Plan ekleri ayrıntısıyla `plan-gereksinimleri.md`'de.
+
+| Madde | Belgede | Test ortamında | Durum |
+|---|---|---|---|
+| 1 · Bozuk `description` satırları (6) | Düzeldi | — | Çözüldü |
+| 2.1 E-posta | Yok | Yok (`/me` anahtarları değişmedi, `96c7ae5d-a12e-49f8-a04a-61bd89cc9c8b`) | Açık |
+| 2.1 Kısa destek kimliği | Yok | Yok | Açık |
+| 2.1 Ad uzunluğu | Var (1–80) | API-2'de doğrulandı | Çözüldü (API-2) |
+| 2.2 / 9.2 Müsait ünite sayısı | Var (`available_evse_count`) | Alan var, değer hep `null` (`cae58bcb-918a-4811-8dbd-b4bf5fc10809`) | Çözüldü |
+| 2.2 Çalışma saatleri | Yok | Yok | Açık |
+| 2.2 Olanaklar | Var (`amenities`, `Amenity`, süzgeç) | Alan var, değer boş; süzgeç çalışıyor (`ea0f04ad-3dc8-4d2f-9335-42e7ff1d9045`, `25472726-1763-4543-8dd2-8e9c8c2bbe4c`) | Çözüldü |
+| 2.2 Tarifeler, fiyat, ödeme | Yok | Yok (`app-config.features.pricing: false`) | Açık |
+| 2.2 Son başarılı şarj | Yok | Yok | Açık |
+| 2.2 İstasyon fotoğrafı | Yok | Yok | Açık |
+| 2.2 / 9.7 İstasyon adıyla arama | Yok | Yok | Açık |
+| 2.3 / 8.8 Marka logosu | Yok | Yok (`e55d1c8c-0c13-48da-932e-cc7298522c88`) | Açık |
+| 2.4 Alternatifler ve karşılaştırma | Var | Doğrulandı (`14d1214e-f5dd-4bd2-ab75-429142f4d71c`) | Çözüldü |
+| 2.4 Durak saatleri, `departure_time` | Var (`eta`, `etd`, `departure_time`) | Doğrulandı (`14d1214e-…`) | Çözüldü |
+| 2.4 Durağı düzenle kısıtları | Var (`PlanConstraints`) | Altı kısıt doğrulandı (`plan-gereksinimleri.md` 4) | Çözüldü |
+| 2.4 / 10.2 Kalıcı kaçınılan istasyonlar | Var (`avoided_station_ids`) | Kaydediliyor, planda kullanılmıyor (`cc42e670-47f9-4798-8674-d1a957fbeeb0`, `c7ded83d-9312-4296-ab73-041dd5cf4f86`) | Çözüldü |
+| 2.4 Durak alternatifleri | Var | Doğrulandı (`5f999b2a-1982-4190-bd0b-0e32e19ece05`) | Çözüldü |
+| 2.4 Durakta müsaitlik, olanak, puan | Var (`ChargeStop.station`) | Dolu; değerler boş/`null` | Çözüldü |
+| 2.4 Plan için profil seçimi | — | — | Bilgi |
+| 2.5 Kategoriler | — | — | Bilgi |
+| 2.5 / 10.5 `suggest` sonuç sayısı | Yok (`limit` yok) | 8 sonuç; `limit=3` yok sayılıyor (`ed16ffa7-5421-40e6-9be5-ccf4a710a1b0`) | Açık |
+| 3.1 Yer sağlayıcısı ve saklama | Kısmen: `Place.id` "saklanmaz"; sağlayıcı ve kayıtlı yer/plan saklaması yanıtsız | — | Açık |
+| 3.2 Navigation SDK | Değişmedi | — | Açık |
+| 3.3 Ağsız istasyon | — | API-4'te doğrulandı | Çözüldü (proje sahibi kararı) |
+| 3.4 Özet `status` hesabı | Yok (yalnızca `available_evse_count` tanımlandı) | Hepsi `unknown` | Kısmen |
+| 3.5 SSE'de `X-Request-ID` | Belgede başlık yok | Var (`28cebb90-38b6-4254-a3f8-b848f13281c2`) | Çözüldü |
+| 3.6 `suggest` hız sınırı | Yok | Sınanmadı | Açık |
+| 3.7 Refresh süresinde saat farkı | Yok | Sınanmadı | Açık |
+| 3.8 `POST /auth/guest` 429 | Yok | Sınanmadı | Açık |
+| 3.9 Yanıtta olmayan özellik anahtarı | Yok | — | Açık (iOS: kapalı sayılır) |
+| 6.1.1 `X-Request-ID` başlık tanımı | Yok | Her yanıtta var | Açık |
+| 6.1.2 / 8.8 `features` ve `limits` anahtarları | Yok | Aynı 8 ve 4 anahtar (`06159af4-d7b8-431e-b02e-45c64d041e91`) | Açık |
+| 7.1.1 Var olan numarada misafir kayıtları | Yok | Sınanmadı (SMS) | Açık |
+| 7.1.2 OTP `429` `Retry-After` | Değişmedi | Sınanmadı (SMS) | Açık |
+| 7.1.3 Telefon doğrulama kuralı | Yok | — | Açık |
+| 7.1.4 Adı boş kayıtlı hesap | Yok | — | Açık |
+| 7.1.5 Süresi dolan kod | Değişmedi | — | Açık |
+| 8.1 Nominal batarya kapasitesi | Yok | — | Açık |
+| 8.2 Boya rengi listesi | — | — | Bilgi |
+| 8.3 Araç görselleri | Alan var | Değer yok (BYD Atto 3, `83480073-a5bd-4fa0-b46e-8fbb1a903f3e`) | Açık |
+| 8.4 Konnektör düzenleme | Yok | — | Açık |
+| 8.5 `consumption_multiplier` | Açıklama yok | — | Açık |
+| 8.6 Standart profil kimliği | Belgede yok | — | Açık |
+| 8.8 `nickname` sınırı | — | — | Bilgi |
+| 9.3 Canlı durum | — | Hepsi `unknown`, `live_availability: false` | Bilgi |
+| 9.4 Küme `expansion_zoom` / `bbox` | Yok | — | Açık |
+| 10.1 `Place.id` belge hatası | Düzeldi | — | Çözüldü |
+| 10.3 "Kayıt yok" ile "varsayılan" | Var (`updated_at`) | Kayıt yokken `null`, varsayılan kaydedilince dolu (`19a7a9ea-44a8-40f2-91ff-82a6a77e0734`, `fb53d346-c382-46c1-a91e-f5fbd995d7ef`) | Çözüldü |
+| 10.4 Misafir kaydı | — | Yine doğrulandı | Bilgi |
+| 10.5 UUID olmayan ağ kimliği | `422` | UUID biçimli bilinmeyen ağ `422` (`6e2f16f4-…`), UUID olmayan değer hâlâ `400 invalid_json` (`aabb7a0e-0bd2-476b-bfc8-dd29fd65789b`) | Kısmen |
+| 10.5 Bilinmeyen yer kimliği | `404` | Hâlâ `500 internal_error` (`464081b9-c982-42d4-bf5a-63386bc4e54b`) | Açık |
+| 10.5 Öneride adın tekrarı | — | 5 öneriden 4'ünde (`798144f3-0f8e-4dca-89dd-7f4b3890b0d9`) | Açık |
+| Plan ekleri 1–6 (`plan-gereksinimleri.md`) | Var | Doğrulandı | Çözüldü |

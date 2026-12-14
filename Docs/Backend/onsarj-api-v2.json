@@ -1,0 +1,5688 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "onsarj API",
+    "version": "1.0.0",
+    "description": "onsarj mobil uygulamalarının (iOS ve Android) backend sözleşmesi.\n\n**Genel kurallar**\n\n- Alan adları `snake_case`; kimlikler UUID dizgesidir.\n- Birimler alan adındadır: `_m` metre, `_s` saniye, `_wh` watt-saat, `_kw` kilovat, `_kwh` kilovat-saat.\n  Batarya seviyesi (`*_soc_fraction`) 0–1 arası kesirdir; yüzdeye istemci çevirir.\n- Koordinatlar WGS84'tür; nesnelerde `longitude`/`latitude`, GeoJSON'da `[boylam, enlem]`.\n- Zamanlar RFC 3339 (UTC) biçimindedir.\n- Boş listeler `null` değil `[]` döner. Bilinmeyen değerler `0`/`false` ile doldurulmaz, `null` döner.\n- İstek gövdesinde tanınmayan alan `400 invalid_json` ile reddedilir.\n- Hatalar her zaman `Error` şemasındadır; istemci `error.code` alanına göre davranır,\n  `error.message` yalnızca yedek metindir. Her yanıt `X-Request-ID` başlığı taşır.\n- Enum alanlarına ileride yeni değer eklenebilir; istemci tanımadığı değeri hata saymamalıdır.\n\n**Kimlik**\n\nUygulama ilk açılışta `POST /auth/guest` ile misafir oturumu açar; istasyon keşfi ve\nplanlama hesapsız çalışır. Telefonla giriş (`/auth/otp/*`) misafir token'ıyla yapılırsa\nmisafirin kayıtları hesaba taşınır. Access token kısa ömürlüdür; `401 invalid_token`\nalındığında `POST /auth/refresh` **tek seferde** (eşzamanlı istekler tek yenilemeyi\nbekleyerek) çağrılır. Refresh token her kullanımda değişir; eskisinin yeniden kullanımı\noturumu iptal eder.\n\n**Plan hesabı**\n\n`POST /plans` hesabı kuyruğa koyar ve `202` döner. İlerleme `GET /plans/{id}/events`\n(SSE) ile izlenir; bağlantı koparsa `Last-Event-ID` ile devam edilir ya da\n`GET /plans/{id}` yoklanır. İşin durumu (`status`) ile planın sonucu (`feasibility`)\nayrıdır: hesap başarıyla bitip uygun plan bulamayabilir.\n"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/v1",
+      "description": "Yerel geliştirme"
+    },
+    {
+      "url": "https://testapi.onsarj.co/v1",
+      "description": "Test ortamı (staging)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Uygulama"
+    },
+    {
+      "name": "Kimlik"
+    },
+    {
+      "name": "Araçlar"
+    },
+    {
+      "name": "İstasyonlar"
+    },
+    {
+      "name": "Yerler"
+    },
+    {
+      "name": "Tercihler"
+    },
+    {
+      "name": "Planlama"
+    },
+    {
+      "name": "Yolculuk"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/app-config": {
+      "get": {
+        "tags": [
+          "Uygulama"
+        ],
+        "operationId": "getAppConfig",
+        "summary": "Açılış yapılandırması",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Gizli bilgi içermeyen yapılandırma.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/guest": {
+      "post": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "createGuestSession",
+        "summary": "Misafir oturumu aç",
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "Misafir kullanıcı ve token'lar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/auth/otp/start": {
+      "post": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "startOtp",
+        "summary": "Telefona doğrulama kodu gönder",
+        "description": "Numara kayıtlı olsun olmasın aynı yanıt döner. Aynı numaraya 60 saniyede bir, saatte en çok 5 kod gönderilir.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "description": "E.164 biçiminde telefon numarası.",
+                    "example": "+905321234567"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Doğrulama başlatıldı.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallenge"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/auth/otp/verify": {
+      "post": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "verifyOtp",
+        "summary": "Kodu doğrula ve oturum aç",
+        "description": "İstek misafir token'ı taşıyorsa ve numara yeni ise misafir kullanıcı hesaba\ndönüştürülür (kimliği ve kayıtları korunur). Eski token'lar geçersiz olur; istemci\nyanıttaki yeni çifte geçer. `is_new_user` true ise ad-soyad ekranı gösterilir.\n",
+        "security": [
+          {},
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "challenge_id",
+                  "code"
+                ],
+                "properties": {
+                  "challenge_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "123456"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Oturum açıldı.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_code`: kod hatalı, süresi dolmuş veya deneme hakkı bitmiş.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "refreshSession",
+        "summary": "Token çiftini yenile",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "refresh_token"
+                ],
+                "properties": {
+                  "refresh_token": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Yeni token çifti. Eski çift artık geçersizdir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "tokens"
+                  ],
+                  "properties": {
+                    "tokens": {
+                      "$ref": "#/components/schemas/Tokens"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`invalid_refresh_token`: oturum bitti; kullanıcı yeniden giriş yapmalı.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "logout",
+        "summary": "Bu cihazdaki oturumu kapat",
+        "responses": {
+          "204": {
+            "description": "Oturum kapatıldı."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "getMe",
+        "summary": "Oturumdaki kullanıcı",
+        "responses": {
+          "200": {
+            "description": "Kullanıcı.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "updateMe",
+        "summary": "Profili güncelle",
+        "description": "Yalnızca hesaplı kullanıcılar. Gönderilmeyen alan değişmez.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "full_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "tr",
+                      "en"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Güncel kullanıcı.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "deleteMe",
+        "summary": "Hesabı ve bütün kişisel verileri sil",
+        "description": "Geri alınamaz. Araçlar, kayıtlı yerler, favoriler, planlar, yolculuklar ve oturumlar silinir.",
+        "responses": {
+          "204": {
+            "description": "Hesap silindi."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/me/push-device": {
+      "put": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "registerPushDevice",
+        "summary": "Bildirim cihazını kaydet",
+        "description": "Token başka bir kullanıcıya kayıtlıysa bu kullanıcıya taşınır.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "platform",
+                  "token"
+                ],
+                "properties": {
+                  "platform": {
+                    "type": "string",
+                    "enum": [
+                      "ios",
+                      "android"
+                    ]
+                  },
+                  "token": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 512,
+                    "description": "APNs veya FCM cihaz token'ı."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kaydedildi."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "removePushDevice",
+        "summary": "Bildirim cihazını sil",
+        "description": "Kullanıcı bildirimleri kapattığında çağrılır. Çıkışta (`/auth/logout`) oturumun cihazı kendiliğinden silinir.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Silindi (cihaz yoksa da)."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/vehicle-catalog": {
+      "get": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "searchVehicleCatalog",
+        "summary": "Araç kataloğunda ara",
+        "security": [],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Marka, model veya donanım metni."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Önceki yanıtın `next_cursor` değeri."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Marka, model ve yıla göre sıralı araçlar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "vehicles",
+                    "next_cursor"
+                  ],
+                  "properties": {
+                    "vehicles": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VehicleVariant"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "string",
+                      "format": "uuid",
+                      "nullable": true,
+                      "description": "Başka sayfa yoksa null."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/vehicle-catalog/{id}": {
+      "get": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "getVehicleVariant",
+        "summary": "Katalog aracı",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Araç.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleVariant"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/me/vehicles": {
+      "get": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "listUserVehicles",
+        "summary": "Garajdaki araçlar",
+        "responses": {
+          "200": {
+            "description": "Eklenme sırasıyla araçlar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "vehicles"
+                  ],
+                  "properties": {
+                    "vehicles": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UserVehicle"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "addUserVehicle",
+        "summary": "Garaja araç ekle",
+        "description": "İlk araç kendiliğinden varsayılan olur. En çok 10 araç eklenebilir (`409 garage_full`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserVehicleCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Eklenen araç.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserVehicle"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/me/vehicles/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "getUserVehicle",
+        "summary": "Garajdaki araç",
+        "responses": {
+          "200": {
+            "description": "Araç.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserVehicle"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "updateUserVehicle",
+        "summary": "Aracı güncelle",
+        "description": "Gönderilmeyen alan değişmez. `is_default` yalnızca `true` yapılabilir; başka bir aracı varsayılan yapmak bunu kaldırır.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserVehicleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Güncel araç.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserVehicle"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "removeUserVehicle",
+        "summary": "Aracı sil",
+        "description": "Silinen araç varsayılansa en eski kalan araç varsayılan olur.",
+        "responses": {
+          "204": {
+            "description": "Silindi."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/stations/map": {
+      "get": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "getStationMap",
+        "summary": "Harita görünümündeki istasyonlar",
+        "description": "Eşleşen istasyon sayısı 1500'ü geçmiyorsa `stations` dolu döner ve istemci kendi\n(kaynak düzeyinde) kümelemesini yapar. Geçiyorsa `clustered` true olur ve `clusters`\ndöner; sayımlar süzgeç uygulanmış bütün eşleşmelerden hesaplanır. Harita hareketinde\n250–400 ms bekleyip önceki isteği iptal etmek önerilir.\n\nYalnızca halka açık (veya erişimi bilinmeyen) ve kaynağın güncel listesinde bulunan\nistasyonlar döner; özel kullanım istasyonları ve kaynaktan kalkmış kayıtlar gösterilmez.\n",
+        "security": [],
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": true,
+            "description": "`batı,güney,doğu,kuzey` (WGS84).",
+            "schema": {
+              "type": "string",
+              "example": "28.5,40.8,29.5,41.3"
+            }
+          },
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 22
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ConnectorTypes"
+          },
+          {
+            "$ref": "#/components/parameters/MinPowerKw"
+          },
+          {
+            "$ref": "#/components/parameters/NetworkIds"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "İstasyonlar veya kümeler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationMap"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/stations/nearby": {
+      "get": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "getNearbyStations",
+        "summary": "Bir noktanın çevresindeki istasyonlar",
+        "description": "Harita sorgusuyla aynı kapsamdadır (yalnızca halka açık ve güncel istasyonlar).",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Longitude"
+          },
+          {
+            "$ref": "#/components/parameters/Latitude"
+          },
+          {
+            "name": "radius_m",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 100000,
+              "default": 5000
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "distance",
+                "power",
+                "availability"
+              ],
+              "default": "distance"
+            },
+            "description": "`power`: en güçlüden; `availability`: boş ünitesi olanlar önce (canlı veri yokken yakınlığa düşer). Eşitlikte yakınlık."
+          },
+          {
+            "name": "min_evse_count",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 0
+            },
+            "description": "En az bu kadar şarj ünitesi olan istasyonlar."
+          },
+          {
+            "name": "available_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Canlı durumu müsait olan en az bir ünitesi bulunanlar. Canlı veri kaynağı olmadığı sürece boş döner."
+          },
+          {
+            "$ref": "#/components/parameters/ConnectorTypes"
+          },
+          {
+            "$ref": "#/components/parameters/MinPowerKw"
+          },
+          {
+            "$ref": "#/components/parameters/NetworkIds"
+          },
+          {
+            "$ref": "#/components/parameters/Amenities"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Seçilen sıraya göre istasyonlar (varsayılan yakından uzağa); her kayıt `distance_m` taşır.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "stations"
+                  ],
+                  "properties": {
+                    "stations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StationSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/stations/{id}": {
+      "get": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "getStation",
+        "summary": "İstasyon detayı",
+        "description": "Oturum varsa `is_favorite` kullanıcıya göre dolar.",
+        "security": [
+          {},
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "İstasyon, şarj üniteleri ve konektörleri.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/stations/{id}/reports": {
+      "post": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "reportStation",
+        "summary": "İstasyon hakkında sorun bildir",
+        "description": "Yalnızca hesaplı kullanıcılar. Bildirim incelemeye girer; canlı durumu değiştirmez.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "out_of_service",
+                      "wrong_location",
+                      "access_problem",
+                      "wrong_info",
+                      "other"
+                    ]
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Bildirim alındı."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/charging-networks": {
+      "get": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "listChargingNetworks",
+        "summary": "Şarj ağlarını ara veya kimlikle getir",
+        "description": "`ids` verilirse o ağlar istek sırasıyla döner (bulunmayanlar atlanır). Verilmezse\n`query` ile ada göre aranır; arama Türkçe büyük/küçük harf ve aksan duyarsızdır,\nsonuç ada göre sıralıdır.\n",
+        "security": [],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Virgülle ayrılmış ağ kimlikleri (en çok 100)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Şarj ağları.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "networks"
+                  ],
+                  "properties": {
+                    "networks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChargingNetwork"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/me/favorites": {
+      "get": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "listFavoriteStations",
+        "summary": "Favori istasyonlar",
+        "responses": {
+          "200": {
+            "description": "En yeni eklenen başta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "stations"
+                  ],
+                  "properties": {
+                    "stations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StationSummary"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/me/favorites/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "put": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "addFavoriteStation",
+        "summary": "İstasyonu favorilere ekle",
+        "description": "Zaten favoriyse etkisizdir.",
+        "responses": {
+          "204": {
+            "description": "Favorilerde."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "removeFavoriteStation",
+        "summary": "İstasyonu favorilerden çıkar",
+        "description": "Favori değilse etkisizdir.",
+        "responses": {
+          "204": {
+            "description": "Favorilerde değil."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/places/suggest": {
+      "get": {
+        "tags": [
+          "Yerler"
+        ],
+        "operationId": "suggestPlaces",
+        "summary": "Yazarken adres ve yer önerileri",
+        "description": "Öneriler koordinat taşımaz; seçilen öneri `GET /places/retrieve/{id}` ile çözülür.\nBir arama oturumu boyunca (ilk tuştan seçime kadar) aynı `session_token` gönderilir;\nseçimden sonra yeni token üretilir. Yazma sırasında ~300 ms beklemek önerilir.\nSonuçlar cihazda kalıcı saklanmaz.\n",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "session_token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            },
+            "description": "Sonuçları yakına çekmek için kullanıcının konumu."
+          },
+          {
+            "name": "latitude",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Places"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/places/retrieve/{id}": {
+      "get": {
+        "tags": [
+          "Yerler"
+        ],
+        "operationId": "retrievePlace",
+        "summary": "Seçilen önerinin koordinatlı kaydı",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Önerideki `id`."
+          },
+          {
+            "name": "session_token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Yer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Place"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/places/reverse": {
+      "get": {
+        "tags": [
+          "Yerler"
+        ],
+        "operationId": "reverseGeocode",
+        "summary": "Koordinata en yakın adres",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Longitude"
+          },
+          {
+            "$ref": "#/components/parameters/Latitude"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Adres.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Place"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/places/categories/{category}": {
+      "get": {
+        "tags": [
+          "Yerler"
+        ],
+        "operationId": "searchPlacesByCategory",
+        "summary": "Bir noktanın çevresindeki belirli türdeki yerler",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PlaceCategory"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Longitude"
+          },
+          {
+            "$ref": "#/components/parameters/Latitude"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 15
+            }
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Places"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/me/route-preferences": {
+      "get": {
+        "tags": [
+          "Tercihler"
+        ],
+        "operationId": "getRoutePreferences",
+        "summary": "Rota tercihleri",
+        "description": "Kayıt yoksa varsayılanlar ve `updated_at: null` döner; böylece \"hiç kaydedilmedi\" ile\n\"bilerek varsayılana döndürüldü\" ayırt edilir. Plan isteği `preferences` taşımazsa bu\nkayıt kullanılır.\n",
+        "responses": {
+          "200": {
+            "description": "Tercihler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredRoutePreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tercihler"
+        ],
+        "operationId": "saveRoutePreferences",
+        "summary": "Rota tercihlerinin tamamını değiştir",
+        "description": "Bir ağ iki listede birden verilirse tercih edilenlerde kalır; tekrar eden değerler atılır. Bilinmeyen ağ veya istasyon `422` verir.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutePreferences"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kaydedilen (düzeltilmiş) tercihler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredRoutePreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/me/saved-places": {
+      "get": {
+        "tags": [
+          "Tercihler"
+        ],
+        "operationId": "listSavedPlaces",
+        "summary": "Kayıtlı yerler",
+        "responses": {
+          "200": {
+            "description": "Önce ev ve iş, sonra eklenme sırasıyla diğerleri.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "places"
+                  ],
+                  "properties": {
+                    "places": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavedPlace"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Tercihler"
+        ],
+        "operationId": "addSavedPlace",
+        "summary": "Yer kaydet",
+        "description": "`home` ve `work` tektir: yenisi kaydedilirse eskisinin yerini alır. En çok 50 yer (`409 saved_places_full`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedPlaceCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kaydedilen yer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPlace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/me/saved-places/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Tercihler"
+        ],
+        "operationId": "updateSavedPlace",
+        "summary": "Kayıtlı yeri güncelle",
+        "description": "Gönderilmeyen alan değişmez. `address` boş dizge gönderilirse silinir. Tür değiştirilemez.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedPlaceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Güncel yer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPlace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tercihler"
+        ],
+        "operationId": "removeSavedPlace",
+        "summary": "Kayıtlı yeri sil",
+        "responses": {
+          "204": {
+            "description": "Silindi."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/plans": {
+      "post": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "createPlan",
+        "summary": "Şarj duraklı rota hesabı başlat",
+        "description": "Hesap kuyruğa alınır; yanıt `queued` durumundaki plandır. `Idempotency-Key`\ngönderilirse aynı anahtar ve aynı gövdeyle tekrarlanan istek aynı planı döner\n(ağ kesintisinde güvenle yeniden denenebilir); aynı anahtar farklı gövdeyle\n`409 idempotency_key_reused` verir. Anahtar 24 saat geçerlidir.\n\nKullanıcı başına aynı anda en çok 3 hesap çalışır (`429`). Planlama servisi doluysa\n`503 planner_busy` ve `Retry-After` döner.\n",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "description": "İstemcinin ürettiği benzersiz anahtar (örn. UUID)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Hesap kabul edildi.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Planın adresi."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/plans/{id}": {
+      "get": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "getPlan",
+        "summary": "Planın durumu ve sonucu",
+        "description": "Planlar 24 saat saklanır; sonrasında `410 plan_expired` döner ve yeniden hesaplanmalıdır.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          }
+        }
+      }
+    },
+    "/plans/{id}/events": {
+      "get": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "streamPlanEvents",
+        "summary": "Plan ilerleme olayları (Server-Sent Events)",
+        "description": "Olaylar kalıcıdır ve sıra numarası (`id`) taşır. Yeniden bağlanırken `Last-Event-ID`\ngönderilir; o numaradan sonraki olaylar gelir. İş bittiğinde akış kapanır. Akışın\nkapanması hesabı iptal etmez. Akış en çok 2 dakika açık kalır; kapanırsa istemci\n`Last-Event-ID` ile yeniden bağlanır. 15 saniyede bir `: ping` yorum satırı gelir.\n\n| `event` | `data` |\n|---|---|\n| `queued` | `{\"job_status\":\"queued\"}` |\n| `stage` | `{\"job_status\":\"running\",\"stage\":\"routing\" \\| \"optimizing\" \\| \"verifying\"}` |\n| `completed` | `{\"job_status\":\"succeeded\",\"feasibility\":\"…\",\"plan_id\":\"…\"}` |\n| `failed` | `{\"job_status\":\"failed\" \\| \"expired\"}` |\n| `cancelled` | `{\"job_status\":\"cancelled\"}` |\n\nPlan sonucu akışta taşınmaz; `completed` olayından sonra `GET /plans/{id}` çağrılır.\nUygulama arka plana geçtiğinde akış kesilebilir; öne dönüşte `GET /plans/{id}` ile\ndurum alınır.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Olay akışı.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          }
+        }
+      }
+    },
+    "/plans/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "cancelPlan",
+        "summary": "Hesabı iptal et",
+        "description": "Bitmiş planda etkisizdir.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Planın güncel hali.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          }
+        }
+      }
+    },
+    "/plans/{id}/charge-stops/{waypoint_index}/alternatives": {
+      "get": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "getChargeStopAlternatives",
+        "summary": "Bir şarj durağının yerine geçebilecek istasyonlar (Durağı düzenle)",
+        "description": "Önceki ve sonraki rota noktası arasındaki istasyonlardan, bu durağın yerine\nkullanılabilecek olanlar `trip_delta_s` küçükten büyüğe döner.\n\n- **Ulaşılamayan istasyon dönmez:** rezervi koruyarak ulaşılamayan ya da sonraki\n  noktaya mevcut planla aynı seviyede varılamayan (şarj tavanını aşan) istasyon listede yoktur.\n- Mevcut duraklar ve kaçınılan istasyonlar/ağlar listede yoktur.\n- Değerler planın rotası ve enerji modeliyle yapılmış **tahmindir** (yol yeniden\n  hesaplanmaz). İstasyon seçilince `constraints.replace_stations` ile yeni plan istenir;\n  kesin değerler o planda doğrulanır.\n- Yalnızca önerilen plan (`result`) için çalışır; plan uygun değilse `409 plan_not_feasible`.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "name": "waypoint_index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Şarj durağının `result.waypoints` içindeki indeksi (`ChargeStop.waypoint_index`)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 8
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Amenities"
+          },
+          {
+            "$ref": "#/components/parameters/MinPowerKw"
+          },
+          {
+            "name": "same_side_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "`opposite_side` olanları çıkarır; `unknown` kalır."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alternatif istasyonlar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "alternatives"
+                  ],
+                  "properties": {
+                    "alternatives": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChargeStopAlternative"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/journeys": {
+      "get": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "listJourneys",
+        "summary": "Yolculuklarım",
+        "description": "En yeni başta. `status=active` yalnızca bitmemiş yolculukları verir; uygulama yeniden açıldığında\nyarım kalan navigasyonu bulmak içindir. Özet alanları plan saklama süresi dolsa da okunur.\n",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "active"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Yolculuklar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "journeys"
+                  ],
+                  "properties": {
+                    "journeys": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/JourneyListItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "createJourney",
+        "summary": "Uygun bir plandan yolculuk oluştur",
+        "description": "Navigasyon başlamadan önce çağrılır. Aynı plan için ikinci istek aynı yolculuğu\ndöner. Plan `feasible` değilse `409 plan_not_feasible`.\n\nNavigasyon rotasını istemci, planın `result.waypoints` sırasıyla Mapbox Navigation\nSDK'ya hesaplatır; `result.geometry` yalnızca önizleme çizimi içindir. Şarj durakları\nSDK'ya ara nokta (waypoint) olarak verilir; SDK'nın kendiliğinden rota değiştirmesi\nşarj planını geçersiz kılabileceği için rotadan sapmada `POST /journeys/{id}/replans`\nçağrılır.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "plan_id"
+                ],
+                "properties": {
+                  "plan_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Yolculuk (`created` durumunda).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          }
+        }
+      }
+    },
+    "/journeys/{id}": {
+      "get": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "getJourney",
+        "summary": "Yolculuğun durumu",
+        "description": "Uygulama yeniden açıldığında veya bağlantı geri geldiğinde durumu eşitlemek için.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Yolculuk.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/journeys/{id}/actions": {
+      "post": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "actOnJourney",
+        "summary": "Yolculuğa durum eylemi uygula",
+        "description": "| Eylem | Geçiş |\n|---|---|\n| `start` | created → navigating |\n| `arrive_at_charger` | navigating → at_charger |\n| `start_charging` | at_charger → charging |\n| `finish_charging` | charging → navigating |\n| `skip_charger` | at_charger → navigating |\n| `pause` | navigating, at_charger, charging → paused |\n| `resume` | paused → navigating |\n| `complete` | bitmemiş her durum (created hariç) → completed |\n| `cancel` | bitmemiş her durum → cancelled |\n\nGeçersiz geçiş `409 invalid_transition`. `expected_version` verilirse ve yolculuk\nbaşka bir işlemle değişmişse `409 version_conflict`; istemci güncel hali alıp karar verir.\nŞarj bittikten sonra batarya seviyesi planlanandan farklıysa `replans` çağrılır.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "arrive_at_charger",
+                      "start_charging",
+                      "finish_charging",
+                      "skip_charger",
+                      "pause",
+                      "resume",
+                      "complete",
+                      "cancel"
+                    ]
+                  },
+                  "expected_version": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Yolculuğun yeni hali.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/journeys/{id}/checkpoints": {
+      "post": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "recordJourneyCheckpoint",
+        "summary": "Son konumu bildir",
+        "description": "Navigasyon sırasında 10–15 saniyede bir gönderilir; her GPS örneği gönderilmez.\nYalnızca son konum tutulur (konum geçmişi saklanmaz). `sequence` cihazda artan\nsayaçtır: geç gelen eski kayıt yok sayılır, bu yüzden bağlantı kesildiğinde biriken\nkayıtlar güvenle yeniden gönderilebilir. Bitmiş yolculukta etkisizdir.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Checkpoint"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Alındı (veya eski olduğu için yok sayıldı)."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/journeys/{id}/replans": {
+      "post": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "replanJourney",
+        "summary": "Yolda yeniden planla",
+        "description": "Rotadan sapma, batarya seviyesinin tahminden belirgin farklı olması, durağın\natlanması veya şarj sonrası farklı seviye gibi durumlarda çağrılır. Araç, hedef ve\ntercihler etkin plandan alınır; başlangıç verilen konum ve batarya seviyesidir.\n\nYanıt, yolculuğun **bekleyen** planıdır (`pending_plan_id`) ve öncelikli kuyrukta\nhesaplanır. Plan `feasible` bitince istemci rotayı SDK'ya uygular ve\n`POST /journeys/{id}/applied-plan` ile onaylar. Yeni bir `replans` isteği önceki\nbekleyen hesabı iptal eder.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "longitude",
+                  "latitude",
+                  "soc_fraction"
+                ],
+                "properties": {
+                  "longitude": {
+                    "type": "number"
+                  },
+                  "latitude": {
+                    "type": "number"
+                  },
+                  "soc_fraction": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Güncel batarya seviyesi."
+                  },
+                  "via": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "description": "Henüz geçilmemiş zorunlu ara noktalar; geçilenler gönderilmez.",
+                    "items": {
+                      "$ref": "#/components/schemas/Waypoint"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Yeniden hesap kabul edildi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/journeys/{id}/applied-plan": {
+      "post": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "applyJourneyPlan",
+        "summary": "Bekleyen planın uygulandığını bildir",
+        "description": "Plan, yolculuğun bekleyen planı olmalıdır; daha yeni bir hesap başlatıldıysa\n`409 stale_plan` döner ve bu plan uygulanmamalıdır. Plan `feasible` değilse\n`409 plan_not_feasible`.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "plan_id"
+                ],
+                "properties": {
+                  "plan_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Etkin planı değişmiş yolculuk.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          }
+        }
+      }
+    },
+    "/vehicle-catalog/brands": {
+      "get": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "listVehicleBrands",
+        "summary": "Araç markaları",
+        "description": "Ada göre sıralıdır. Marka araması istemcide yapılır (liste küçüktür). `id` marka adından türetilen kararlı kısa addır.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Markalar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "brands"
+                  ],
+                  "properties": {
+                    "brands": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VehicleBrand"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vehicle-catalog/brands/{brand}/models": {
+      "get": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "listVehicleModels",
+        "summary": "Markanın modelleri",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrandSlug"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Modeller (ada göre).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "models"
+                  ],
+                  "properties": {
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VehicleModel"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/vehicle-catalog/brands/{brand}/models/{model}/variants": {
+      "get": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "listModelVariants",
+        "summary": "Modelin varyantları",
+        "description": "Yeni model yılından eskiye. Kullanıcı bir varyant seçince `POST /me/vehicles` ile `variant_id` verilir.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrandSlug"
+          },
+          {
+            "name": "model",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Varyantlar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "variants"
+                  ],
+                  "properties": {
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VehicleVariant"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/me/vehicles/{id}/driving-profiles": {
+      "post": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "addDrivingProfile",
+        "summary": "Sürüş profili ekle",
+        "description": "En çok 10 profil (`409 profiles_full`). Aynı adlı profil (büyük/küçük harf ve Türkçe aksan duyarsız) `409 duplicate_profile_name`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrivingProfileInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Aracın güncel hali.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserVehicle"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/me/vehicles/{id}/driving-profiles/{profileId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        },
+        {
+          "name": "profileId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "updateDrivingProfile",
+        "summary": "Sürüş profilini güncelle",
+        "description": "Gönderilmeyen alan değişmez. Standart profilin adı değiştirilemez.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrivingProfileInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Aracın güncel hali.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserVehicle"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Araçlar"
+        ],
+        "operationId": "deleteDrivingProfile",
+        "summary": "Sürüş profilini sil",
+        "description": "Standart profil silinemez (`409 cannot_delete_standard_profile`). Silinen profil etkinse standart profil etkin olur.",
+        "responses": {
+          "200": {
+            "description": "Aracın güncel hali.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserVehicle"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/stations/{id}/rating": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "getStationRating",
+        "summary": "İstasyon oyları",
+        "description": "Ortalama, oy sayısı ve 1–5 dağılımı. Hiç oy yoksa `rating` null. Serbest metin yorum yoktur, yalnızca 1–5 oy.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Oy özeti.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "rating"
+                  ],
+                  "properties": {
+                    "rating": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/RatingSummary"
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "rateStation",
+        "summary": "İstasyona oy ver veya oyunu değiştir",
+        "description": "Yalnızca hesaplı kullanıcılar. Kullanıcı başına istasyon başına tek oy.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "score"
+                ],
+                "properties": {
+                  "score": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Güncel özet ve çağıranın oyu.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "rating",
+                    "my_rating"
+                  ],
+                  "properties": {
+                    "rating": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/RatingSummary"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "my_rating": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "removeStationRating",
+        "summary": "Oyumu sil",
+        "responses": {
+          "204": {
+            "description": "Oy yok."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/me/saved-plans": {
+      "get": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "listSavedPlans",
+        "summary": "Kayıtlı planlar",
+        "description": "En yeni başta. Sonuç değil girdi saklanır; seçilince `POST /me/saved-plans/{id}/plans` ile yeniden hesaplanır.",
+        "responses": {
+          "200": {
+            "description": "Kayıtlı planlar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "plans"
+                  ],
+                  "properties": {
+                    "plans": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavedPlan"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "saveSavedPlan",
+        "summary": "Planı adlandırıp kaydet",
+        "description": "Plan sahibine ait olmalı ve saklama süresi dolmamış olmalıdır. En çok 50 plan (`409 saved_plans_full`). Tercihler kaydedilmez; yeniden hesapta güncel tercihler geçerlidir.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "plan_id"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kaydedilen plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/me/saved-plans/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Id"
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "renameSavedPlan",
+        "summary": "Kayıtlı planı yeniden adlandır",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Güncel kayıt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "deleteSavedPlan",
+        "summary": "Kayıtlı planı sil",
+        "responses": {
+          "204": {
+            "description": "Silindi."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/me/saved-plans/{id}/plans": {
+      "post": {
+        "tags": [
+          "Planlama"
+        ],
+        "operationId": "runSavedPlan",
+        "summary": "Kayıtlı plandan yeni hesap başlat",
+        "description": "Kayıtlı girdiyle `POST /plans` gibi çalışır (aynı kota, `Idempotency-Key`, `202`). Gövde isteğe bağlıdır:\ngüncel araç ve başlangıç bataryası verilebilir. Kayıtlı araç garajdan silinmişse ve araç verilmemişse\n`422 validation_failed` (`user_vehicle_id`) döner; istemci araç seçtirir.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_vehicle_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "start_soc_fraction": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Hesap kabul edildi.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Planın adresi."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/me/notification-settings": {
+      "get": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "getNotificationSettings",
+        "summary": "Bildirim tercihleri",
+        "description": "Kayıt yoksa hepsi açıktır.",
+        "responses": {
+          "200": {
+            "description": "Tercihler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "saveNotificationSettings",
+        "summary": "Bildirim tercihlerinin tamamını değiştir",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kaydedilen tercihler.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/me/consents": {
+      "get": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "listConsents",
+        "summary": "Rıza kayıtları",
+        "responses": {
+          "200": {
+            "description": "Kayıtlar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "consents"
+                  ],
+                  "properties": {
+                    "consents": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Consent"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Kimlik"
+        ],
+        "operationId": "recordConsent",
+        "summary": "Rıza kaydet (KVKK aydınlatma, şartlar, pazarlama)",
+        "description": "Kullanıcının hangi metin sürümünü ne zaman kabul ettiğinin kanıtıdır; tür başına tek kayıt tutulur. Misafir de kaydedebilir; hesaba dönüşünce korunur.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "version",
+                  "accepted"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "terms",
+                      "privacy",
+                      "marketing"
+                    ]
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "example": "2026-11"
+                  },
+                  "accepted": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kaydedilen rıza.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "`Authorization: Bearer <access_token>`"
+      }
+    },
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "Longitude": {
+        "name": "longitude",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      },
+      "Latitude": {
+        "name": "latitude",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        }
+      },
+      "ConnectorTypes": {
+        "name": "connector_types",
+        "in": "query",
+        "description": "Virgülle ayrılmış konektör türleri; herhangi birine sahip istasyonlar.",
+        "schema": {
+          "type": "string",
+          "example": "ccs2,type2"
+        }
+      },
+      "MinPowerKw": {
+        "name": "min_power_kw",
+        "in": "query",
+        "description": "İstasyonun en güçlü konektörü en az bu güçte olmalı.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "NetworkIds": {
+        "name": "network_ids",
+        "in": "query",
+        "description": "Virgülle ayrılmış şarj ağı kimlikleri (en çok 100).",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Amenities": {
+        "name": "amenities",
+        "in": "query",
+        "description": "Virgülle ayrılmış olanaklar; hepsini taşıyan istasyonlar döner.",
+        "style": "form",
+        "explode": false,
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Amenity"
+          }
+        }
+      },
+      "BrandSlug": {
+        "name": "brand",
+        "in": "path",
+        "required": true,
+        "description": "Marka kimliği (`GET /vehicle-catalog/brands` yanıtındaki `id`).",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "AcceptLanguage": {
+        "name": "Accept-Language",
+        "in": "header",
+        "description": "Sonuç dili. `en` ile başlıyorsa İngilizce, aksi halde Türkçe.",
+        "schema": {
+          "type": "string",
+          "example": "tr"
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "`unauthenticated` (token yok) veya `invalid_token` (geçersiz ya da süresi dolmuş; refresh denenir).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "RegistrationRequired": {
+        "description": "`registration_required`: bu işlem hesap ister; misafir oturumu yetmez.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "`not_found`: kayıt yok veya çağırana ait değil.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Durum veya sürüm çakışması; ayrıntı `error.code` alanındadır.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Gone": {
+        "description": "`plan_expired`: planın saklama süresi doldu.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Invalid": {
+        "description": "`validation_failed`: `error.fields` hatalı alanları ve sebeplerini taşır.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "`rate_limited`: `Retry-After` saniye sonra yeniden denenebilir.",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "Geçici kapasite veya dış sağlayıcı sorunu (`planner_busy`, `search_unavailable`, `sms_unavailable`…).",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Places": {
+        "description": "Yerler.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "places"
+              ],
+              "properties": {
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Place"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message",
+              "request_id"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Makine tarafından okunan kararlı hata kodu.",
+                "example": "validation_failed"
+              },
+              "message": {
+                "type": "string",
+                "description": "Türkçe yedek açıklama; istemci kendi metnini `code` ile seçer."
+              },
+              "fields": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Yalnızca doğrulama hatalarında, alan adı → sebep."
+              },
+              "request_id": {
+                "type": "string",
+                "description": "Destek ve log eşleştirmesi için."
+              }
+            }
+          }
+        }
+      },
+      "AppConfig": {
+        "type": "object",
+        "required": [
+          "api_version",
+          "country_codes",
+          "energy_model_version",
+          "connector_types",
+          "place_categories",
+          "planning",
+          "notifications",
+          "limits",
+          "features"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "example": "v1"
+          },
+          "country_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "İstasyon verisinin kapsadığı ülkeler."
+          },
+          "energy_model_version": {
+            "type": "string"
+          },
+          "connector_types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorType"
+            }
+          },
+          "place_categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaceCategory"
+            }
+          },
+          "planning": {
+            "type": "object",
+            "required": [
+              "default_min_soc_fraction",
+              "default_max_charge_soc_fraction",
+              "max_via_points"
+            ],
+            "properties": {
+              "default_min_soc_fraction": {
+                "type": "number"
+              },
+              "default_max_charge_soc_fraction": {
+                "type": "number"
+              },
+              "max_via_points": {
+                "type": "integer"
+              }
+            }
+          },
+          "notifications": {
+            "type": "object",
+            "required": [
+              "push_enabled",
+              "kinds"
+            ],
+            "properties": {
+              "push_enabled": {
+                "type": "boolean",
+                "description": "Sunucu bildirim gönderebiliyor mu."
+              },
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Gönderilen bildirim türleri."
+              }
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Kullanıcı başına üst sınırlar (araç, kayıtlı yer, kayıtlı plan, profil)."
+          },
+          "features": {
+            "type": "object",
+            "description": "Sunucu tarafında açık özellikler. Kapalı özelliğin arayüzü gösterilmez.",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "ConnectorType": {
+        "type": "string",
+        "enum": [
+          "type1",
+          "type2",
+          "ccs1",
+          "ccs2",
+          "chademo",
+          "nacs"
+        ]
+      },
+      "BodyType": {
+        "type": "string",
+        "enum": [
+          "hatchback",
+          "sedan",
+          "suv",
+          "crossover",
+          "wagon",
+          "coupe",
+          "van",
+          "pickup",
+          "other"
+        ]
+      },
+      "CurrentType": {
+        "type": "string",
+        "enum": [
+          "ac",
+          "dc"
+        ]
+      },
+      "PlaceCategory": {
+        "type": "string",
+        "enum": [
+          "restaurant",
+          "cafe",
+          "mosque",
+          "market",
+          "pharmacy",
+          "atm",
+          "hotel"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "phone",
+          "full_name",
+          "locale",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "guest",
+              "registered"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "E.164; misafirde null."
+          },
+          "full_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "tr",
+              "en"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Tokens": {
+        "type": "object",
+        "description": "Yalnızca güvenli depoda (iOS Keychain, Android Keystore) saklanır.",
+        "required": [
+          "access_token",
+          "access_expires_at",
+          "refresh_token",
+          "refresh_expires_at"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "access_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "refresh_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "user",
+          "tokens",
+          "is_new_user"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/Tokens"
+          },
+          "is_new_user": {
+            "type": "boolean",
+            "description": "Hesap bu istekle oluşturulduysa true."
+          }
+        }
+      },
+      "OtpChallenge": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "expires_in_s",
+          "resend_after_s"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expires_in_s": {
+            "type": "integer",
+            "description": "Kodun geçerlilik süresi."
+          },
+          "resend_after_s": {
+            "type": "integer",
+            "description": "Yeni kod istenebilmesi için beklenecek süre."
+          }
+        }
+      },
+      "VehicleVariant": {
+        "type": "object",
+        "required": [
+          "id",
+          "make",
+          "model",
+          "variant",
+          "model_year",
+          "body_type",
+          "battery_capacity_kwh",
+          "range_km",
+          "consumption_wh_per_km",
+          "connectors",
+          "max_ac_power_kw",
+          "max_dc_power_kw",
+          "image_url",
+          "data_quality",
+          "revision",
+          "source",
+          "attribution"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "make": {
+            "type": "string",
+            "example": "BYD"
+          },
+          "model": {
+            "type": "string",
+            "example": "Dolphin"
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true,
+            "example": "Standart"
+          },
+          "model_year": {
+            "type": "integer"
+          },
+          "body_type": {
+            "$ref": "#/components/schemas/BodyType"
+          },
+          "battery_capacity_kwh": {
+            "type": "number",
+            "description": "Kullanılabilir (net) kapasite."
+          },
+          "range_km": {
+            "type": "integer",
+            "description": "%100 şarjda gerçekçi menzil."
+          },
+          "consumption_wh_per_km": {
+            "type": "integer",
+            "description": "Referans (karma) tüketim."
+          },
+          "connectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorType"
+            }
+          },
+          "max_ac_power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "max_dc_power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "data_quality": {
+            "type": "string",
+            "enum": [
+              "measured",
+              "official",
+              "estimated"
+            ],
+            "description": "Planlama verisinin kaynağı."
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string",
+            "example": "openev",
+            "description": "Kaydın kaynağı: `curated` (elle doğrulanmış) veya içe aktarılan veri seti (`openev`)."
+          },
+          "attribution": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gösterilmesi gereken kaynak atfı."
+          }
+        }
+      },
+      "UserVehicle": {
+        "type": "object",
+        "description": "Kapasite, menzil ve tüketim; batarya sağlığı ve tüketim çarpanı uygulanmış değerlerdir.",
+        "required": [
+          "id",
+          "variant_id",
+          "make",
+          "model",
+          "variant",
+          "model_year",
+          "nickname",
+          "battery_capacity_kwh",
+          "range_km",
+          "consumption_wh_per_km",
+          "connectors",
+          "max_ac_power_kw",
+          "max_dc_power_kw",
+          "color_hex",
+          "body_type",
+          "image_url",
+          "battery_health_percent",
+          "consumption_multiplier",
+          "is_default",
+          "created_at",
+          "driving_profiles",
+          "active_profile_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true
+          },
+          "model_year": {
+            "type": "integer"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "battery_capacity_kwh": {
+            "type": "number"
+          },
+          "range_km": {
+            "type": "integer"
+          },
+          "consumption_wh_per_km": {
+            "type": "integer"
+          },
+          "connectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorType"
+            }
+          },
+          "max_ac_power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "max_dc_power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "color_hex": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "body_type": {
+            "$ref": "#/components/schemas/BodyType"
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "battery_health_percent": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 100
+          },
+          "consumption_multiplier": {
+            "type": "number",
+            "minimum": 0.7,
+            "maximum": 1.5
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "driving_profiles": {
+            "type": "array",
+            "description": "En az bir (standart) profil. Plan etkin profille hesaplanır.",
+            "items": {
+              "$ref": "#/components/schemas/DrivingProfile"
+            }
+          },
+          "active_profile_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "DrivingProfile": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "consumption_kwh_per_100km",
+          "max_speed_kmh",
+          "is_standard"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "consumption_kwh_per_100km": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 50,
+            "description": "Referans tüketim, bir ondalık."
+          },
+          "max_speed_kmh": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 250,
+            "description": "Yolculukta çıkılan en yüksek hız; planın süre ve tüketimi bu hızla sınırlanır."
+          },
+          "is_standard": {
+            "type": "boolean",
+            "description": "Araç başına tek; silinemez, adı değişmez."
+          }
+        }
+      },
+      "DrivingProfileInput": {
+        "type": "object",
+        "description": "Eklemede üç alan da zorunludur; güncellemede gönderilmeyen alan değişmez.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "consumption_kwh_per_100km": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 50
+          },
+          "max_speed_kmh": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 250
+          }
+        }
+      },
+      "VehicleBrand": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "model_count"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "mercedes-benz"
+          },
+          "name": {
+            "type": "string",
+            "example": "Mercedes-Benz"
+          },
+          "model_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "VehicleModel": {
+        "type": "object",
+        "required": [
+          "id",
+          "brand_id",
+          "name",
+          "body_type",
+          "variant_count"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "model-y"
+          },
+          "brand_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "body_type": {
+            "$ref": "#/components/schemas/BodyType"
+          },
+          "variant_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "UserVehicleCreate": {
+        "type": "object",
+        "required": [
+          "variant_id"
+        ],
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nickname": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "color_hex": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "default": "#FFFFFF"
+          },
+          "battery_health_percent": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 100,
+            "default": 100
+          },
+          "consumption_multiplier": {
+            "type": "number",
+            "minimum": 0.7,
+            "maximum": 1.5,
+            "default": 1,
+            "description": "Kişisel sürüş tarzı düzeltmesi."
+          },
+          "is_default": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UserVehicleUpdate": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Boş dizge adı siler."
+          },
+          "color_hex": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "battery_health_percent": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 100
+          },
+          "consumption_multiplier": {
+            "type": "number",
+            "minimum": 0.7,
+            "maximum": 1.5,
+            "description": "Standart profilin tüketimini referansa göre ayarlar."
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "active_profile_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Aracın profillerinden biri olmalıdır."
+          }
+        }
+      },
+      "StationStatus": {
+        "type": "string",
+        "description": "Canlı veri yokken her zaman `unknown`. `unknown` müsait gibi gösterilmez.",
+        "enum": [
+          "available",
+          "occupied",
+          "reserved",
+          "out_of_service",
+          "unknown"
+        ]
+      },
+      "Amenity": {
+        "type": "string",
+        "description": "İstasyon olanağı. Yeni değer eklenebilir; istemci tanımadığını atlar. Mevcut veri\nkaynakları (EPDK, Open Charge Map) olanak bilgisi vermediğinden şimdilik çoğu istasyonda boştur.\n",
+        "enum": [
+          "food",
+          "cafe",
+          "restroom",
+          "wifi",
+          "shopping",
+          "parking",
+          "hotel",
+          "playground"
+        ]
+      },
+      "RatingBrief": {
+        "type": "object",
+        "description": "Topluluk oylarının kısa özeti (dağılım yok).",
+        "required": [
+          "average",
+          "count"
+        ],
+        "properties": {
+          "average": {
+            "type": "number",
+            "description": "Bir ondalık."
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "StationSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "longitude",
+          "latitude",
+          "network_id",
+          "network_name",
+          "network_logo_url",
+          "max_power_kw",
+          "connector_types",
+          "evse_count",
+          "available_evse_count",
+          "amenities",
+          "rating",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "network_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "network_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "network_logo_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Ağ logosu (https); yoksa istemci genel simge gösterir."
+          },
+          "max_power_kw": {
+            "type": "number",
+            "nullable": true,
+            "description": "En güçlü konektörün gücü; bilinmiyorsa null."
+          },
+          "connector_types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorType"
+            }
+          },
+          "evse_count": {
+            "type": "integer",
+            "description": "Aynı anda şarj edebilen ünite sayısı."
+          },
+          "available_evse_count": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Canlı durumu bilinen (son 15 dakikada gözlenen) ünitelerden müsait olanların sayısı; canlı veri yoksa `null` (müsait gibi gösterilmez). Kartta `available_evse_count/evse_count`."
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Amenity"
+            },
+            "description": "Bilinmiyorsa boş dizi."
+          },
+          "rating": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RatingBrief"
+              }
+            ],
+            "nullable": true,
+            "description": "Hiç oy yoksa `null`. İstasyon detayında dağılımlı `RatingSummary` döner."
+          },
+          "status": {
+            "$ref": "#/components/schemas/StationStatus"
+          },
+          "distance_m": {
+            "type": "number",
+            "description": "Yalnızca yakınlık sorgusunda."
+          }
+        }
+      },
+      "StationCluster": {
+        "type": "object",
+        "required": [
+          "count",
+          "longitude",
+          "latitude"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          }
+        }
+      },
+      "StationMap": {
+        "type": "object",
+        "required": [
+          "stations",
+          "clusters",
+          "clustered",
+          "total"
+        ],
+        "properties": {
+          "stations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StationSummary"
+            }
+          },
+          "clusters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StationCluster"
+            }
+          },
+          "clustered": {
+            "type": "boolean",
+            "description": "True ise `clusters`, değilse `stations` doludur."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Süzgece uyan toplam istasyon sayısı."
+          }
+        }
+      },
+      "Connector": {
+        "type": "object",
+        "required": [
+          "id",
+          "connector_type",
+          "current_type",
+          "max_power_kw"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "connector_type": {
+            "$ref": "#/components/schemas/ConnectorType"
+          },
+          "current_type": {
+            "$ref": "#/components/schemas/CurrentType"
+          },
+          "max_power_kw": {
+            "type": "number",
+            "nullable": true
+          }
+        }
+      },
+      "Evse": {
+        "type": "object",
+        "description": "Aynı anda tek aracı şarj eden ünite; birden çok konektörü olabilir.",
+        "required": [
+          "id",
+          "status",
+          "status_observed_at",
+          "connectors"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StationStatus"
+          },
+          "status_observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "connectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Connector"
+            }
+          }
+        }
+      },
+      "StationDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StationSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "address",
+              "city",
+              "country_code",
+              "time_zone",
+              "access_type",
+              "operator_name",
+              "green_energy",
+              "is_favorite",
+              "rating",
+              "my_rating",
+              "evses",
+              "source",
+              "attribution",
+              "source_updated_at",
+              "last_verified_at",
+              "updated_at"
+            ],
+            "properties": {
+              "address": {
+                "type": "string",
+                "nullable": true
+              },
+              "city": {
+                "type": "string",
+                "nullable": true
+              },
+              "country_code": {
+                "type": "string",
+                "example": "TR"
+              },
+              "access_type": {
+                "type": "string",
+                "enum": [
+                  "public",
+                  "restricted",
+                  "unknown"
+                ]
+              },
+              "operator_name": {
+                "type": "string",
+                "nullable": true,
+                "description": "Lisanslı şarj ağı işletmecisinin resmî unvanı."
+              },
+              "green_energy": {
+                "type": "boolean",
+                "nullable": true,
+                "description": "Kaynağın beyan ettiği yenilenebilir enerji bilgisi; bilinmiyorsa null."
+              },
+              "is_favorite": {
+                "type": "boolean"
+              },
+              "time_zone": {
+                "type": "string",
+                "nullable": true,
+                "example": "Europe/Istanbul",
+                "description": "İstasyonun IANA saat dilimi; bilinmiyorsa null."
+              },
+              "rating": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RatingSummary"
+                  }
+                ],
+                "nullable": true,
+                "description": "Topluluk oyları; hiç oy yoksa null."
+              },
+              "my_rating": {
+                "type": "integer",
+                "nullable": true,
+                "description": "Çağıranın oyu (1–5); oturum yoksa veya oy vermediyse null."
+              },
+              "evses": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Evse"
+                }
+              },
+              "source": {
+                "type": "string",
+                "description": "Verinin kaynağı."
+              },
+              "attribution": {
+                "type": "string",
+                "nullable": true,
+                "description": "Gösterilmesi gereken kaynak atfı."
+              },
+              "source_updated_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "last_verified_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "İstasyonun kaynağın güncel listesinde son görüldüğü an."
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "RatingSummary": {
+        "type": "object",
+        "required": [
+          "average",
+          "count",
+          "distribution"
+        ],
+        "properties": {
+          "average": {
+            "type": "number",
+            "description": "Bir ondalık."
+          },
+          "count": {
+            "type": "integer"
+          },
+          "distribution": {
+            "type": "object",
+            "description": "\"1\"..\"5\" puanının oy sayısı.",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "ChargingNetwork": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "logo_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "ZES"
+          },
+          "logo_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          }
+        }
+      },
+      "Place": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "address",
+          "longitude",
+          "latitude"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Sağlayıcı kimliği; yalnızca `retrieve` için kullanılır, saklanmaz."
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true,
+            "description": "Önerilerde null olabilir."
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "distance_m": {
+            "type": "number"
+          }
+        }
+      },
+      "ChargeStopStrategy": {
+        "type": "string",
+        "description": "`optimal`: en kısa toplam süre. `fewer`: daha uzun şarjlarla daha az durak. `fewest`: olabilecek en az durak.",
+        "enum": [
+          "optimal",
+          "fewer",
+          "fewest"
+        ]
+      },
+      "RouteAvoidance": {
+        "type": "string",
+        "enum": [
+          "tolls",
+          "highways",
+          "ferries",
+          "borders"
+        ]
+      },
+      "RoutePreferences": {
+        "type": "object",
+        "properties": {
+          "charge_stops": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChargeStopStrategy"
+              }
+            ],
+            "default": "optimal"
+          },
+          "avoid": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteAvoidance"
+            }
+          },
+          "preferred_network_ids": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Planlamada önceliklendirilir (yumuşak tercih)."
+          },
+          "avoided_network_ids": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Planlamada hiç kullanılmaz (sert kısıt)."
+          },
+          "avoided_station_ids": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "\"Bu istasyondan her zaman kaçın\": planlamada kullanılmaz (sert kısıt). Plan isteğinde aynı istasyon sabitlenirse (`constraints`) o plan için sabitleme geçerlidir."
+          }
+        }
+      },
+      "StoredRoutePreferences": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RoutePreferences"
+          },
+          {
+            "type": "object",
+            "required": [
+              "charge_stops",
+              "avoid",
+              "preferred_network_ids",
+              "avoided_network_ids",
+              "avoided_station_ids",
+              "updated_at"
+            ],
+            "properties": {
+              "updated_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Son kayıt anı; kullanıcı hiç kaydetmediyse `null` (değerler varsayılandır)."
+              }
+            }
+          }
+        ]
+      },
+      "StationReplacement": {
+        "type": "object",
+        "required": [
+          "original_station_id",
+          "replacement_station_id"
+        ],
+        "properties": {
+          "original_station_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plandan çıkarılacak durak."
+          },
+          "replacement_station_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Yerine kullanılacak istasyon."
+          }
+        }
+      },
+      "PlanConstraints": {
+        "type": "object",
+        "description": "\"Durağı düzenle\" kısıtları. Hepsi **sert kısıttır**: sağlanamazsa plan\n`no_feasible_plan_found` olur ve `constraints_unsatisfiable` uyarısı taşır; sessizce\ngevşetilmez. Her değişiklik yeni bir plan isteğidir; \"Geri al\" için önceki istek\nyeniden gönderilir. Planda bulunması zorunlu istasyonlar (sabitlenen, değiştirme hedefi,\nsüre veya seviye kısıtı verilen) toplam en çok 10'dur; bir istasyon hem kaçınılan hem\nzorunlu olamaz (`422`). Bulunamayan ya da araçla uyumsuz zorunlu istasyon\n`constraint_station_unavailable` uyarısıyla `no_feasible_plan_found` verir.\nSeyir sırasında yeniden planlamada (`/journeys/{id}/replans`) yalnızca kaçınmalar ve\n`same_side_only` korunur; sabitlemeler geride kalmış olabileceği için düşer.\n",
+        "properties": {
+          "replace_stations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StationReplacement"
+            },
+            "description": "Planda o durak yerine bu istasyon kullanılır."
+          },
+          "avoid_station_ids": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Bu yolculukta kullanılmaz."
+          },
+          "pinned_station_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Bu istasyonlar planda kalır (şarj gerekmese de uğranır)."
+          },
+          "min_stop_duration_s": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 14400
+            },
+            "description": "İstasyon kimliği → durakta en az kalınacak süre (kurulum dahil, örn. yemek molası). Araç beklerken şarj olmaya devam eder. Bu istasyonlar planda kalır.",
+            "example": {
+              "0b6f0e52-1c5b-4d7e-9a53-000000000001": 2700
+            }
+          },
+          "depart_soc_fraction": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 1
+            },
+            "description": "İstasyon kimliği → duraktan ayrılış seviyesi; `max_charge_soc_fraction` tavanını o durak için aşar. Araç daha dolu varırsa boşaltılmaz. Bu istasyonlar planda kalır.",
+            "example": {
+              "0b6f0e52-1c5b-4d7e-9a53-000000000001": 0.9
+            }
+          },
+          "same_side_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "Yalnızca yol yönündeki (U dönüşü gerektirmeyen) istasyonlar. Yol tarafı belirlenemeyen (`unknown`) istasyon dışlanmaz; zorunlu istasyonlara uygulanmaz."
+          }
+        }
+      },
+      "SavedPlace": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "address",
+          "longitude",
+          "latitude",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "home",
+              "work",
+              "other"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SavedPlaceCreate": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "longitude",
+          "latitude"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "home",
+              "work",
+              "other"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          }
+        }
+      },
+      "SavedPlaceUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          }
+        }
+      },
+      "Waypoint": {
+        "type": "object",
+        "required": [
+          "longitude",
+          "latitude"
+        ],
+        "properties": {
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Kullanıcıya gösterilen ad; hesabı etkilemez."
+          }
+        }
+      },
+      "PlanCreate": {
+        "type": "object",
+        "required": [
+          "origin",
+          "destination",
+          "start_soc_fraction"
+        ],
+        "description": "`user_vehicle_id` veya `vehicle_variant_id` alanlarından tam olarak biri verilir.",
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Waypoint"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Waypoint"
+          },
+          "via": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Sırası korunan zorunlu ara noktalar.",
+            "items": {
+              "$ref": "#/components/schemas/Waypoint"
+            }
+          },
+          "user_vehicle_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Garajdaki araç (kişisel düzeltmeler uygulanır)."
+          },
+          "vehicle_variant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Katalog aracı (garaja eklemeden planlama)."
+          },
+          "start_soc_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 1,
+            "description": "Yola çıkıştaki batarya seviyesi."
+          },
+          "min_soc_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5,
+            "default": 0.1,
+            "description": "Yol boyunca altına düşülmeyecek rezerv."
+          },
+          "arrival_soc_fraction": {
+            "type": "number",
+            "maximum": 0.95,
+            "description": "Hedefe varışta istenen en düşük seviye; varsayılanı rezervdir ve rezervin altında olamaz."
+          },
+          "max_charge_soc_fraction": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 1,
+            "default": 0.8,
+            "description": "Bir şarjın çıkabileceği en yüksek seviye (sert tavan; plan çıkmazsa kendiliğinden gevşetilmez)."
+          },
+          "preferences": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoutePreferences"
+              }
+            ],
+            "description": "Verilmezse kullanıcının kayıtlı tercihleri kullanılır."
+          },
+          "departure_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Yola çıkış anı (son 24 saat ile önümüzdeki bir yıl arası). Verilmezse isteğin alındığı an. Durak saatleri (`eta`/`etd`) buna göre hesaplanır."
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/PlanConstraints"
+          },
+          "notify_on_completion": {
+            "type": "boolean",
+            "default": false,
+            "description": "true ise hesap bitince bildirim gönderilir (kullanıcı bildirimleri açmışsa). Ön plandayken istemci bildirimi göstermeyebilir."
+          }
+        }
+      },
+      "SavedPlan": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "origin",
+          "destination",
+          "via",
+          "user_vehicle_id",
+          "start_soc_fraction",
+          "distance_m",
+          "total_duration_s",
+          "charge_stop_count",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Waypoint"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Waypoint"
+          },
+          "via": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Waypoint"
+            }
+          },
+          "user_vehicle_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Kayıt anındaki garaj aracı; katalog aracıyla hesaplanmışsa null."
+          },
+          "start_soc_fraction": {
+            "type": "number"
+          },
+          "distance_m": {
+            "type": "number",
+            "nullable": true,
+            "description": "Kayıt anındaki sonucun özeti; uygun plan yoksa null."
+          },
+          "total_duration_s": {
+            "type": "number",
+            "nullable": true
+          },
+          "charge_stop_count": {
+            "type": "integer",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationSettings": {
+        "type": "object",
+        "required": [
+          "plan_ready"
+        ],
+        "properties": {
+          "plan_ready": {
+            "type": "boolean",
+            "description": "Plan hesabı bittiğinde bildirim."
+          }
+        }
+      },
+      "Consent": {
+        "type": "object",
+        "required": [
+          "kind",
+          "version",
+          "accepted",
+          "recorded_at"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "terms",
+              "privacy",
+              "marketing"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlanStatus": {
+        "type": "string",
+        "description": "Hesap işinin teknik durumu.",
+        "enum": [
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "cancelled"
+        ]
+      },
+      "Feasibility": {
+        "type": "string",
+        "description": "Planın alan sonucu; iş `succeeded` olduğunda dolar.\n- `feasible`: bütün sert koşullar sağlandı; `result` tam plandır.\n- `no_feasible_plan_found`: taranan istasyonlarla uygun plan yok (mutlak imkânsızlık iddiası değildir).\n- `search_budget_exhausted`: arama bütçesi yetmedi; yeniden denenebilir.\n- `insufficient_data`: araç verisi planlama için yetersiz.\n- `provider_unavailable`: yol hizmetine ulaşılamadı; yeniden denenebilir.\n",
+        "enum": [
+          "feasible",
+          "no_feasible_plan_found",
+          "search_budget_exhausted",
+          "insufficient_data",
+          "provider_unavailable"
+        ]
+      },
+      "Plan": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "feasibility",
+          "journey_id",
+          "request",
+          "result",
+          "alternatives",
+          "created_at",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PlanStatus"
+          },
+          "feasibility": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Feasibility"
+              }
+            ],
+            "nullable": true
+          },
+          "journey_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Planın bağlı olduğu yolculuk."
+          },
+          "request": {
+            "$ref": "#/components/schemas/PlanRequest"
+          },
+          "result": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanResult"
+              }
+            ],
+            "nullable": true,
+            "description": "Önerilen plan (`label: recommended`). `feasible` değilse yalnızca `warnings` doludur; sağlayıcı arızasında null."
+          },
+          "alternatives": {
+            "type": "array",
+            "maxItems": 2,
+            "description": "Önerilen plana göre gerçek bir avantajı olan en çok iki alternatif (her birinde\n`label` ve `comparison` dolu). Alternatifler diğer durak stratejilerinin sonucudur;\n`preferences.charge_stops` yalnızca önerilen planı belirler. Aynı duraklara sahip iki\nplan döndürülmez; avantajı olmayan plan sunulmaz. Alternatif yoksa `[]`.\nYolculuk (`/journeys`) önerilen planla başlatılır; bir alternatif seçilirse istemci\nonun duraklarını `constraints.pinned_station_ids` ile yeni plan olarak ister.\n",
+            "items": {
+              "$ref": "#/components/schemas/PlanResult"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlanRequest": {
+        "type": "object",
+        "description": "Çözümlenmiş, değişmez plan girdisi (varsayılanlar ve araç anlık görüntüsü dahil).",
+        "required": [
+          "origin",
+          "destination",
+          "via",
+          "vehicle",
+          "start_soc_fraction",
+          "min_soc_fraction",
+          "arrival_soc_fraction",
+          "max_charge_soc_fraction",
+          "preferences",
+          "departure_time",
+          "constraints"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Waypoint"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Waypoint"
+          },
+          "via": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Waypoint"
+            }
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/VehicleSpec"
+          },
+          "user_vehicle_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "start_soc_fraction": {
+            "type": "number"
+          },
+          "min_soc_fraction": {
+            "type": "number"
+          },
+          "arrival_soc_fraction": {
+            "type": "number"
+          },
+          "max_charge_soc_fraction": {
+            "type": "number"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/RoutePreferences"
+          },
+          "departure_time": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Çözülmüş çıkış anı (UTC, saniye hassasiyeti)."
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/PlanConstraints"
+          }
+        }
+      },
+      "VehicleSpec": {
+        "type": "object",
+        "description": "Planın hesaplandığı araç modeli. Tanılama içindir; arayüz `display_name` dışındakilere bağlanmamalıdır.",
+        "required": [
+          "variant_id",
+          "revision",
+          "display_name",
+          "usable_capacity_wh",
+          "connectors",
+          "data_quality"
+        ],
+        "properties": {
+          "variant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "usable_capacity_wh": {
+            "type": "number"
+          },
+          "mass_kg": {
+            "type": "number"
+          },
+          "reference_consumption_wh_per_km": {
+            "type": "number"
+          },
+          "consumption_multiplier": {
+            "type": "number"
+          },
+          "max_ac_power_w": {
+            "type": "number"
+          },
+          "max_dc_power_w": {
+            "type": "number"
+          },
+          "connectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorType"
+            }
+          },
+          "consumption_curve": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "dc_charge_curve": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "data_quality": {
+            "type": "string"
+          }
+        }
+      },
+      "PlanResult": {
+        "type": "object",
+        "required": [
+          "label",
+          "comparison",
+          "summary",
+          "waypoints",
+          "legs",
+          "charge_stops",
+          "geometry",
+          "soc_profile",
+          "warnings",
+          "energy_model_version",
+          "generated_at"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "enum": [
+              "recommended",
+              "fastest",
+              "fewest_stops"
+            ],
+            "description": "Ana sonuçta `recommended`. Yeni değer eklenebilir; istemci tanımadığını etiketsiz gösterir."
+          },
+          "comparison": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlanComparison"
+              }
+            ],
+            "nullable": true,
+            "description": "Yalnızca alternatiflerde dolu; önerilen planda `null`."
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PlanSummary"
+          },
+          "waypoints": {
+            "type": "array",
+            "description": "Nihai rotanın sıralı noktaları. Navigasyon rotası bu sırayla hesaplatılır.",
+            "items": {
+              "$ref": "#/components/schemas/RoutePoint"
+            }
+          },
+          "legs": {
+            "type": "array",
+            "description": "Ardışık noktalar arasındaki sürüşler; `legs[i]`, `waypoints[i]` → `waypoints[i+1]` arasıdır.",
+            "items": {
+              "$ref": "#/components/schemas/PlanLeg"
+            }
+          },
+          "charge_stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChargeStop"
+            }
+          },
+          "geometry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LineString"
+              }
+            ],
+            "nullable": true,
+            "description": "Önizleme çizimi için rota çizgisi."
+          },
+          "soc_profile": {
+            "type": "array",
+            "description": "Rota boyunca tahmini batarya seviyesi. Şarj durağında aynı mesafede iki örnek bulunur (varış ve ayrılış).",
+            "items": {
+              "$ref": "#/components/schemas/SocSample"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "Sonucun varsayımları ve sınırları. İstemci metni `code` ile seçer.",
+            "items": {
+              "$ref": "#/components/schemas/PlanWarning"
+            }
+          },
+          "energy_model_version": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlanComparison": {
+        "type": "object",
+        "description": "Alternatifin önerilen plana göre farkı; negatif değer daha az demektir.",
+        "required": [
+          "delta_duration_s",
+          "delta_distance_m",
+          "delta_charge_stop_count",
+          "advantage"
+        ],
+        "properties": {
+          "delta_duration_s": {
+            "type": "number",
+            "description": "Toplam süre farkı (+/−)."
+          },
+          "delta_distance_m": {
+            "type": "number",
+            "description": "Mesafe farkı (+/−)."
+          },
+          "delta_charge_stop_count": {
+            "type": "integer",
+            "description": "Durak sayısı farkı (+/−)."
+          },
+          "advantage": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "faster",
+              "fewer_stops",
+              "energy_saving"
+            ],
+            "description": "Alternatifin üstünlüğü. `fastest` etiketinde `faster`, `fewest_stops` etiketinde `fewer_stops`."
+          }
+        }
+      },
+      "PlanSummary": {
+        "type": "object",
+        "description": "`total_duration_s = drive_duration_s + charge_duration_s + setup_duration_s + wait_duration_s`. İstasyonda sıra bekleme süresi dahil değildir.",
+        "required": [
+          "distance_m",
+          "drive_duration_s",
+          "charge_duration_s",
+          "setup_duration_s",
+          "wait_duration_s",
+          "total_duration_s",
+          "drive_energy_wh",
+          "charge_added_wh",
+          "start_soc_fraction",
+          "arrival_soc_fraction",
+          "charge_stop_count"
+        ],
+        "properties": {
+          "distance_m": {
+            "type": "number"
+          },
+          "drive_duration_s": {
+            "type": "number"
+          },
+          "charge_duration_s": {
+            "type": "number"
+          },
+          "setup_duration_s": {
+            "type": "number",
+            "description": "Duraklardaki sabit süre (park, kablo, başlatma)."
+          },
+          "wait_duration_s": {
+            "type": "number",
+            "description": "`min_stop_duration_s` kısıtı nedeniyle şarj bittikten sonra durakta geçen ek süre."
+          },
+          "total_duration_s": {
+            "type": "number"
+          },
+          "drive_energy_wh": {
+            "type": "number"
+          },
+          "charge_added_wh": {
+            "type": "number"
+          },
+          "start_soc_fraction": {
+            "type": "number"
+          },
+          "arrival_soc_fraction": {
+            "type": "number",
+            "description": "Hedefe varışta tahmini batarya."
+          },
+          "charge_stop_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "RoutePoint": {
+        "type": "object",
+        "required": [
+          "kind",
+          "longitude",
+          "latitude",
+          "name",
+          "station_id",
+          "eta",
+          "etd"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "via",
+              "charge_stop",
+              "destination"
+            ]
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Yalnızca `charge_stop` için."
+          },
+          "eta": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Varış anı (UTC). Başlangıçta `null`."
+          },
+          "etd": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Ayrılış anı (UTC). Hedefte `null`. Şarj durağında `etd = eta + stop_duration_s`\n(kurulum + şarj, asgari durak süresi varsa bekleme dahil); ara noktada `etd = eta`.\n\"Gün 2\" ayracı istemcide kullanıcının saat dilimiyle hesaplanır.\n"
+          }
+        }
+      },
+      "PlanLeg": {
+        "type": "object",
+        "required": [
+          "from_index",
+          "to_index",
+          "distance_m",
+          "duration_s",
+          "energy_wh",
+          "start_soc_fraction",
+          "end_soc_fraction"
+        ],
+        "properties": {
+          "from_index": {
+            "type": "integer",
+            "description": "`waypoints` içindeki indeks."
+          },
+          "to_index": {
+            "type": "integer"
+          },
+          "distance_m": {
+            "type": "number"
+          },
+          "duration_s": {
+            "type": "number"
+          },
+          "energy_wh": {
+            "type": "number"
+          },
+          "start_soc_fraction": {
+            "type": "number"
+          },
+          "end_soc_fraction": {
+            "type": "number"
+          }
+        }
+      },
+      "ChargeStop": {
+        "type": "object",
+        "description": "SoC değerleri ve süre tahmindir; istasyonun anlık doluluğu bilinmez.",
+        "required": [
+          "waypoint_index",
+          "station_id",
+          "station_name",
+          "network_id",
+          "network_name",
+          "address",
+          "longitude",
+          "latitude",
+          "connector_type",
+          "current_type",
+          "power_kw",
+          "arrive_soc_fraction",
+          "depart_soc_fraction",
+          "charge_duration_s",
+          "energy_added_wh",
+          "stop_duration_s",
+          "station"
+        ],
+        "properties": {
+          "waypoint_index": {
+            "type": "integer",
+            "description": "`waypoints` içindeki indeks."
+          },
+          "station_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "station_name": {
+            "type": "string"
+          },
+          "network_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "network_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "connector_type": {
+            "$ref": "#/components/schemas/ConnectorType"
+          },
+          "current_type": {
+            "$ref": "#/components/schemas/CurrentType"
+          },
+          "power_kw": {
+            "type": "number",
+            "description": "Bu araç için azami şarj gücü (istasyon ve araç sınırının küçüğü)."
+          },
+          "arrive_soc_fraction": {
+            "type": "number"
+          },
+          "depart_soc_fraction": {
+            "type": "number",
+            "description": "Şarjın bitirileceği seviye."
+          },
+          "charge_duration_s": {
+            "type": "number"
+          },
+          "energy_added_wh": {
+            "type": "number"
+          },
+          "stop_duration_s": {
+            "type": "number",
+            "description": "Durakta geçen toplam süre: kurulum + şarj (+ asgari durak süresi için bekleme)."
+          },
+          "station": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              }
+            ],
+            "nullable": true,
+            "description": "İstasyonun güncel özeti (müsaitlik, olanaklar, puan); plan her okunduğunda tazelenir. İstasyon yayından kalktıysa `null`."
+          }
+        }
+      },
+      "ChargeStopAlternative": {
+        "type": "object",
+        "description": "Bir şarj durağının yerine seçilebilecek istasyon. Süre ve seviyeler tahmindir.",
+        "required": [
+          "station",
+          "trip_delta_s",
+          "detour_s",
+          "road_side",
+          "position",
+          "arrive_soc_fraction",
+          "depart_soc_fraction",
+          "charge_duration_s",
+          "power_kw"
+        ],
+        "properties": {
+          "station": {
+            "$ref": "#/components/schemas/StationSummary"
+          },
+          "trip_delta_s": {
+            "type": "number",
+            "description": "Bu istasyon seçilirse toplam yolculuk süresindeki fark (+ uzar, − kısalır)."
+          },
+          "detour_s": {
+            "type": "number",
+            "description": "Rotadan sapma ve geri dönüş süresi."
+          },
+          "road_side": {
+            "type": "string",
+            "enum": [
+              "same_side",
+              "opposite_side",
+              "unknown"
+            ],
+            "description": "Sağdan trafiğe göre: `same_side` yol yönünde, `opposite_side` U dönüşü gerekir. Yola çok yakın (<15 m) ya da uzak (>1 km) istasyonda `unknown`."
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "earlier",
+              "same",
+              "later"
+            ],
+            "description": "Mevcut durağa göre konum (±2 km `same`)."
+          },
+          "arrive_soc_fraction": {
+            "type": "number",
+            "description": "Bu istasyona varış seviyesi."
+          },
+          "depart_soc_fraction": {
+            "type": "number",
+            "description": "Sonraki noktaya mevcut planla aynı seviyede varmak için gereken ayrılış seviyesi."
+          },
+          "charge_duration_s": {
+            "type": "number"
+          },
+          "power_kw": {
+            "type": "number",
+            "description": "Bu araç için azami şarj gücü."
+          }
+        }
+      },
+      "LineString": {
+        "type": "object",
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "LineString"
+            ]
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      },
+      "SocSample": {
+        "type": "object",
+        "required": [
+          "distance_m",
+          "soc_fraction"
+        ],
+        "properties": {
+          "distance_m": {
+            "type": "number",
+            "description": "Başlangıçtan itibaren mesafe."
+          },
+          "soc_fraction": {
+            "type": "number"
+          }
+        }
+      },
+      "PlanWarning": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Bilinen kodlar: `elevation_unavailable`, `vehicle_data_estimated`, `weather_not_modeled`,\n`live_availability_unknown`, `slow_chargers_used`, `start_below_reserve`, `no_road_route`,\n`no_reachable_charger`, `search_budget_exhausted`, `vehicle_data_incomplete`,\n`constraints_unsatisfiable`, `constraint_station_unavailable`.\n"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "JourneyState": {
+        "type": "string",
+        "enum": [
+          "created",
+          "navigating",
+          "at_charger",
+          "charging",
+          "paused",
+          "completed",
+          "cancelled"
+        ]
+      },
+      "Journey": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "active_plan_id",
+          "pending_plan_id",
+          "version",
+          "last_checkpoint",
+          "created_at",
+          "updated_at",
+          "ended_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JourneyState"
+          },
+          "active_plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Navigasyonun izlediği plan."
+          },
+          "pending_plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Hesaplanmakta olan veya uygulanmayı bekleyen yeniden plan."
+          },
+          "version": {
+            "type": "integer",
+            "description": "Her değişiklikte artar; `expected_version` için kullanılır."
+          },
+          "last_checkpoint": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Checkpoint"
+              }
+            ],
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "JourneyListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Journey"
+          },
+          {
+            "type": "object",
+            "required": [
+              "origin_name",
+              "destination_name",
+              "distance_m",
+              "total_duration_s",
+              "charge_stop_count"
+            ],
+            "properties": {
+              "origin_name": {
+                "type": "string",
+                "nullable": true
+              },
+              "destination_name": {
+                "type": "string",
+                "nullable": true
+              },
+              "distance_m": {
+                "type": "number",
+                "nullable": true
+              },
+              "total_duration_s": {
+                "type": "number",
+                "nullable": true
+              },
+              "charge_stop_count": {
+                "type": "integer",
+                "nullable": true
+              }
+            }
+          }
+        ]
+      },
+      "Checkpoint": {
+        "type": "object",
+        "required": [
+          "sequence",
+          "recorded_at",
+          "longitude",
+          "latitude"
+        ],
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "Cihazda artan sayaç."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "horizontal_accuracy_m": {
+            "type": "number",
+            "nullable": true
+          },
+          "soc_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true,
+            "description": "Biliniyorsa güncel batarya seviyesi."
+          }
+        }
+      }
+    }
+  }
+}
