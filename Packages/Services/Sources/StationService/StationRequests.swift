@@ -63,10 +63,7 @@ enum StationRequests {
 
     /// `GET /stations/{id}` → `200 StationDetail`; yoksa `404`.
     static func detail(_ id: Station.ID) -> APIRequest<StationDetailDTO> {
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove("/")
-        let segment = id.rawValue.addingPercentEncoding(withAllowedCharacters: allowed) ?? id.rawValue
-        return APIRequest(method: .get, path: "/stations/\(segment)")
+        APIRequest(method: .get, path: "/stations/{id}", pathParameters: ["id": id.rawValue])
     }
 
     /// `GET /charging-networks?query=` → ada göre sıralı ağlar. Boş sorgu parametre üretmez (tüm ağlar).

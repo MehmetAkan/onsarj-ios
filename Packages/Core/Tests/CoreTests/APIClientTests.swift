@@ -193,6 +193,35 @@ struct APIClientTests {
         #expect(seen.withLock { $0 }?.absoluteString.hasSuffix("/v1/stations?limit=5") == true)
     }
 
+    // MARK: - Yol şablonu
+
+    @Test("Yol parametreleri tek bölüm olarak kodlanıp adrese yerleşir; şablon korunur")
+    func resolvesPathTemplate() async throws {
+        let seen = OSAllocatedUnfairLock<URL?>(initialState: nil)
+        let api = try client { request in
+            seen.withLock { $0 = request.url }
+            return URLProtocolStub.Reply(204)
+        }
+        let request = APIRequest<EmptyResponse>(
+            method: .delete, path: "/me/vehicles/{id}/driving-profiles/{profileId}",
+            pathParameters: ["id": "a/b c", "profileId": "p1"])
+        #expect(request.path == "/me/vehicles/a%2Fb%20c/driving-profiles/p1")
+        #expect(request.pathTemplate == "/me/vehicles/{id}/driving-profiles/{profileId}")
+        _ = try await api.send(request)
+        #expect(seen.withLock { $0 }?.absoluteString.hasSuffix("/v1/me/vehicles/a%2Fb%20c/driving-profiles/p1") == true)
+    }
+
+    @Test("Günlük satırı şablonu yazar: gerçek kimlik ve sorgu yok")
+    func logsPathTemplate() {
+        let request = APIRequest<EmptyResponse>(
+            method: .get, path: "/places/retrieve/{id}", pathParameters: ["id": "dXJuOm1ieHBvaTpzZWNyZXQ"],
+            query: [URLQueryItem(name: "session_token", value: "token")])
+        let line = APIClient.summary(request, status: 200, duration: .milliseconds(84), requestID: "req-1")
+        #expect(line == "GET /places/retrieve/{id} → 200 · 84 ms · req-1")
+        #expect(APIClient.endpoint(request) == "GET /places/retrieve/{id}")
+        #expect(!line.contains("dXJuOm1ieHBvaTpzZWNyZXQ") && !line.contains("token"))
+    }
+
     // MARK: - Taşıma hataları
 
     @Test("Bağlantı yok ve zaman aşımı ayrı durumlardır")

@@ -2,7 +2,7 @@ import XCTest
 
 /// Arama sayfasının sunumu (K-25): ana haritadaki arama alanından açılır, alan odaklanır, X ile ve
 /// aşağı çekerek kapanır; bir sonuç seçilince Hedefler açılır (K-29). Yer araması ve tahmini rota fixture'tan
-/// (`-onsarjPlaceSearch fixture`, `-onsarjRouteEstimator fixture`): test internete bağlı kalmaz. Her adımda ekran
+/// (`-onsarjBackend fixture`, `-onsarjRouteEstimator fixture`): test internete bağlı kalmaz. Her adımda ekran
 /// görüntüsü eklenir; sunumun iOS sürümleri arasındaki görünümü bu görüntülerle karşılaştırılır (CLAUDE.md 2.9).
 final class SearchPresentationTests: XCTestCase {
     private var app: XCUIApplication!
@@ -15,8 +15,7 @@ final class SearchPresentationTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
-            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture", "-onsarjPlaceSearch",
-            "fixture",
+            "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture",
             "-onsarjRouteEstimator", "fixture",
         ]
         // Karşılama seçimi yapılmış sayılır (K-30).

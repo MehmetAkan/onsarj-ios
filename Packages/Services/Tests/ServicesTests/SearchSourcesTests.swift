@@ -4,7 +4,7 @@ import Testing
 
 @testable import PlaceService
 
-@Suite("Arama kaynakları: geçmiş deposu ve sahte yer araması")
+@Suite("Arama geçmişi deposu")
 struct SearchSourcesTests {
     private static func store() -> (UserDefaultsSearchHistoryStore, UserDefaults?) {
         let suite = "onsarj.tests.searchHistory.\(UUID().uuidString)"
@@ -52,17 +52,5 @@ struct SearchSourcesTests {
             + #"{"kind": "station", "id": "st_001", "title": "Trugo"}]"#
         defaults?.set(Data(json.utf8), forKey: UserDefaultsSearchHistoryStore.key)
         #expect(await store.entries().map(\.target) == [.station(Station.ID("st_001"))])
-    }
-
-    @Test("Sahte yer araması: önerilerde koordinat yok, çözünce koordinatlı yer; bilinmeyen kimlik bulunamaz")
-    func fixturePlaceSearch() async throws {
-        let search = FixturePlaceSearch()
-        let suggestions = try await search.suggestions(for: "Gazi", near: nil)
-        #expect(suggestions.map(\.title) == ["Gaziantep"])
-        let point = try await search.resolve(suggestions[0].id)
-        #expect(point.displayName == "Gaziantep" && point.coordinate != nil)
-        await #expect(throws: PlaceSearchError.notFound) {
-            try await search.resolve(PlaceSuggestion.ID("unknown"))
-        }
     }
 }

@@ -3,7 +3,7 @@ import OnsarjDomain
 
 /// Arama sayfasının kaynakları; somut uygulamaları uygulama katmanı bağlar (CLAUDE.md 5.3 kural 2).
 public struct SearchSources {
-    /// Yer önerileri ve seçilen yerin konumu (Mapbox Search Box, K-29).
+    /// Yer önerileri ve seçilen yerin konumu (backend üzerinden, K-29 ek notu).
     public let places: any PlaceSearching
     /// Geçmişteki istasyonun yeniden çözülmesi (`stationDetail`).
     public let stations: any StationRepository

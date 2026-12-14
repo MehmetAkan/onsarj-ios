@@ -66,6 +66,8 @@ final class PlanResultModel {
     @ObservationIgnored private var pendingEdit: PendingEdit?
     /// Şerit açıkken geri alınacak önceki hal.
     @ObservationIgnored private var undoSnapshot: Snapshot?
+    /// Girdiler alınamadığında (`inputsUnavailable`) "Tekrar dene"nin yaptığı.
+    @ObservationIgnored private var retryInputs: (() -> Void)?
 
     init(
         planner: any RoutePlanning,
@@ -110,8 +112,21 @@ final class PlanResultModel {
 
     /// "Tekrar dene": son girdilerle yeniden ister.
     func retry() {
-        guard let requested else { return }
-        start(requested)
+        if let requested {
+            start(requested)
+        } else {
+            retryInputs?()
+        }
+    }
+
+    /// Plan girdileri alınamadı (rota tercihleri okunamadı): süren istek iptal edilir, sayfa hata gösterir. "Tekrar
+    /// dene" `retry`'ı çağırır; girdiler gelince `request(_:currentLocation:)` planı başlatır.
+    func inputsUnavailable(retry: @escaping () -> Void) {
+        task?.cancel()
+        task = nil
+        requested = nil
+        retryInputs = retry
+        state = .failed(.other)
     }
 
     /// Haritada bir alternatife dokunuldu veya kart kaydırıldı.
@@ -131,6 +146,7 @@ final class PlanResultModel {
 
     private func start(_ input: Input) {
         task?.cancel()
+        retryInputs = nil
         requested = input
         state = .loading
         selectedID = nil

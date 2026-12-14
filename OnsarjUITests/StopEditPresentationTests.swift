@@ -30,7 +30,6 @@ final class StopEditPresentationTests: XCTestCase {
             [
                 "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture",
                 "-onsarjRouteEstimator", "fixture",
-                "-onsarjPlaceSearch", "fixture",
             ] + Self.batteryArguments(percent: 80)
         // Karşılama seçimi yapılmış sayılır (K-30); Plan ve Hesap kayıtlı oturum ister.
         app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]

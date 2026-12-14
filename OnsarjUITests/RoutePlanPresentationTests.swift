@@ -22,11 +22,10 @@ final class RoutePlanPresentationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        // Tahmini rota ve yer araması fixture'tan: test internete bağlı kalmaz.
+        // Tahmini rota ve yer araması fixture'tan (yer araması fixture backend'de): test internete bağlı kalmaz.
         app.launchArguments = [
             "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture", "-onsarjRouteEstimator",
             "fixture",
-            "-onsarjPlaceSearch", "fixture",
         ]
         // Karşılama seçimi yapılmış sayılır (K-30); Plan ve Hesap kayıtlı oturum ister.
         app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]

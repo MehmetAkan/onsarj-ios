@@ -29,15 +29,18 @@ Harita düğmeleri (Adım 45): sağ üstte menü; sağ kenarda şimşek ve altı
 Mapbox logosu varsayılan yerinde (sol alt, sayfanın arkasında, sabit); bilgi (i) düğmesi solda, konumuma dön ile
 aynı yükseklikte, sayfayla kayar.
 
-**Arama sayfası (Adım 36; gerçek arama Adım 55, K-29):** Ana sayfadaki arama alanından sistem `.sheet`'i olarak açılıyor.
-Yazarken 300 ms sonra Mapbox Search Box yer önerileri geliyor (backend'de istasyon adıyla arama yok, Adım 63); yer
-seçilince konumu `/retrieve` ile alınıp Hedefler açılıyor. Geçmişte yalnızca istasyonlar (cihazda, en çok 20,
-koordinatsız); seçilince `GET /stations/{id}` ile çözülüyor, `404` alan kayıt sessizce siliniyor. UI testleri `-onsarjPlaceSearch fixture` ile internetsiz.
+**Arama sayfası (Adım 36; gerçek arama Adım 55; backend üzerinden Adım 65, K-29 ek notu):** Ana sayfadaki arama
+alanından sistem `.sheet`'i olarak açılıyor. En az 2 karakter yazılınca 300 ms sonra backend'den yer önerileri geliyor
+(`GET /places/suggest`; backend'de istasyon adıyla arama yok, Adım 63); yer seçilince konumu `GET /places/retrieve/{id}`
+ile alınıp Hedefler açılıyor. 429/503'te listede "Arama şu an kullanılamıyor" ve "Tekrar dene". Geçmişte yalnızca
+istasyonlar (cihazda, en çok 20, koordinatsız); seçilince `GET /stations/{id}` ile çözülüyor, `404` alan kayıt sessizce
+siliniyor. UI testleri `-onsarjBackend fixture` ile internetsiz (`FixturePlaceBackend`).
 **Sırada:** "Ara" ile sonuç listesi ekranı; kayıtlı yerler (Ev, İş).
 
 **Plan seçenekleri (Adım 37):** Ana sayfadaki "Seçenekler"den, arama sayfasıyla aynı sistem `.sheet`'iyle açılıyor;
-şarj ağları ve ağ seçici aynı modal içinde yığınla açılıyor. Güçlü tercih (kalp) Adım 38'de kaldırıldı. Kaydet düğmesi yok, her değişiklik anında
-`UserDefaults`'a yazılıyor (`RoutePreferencesStoring` arkasında; ileride backend). Şarj ağları backend'den
+şarj ağları ve ağ seçici aynı modal içinde yığınla açılıyor. Güçlü tercih (kalp) Adım 38'de kaldırıldı. Kaydet düğmesi yok; her değişiklik ekranda hemen
+görünüyor ve ~500 ms birleşip backend'e yazılıyor (`GET`/`PUT /me/route-preferences`, Adım 65); yazılamazsa geri dönüp
+"Değişiklik kaydedilemedi" gösteriyor. Kalıcı kaçınılan istasyonlar cihazda. Şarj ağları backend'den
 (`GET /charging-networks`, Adım 63).
 
 **Backend sözleşme notları:** [Docs/Backend/README.md](Docs/Backend/README.md)
@@ -48,7 +51,7 @@ koordinatsız); seçilince `GET /stations/{id}` ile çözülüyor, `404` alan ka
 (`POST /auth/guest`) ve `GET /app-config`. Adım 61 (API-2): telefonla kayıt/giriş (`otp/start`, `otp/verify`), hesap
 (`/me`, çıkış, silme), `403 registration_required` sinyali ve "oturum sona erdi" şeridi bağlı. Adım 62 (API-3):
 araç kataloğu, garaj (`/me/vehicles`) ve sürüş profilleri bağlı. Adım 63 (API-4): istasyonlar (harita, yakındakiler,
-detay) ve şarj ağları bağlı. Plan (API-6) hâlâ fixture'da. UI testleri `-onsarjBackend fixture`
+detay) ve şarj ağları bağlı. Adım 65 (API-5): rota tercihleri ve yer araması bağlı. Plan (API-6) hâlâ fixture'da. UI testleri `-onsarjBackend fixture`
 ile ağa çıkmadan koşar. Sözleşme bulguları: [Docs/Backend/api-inceleme.md](Docs/Backend/api-inceleme.md).
 
 **İstasyon katmanı (Adım 41; backend Adım 63):** Haritada şarj istasyonları pin ve küme olarak görünüyor (GeoJSON
@@ -121,6 +124,157 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 65 — API-5: rota tercihleri ve yer araması backend'e
+
+Tarih: 2026-12-13
+
+**Ne yapıldı**
+- **Rota tercihleri** `GET`/`PUT /me/route-preferences`'a bağlandı (`RemoteRoutePreferencesStore`,
+  `UserRoutePreferencesDTO`). `GET` açılışta (oturum hazır olunca) ve plan seçenekleri/şarj ağları her açıldığında
+  gider. Her değişiklik ekranda hemen görünür. Kayıtlar 500 ms bekleyip birleşir; yeni değişiklik bekleyen ya da
+  süren isteği iptal eder. `PUT` nesnenin tamamını gönderir, düzeltilmiş yanıt ekrana yansır. Kayıt başarısızsa ekran
+  son saklanan hale döner ve "Değişiklik kaydedilemedi" şeridi çıkar. Okuma başarısızsa bellekteki son bilinen değer
+  kullanılır; o da yoksa sayfa "Tercihler yüklenemedi" + "Tekrar dene" gösterir ve düzenleme kapalı kalır. Plan sonucu
+  da aynı durumda "Tekrar dene" ile hata gösterir.
+- **Tek seferlik geçiş:** cihazdaki eski kaydın backend alanları varsayılan değilse ve backend varsayılan döndürürse
+  `PUT` ile taşınır; backend'de farklı bir kayıt varsa backend kazanır. İki durumda da cihazda yalnızca kalıcı kaçınılan
+  istasyonlar kalır. Taşıma başarısızsa sonraki okumada yeniden denenir.
+- **Yer araması** `GET /places/suggest` ve `GET /places/retrieve/{id}`'ye bağlandı (`RemotePlaceSearch`,
+  `PlaceDTO`, `PlaceMapper`). Oturum belirteci istemcide UUID olarak üretilir: sayfa açılınca yenisi, başarılı
+  çözmeden sonra yine yenisi. 2 karakterden kısa sorguda istek atılmaz ve sayfa başlangıç halinde kalır.
+  429/503'te listede "Arama şu an kullanılamıyor" + "Tekrar dene" görünür ve `Retry-After` süresince istek atılmaz.
+  422 ve bağlantı yokken liste sessizce boş kalır.
+- **Mapbox Search Box kodu silindi:** `MapboxPlaceSearch`, `SearchBoxResponseMapper`, `MapboxPlaceSearchTests`,
+  `FixturePlaceSearch` ve `-onsarjPlaceSearch` argümanı. `SearchEngine` hedefi boş (yer tutucu). Yer araması fixture'ı
+  artık `-onsarjBackend fixture` ile `FixturePlaceBackend` (`FixtureTransport`). Rota tercihlerinin fixture'ı
+  `FixtureRoutePreferencesBackend`; kayıt bir suite'te tutulduğu için yeniden açılışta korunur.
+- Ortak "hata + Tekrar dene" bileşeni `DesignSystem/RetryMessage` eklendi; ağ seçici de onu kullanıyor.
+  `stationList.moreFilters.active` silindi. CLAUDE.md 9.1'e K-29 ek notu eklendi (proje sahibinin izniyle).
+
+**Dosyalar**
+- Eklenen:
+  - Domain: `Packages/Domain/Sources/OnsarjDomain/Models/RoutePreferencesError.swift`.
+  - `Packages/Services/Sources/RoutePlanningService/`: `RemoteRoutePreferencesStore.swift`,
+    `RoutePreferencesRequests.swift`, `DTO/UserRoutePreferencesDTO.swift`,
+    `Fixtures/FixtureRoutePreferencesBackend.swift`.
+  - `Packages/Services/Sources/PlaceService/`: `RemotePlaceSearch.swift`, `PlaceRequests.swift`, `PlaceMapper.swift`,
+    `DTO/PlaceDTO.swift`, `Fixtures/FixturePlaceBackend.swift`.
+  - `Packages/Features/Sources/RoutePlanningFeature/Components/`: `PreferencesLoadContent.swift`,
+    `PreferencesSaveFailureBanner.swift`.
+  - `Packages/Core/Sources/DesignSystem/Components/RetryMessage.swift`.
+  - `Packages/MapboxKit/Sources/SearchEngine/SearchEngine.swift` (yer tutucu).
+  - Testler: `Packages/Services/Tests/ServicesTests/` altında `APIRecorder.swift`,
+    `RemoteRoutePreferencesStoreTests.swift`, `RemotePlaceSearchTests.swift`, `RouteServicesFixtureTests.swift`.
+  - Belge: `Docs/Backend/places.md`.
+- Değişen:
+  - Domain: `Protocols/RoutePreferencesStoring.swift` (`load`/`save` hata fırlatır, `save` saklanan hali döner) ve
+    `Protocols/PlaceSearching.swift` (yalnızca belge yorumu).
+  - Core: `OnsarjCore/Log.swift` (`routePreferences`, `places` kategorileri), `Localization/Localizable.xcstrings`.
+  - `Packages/Services/Package.swift`: `PlaceService` + `Networking`, − `SearchEngine` (proje sahibinin izniyle).
+  - Servis: `UserDefaultsRoutePreferencesStore.swift` (artık protokolü uygulamıyor; yalnızca cihazdaki kısım).
+  - `RoutePlanningFeature`: `RoutePreferencesModel`, `PlanResultModel` (`inputsUnavailable`), `DestinationsView`
+    (`PlanTrigger`), `PlanOptionsPage`, `ChargingNetworksView`, `NetworkPickerView`, `NetworkPickerModel`,
+    `Components/PreviewRoutePlanningSources.swift`.
+  - `SearchFeature`: `SearchModel`, `SearchView`, `SearchSources`, `Components/PreviewSearchSources.swift`.
+  - App: `App/Composition/BackendDependencies.swift`, `App/Composition/AppDependencies.swift`.
+  - UI testleri: `SearchPresentationTests`, `RouteDestinationsPresentationTests`, `RoutePlanPresentationTests`,
+    `StopEditPresentationTests`, `SignInPresentationTests`, `MapStylePresentationTests` (`-onsarjPlaceSearch`
+    kaldırıldı).
+  - Birim testleri: `RoutePreferencesModelTests`, `SearchModelTests`, `PlanResultModelTests`, `SearchSourcesTests`.
+  - Belgeler: `CLAUDE.md` (9.1, K-29 ek notu), `Docs/Backend/route-preferences.md`, `Docs/Backend/README.md`,
+    `Docs/Backend/api-inceleme.md` (bölüm 10).
+- Silinen:
+  - `Packages/MapboxKit/Sources/SearchEngine/MapboxPlaceSearch.swift`,
+    `Packages/MapboxKit/Sources/SearchEngine/SearchBoxResponseMapper.swift`.
+  - `Packages/MapboxKit/Tests/MapboxKitTests/MapboxPlaceSearchTests.swift`.
+  - `Packages/Services/Sources/PlaceService/Fixtures/FixturePlaceSearch.swift`.
+
+**Kararlar**
+- Proje sahibi onayladı (2026-12-13):
+  - `Package.swift` değişikliği;
+  - `SearchEngine` boş yer tutucu olarak kalır;
+  - `RoutePreferencesStoring` Domain değişikliği;
+  - okuma hatasında "son bilinen değer, yoksa hata + Tekrar dene".
+- Geçişte "kayıt yok" ile "varsayılanlar" ayırt edilemiyor; varsayılan yanıt "kayıt yok" sayılıyor
+  (`api-inceleme.md` 10.3).
+- Hedefler'deki tercih modeli de okuma hatasında planı başlatmaz; plan sayfası "Tekrar dene" gösterir ve tercihleri
+  yeniden okur.
+
+**Doğrulama**
+- `verify.sh quick`:
+  - Tam koşu: `lint 0:02 · build 0:06 · tests(Core) 0:05 · tests(Domain) 0:05 · tests(Features) 0:24 ·
+    tests(Services) 0:05 · toplam 0:47`.
+  - Services 153 test, Domain 64, Core 60, Features'ta değişen 9 suite (64 test).
+  - Son koşu (yalnızca belge değişikliği): `lint 0:02 · build 0:05 · toplam 0:07`.
+- `verify.sh tests MapboxKit`: 21 test geçti (`toplam 0:15`).
+- `verify.sh ui SearchPresentationTests RouteDestinationsPresentationTests PlanOptionsPresentationTests
+  RoutePlanPresentationTests` (iOS 27): 12/12 geçti (`build 0:07 · ui 6:26 · toplam 6:33`).
+- iOS 18: `SearchPresentationTests/testResultOpensDestinations` geçti; ekran görüntüsü öneri listesini doğru gösteriyor.
+- Release derlemesi: ikilide fixture izi yok (`FixturePlaceBackend`, `FixtureRoutePreferencesBackend`,
+  `fixture-place`, `onsarj.fixture.routePreferences`, `onsarjResetRoutePreferences`, `MapboxPlaceSearch` → 0).
+- Gerçek ortam (testapi, iOS 27, Debug, misafir), geçici bir UI probe'uyla; probe silindi:
+  - şehir, işletme ve adres araması Hedefler'i ve tahmini rotayı açtı;
+  - strateji, kaçınma ve ağ değişikliği yeniden açılışta korundu;
+  - tüm istekler 200 döndü. X-Request-ID'ler `api-inceleme.md` 10.6'da.
+
+**Bilinen eksikler / açık noktalar**
+- **API-6:** kalıcı kaçınılan istasyonlar sözleşmede yok; cihazda kalıyor (`api-inceleme.md` 10.2).
+- **Backend:**
+  - bilinmeyen yer kimliği `404` yerine `500`, geçersiz ağ kimliği `422` yerine `400` dönüyor;
+  - adres önerilerinde `address` adı tekrar ediyor;
+  - `Place.id` belge hatası.
+  - İstemci bunları telafi etmiyor (`api-inceleme.md` 10.1, 10.5).
+- **Gizlilik:** ağ günlüğü yolu yazdığı için `GET /places/retrieve/{id}` satırında seçilen yerin sağlayıcı kimliği
+  görünüyor. Koordinat değil, ama hedefi belli ediyor. `APIClient` günlüğünde bu yolun maskelenmesi ayrıca
+  karara bağlanmalı.
+- `Packages/Services/Package.swift`'te `.package(path: "../MapboxKit")` satırı artık kullanılmıyor (SwiftPM uyarısı:
+  "dependency 'mapboxkit' is not used by any target"). Silinmesi istendi ama izin kapsamı dışında kaldığı için
+  dokunulmadı.
+- Kategoriler ve ters geocoding kapsam dışı.
+
+**Sıradaki adım:** API-6 (plan: `POST /routes/plan`, durak alternatifleri, kalıcı kaçınılan istasyonların yeri).
+
+---
+
+## Adım 64 — Ana sayfa: araç yokken simgeli "Araç ekle" düğmesi; alt sayfa içeriğe oturur
+
+Tarih: 2026-12-13
+
+**Ne yapıldı**
+- Araç yokken bulanık araç resmi ve büyük düğme vardı. Yerine kartsız, tam genişlikte, "+" simgeli "Araç ekle"
+  düğmesi geldi; alttaki "Seçenekler" ve "Kayıtlı planlar" ile aynı bileşen (`ActionTileButton`), aynı yükseklik.
+  Arada denenen "davet kartı" (başlık, açıklama, yeşil simge zemini) proje sahibi beğenmediği için kaldırıldı.
+- Ana sayfa alt sayfasının orta kademesi artık içeriğe oturuyor: "en az kullanılabilir yüksekliğin yarısı" alt sınırı
+  kaldırıldı, üst sınır (%80) duruyor. Araç yokken sayfa kısalıp harita büyüyor; araç varken içerik zaten yarım ekran
+  civarında olduğundan görünüm değişmedi. Araç eklenince sayfa bir kez uzar.
+- `VehicleCard` hal seçimi tek `switch`'te; yükleme, hata ve dolu hal aynı yükseklikteki kartı korur.
+- Yalnızca eski boş kartta kullanılan `Effects.Muted` (bulanıklık) silindi. `Illustration.vehicleEmptyState`
+  fixture araç görseli için kaldı.
+
+**Dosyalar**
+- Değişen: `Packages/Features/Sources/HomeMapFeature/Components/VehicleCard.swift`,
+  `Packages/Core/Sources/DesignSystem/Components/DetentSheet.swift` (orta kademe alt sınırı kaldırıldı),
+  `Packages/Core/Sources/DesignSystem/Illustration.swift` (belge yorumu),
+  `OnsarjUITests/GaragePresentationTests.swift` (boş hal ekran görüntüsü).
+- Silinen: `Packages/Core/Sources/DesignSystem/Effects.swift`.
+
+**Kararlar** (proje sahibi, 2026-12-13): araç yokken yalnızca simgeli düğme; alt sayfa içeriğe oturur (K-22'deki
+`DetentSheet` orta kademe yüksekliği değişti, kademe sayısı ve diğer davranışlar aynı).
+
+**Doğrulama**
+- `verify.sh quick`: `lint 0:03 · build 0:07 · tests(Core) 0:05 · tests(Features) 0:18 · toplam 0:33`.
+- `verify.sh ui GaragePresentationTests/testEmptyGarageOpensBrandsDirectly HomeMapButtonsPresentationTests
+  PlanOptionsPresentationTests` (iOS 27): 4/4 geçti (`build 0:09 · ui 1:50 · toplam 1:59`). Araçlı halin orta kademe
+  görüntüsü öncekiyle aynı.
+- iOS 18.5: boş garaj testi `test-without-building` ile geçti; görünüm iOS 27 ile aynı.
+
+**Bilinen eksikler:** SE ve Pro Max × `xxxLarge` matrisi yalnızca SwiftUI önizlemelerinde ("Araç yok" önizlemesi);
+simülatörde denenmedi.
+
+**Sıradaki adım:** API-5.
 
 ---
 

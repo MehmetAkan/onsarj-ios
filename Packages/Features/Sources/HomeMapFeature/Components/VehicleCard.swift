@@ -10,12 +10,13 @@ import SwiftUI
 /// - **Araç var:** üstte araç adı (dokununca araç değiştirme) ve ayarlar; ortada yüzde, menzil ve
 ///   araç görseli; altta çubuk. Görsel yoksa, yüklenemezse veya yazı boyutu `xxxLarge` ve
 ///   üstündeyse görsel alanı hiç çizilmez, yazılar tüm genişliği kullanır.
-/// - **Araç yok:** boş garaj görseli soluk ve bulanık (`Effects.Muted`), üstünde "Araç ekle".
+/// - **Araç yok:** kart çizilmez; yerine tam genişlikte, simgeli "Araç ekle" düğmesi durur (`ActionTileButton`,
+///   alttaki "Seçenekler" ve "Kayıtlı planlar" ile aynı yükseklik ve görünüm).
 /// - **Hata:** kısa açıklama ve "Tekrar dene".
 ///
-/// Tüm haller aynı yüksekliği korur: kart, dolu halin satırlarıyla aynı yazı tiplerinden oluşan
-/// görünmez bir ölçü iskeletinin (`sizer`) boyutunu alır; böylece haller arasında yer atlamaz ve
-/// yükseklik yazı boyutuyla birlikte değişir.
+/// Araç yok dışındaki haller aynı yüksekliği korur: kart, dolu halin satırlarıyla aynı yazı tiplerinden oluşan
+/// görünmez bir ölçü iskeletinin (`sizer`) boyutunu alır; böylece yükleme, hata ve dolu hal arasında yer atlamaz ve
+/// yükseklik yazı boyutuyla birlikte değişir. Araç eklenince kart düğmenin yerine geçer ve sayfa bir kez uzar.
 ///
 /// Kart ekran açmaz; kullanıcının isteği kapanışlarla dışarı bildirilir.
 struct VehicleCard: View {
@@ -30,28 +31,32 @@ struct VehicleCard: View {
     @State private var readoutHeight: CGFloat = 0
 
     var body: some View {
-        content
+        switch model.state {
+        case .empty:
+            // Düğme dikeyde genişleyebilir (`ActionTileButton`); kendi yüksekliğinde kalır.
+            ActionTileButton("vehicleCard.addVehicle", icon: .add, bundle: .onsarj, action: onAddVehicle)
+                .fixedSize(horizontal: false, vertical: true)
+        case .loading:
+            card { sizer }
+        case .loaded(let vehicle, let level):
+            card {
+                ZStack(alignment: .topLeading) {
+                    sizer
+                    loaded(vehicle, level: level)
+                }
+            }
+        case .failed:
+            card { sizer.overlay { failed } }
+        }
+    }
+
+    private func card(@ViewBuilder _ content: () -> some View) -> some View {
+        content()
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, Spacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.backgroundCard, in: cardShape)
             .clipShape(cardShape)
-    }
-
-    @ViewBuilder private var content: some View {
-        switch model.state {
-        case .loading:
-            sizer
-        case .loaded(let vehicle, let level):
-            ZStack(alignment: .topLeading) {
-                sizer
-                loaded(vehicle, level: level)
-            }
-        case .empty:
-            sizer.overlay { empty }
-        case .failed:
-            sizer.overlay { failed }
-        }
     }
 
     private var cardShape: RoundedRectangle {
@@ -196,20 +201,7 @@ struct VehicleCard: View {
         return String.localizedStringWithFormat(format, vehicle.estimatedRangeKm(at: level))
     }
 
-    // MARK: - Araç yok, hata
-
-    private var empty: some View {
-        ZStack {
-            Illustration.vehicleEmptyState
-                .resizable()
-                .scaledToFit()
-                .blur(radius: Effects.Muted.blurRadius)
-                .opacity(Effects.Muted.opacity)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityHidden(true)
-            PrimaryButton("vehicleCard.addVehicle", bundle: .onsarj, action: onAddVehicle)
-        }
-    }
+    // MARK: - Hata
 
     private var failed: some View {
         VStack(spacing: Spacing.md) {

@@ -4,8 +4,8 @@ import OnsarjDomain
 
 /// Araç kataloğu, garaj ve sürüş profili uç noktaları (`Docs/Backend/onsarj-api.json`, "Araçlar").
 ///
-/// Katalog `security: []` (token'sız); garaj ve profiller misafir token'ını da kabul eder. Yoldaki kimlikler tek bir
-/// yol bölümü olarak kodlanır.
+/// Katalog `security: []` (token'sız); garaj ve profiller misafir token'ını da kabul eder. Yoldaki kimlikler şablon
+/// parametresi olarak verilir (`APIRequest`); günlüğe şablon yazılır.
 enum VehicleRequests {
     // MARK: - Katalog
 
@@ -16,15 +16,15 @@ enum VehicleRequests {
     /// `GET /vehicle-catalog/brands/{brand}/models` → `200 { models }`.
     static func models(of brandID: VehicleBrand.ID) -> APIRequest<VehicleModelListDTO> {
         APIRequest(
-            method: .get, path: "/vehicle-catalog/brands/\(segment(brandID.rawValue))/models",
+            method: .get, path: "/vehicle-catalog/brands/{brand}/models", pathParameters: ["brand": brandID.rawValue],
             requiresAuthorization: false)
     }
 
     /// `GET /vehicle-catalog/brands/{brand}/models/{model}/variants` → `200 { variants }`, yeni model yılından eskiye.
     static func variants(of model: VehicleModel) -> APIRequest<VehicleVariantListDTO> {
-        let path =
-            "/vehicle-catalog/brands/\(segment(model.brandID.rawValue))/models/\(segment(model.id.rawValue))/variants"
-        return APIRequest(method: .get, path: path, requiresAuthorization: false)
+        APIRequest(
+            method: .get, path: "/vehicle-catalog/brands/{brand}/models/{model}/variants",
+            pathParameters: ["brand": model.brandID.rawValue, "model": model.id.rawValue], requiresAuthorization: false)
     }
 
     // MARK: - Garaj
@@ -39,12 +39,12 @@ enum VehicleRequests {
 
     /// `PATCH /me/vehicles/{id}` → `200 UserVehicle`.
     static func updateVehicle(_ id: Vehicle.ID, _ body: UserVehicleUpdateDTO) throws -> APIRequest<UserVehicleDTO> {
-        try APIRequest(method: .patch, path: vehiclePath(id), jsonBody: body)
+        try APIRequest(method: .patch, path: vehiclePath, pathParameters: parameters(id), jsonBody: body)
     }
 
     /// `DELETE /me/vehicles/{id}` → `204`. Silinen araç varsayılansa en eski kalan araç varsayılan olur.
     static func deleteVehicle(_ id: Vehicle.ID) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .delete, path: vehiclePath(id))
+        APIRequest(method: .delete, path: vehiclePath, pathParameters: parameters(id))
     }
 
     // MARK: - Sürüş profilleri
@@ -52,7 +52,8 @@ enum VehicleRequests {
     /// `POST /me/vehicles/{id}/driving-profiles` → `201 UserVehicle`.
     static func addProfile(_ draft: DrivingProfileDraft, to id: Vehicle.ID) throws -> APIRequest<UserVehicleDTO> {
         try APIRequest(
-            method: .post, path: vehiclePath(id) + "/driving-profiles", jsonBody: DrivingProfileInputDTO(draft: draft))
+            method: .post, path: vehiclePath + "/driving-profiles", pathParameters: parameters(id),
+            jsonBody: DrivingProfileInputDTO(draft: draft))
     }
 
     /// `PUT /me/vehicles/{id}/driving-profiles/{profileId}` → `200 UserVehicle`.
@@ -62,28 +63,23 @@ enum VehicleRequests {
         of id: Vehicle.ID
     ) throws -> APIRequest<UserVehicleDTO> {
         try APIRequest(
-            method: .put, path: profilePath(profileID, of: id), jsonBody: DrivingProfileInputDTO(draft: draft))
+            method: .put, path: profilePath, pathParameters: parameters(id, profileID),
+            jsonBody: DrivingProfileInputDTO(draft: draft))
     }
 
     /// `DELETE /me/vehicles/{id}/driving-profiles/{profileId}` → `200 UserVehicle`.
     static func deleteProfile(_ profileID: DrivingProfile.ID, of id: Vehicle.ID) -> APIRequest<UserVehicleDTO> {
-        APIRequest(method: .delete, path: profilePath(profileID, of: id))
+        APIRequest(method: .delete, path: profilePath, pathParameters: parameters(id, profileID))
     }
 
     // MARK: - Yol
 
-    private static func vehiclePath(_ id: Vehicle.ID) -> String {
-        "/me/vehicles/\(segment(id.rawValue))"
-    }
+    private static let vehiclePath = "/me/vehicles/{id}"
+    private static let profilePath = vehiclePath + "/driving-profiles/{profileId}"
 
-    private static func profilePath(_ profileID: DrivingProfile.ID, of id: Vehicle.ID) -> String {
-        vehiclePath(id) + "/driving-profiles/\(segment(profileID.rawValue))"
-    }
-
-    /// Değeri tek bir yol bölümü olarak kodlar; içindeki "/" de kodlanır.
-    private static func segment(_ value: String) -> String {
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove("/")
-        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    private static func parameters(_ id: Vehicle.ID, _ profileID: DrivingProfile.ID? = nil) -> [String: String] {
+        var parameters = ["id": id.rawValue]
+        parameters["profileId"] = profileID?.rawValue
+        return parameters
     }
 }

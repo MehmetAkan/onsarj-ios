@@ -14,36 +14,7 @@ struct ChargingNetworksView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.xl) {
-                section(title: "networks.preferred", note: "networks.preferred.note") {
-                    ForEach(model.preferences.preferredNetworks, id: \.self) { networkID in
-                        NetworkRow(name: model.name(for: networkID)) { model.remove(networkID) }
-                        InsetDivider()
-                    }
-                    AddRowButton(Text("networks.addPreferred", bundle: .onsarj)) { onAdd(.prefer) }
-                }
-                section(title: "networks.avoided", note: "networks.avoided.note") {
-                    ForEach(model.preferences.avoidedNetworks, id: \.self) { networkID in
-                        NetworkRow(name: model.name(for: networkID)) { model.remove(networkID) }
-                        InsetDivider()
-                    }
-                    AddRowButton(Text("networks.addAvoided", bundle: .onsarj)) { onAdd(.avoid) }
-                }
-                if !model.preferences.avoidedStationIDs.isEmpty {
-                    section(title: "networks.avoidedStations", note: "networks.avoidedStations.note") {
-                        ForEach(model.preferences.avoidedStationIDs, id: \.self) { stationID in
-                            NetworkRow(station: model.station(for: stationID)) {
-                                model.removeAvoidedStation(stationID)
-                            }
-                            if stationID != model.preferences.avoidedStationIDs.last {
-                                InsetDivider()
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, Spacing.screenMargin)
-            .padding(.vertical, Spacing.lg)
+            PreferencesLoadContent(model: model) { sections }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             ModalHeader(
@@ -57,6 +28,40 @@ struct ChargingNetworksView: View {
         }
         .background(Theme.backgroundSheet.ignoresSafeArea())
         .hidesNavigationBar()
+        .preferencesSaveFailure(model)
+    }
+
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: Spacing.xl) {
+            section(title: "networks.preferred", note: "networks.preferred.note") {
+                ForEach(model.preferences.preferredNetworks, id: \.self) { networkID in
+                    NetworkRow(name: model.name(for: networkID)) { model.remove(networkID) }
+                    InsetDivider()
+                }
+                AddRowButton(Text("networks.addPreferred", bundle: .onsarj)) { onAdd(.prefer) }
+            }
+            section(title: "networks.avoided", note: "networks.avoided.note") {
+                ForEach(model.preferences.avoidedNetworks, id: \.self) { networkID in
+                    NetworkRow(name: model.name(for: networkID)) { model.remove(networkID) }
+                    InsetDivider()
+                }
+                AddRowButton(Text("networks.addAvoided", bundle: .onsarj)) { onAdd(.avoid) }
+            }
+            if !model.preferences.avoidedStationIDs.isEmpty {
+                section(title: "networks.avoidedStations", note: "networks.avoidedStations.note") {
+                    ForEach(model.preferences.avoidedStationIDs, id: \.self) { stationID in
+                        NetworkRow(station: model.station(for: stationID)) {
+                            model.removeAvoidedStation(stationID)
+                        }
+                        if stationID != model.preferences.avoidedStationIDs.last {
+                            InsetDivider()
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Spacing.screenMargin)
+        .padding(.vertical, Spacing.lg)
     }
 
     private func section(

@@ -40,6 +40,7 @@ struct NetworkPickerView: View {
         }
         .background(Theme.backgroundSheet.ignoresSafeArea())
         .hidesNavigationBar()
+        .preferencesSaveFailure(model.preferences)
         .task { isFieldFocused = true }
         .task(id: model.request) { await model.search() }
     }
@@ -80,19 +81,12 @@ struct NetworkPickerView: View {
     }
 
     private var failure: some View {
-        VStack(spacing: Spacing.md) {
-            message("networks.loadFailed")
-            Button(action: model.retry) {
-                Text("common.retry", bundle: .onsarj)
-                    .font(Typography.buttonSmall)
-                    .foregroundStyle(Theme.onActionPrimary)
-                    .padding(.horizontal, Spacing.lg)
-                    .frame(minHeight: Spacing.minTapTarget)
-                    .background(Theme.actionPrimary, in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-        }
+        RetryMessage(
+            Text("networks.loadFailed", bundle: .onsarj), retryTitle: Text("common.retry", bundle: .onsarj),
+            onRetry: model.retry
+        )
+        .padding(.horizontal, Spacing.screenMargin)
+        .padding(.top, Spacing.xl)
     }
 
     private func message(_ key: LocalizedStringKey) -> some View {

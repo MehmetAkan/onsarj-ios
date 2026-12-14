@@ -42,7 +42,8 @@ final class NetworkPickerModel {
     private(set) var phase = Phase.loading
     private var attempt = 0
 
-    @ObservationIgnored private let preferences: RoutePreferencesModel
+    /// Paylaşılan tercihler; saklama hatası şeridi de buradan okunur.
+    @ObservationIgnored let preferences: RoutePreferencesModel
     @ObservationIgnored private let catalog: any ChargingNetworkCatalog
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private var hasSearched = false

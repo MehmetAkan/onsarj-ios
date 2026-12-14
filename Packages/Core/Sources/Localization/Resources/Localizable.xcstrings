@@ -4129,6 +4129,24 @@
         }
       }
     },
+    "routePreferences.loadFailed" : {
+      "comment" : "Rota tercihleri backend'den okunamadı; plan seçenekleri ve şarj ağları sayfalarında içeriğin yerinde, altında Tekrar dene düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load preferences"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tercihler yüklenemedi"
+          }
+        }
+      }
+    },
     "search.accessibility.kind.history" : {
       "comment" : "Arama sayfası, VoiceOver: satır türü, geçmiş araması.",
       "extractionState" : "manual",
@@ -4305,6 +4323,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İş ekle"
+          }
+        }
+      }
+    },
+    "search.unavailable" : {
+      "comment" : "Yer araması istek sınırına takıldı (429) ya da servis kapalı (503); arama listesinde, altında Tekrar dene düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search isn't available right now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arama şu an kullanılamıyor"
           }
         }
       }
@@ -6495,24 +6531,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ek filtreler"
-          }
-        }
-      }
-    },
-    "stationList.moreFilters.active" : {
-      "comment" : "Yakındaki istasyonlar listesi: ek filtrelerden biri açıkken düğmenin VoiceOver değeri.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filters on"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Açık filtre var"
           }
         }
       }

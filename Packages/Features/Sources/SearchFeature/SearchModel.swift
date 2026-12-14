@@ -4,14 +4,18 @@ import OnsarjDomain
 
 /// Arama sayfasının durumu: sorgu, geçmiş, öneriler ve seçilen satırın çözülmesi.
 ///
-/// İki hal vardır: **başlangıç** (sorgu boş veya yalnızca boşluk) ve **yazma**. Yazarken `debounce` kadar
-/// beklenir, sonra yer önerileri istenir (`SearchResults`; istasyon adıyla arama backend'de yok). Seçim kipinde
-/// (`SearchMode.pick`) başlangıç halinde "Benim konumum" satırı da sunulabilir.
+/// İki hal vardır: **başlangıç** (sorgu `minimumQueryLength`'ten kısa; boşluklar sayılmaz) ve **yazma**. Yazarken
+/// `debounce` kadar beklenir, sonra yer önerileri istenir (`SearchResults`; istasyon adıyla arama backend'de yok).
+/// Seçim kipinde (`SearchMode.pick`) başlangıç halinde "Benim konumum" satırı da sunulabilir.
+///
+/// **Öneri hataları:** istek sınırı (429) ve arama servisi kapalı (503) listede "Arama şu an kullanılamıyor" ve
+/// "Tekrar dene" olarak görünür (`isSearchUnavailable`). Diğer hatalar (geçersiz sorgu 422, bağlantı yok) sessizdir:
+/// liste boş kalır.
 ///
 /// **Seçim:** yer önerisi ve geçmiş kaydı çözülür (satırda ilerleme göstergesi), çözülemezse `showsResolveError`.
 /// Geçmişteki istasyon `stationDetail` ile yeniden alınır ve kaydı tazelenir (K-29: yerler geçmişe yazılmaz).
 /// Backend istasyonu bulamazsa kayıt sessizce silinir: satır listeden kalkar, uyarı gösterilmez, sayfa açık kalır
-/// (eski fixture kimliklerinden kalan kayıtlar; proje sahibinin kararı, API-4).
+/// (eski fixture kimliklerinden kalan kayıtlar; proje sahibinin kararı, API-4). Yerler geçmişe yazılmaz.
 @MainActor
 @Observable
 final class SearchModel {
@@ -20,8 +24,16 @@ final class SearchModel {
         case typing
     }
 
+    /// Önerilerin istendiği an: sorgu ya da "Tekrar dene" değişince yeniden istenir.
+    struct SuggestionRequest: Equatable {
+        let query: String
+        let attempt: Int
+    }
+
     /// Yazmayı bitirmeyi bekleme süresi.
     static let defaultDebounce = Duration.milliseconds(300)
+    /// Aranan en kısa sorgu; sözleşmede `q` 2–200 karakter.
+    static let minimumQueryLength = 2
 
     /// Sayfanın kipi.
     let mode: SearchMode
@@ -33,6 +45,9 @@ final class SearchModel {
     private(set) var resolvingRowID: SearchRow.ID?
     /// Seçilen yer alınamadı uyarısı.
     var showsResolveError = false
+    /// Yer araması şu an kullanılamıyor (429, 503); listede uyarı ve "Tekrar dene".
+    private(set) var isSearchUnavailable = false
+    private var attempt = 0
     /// Kullanıcının son konumu; bilinmiyorsa `nil`.
     @ObservationIgnored private(set) var near: GeoCoordinate?
 
@@ -59,7 +74,16 @@ final class SearchModel {
     }
 
     var phase: Phase {
-        trimmedQuery.isEmpty ? .initial : .typing
+        trimmedQuery.count < Self.minimumQueryLength ? .initial : .typing
+    }
+
+    /// Arama alanında boşluktan başka bir şey yazılı mı (temizle düğmesi).
+    var hasQuery: Bool {
+        !trimmedQuery.isEmpty
+    }
+
+    var suggestionRequest: SuggestionRequest {
+        SuggestionRequest(query: trimmedQuery, attempt: attempt)
     }
 
     private var trimmedQuery: String {
@@ -80,24 +104,43 @@ final class SearchModel {
         }
     }
 
-    /// Sorguya göre önerileri yeniler. Bekleme sırasında veya yanıt gelene kadar sorgu değiştiyse (görev iptal
-    /// edildiyse) eski yanıt yok sayılır.
+    /// Sorguya göre önerileri yeniler. Sorgu kısaysa istek atılmaz. Bekleme sırasında veya yanıt gelene kadar sorgu
+    /// değiştiyse (görev iptal edildiyse) eski yanıt yok sayılır.
     func refreshSuggestions() async {
         let query = trimmedQuery
-        guard !query.isEmpty else {
+        guard query.count >= Self.minimumQueryLength else {
             suggestions = []
+            isSearchUnavailable = false
             return
         }
         guard (try? await Task.sleep(for: debounce)) != nil else { return }
-        let places = (try? await sources.places.suggestions(for: query, near: near)) ?? []
+        let result: Result<[PlaceSuggestion], PlaceSearchError>
+        do {
+            result = .success(try await sources.places.suggestions(for: query, near: near))
+        } catch {
+            result = .failure(error as? PlaceSearchError ?? .unavailable)
+        }
         guard !Task.isCancelled, query == trimmedQuery else { return }
-        suggestions = places.map(SearchResults.item)
+        switch result {
+        case .success(let places):
+            suggestions = places.map(SearchResults.item)
+            isSearchUnavailable = false
+        case .failure(let error):
+            suggestions = []
+            isSearchUnavailable = error == .rateLimited || error == .unavailable
+        }
+    }
+
+    /// "Tekrar dene": aynı sorgunun önerileri yeniden istenir.
+    func retrySuggestions() {
+        attempt += 1
     }
 
     /// Temizle düğmesi: sayfa başlangıç haline döner.
     func clear() {
         query = ""
         suggestions = []
+        isSearchUnavailable = false
     }
 
     /// "Ara" düğmesi veya klavyenin arama tuşu. Boş sorguda bir şey yapmaz.

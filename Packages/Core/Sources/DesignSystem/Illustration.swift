@@ -6,6 +6,6 @@ import SwiftUI
 /// paket bilgisiyle değil, bu tip üzerinden erişir (`BrandAsset` ile aynı düzen).
 public enum Illustration {
 
-    /// Henüz araç eklenmemiş garajın görseli. Arka plan olarak, `Effects.Muted` ile soluk çizilir.
+    /// Genel araç görseli. Fixture aracının görseli olarak kullanılır (`FixtureImageExporter`).
     public static var vehicleEmptyState: Image { Image("vehicle-empty-state", bundle: .module) }
 }

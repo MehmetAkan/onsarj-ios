@@ -4,11 +4,13 @@ import EntitlementService
 import Foundation
 import Networking
 import OnsarjDomain
+import PlaceService
+import RoutePlanningService
 import StationService
 import VehicleService
 
-/// Backend bağlantısı: oturum, telefonla giriş, hesap, açılış yapılandırması, araç kataloğu, garaj, şarj istasyonları
-/// ve şarj ağları.
+/// Backend bağlantısı: oturum, telefonla giriş, hesap, açılış yapılandırması, araç kataloğu, garaj, şarj istasyonları,
+/// şarj ağları, rota tercihleri ve yer araması.
 ///
 /// Adres Info.plist'teki `ONSARJ_API_BASE_URL`'den okunur; boş ya da geçersizse Debug'da açılışta `assertionFailure`,
 /// Release'de istekler `APIError.configurationMissing` ile biter. İki istemci vardır: kimlik uç noktalarının
@@ -22,7 +24,9 @@ import VehicleService
 /// - `-onsarjResetOnboarding YES`: açılışta karşılama seçimi sıfırlanır (karşılamayı sınayan UI testinin ilk açılışı);
 /// - `-onsarjFixtureScenario default|noImage|noVehicles|failure`: garajın hali (`FixtureScenario`);
 /// - `-onsarjStationScenario dense`: 2400 istasyonluk yoğun veri (`FixtureStationScenario`); varsayılan elle yazılmış
-///   liste.
+///   liste;
+/// - `-onsarjResetRoutePreferences YES`: açılışta rota tercihleri sıfırlanır, fixture backend'deki kayıt ve cihazdaki
+///   kayıt (kalıcılığı sınayan UI testinin ilk açılışı; simülatörün verisine elle dokunulmaz).
 struct BackendDependencies: Sendable {
     /// Tek oturum yöneticisi. İstem dışı biten oturum `session.endings` ile bildirilir.
     let session: SessionManager
@@ -44,6 +48,10 @@ struct BackendDependencies: Sendable {
     let stationRepository: any StationRepository
     /// Şarj ağları (`/charging-networks`).
     let chargingNetworkCatalog: any ChargingNetworkCatalog
+    /// Rota tercihleri (`/me/route-preferences`); kalıcı kaçınılan istasyonlar cihazda.
+    let routePreferencesStore: any RoutePreferencesStoring
+    /// Yer araması (`/places`). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
+    let placeSearch: any PlaceSearching
 
     /// `-onsarjBackend` argümanının `UserDefaults` anahtarı ve fixture değeri.
     private static let backendKey = "onsarjBackend"
@@ -67,7 +75,8 @@ struct BackendDependencies: Sendable {
             appConfig: RemoteAppConfigProvider(client: client),
             vehicleRepository: RemoteVehicleRepository(client: client),
             stationRepository: RemoteStationRepository(client: client),
-            chargingNetworkCatalog: RemoteChargingNetworkCatalog(client: client))
+            chargingNetworkCatalog: RemoteChargingNetworkCatalog(client: client),
+            localRoutePreferences: UserDefaultsRoutePreferencesStore())
     }
 
     private init(
@@ -77,7 +86,8 @@ struct BackendDependencies: Sendable {
         appConfig: any AppConfigProviding,
         vehicleRepository: any VehicleRepository,
         stationRepository: any StationRepository,
-        chargingNetworkCatalog: any ChargingNetworkCatalog
+        chargingNetworkCatalog: any ChargingNetworkCatalog,
+        localRoutePreferences: UserDefaultsRoutePreferencesStore
     ) {
         self.session = session
         self.client = client
@@ -89,12 +99,15 @@ struct BackendDependencies: Sendable {
         vehicleCatalog = RemoteVehicleCatalog(client: client)
         phoneSignIn = RemotePhoneSignIn(client: client, session: session, onboarding: onboarding)
         accountRepository = RemoteAccountRepository(client: client, session: session, onboarding: onboarding)
+        routePreferencesStore = RemoteRoutePreferencesStore(client: client, local: localRoutePreferences)
+        placeSearch = RemotePlaceSearch(client: client)
     }
 
     #if DEBUG
     private static let skipOnboardingKey = "onsarjSkipOnboarding"
     private static let resetOnboardingKey = "onsarjResetOnboarding"
     private static let fixtureOnboardingSuite = "onsarj.fixture.onboarding"
+    private static let resetRoutePreferencesKey = "onsarjResetRoutePreferences"
 
     private static func makeFixture(images: [String: URL]) -> BackendDependencies {
         let defaults = UserDefaults.standard
@@ -106,8 +119,10 @@ struct BackendDependencies: Sendable {
         let stations = FixtureStationBackend(
             scenario: FixtureStationScenario(value: defaults.string(forKey: FixtureStationScenario.userDefaultsKey)),
             resourceLookup: { images[$0] })
+        let (routePreferences, localRoutePreferences) = fixtureRoutePreferences()
         let transport = FixtureTransport(
-            routes: auth.routes + FixtureAppConfigBackend.routes + vehicles.routes + stations.routes)
+            routes: auth.routes + FixtureAppConfigBackend.routes + vehicles.routes + stations.routes
+                + routePreferences.routes + FixturePlaceBackend().routes)
         let authClient = APIClient(
             configuration: FixtureTransport.configuration, transport: transport, locale: interfaceLocale)
         let session = SessionManager(store: InMemorySessionStore(auth.initialSession), client: authClient)
@@ -122,15 +137,31 @@ struct BackendDependencies: Sendable {
             appConfig: RemoteAppConfigProvider(client: client, suiteName: FixtureAppConfigBackend.suiteName),
             vehicleRepository: RemoteVehicleRepository(fixtureClient: client),
             stationRepository: RemoteStationRepository(fixtureClient: client),
-            chargingNetworkCatalog: RemoteChargingNetworkCatalog(fixtureClient: client))
+            chargingNetworkCatalog: RemoteChargingNetworkCatalog(fixtureClient: client),
+            localRoutePreferences: localRoutePreferences)
+    }
+
+    /// Rota tercihlerinin fixture backend'i ve cihazdaki kaydı; `-onsarjResetRoutePreferences` ikisini de siler.
+    private static func fixtureRoutePreferences() -> (FixtureRoutePreferencesBackend, UserDefaultsRoutePreferencesStore)
+    {
+        let backend = FixtureRoutePreferencesBackend()
+        let local = UserDefaultsRoutePreferencesStore()
+        if UserDefaults.standard.bool(forKey: resetRoutePreferencesKey) {
+            backend.reset()
+            local.reset()
+        }
+        return (backend, local)
     }
     #endif
 
-    /// Açılışta bir kez: oturum ve yapılandırma birbirinden bağımsızdır, birlikte başlar.
+    /// Açılışta bir kez: oturum ve yapılandırma birbirinden bağımsızdır, birlikte başlar. Oturum hazır olunca rota
+    /// tercihleri okunur: cihazdaki eski kaydın geçişi burada yapılır, son bilinen değer bellekte hazır olur.
+    /// Okunamazsa plan seçenekleri açılınca yeniden denenir.
     func start() async {
         async let session: Void = session.start()
         async let config: Void = appConfig.refresh()
         _ = await (session, config)
+        _ = try? await routePreferencesStore.load()
     }
 
     /// İlk ekran; Keychain'deki oturumdan ve karşılama seçiminden, ağ beklemeden.

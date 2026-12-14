@@ -51,6 +51,7 @@ final class GaragePresentationTests: XCTestCase {
         app.launch()
         let addVehicle = app.buttons["Araç ekle"]
         XCTAssertTrue(addVehicle.waitForExistence(timeout: 15))
+        attachScreenshot("0-bos-kart")
         addVehicle.tap()
 
         XCTAssertTrue(element(containing: "Togg", type: .button).waitForExistence(timeout: 5))

@@ -2,12 +2,19 @@
 import Foundation
 import OnsarjDomain
 
-/// Önizleme kaynakları: birkaç sabit yer ve bir istasyonun geçmiş kaydı. Yalnızca SwiftUI önizlemesinde
-/// kullanılır.
+/// Önizleme kaynakları: birkaç sabit yer ve bir istasyonun geçmiş kaydı; ayrıca yer aramasının kullanılamadığı hal.
+/// Yalnızca SwiftUI önizlemesinde kullanılır.
 enum PreviewSearchSources {
     static var sources: SearchSources {
         SearchSources(
             places: Places(), stations: Stations(), history: History(),
+            locationUpdates: { AsyncStream { $0.finish() } })
+    }
+
+    /// Yer araması `503` döner: "Arama şu an kullanılamıyor".
+    static var unavailableSources: SearchSources {
+        SearchSources(
+            places: UnavailablePlaces(), stations: Stations(), history: History(),
             locationUpdates: { AsyncStream { $0.finish() } })
     }
 
@@ -32,6 +39,18 @@ enum PreviewSearchSources {
 
         func resolve(_ id: PlaceSuggestion.ID) async throws -> RoutePoint {
             throw PlaceSearchError.notFound
+        }
+    }
+
+    private struct UnavailablePlaces: PlaceSearching {
+        func beginSession() async {}
+
+        func suggestions(for query: String, near: GeoCoordinate?) async throws -> [PlaceSuggestion] {
+            throw PlaceSearchError.unavailable
+        }
+
+        func resolve(_ id: PlaceSuggestion.ID) async throws -> RoutePoint {
+            throw PlaceSearchError.unavailable
         }
     }
 

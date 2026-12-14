@@ -1,0 +1,33 @@
+import Foundation
+import Networking
+import OnsarjDomain
+
+/// Yer araması uç noktaları (`Docs/Backend/onsarj-api.json`, "Yerler"). Oturumun token'ıyla gider; dil
+/// `Accept-Language` ile (`APIClient`).
+enum PlaceRequests {
+    /// `GET /places/suggest?q=&session_token=&longitude=&latitude=` → `200 { places }`, koordinatsız.
+    static func suggest(_ query: String, sessionToken: UUID, near: GeoCoordinate?) -> APIRequest<PlaceListDTO> {
+        var items = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "session_token", value: sessionToken.uuidString.lowercased()),
+        ]
+        if let near {
+            items.append(URLQueryItem(name: "longitude", value: number(near.longitude)))
+            items.append(URLQueryItem(name: "latitude", value: number(near.latitude)))
+        }
+        return APIRequest(method: .get, path: "/places/suggest", query: items)
+    }
+
+    /// `GET /places/retrieve/{id}?session_token=` → `200 Place`, koordinatlı.
+    static func retrieve(_ id: PlaceSuggestion.ID, sessionToken: UUID) -> APIRequest<PlaceDTO> {
+        APIRequest(
+            method: .get, path: "/places/retrieve/{id}", pathParameters: ["id": id.rawValue],
+            query: [URLQueryItem(name: "session_token", value: sessionToken.uuidString.lowercased())])
+    }
+
+    /// Yerelden bağımsız, en çok 6 ondalık (~10 cm).
+    static func number(_ value: Double) -> String {
+        value.formatted(
+            .number.precision(.fractionLength(0...6)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))
+    }
+}

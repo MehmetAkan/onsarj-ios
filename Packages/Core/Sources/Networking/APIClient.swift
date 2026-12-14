@@ -11,8 +11,8 @@ import OnsarjCore
 ///   hatası fırlatılır.
 /// - **Hatalar:** yalnızca `APIError` (ve görev iptalinde `CancellationError`). Her yanıtın `X-Request-ID`'si hataya
 ///   eklenir.
-/// - **Günlük:** her yanıt için yöntem, yol (sorgusuz), durum, süre ve `X-Request-ID` (`Log`, `network`). Gövde ve
-///   token yazılmaz.
+/// - **Günlük:** her yanıt için yöntem, yol şablonu (`/stations/{id}`; sorgusuz, gerçek kimliksiz), durum, süre ve
+///   `X-Request-ID` (`Log`, `network`). Gövde ve token yazılmaz.
 /// - **Kayıt gerekiyor:** `403 registration_required` yanıtı hata olarak fırlatılır ve ayrıca
 ///   `registrationRequired` akışına bildirilir; uygulama katmanı kayıt/giriş modalını açar (K-30).
 public final class APIClient: Sendable {
@@ -82,7 +82,7 @@ public final class APIClient: Sendable {
         let start = ContinuousClock.now
         let (data, response) = try await send(urlRequest)
         let requestID = response.value(forHTTPHeaderField: Self.requestIDHeader)
-        log.info(Self.summary(urlRequest, status: response.statusCode, duration: .now - start, requestID: requestID))
+        log.info(Self.summary(request, status: response.statusCode, duration: .now - start, requestID: requestID))
         guard (200..<300).contains(response.statusCode) else {
             let error = Self.error(from: data, response: response, requestID: requestID)
             if case .server(let server) = error, server.httpStatus == 403, server.code == .registrationRequired {
@@ -96,8 +96,7 @@ public final class APIClient: Sendable {
         do {
             return try APIJSON.decoder().decode(Response.self, from: data)
         } catch {
-            let endpoint = "\(request.method.rawValue) \(urlRequest.url?.path() ?? "")"
-            log.error("\(endpoint) yanıtı çözülemedi: \(Self.path(of: error))")
+            log.error("\(Self.endpoint(request)) yanıtı çözülemedi: \(Self.path(of: error))")
             throw APIError.undecodable(httpStatus: response.statusCode, requestID: requestID)
         }
     }
@@ -118,8 +117,11 @@ public final class APIClient: Sendable {
     private func makeURLRequest<Response>(
         _ request: APIRequest<Response>, baseURL: URL, token: String?
     ) throws -> URLRequest {
-        var components = URLComponents(
-            url: baseURL.appending(path: request.path.trimmingPrefix("/")), resolvingAgainstBaseURL: false)
+        // Yol `APIRequest`'te kodlandı; `appending(path:)` onu ikinci kez kodlardı ("%2F" → "%252F").
+        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+        let basePath = components?.percentEncodedPath ?? ""
+        components?.percentEncodedPath =
+            (basePath.hasSuffix("/") ? String(basePath.dropLast()) : basePath) + request.path
         if !request.query.isEmpty {
             components?.queryItems = request.query
         }
@@ -176,13 +178,17 @@ public final class APIClient: Sendable {
         }
     }
 
-    /// "GET /v1/auth/guest → 201 · 84 ms · 7f3c…"; sorgu, gövde ve token yok.
-    private static func summary(
-        _ request: URLRequest, status: Int, duration: Duration, requestID: String?
+    /// "GET /stations/{id} → 200 · 84 ms · 7f3c…"; yol şablonu, sorgu, gövde, token ve gerçek kimlik yok.
+    static func summary<Response>(
+        _ request: APIRequest<Response>, status: Int, duration: Duration, requestID: String?
     ) -> String {
         let milliseconds = duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000
-        return "\(request.httpMethod ?? "") \(request.url?.path() ?? "") → \(status) · \(milliseconds) ms · "
-            + (requestID ?? "X-Request-ID yok")
+        return "\(endpoint(request)) → \(status) · \(milliseconds) ms · " + (requestID ?? "X-Request-ID yok")
+    }
+
+    /// "GET /stations/{id}": yöntem ve yol şablonu.
+    static func endpoint<Response>(_ request: APIRequest<Response>) -> String {
+        "\(request.method.rawValue) \(request.pathTemplate)"
     }
 
     /// Çözme hatasının yalnızca alan yolu ("tokens.access_expires_at"); değerler günlüğe girmez.

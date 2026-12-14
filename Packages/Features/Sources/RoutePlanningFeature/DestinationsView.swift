@@ -149,7 +149,7 @@ public struct DestinationsView<StationDetail: View>: View {
         .onChange(of: editHeight) { updateDetent() }
         .onChange(of: planMapHeight) { updateDetent() }
         .onChange(of: draft, initial: true) { _, draft in model.draftDidChange(draft) }
-        .onChange(of: planInput, initial: true) { _, input in requestPlan(input) }
+        .onChange(of: planTrigger, initial: true) { _, trigger in requestPlan(trigger) }
         .onChange(of: mapPreview, initial: true) { _, preview in actions.onPreviewChange(preview) }
         .task { await model.observeLocation() }
         .task { await preferences.load() }
@@ -202,10 +202,20 @@ public struct DestinationsView<StationDetail: View>: View {
 
     // MARK: - Plan
 
-    /// Plan sonucu en üstteyken planı belirleyen girdiler; başka bir sayfadayken `nil` (istek atılmaz).
-    private var planInput: PlanResultModel.Input? {
-        guard path.last == .planResult, preferences.isLoaded else { return nil }
-        return PlanResultModel.Input(draft: draft, preferences: preferences.preferences)
+    /// Plan sonucu en üstteyken ne yapılacağı: tercihler okunduysa planı belirleyen girdilerle istek, okunamadıysa
+    /// hata. Başka bir sayfadayken veya tercihler okunurken `nil` (istek atılmaz).
+    private enum PlanTrigger: Equatable {
+        case request(PlanResultModel.Input)
+        case preferencesUnavailable
+    }
+
+    private var planTrigger: PlanTrigger? {
+        guard path.last == .planResult else { return nil }
+        switch preferences.loadState {
+        case .loading: return nil
+        case .failed: return .preferencesUnavailable
+        case .loaded: return .request(PlanResultModel.Input(draft: draft, preferences: preferences.preferences))
+        }
     }
 
     /// "Plan": plan başlatan tek yol (K-30). İzin verilirse plan sonucu açılır ve istek oradan gider; verilmezse
@@ -221,11 +231,14 @@ public struct DestinationsView<StationDetail: View>: View {
         }
     }
 
-    private func requestPlan(_ input: PlanResultModel.Input?) {
-        if let input {
+    private func requestPlan(_ trigger: PlanTrigger?) {
+        switch trigger {
+        case .request(let input):
             plan.request(input, currentLocation: model.currentLocation)
-        } else if !path.contains(.planResult) {
-            plan.cancel()
+        case .preferencesUnavailable:
+            plan.inputsUnavailable { [preferences] in Task { await preferences.load() } }
+        case nil:
+            if !path.contains(.planResult) { plan.cancel() }
         }
     }
 

@@ -7,7 +7,6 @@ import OnsarjDomain
 import PhoneNumbers
 import PlaceService
 import RoutePlanningService
-import SearchEngine
 import SearchFeature
 import StationService
 import VehicleService
@@ -56,22 +55,10 @@ final class AppDependencies {
     /// Kayıt/giriş modalının tek kapısı (K-30): Plan, `403 registration_required` ve Ayarlar buradan açar.
     private(set) lazy var authGate = AuthGate { [backend] in await backend.accountAccess() }
 
-    /// Yer araması (K-29): Debug'da ve Release'de Mapbox Search Box, erişim belirteci Info.plist'teki
-    /// `MBXAccessToken`'dan. Debug'da başlatma argümanıyla fixture seçilir: `-onsarjPlaceSearch fixture` (UI testleri
-    /// internete bağlı kalmasın diye). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
-    private(set) lazy var placeSearch: any PlaceSearching = Self.makePlaceSearch()
-
-    /// `-onsarjPlaceSearch` argümanının `UserDefaults` anahtarı ve fixture değeri.
-    private static let placeSearchKey = "onsarjPlaceSearch"
-    private static let fixturePlaceSearchValue = "fixture"
-
-    private static func makePlaceSearch() -> any PlaceSearching {
-        #if DEBUG
-        if UserDefaults.standard.string(forKey: placeSearchKey) == fixturePlaceSearchValue {
-            return FixturePlaceSearch()
-        }
-        #endif
-        return MapboxPlaceSearch(accessToken: mapboxAccessToken)
+    /// Yer araması (K-29 ek notu): backend üzerinden; `-onsarjBackend fixture` kipinde sahte backend
+    /// (`BackendDependencies`).
+    var placeSearch: any PlaceSearching {
+        backend.placeSearch
     }
 
     /// Arama geçmişi; cihazda, yalnızca istasyonlar (K-29).
@@ -92,25 +79,11 @@ final class AppDependencies {
     /// Araç kartındaki batarya yüzdesi; cihazda saklanır.
     private(set) lazy var batteryLevelStore: any BatteryLevelStoring = UserDefaultsBatteryLevelStore()
 
-    /// Kullanıcının rota planlama tercihleri; cihazda saklanır. İleride backend'e taşınır. Debug'da
-    /// `-onsarjResetRoutePreferences YES` açılışta kaydı siler (kalıcılığı sınayan UI testinin ilk açılışı; simülatörün
-    /// verisine elle dokunulmaz).
-    private(set) lazy var routePreferencesStore: any RoutePreferencesStoring = Self.makeRoutePreferencesStore()
-
-    private static func makeRoutePreferencesStore() -> any RoutePreferencesStoring {
-        let store = UserDefaultsRoutePreferencesStore()
-        #if DEBUG
-        if UserDefaults.standard.bool(forKey: resetRoutePreferencesKey) {
-            store.reset()
-        }
-        #endif
-        return store
+    /// Kullanıcının rota planlama tercihleri: backend'de (`/me/route-preferences`), kalıcı kaçınılan istasyonlar
+    /// cihazda. `-onsarjBackend fixture` kipinde sahte backend (`BackendDependencies`).
+    var routePreferencesStore: any RoutePreferencesStoring {
+        backend.routePreferencesStore
     }
-
-    #if DEBUG
-    /// `-onsarjResetRoutePreferences` argümanının `UserDefaults` anahtarı.
-    private static let resetRoutePreferencesKey = "onsarjResetRoutePreferences"
-    #endif
 
     /// Hedefler'deki ön rota (tahmini rota): Debug'da ve Release'de Mapbox Directions (K-28), erişim belirteci
     /// Info.plist'teki `MBXAccessToken`'dan (genel `pk.` belirteci). Debug'da başlatma argümanıyla fixture seçilir:

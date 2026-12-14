@@ -1,7 +1,7 @@
-/// Yer araması (K-29): yazarken öneriler, seçilince konum.
+/// Yer araması (K-29 ek notu: backend üzerinden): yazarken öneriler, seçilince konum.
 ///
-/// Sağlayıcı aramayı **oturum** olarak faturalayabilir (Mapbox Search Box: öneri dizisi + bir çözme). Arama
-/// sayfası her açılışta `beginSession()` çağırır; oturum `resolve(_:)` ile biter.
+/// Arama **oturum** olarak faturalanır: aynı oturum belirtecini paylaşan öneriler ve onları bitiren bir çözme. Arama
+/// sayfası her açılışta `beginSession()` çağırır; oturum `resolve(_:)` ile biter. Sonuçlar cihazda kalıcı saklanmaz.
 public protocol PlaceSearching: Sendable {
     /// Yeni bir arama oturumu başlatır (sayfa açıldı).
     func beginSession() async

@@ -1,10 +1,12 @@
 import Foundation
 import OnsarjDomain
 
-/// Rota planlama tercihlerini `UserDefaults`'ta tek anahtarda JSON olarak saklar.
+/// Rota tercihlerinin cihazdaki kısmı: `UserDefaults`'ta tek anahtarda JSON. Tercihlerin deposu
+/// `RemoteRoutePreferencesStore`'dur; bu kayıt yalnızca kalıcı kaçınılan istasyonları (sözleşmede alanı yok) ve
+/// backend'den önce cihazda saklanmış, geçişi bekleyen eski tercihleri tutar.
 ///
-/// Kayıt yoksa veya çözülemiyorsa `RoutePreferences.default` döner. Kayıt biçimi backend'e önerilen biçimdir
-/// (`RoutePreferencesDTO`, `Docs/Backend/route-preferences.md`); enum'ları dizge olarak tutar; okunurken
+/// Kayıt yoksa veya çözülemiyorsa `RoutePreferences.default` döner. Kayıt biçimi `RoutePreferencesDTO`'dur
+/// (`Docs/Backend/route-preferences.md`); enum'ları dizge olarak tutar; okunurken
 /// tanınmayan kaçınma değerleri atlanır (ör. ileride eklenip sonra kaldırılan bir tür), tanınmayan durak
 /// stratejisi varsayılana (`optimal`) düşer. Tercih edilen ağlar eski biçimde (`{"id": …, "isStrong": …}`,
 /// güçlü tercih kaldırılmadan önce) kayıtlıysa yalnızca kimlik okunur.
@@ -14,7 +16,7 @@ import OnsarjDomain
 ///
 /// **Eşzamanlılık:** `UserDefaultsBatteryLevelStore` ile aynı yaklaşım: depo yalnızca suite adını
 /// tutar ve her çağrıda `UserDefaults`'u o adla açar; `@unchecked Sendable` kullanılmaz.
-public struct UserDefaultsRoutePreferencesStore: RoutePreferencesStoring {
+public struct UserDefaultsRoutePreferencesStore: Sendable {
     static let key = "onsarj.routePreferences"
 
     private let suiteName: String?

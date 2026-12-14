@@ -28,7 +28,7 @@ final class MapStylePresentationTests: XCTestCase {
         app.launchArguments = [
             "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture", "-onsarjStationScenario",
             "dense",
-            "-onsarjPlaceSearch", "fixture", "-onsarjRouteEstimator", "fixture",
+            "-onsarjRouteEstimator", "fixture",
         ]
         // Karşılama seçimi yapılmış sayılır (K-30).
         app.launchArguments += ["-onsarjSkipOnboarding", "YES"]

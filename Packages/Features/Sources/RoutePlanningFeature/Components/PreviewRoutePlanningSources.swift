@@ -7,7 +7,7 @@ struct PreviewPreferencesStore: RoutePreferencesStoring {
     let preferences: RoutePreferences
 
     func load() async -> RoutePreferences { preferences }
-    func save(_ preferences: RoutePreferences) async {}
+    func save(_ preferences: RoutePreferences) async -> RoutePreferences { preferences }
 
     static let empty = PreviewPreferencesStore(preferences: .default)
     static let filled = PreviewPreferencesStore(

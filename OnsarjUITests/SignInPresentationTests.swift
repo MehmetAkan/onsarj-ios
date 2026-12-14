@@ -22,7 +22,7 @@ final class SignInPresentationTests: XCTestCase {
         // Tahmini rota, yer araması ve plan fixture'dan: test internete bağlı kalmaz.
         app.launchArguments = [
             "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture",
-            "-onsarjRouteEstimator", "fixture", "-onsarjPlaceSearch", "fixture",
+            "-onsarjRouteEstimator", "fixture",
         ]
         XCUIDevice.shared.location = XCUILocation(location: antalya)
     }

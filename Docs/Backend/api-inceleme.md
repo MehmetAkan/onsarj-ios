@@ -377,3 +377,76 @@ birebir. Detay token'sız da `200` dönüyor (sözleşmede güvenlik isteğe ba�
 
 Antalya ve İstanbul'daki 1516 istasyonda: her istasyonun ağ kimliği ve adı var; `network_logo_url` hep `null`;
 `max_power_kw` ve `evse_count` hep dolu; konnektör türleri `type2`, `ccs2`, `chademo`.
+
+## 10. API-5 bulguları (2026-12-13): rota tercihleri ve yer araması
+
+### 10.1 Belge hatası: `Place.id`
+
+`components.schemas.Place.properties.id` içinde açıklama ikiye bölünmüş: `"description": "Sağlayıcı kimliği; yalnızca
+retrieve için kullanılır"` ve ayrı bir anahtar olarak `"saklanmaz.": null`. JSON geçerli ama şemada anlamsız bir anahtar
+var; açıklama "… kullanılır, saklanmaz." olmalı.
+
+### 10.2 Soru: kalıcı kaçınılan istasyonlar
+
+Plandaki "Durağı düzenle" → "Her zaman" ile eklenen istasyonlar (`avoided_station_ids`) `RoutePreferences` şemasında
+yok. İstemci onları şimdilik cihazda tutuyor; kullanıcı cihaz değiştirince kaybolur. Plan isteğine (`POST /routes/plan`)
+nasıl gideceği de belirsiz. API-6'da (plan) konuşulacak.
+
+### 10.3 Bilgi: "kayıt yok" ile "varsayılanlar" ayırt edilemiyor
+
+`GET /me/route-preferences` kayıt yokken de varsayılanları döndürüyor. Cihazdaki eski tercihlerin tek seferlik geçişi
+için istemci varsayılan yanıtı "kayıt yok" sayıyor: cihazdaki kayıt varsayılan değilse `PUT` ile taşınıyor. Kullanıcı
+başka bir cihazda tercihlerini bilerek varsayılana döndürdüyse eski cihazdaki kayıt onları bir kez ezer. Backend bir
+`updated_at` ya da `is_default` alanı verirse bu belirsizlik kalkar (isteğe bağlı).
+
+### 10.4 Bilgi: misafir kaydı
+
+Misafir oturumu tercihleri okuyup yazabiliyor (`GET` ve `PUT` 200); token'sız istek `401 unauthenticated`. Sözleşmeyle
+uyumlu.
+
+### 10.5 Belge ile gerçek yanıt
+
+| Durum | Belge | Gerçek | X-Request-ID |
+|---|---|---|---|
+| `PUT /me/route-preferences`, UUID olmayan ağ kimliği | `422 validation_failed` | `400 invalid_json` ("invalid UUID length") | `8a60f86a-d818-40a5-942a-fa07963ec99a` |
+| `GET /places/retrieve/{id}`, bilinmeyen kimlik | `404` | `500 internal_error` | `a253dcee-c07a-44f7-ac6c-ca83b2177a6b` |
+| `GET /places/suggest`, sonuç sayısı | `limit` yok, belirtilmemiş | 8 sonuç | `f56a6d16-66a9-46b5-8b69-8fd6c30afab7` |
+| `suggest` adres önerilerinde `address` | — | Adı da içeriyor ("X Sokak, Selçuk, X Sokak, …"); satırda ad iki kez görünüyor | `63049a97-af65-43a3-a2bd-496d25c28d60` |
+
+İstemci bunları telafi etmiyor: `400` ve `500` "kaydedilemedi" / "yer alınamadı" olarak görünüyor; satır "ad, adres"
+biçiminde gösteriliyor. Önerilen: geçersiz değerde `422`, bilinmeyen kimlikte `404`, öneride `address` adı tekrar
+etmesin (Mapbox `place_formatted` gibi). `PUT` eksik alanı varsayılana döndürüyor (belgedeki "tamamı" kuralıyla uyumlu).
+
+### 10.6 Gerçek ortam denemesi (`testapi.onsarj.co`, 2026-12-13)
+
+curl ile (misafir oturumu `24a8de63-91ae-4de4-8df5-07172b99b3f3`):
+
+| İstek | Sonuç | X-Request-ID |
+|---|---|---|
+| `GET /me/route-preferences` (kayıt yok) | 200, varsayılanlar | `88a8b4d8-aeae-4812-aac4-acfc5e077ed1` |
+| `PUT /me/route-preferences` (tekrar eden kaçınma, iki listede aynı ağ) | 200, düzeltilmiş: tekrar atıldı, ağ tercih edilende kaldı | `06f44e07-e3fd-463c-a982-5ec1a66f8508` |
+| `GET /me/route-preferences` (yeniden) | 200, saklanan hal | `f2e42bae-9863-4925-adc2-52fcbb8f6043` |
+| `PUT` yalnızca `charge_stops` | 200, diğer alanlar varsayılana döndü | `f4a6ada5-3660-4305-8d13-1b9c592cd766` |
+| `GET /places/suggest` 1 karakter | 422 `validation_failed`, `fields.q` | `4ebdc622-cf30-47a0-9c0f-b9d6c69722cc` |
+| `GET /places/retrieve/{id}` (öneriden) | 200, koordinatlı | `d951dffe-202b-48af-ba5c-9a16448a272f` |
+
+Uygulama (iOS 27 simülatörü, Debug, gerçek backend, misafir): şehir, işletme ve adres araması → Hedefler ve tahmini rota;
+durak stratejisi, kaçınma ve ağ değişikliği → yeniden açılış → tercihler korundu.
+
+| Adım | İstek | Sonuç | X-Request-ID |
+|---|---|---|---|
+| Şehir | `GET /places/suggest` | 200 | `63049a97-af65-43a3-a2bd-496d25c28d60` |
+| | `GET /places/retrieve/{id}` | 200 | `e09c9607-587a-44b0-95eb-cc12c7c07f9d` |
+| İşletme | `GET /places/suggest` | 200 | `1c8af9a9-9c4d-4be0-a877-3908d3af3173` |
+| | `GET /places/retrieve/{id}` | 200 | `56476ae7-4ae0-49b6-8cb6-229d8fe712c2` |
+| Adres | `GET /places/suggest` | 200 | `cd29cdca-6b6d-45ec-a5cd-8e900a487497` |
+| | `GET /places/retrieve/{id}` | 200 | `fe073c0e-5a98-4ce4-a34e-9abfc38e0878` |
+| Plan seçenekleri açıldı | `GET /me/route-preferences` | 200 | `679f68f2-62b6-4f44-affe-bde246ab5a01` |
+| "En az" + "Otoyollar" (tek istekte birleşti) | `PUT /me/route-preferences` | 200 | `cef8d37b-f381-4000-bdd7-f28540a9f4c0` |
+| ZES kaçınılanlara | `PUT /me/route-preferences` | 200 | `5bc8a845-8cab-4164-b6fd-bcd2ff088ffa` |
+| Yeniden açılış, plan seçenekleri | `GET /me/route-preferences` | 200, değişiklikler korunmuş | `f2ba7893-8f8a-4619-a3b6-6d6be829d2c7` |
+| Varsayılana dönüş | `PUT` ×2 | 200 | `8638c7a3-29c9-4056-a915-7e8e7253e225`, `055361c2-88ee-44f9-a3c5-d35494f7ee4c` |
+
+Önerilerin ilk isteği sayfanın 300 ms beklemesinden ve 2 karakter sınırından sonra gidiyor; yazma boyunca tek
+`suggest` görüldü. Açılıştaki ilk `GET` `401 invalid_token` aldı, token yenilenip tekrarlandı (`b5eaddf2-…` →
+`8839b1e8-…`).

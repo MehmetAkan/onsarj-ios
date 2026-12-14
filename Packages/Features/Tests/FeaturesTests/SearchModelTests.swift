@@ -4,15 +4,16 @@ import Testing
 
 @testable import SearchFeature
 
-/// Kaydeden sahte kaynaklar: yer araması başarısız olabilir; istasyon detayı yalnızca bilinen istasyonlar için
-/// döner.
+/// Kaydeden sahte kaynaklar: yer araması verilen hatayla başarısız olabilir; istasyon detayı yalnızca bilinen
+/// istasyonlar için döner.
 private actor FakeSearch: PlaceSearching, StationRepository, SearchHistoryStoring {
     static let gaziantep = GeoCoordinate(latitude: 37.0662, longitude: 37.3833)
 
     var stations: [Station] = []
     var places: [PlaceSuggestion] = []
-    var placesFail = false
+    var placesError: PlaceSearchError?
     var resolveFails = false
+    private(set) var queries: [String] = []
     private(set) var history: [SearchHistoryEntry] = []
     private(set) var sessions = 0
     private(set) var resolved: [PlaceSuggestion.ID] = []
@@ -20,13 +21,13 @@ private actor FakeSearch: PlaceSearching, StationRepository, SearchHistoryStorin
     func set(
         stations: [Station] = [],
         places: [PlaceSuggestion] = [],
-        placesFail: Bool = false,
+        placesError: PlaceSearchError? = nil,
         resolveFails: Bool = false,
         history: [SearchHistoryEntry] = []
     ) {
         self.stations = stations
         self.places = places
-        self.placesFail = placesFail
+        self.placesError = placesError
         self.resolveFails = resolveFails
         self.history = history
     }
@@ -34,7 +35,8 @@ private actor FakeSearch: PlaceSearching, StationRepository, SearchHistoryStorin
     func beginSession() { sessions += 1 }
 
     func suggestions(for query: String, near: GeoCoordinate?) throws -> [PlaceSuggestion] {
-        if placesFail { throw PlaceSearchError.offline }
+        queries.append(query)
+        if let placesError { throw placesError }
         return places
     }
 
@@ -126,14 +128,57 @@ struct SearchModelTests {
         #expect(model.suggestions.map(\.id) == ["place:p1", "place:p2"])
     }
 
-    @Test("Yer araması hata verirse öneri listesi boş kalır")
-    func placesFail() async {
+    @Test(
+        "Yer araması bağlantı yok ya da geçersiz sorgu (422) hatası verirse liste sessizce boş kalır",
+        arguments: [PlaceSearchError.offline, .invalidRequest])
+    func placesFailSilently(error: PlaceSearchError) async {
         let fake = FakeSearch()
-        await fake.set(places: [Self.place("p1")], placesFail: true)
+        await fake.set(places: [Self.place("p1")], placesError: error)
         let model = makeModel(fake)
         model.query = "Gazi"
         await model.refreshSuggestions()
         #expect(model.suggestions.isEmpty)
+        #expect(!model.isSearchUnavailable)
+    }
+
+    @Test("2 karakterden kısa sorgu istek atmaz ve başlangıç halidir; boşluklar sayılmaz")
+    func minimumQueryLength() async {
+        let fake = FakeSearch()
+        await fake.set(places: [Self.place("p1")])
+        let model = makeModel(fake)
+
+        model.query = " G "
+        await model.refreshSuggestions()
+        #expect(model.phase == .initial)
+        #expect(model.hasQuery)
+        #expect(await fake.queries.isEmpty)
+
+        model.query = " Ga "
+        await model.refreshSuggestions()
+        #expect(model.phase == .typing)
+        #expect(await fake.queries == ["Ga"])
+    }
+
+    @Test(
+        "İstek sınırı (429) ve servis kapalı (503): uyarı; Tekrar dene yeniden ister, düzelince öneriler gelir",
+        arguments: [PlaceSearchError.rateLimited, .unavailable])
+    func unavailableThenRetry(error: PlaceSearchError) async {
+        let fake = FakeSearch()
+        await fake.set(places: [Self.place("p1")], placesError: error)
+        let model = makeModel(fake)
+        model.query = "Gazi"
+        await model.refreshSuggestions()
+        #expect(model.isSearchUnavailable)
+        #expect(model.suggestions.isEmpty)
+
+        await fake.set(places: [Self.place("p1")])
+        let before = model.suggestionRequest
+        model.retrySuggestions()
+        #expect(model.suggestionRequest != before)
+        await model.refreshSuggestions()
+        #expect(!model.isSearchUnavailable)
+        #expect(model.suggestions.map(\.id) == ["place:p1"])
+        #expect(await fake.queries == ["Gazi", "Gazi"])
     }
 
     @Test("Sayfa açılınca yeni arama oturumu başlar ve geçmiş yüklenir")

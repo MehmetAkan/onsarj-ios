@@ -20,7 +20,6 @@ let package = Package(
     dependencies: [
         .package(path: "../Core"),
         .package(path: "../Domain"),
-        .package(path: "../MapboxKit"),
     ],
     targets: [
         .target(
@@ -67,7 +66,7 @@ let package = Package(
                 .product(name: "OnsarjCore", package: "Core"),
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "Telemetry", package: "Core"),
-                .product(name: "SearchEngine", package: "MapboxKit"),
+                .product(name: "Networking", package: "Core"),
             ]
         ),
         .target(
