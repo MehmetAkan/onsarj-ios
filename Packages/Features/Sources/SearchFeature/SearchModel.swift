@@ -12,7 +12,8 @@ import OnsarjDomain
 /// "Tekrar dene" olarak görünür (`isSearchUnavailable`). Diğer hatalar (geçersiz sorgu 422, bağlantı yok) sessizdir:
 /// liste boş kalır.
 ///
-/// **Seçim:** yer önerisi ve geçmiş kaydı çözülür (satırda ilerleme göstergesi), çözülemezse `showsResolveError`.
+/// **Seçim:** yer önerisi ve geçmiş kaydı çözülür (satırda ilerleme göstergesi), çözülemezse `resolveFailure`
+/// (kırmızı bildirim).
 /// Geçmişteki istasyon `stationDetail` ile yeniden alınır ve kaydı tazelenir (K-29: yerler geçmişe yazılmaz).
 /// Backend istasyonu bulamazsa kayıt sessizce silinir: satır listeden kalkar, uyarı gösterilmez, sayfa açık kalır
 /// (eski fixture kimliklerinden kalan kayıtlar; proje sahibinin kararı, API-4). Yerler geçmişe yazılmaz.
@@ -43,8 +44,8 @@ final class SearchModel {
     private(set) var suggestions: [SearchItem] = []
     /// Konumu alınan satır; o sırada başka satır seçilemez.
     private(set) var resolvingRowID: SearchRow.ID?
-    /// Seçilen yer alınamadı uyarısı.
-    var showsResolveError = false
+    /// Seçilen yer alınamadı bildirimi; her başarısızlıkta yeni kimlik, kapanınca `nil`.
+    private(set) var resolveFailure: UUID?
     /// Yer araması şu an kullanılamıyor (429, 503); listede uyarı ve "Tekrar dene".
     private(set) var isSearchUnavailable = false
     private var attempt = 0
@@ -168,6 +169,10 @@ final class SearchModel {
         }
     }
 
+    func dismissResolveFailure() {
+        resolveFailure = nil
+    }
+
     private func resolve(_ rowID: SearchRow.ID, _ work: @Sendable () async throws -> RoutePoint) async {
         resolvingRowID = rowID
         defer { resolvingRowID = nil }
@@ -178,7 +183,7 @@ final class SearchModel {
         } catch StationRepositoryError.stationNotFound {
             await deleteHistory(rowID)
         } catch {
-            showsResolveError = true
+            resolveFailure = UUID()
         }
     }
 

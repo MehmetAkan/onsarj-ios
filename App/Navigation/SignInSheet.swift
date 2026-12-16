@@ -1,10 +1,11 @@
 import AuthFeature
 import DesignSystem
-import Localization
 import SwiftUI
 
-/// Kayıt/giriş modalı (K-30): telefon → kod → (gerekirse) ad. Tam yükseklikte; telefon ve kod ekranında X vardır,
-/// misafir düğmesi yoktur. Ad adımında X yoktur ve modal aşağı çekilerek kapanmaz (`SignInFlow`).
+/// Kayıt/giriş modalı (K-30): telefon → kod → (gerekirse) ad. Yalnızca Hedefler'in üstünde ("Plan" ve
+/// `403 registration_required`) açılır; misafirin ana haritadaki aksiyonları küçük modalı açar (`GuestPromptView`).
+/// Tam yükseklikte; telefon ve kod ekranında X vardır, misafir düğmesi yoktur. Ad adımında X yoktur ve modal aşağı
+/// çekilerek kapanmaz (`SignInFlow`).
 ///
 /// Modal `AuthGate.request`'e göre açılır; X ya da aşağı çekme vazgeçmedir, akışın tamamlanması başarı. Sonuç kapıya
 /// bildirilir: Plan'dan açıldıysa plan kaldığı yerden başlar.
@@ -15,7 +16,7 @@ struct SignInSheet: View {
     var body: some View {
         SignInFlow(
             entry: request.entry,
-            showsReason: request.showsReason,
+            showsReason: true,
             signIn: dependencies.backend.phoneSignIn,
             account: dependencies.accountRepository,
             formatter: dependencies.phoneNumberFormatter,
@@ -32,33 +33,18 @@ struct SignInSheet: View {
 }
 
 extension View {
-    /// Kayıt/giriş modalını bu sayfanın üstünde sunar; modal yalnızca `router.signInHost == host` iken açılır (aynı
-    /// anda tek sayfa sunulabilir).
-    func signInModal(host: AppRouter.SignInHost, router: AppRouter, dependencies: AppDependencies) -> some View {
+    /// Kayıt/giriş modalını bu sayfanın (Hedefler) üstünde sunar.
+    func signInModal(dependencies: AppDependencies) -> some View {
         let gate = dependencies.authGate
         return sheet(
             item: Binding(
-                get: { router.signInHost == host ? gate.request : nil },
+                get: { gate.request },
                 set: { request in
                     if request == nil { Task { await gate.finish(signedIn: false) } }
                 }
             )
         ) { request in
             SignInSheet(request: request, dependencies: dependencies)
-        }
-    }
-
-    /// Kayıtlı oturum istem dışı bittiğinde ekranın altında kısa şerit: "Oturumun sona erdi, yeniden giriş yap".
-    func sessionEndedNotice(_ id: UUID?, onDismiss: @escaping () -> Void) -> some View {
-        overlay(alignment: .bottom) {
-            if let id {
-                NoticeBanner(
-                    message: String(localized: "session.ended", bundle: .onsarj), id: id,
-                    closeLabel: Text("common.close", bundle: .onsarj), onDismiss: onDismiss
-                )
-                .padding(.horizontal, Spacing.screenMargin)
-                .padding(.bottom, Spacing.lg)
-            }
         }
     }
 }

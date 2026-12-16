@@ -15,10 +15,10 @@ public enum LaunchDestination: Sendable, Equatable {
     ///   - onboardingCompleted: Misafir seçimi yapıldı ya da kayıt olundu; çıkışta sıfırlanır.
     ///   - now: Saat; yenileme süresi geçmiş kayıtlı oturum açılışta biter, kullanıcı misafir olarak devam eder.
     public init(restored: StoredSession?, onboardingCompleted: Bool, now: Date) {
-        if let restored, restored.kind == .registered, restored.tokens.refreshExpiresAt > now {
-            self = restored.needsName ? .nameEntry : .home
-        } else {
-            self = onboardingCompleted ? .home : .welcome
+        switch AccountAccess(restored: restored, now: now) {
+        case .registered: self = .home
+        case .needsName: self = .nameEntry
+        case .guest: self = onboardingCompleted ? .home : .welcome
         }
     }
 }

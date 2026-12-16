@@ -28,7 +28,7 @@ struct ChargingNetworksView: View {
         }
         .background(Theme.backgroundSheet.ignoresSafeArea())
         .hidesNavigationBar()
-        .preferencesSaveFailure(model)
+        .preferencesSaveFailure(model, leadingButton: true)
     }
 
     private var sections: some View {

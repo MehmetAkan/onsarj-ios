@@ -11,7 +11,7 @@ final class VehicleSettingsPresentationTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture"]
         // Karşılama seçimi yapılmış sayılır (K-30).
-        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
         app.launch()
     }
 

@@ -31,7 +31,7 @@ final class MapStylePresentationTests: XCTestCase {
             "-onsarjRouteEstimator", "fixture",
         ]
         // Karşılama seçimi yapılmış sayılır (K-30).
-        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
     }
 
     /// Menü → Ekran ve görünüm → Uydu → X (harita uydu) → menü → Standart → Koyu + Sade gece → X (renksiz gece).

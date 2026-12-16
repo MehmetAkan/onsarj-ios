@@ -63,6 +63,62 @@ struct SignInFlowModelTests {
         SignInFlowModel(entry: entry, signIn: signIn, account: account) { finish.calls += 1 }
     }
 
+    /// Ev sahibinin yolu (yığınsız giriş).
+    @MainActor
+    private final class HostPath {
+        var steps: [SignInFlowModel.Step] = []
+        var needsNameCalls = 0
+
+        var navigation: SignInFlowModel.HostNavigation {
+            SignInFlowModel.HostNavigation(
+                push: { self.steps.append($0) },
+                pop: { if !self.steps.isEmpty { self.steps.removeLast() } }
+            )
+        }
+    }
+
+    private func hostedFlow(signIn: ScriptedSignIn, host: HostPath, finish: Finish) -> SignInFlowModel {
+        SignInFlowModel(
+            entry: .phone, signIn: signIn, account: NameRecorder(), host: host.navigation,
+            onNeedsName: { host.needsNameCalls += 1 }, onFinished: { finish.calls += 1 })
+    }
+
+    @Test("Yığınsız giriş: kod adımı ev sahibinin yoluna itilir, geri oradan çıkarır; kendi yığını boş kalır")
+    func hostedPushesToHost() async throws {
+        let host = HostPath()
+        let model = hostedFlow(signIn: ScriptedSignIn(), host: host, finish: Finish())
+        try await model.requestCode(for: "+905321234567")
+        #expect(host.steps == [.code])
+        #expect(model.path.isEmpty)
+        model.pop()
+        #expect(host.steps.isEmpty)
+    }
+
+    @Test("Yığınsız giriş: ad gerekiyorsa ad köküne geçilmez, ev sahibine bildirilir")
+    func hostedNeedsNameNotifiesHost() async throws {
+        let host = HostPath()
+        let finish = Finish()
+        let model = hostedFlow(signIn: ScriptedSignIn(), host: host, finish: finish)
+        try await model.requestCode(for: "+905321234567")
+        try await model.verify("123456")
+        #expect(host.needsNameCalls == 1)
+        #expect(model.root == .phone)
+        #expect(finish.calls == 0)
+    }
+
+    @Test("Yığınsız giriş: adlı hesapta akış biter")
+    func hostedExistingUserFinishes() async throws {
+        let signIn = ScriptedSignIn()
+        await signIn.setResult(PhoneSignInResult(isNewUser: false, needsName: false))
+        let host = HostPath()
+        let finish = Finish()
+        let model = hostedFlow(signIn: signIn, host: host, finish: finish)
+        try await model.requestCode(for: "+905321234567")
+        try await model.verify("123456")
+        #expect(finish.calls == 1)
+        #expect(host.needsNameCalls == 0)
+    }
+
     @Test("Karşılama → telefon → kod: kod istenir, kod ekranı açılır")
     func welcomeToCode() async throws {
         let signIn = ScriptedSignIn()

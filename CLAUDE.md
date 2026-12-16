@@ -84,7 +84,9 @@ kod yazılmaz. `PROGRESS.md`'nin en üstündeki "Şu an neredeyiz" bölümü, pr
 olduğunu söyler.
 
 **Asla dokunulmayacaklar:**
-- Git: `init`, `add`, `commit`, `push`, `pull`, `merge`, dal açma, PR. Hiçbiri yapılmaz.
+- Git: `init`, `pull`, `merge`, dal açma, PR, `main` dalına herhangi bir işlem. Hiçbiri yapılmaz.
+  `add`, `commit` ve etkin dala (`main` dışı) `push` yalnızca proje sahibi o görev için açıkça onay verirse
+  yapılır (bkz. 2.7).
 - `Onsarj.xcodeproj` ve `project.pbxproj`. Proje dosyası yalnızca Xcode arayüzünden değişir.
 - `Package.swift` dosyalarındaki **bağımlılık listeleri.** Yeni hedef veya bağımlılık eklemek
   mimari karardır.
@@ -121,11 +123,12 @@ zorunlu olarak içerir:
 doğrulama sonuçları, kuralla çatıştığı için yapılmayan şeyler, ve proje sahibinin karar vermesi
 gereken açık noktalar. Rapor dışında ek iş yapılmaz.
 
-### 2.7 Git işlemleri yapılmaz
-- `git push`, `git pull`, `git merge`, dal (branch) oluşturma, birleştirme isteği (PR) açma
-  işlemlerini **yalnızca proje sahibi yapar.**
-- Asistan yerel dosya değişikliği yapar ve ne değiştiğini bildirir. Commit dahi önerilse de
-  kendiliğinden atılmaz.
+### 2.7 Git işlemleri onaya bağlıdır
+- `git pull`, `git merge`, dal (branch) oluşturma, birleştirme isteği (PR) açma ve `main` dalına her türlü işlem
+  **yalnızca proje sahibi tarafından yapılır.**
+- Asistan yerel dosya değişikliği yapar ve ne değiştiğini bildirir. `commit` ve etkin dala (`main` dışı) `push`
+  yalnızca proje sahibi o iş için **açıkça onay verdiğinde** yapılır; onay bir sonraki işe taşınmaz.
+  Commit mesajı yapılan adımı (PROGRESS.md adım numarasıyla) anlatır. `main`'e alma proje sahibinin denetimindedir.
 - Uzak depoya, CI'ya veya dağıtım ortamlarına hiçbir işlem gönderilmez.
 
 ### 2.8 Değişikliğin etkisini bildir

@@ -29,7 +29,7 @@ struct PlanOptionsPage: View {
         }
         .background(Theme.backgroundSheet.ignoresSafeArea())
         .hidesNavigationBar()
-        .preferencesSaveFailure(model)
+        .preferencesSaveFailure(model, leadingButton: onBack != nil)
     }
 
     private var content: some View {

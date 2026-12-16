@@ -257,4 +257,26 @@ struct VerificationCodeModelTests {
         model.updateCode("12347")
         #expect(model.error == nil)
     }
+
+    @Test("Her başarısızlık yeni bir bildirim açar; yeni rakam yazılınca bildirim kalkar")
+    func failureToastPerAttempt() async {
+        let recorder = SubmitRecorder()
+        recorder.error = .invalidCode
+        let model = makeModel(recorder: recorder)
+
+        model.updateCode("123456")
+        await model.submission?.value
+        let first = model.failure
+        #expect(first?.error == .invalidCode)
+
+        model.updateCode("654321")
+        #expect(model.failure == nil)
+        await model.submission?.value
+        #expect(model.failure != nil)
+        #expect(model.failure?.id != first?.id)
+
+        model.dismissFailure()
+        #expect(model.failure == nil)
+        #expect(model.error == .invalidCode, "Alanın kırmızı çerçevesi bildirimden bağımsızdır")
+    }
 }

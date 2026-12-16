@@ -5,8 +5,9 @@ import SwiftUI
 
 /// SMS doğrulama kodu ekranı: telefon ekranından sonra gelir.
 ///
-/// Kod tamamlanınca ya da "Devam"a dokunulunca doğrulanır. Kod reddedilirse hata alanın altında gösterilir ve alan
-/// temizlenir. Tekrar gönderme sunucunun verdiği süre dolunca açılır. Numarayı değiştirmek isteyen kullanıcı geri
+/// Kod tamamlanınca ya da "Devam"a dokunulunca doğrulanır. Kod reddedilirse alan kırmızı çerçeveyle temizlenir ve hata
+/// üstte, geri okunun yanında kırmızı bildirimle (`StatusToast`) gösterilir; yeni bir rakam yazılınca kalkar.
+/// Tekrar gönderme sunucunun verdiği süre dolunca açılır. Numarayı değiştirmek isteyen kullanıcı geri
 /// okunu kullanır.
 struct VerificationCodeView: View {
     private let chrome: SignInStepChrome
@@ -30,11 +31,7 @@ struct VerificationCodeView: View {
         }
         .background(Theme.backgroundPrimary.ignoresSafeArea())
         .hidesNavigationBar()
-        .onChange(of: model.error) { _, error in
-            if let error {
-                AccessibilityNotification.Announcement(error.message).post()
-            }
-        }
+        .signInFailureToast(model.failure, chrome: chrome, onDismiss: model.dismissFailure)
     }
 
     private var content: some View {
@@ -57,8 +54,6 @@ struct VerificationCodeView: View {
                     hasError: model.error != nil,
                     focusesOnAppear: true
                 )
-
-                errorMessage
 
                 ResendCodeButton(
                     countdownStart: model.resendCountdownStart,
@@ -84,16 +79,6 @@ struct VerificationCodeView: View {
                 .monospacedDigit()
                 .foregroundStyle(Theme.textPrimary)
         }
-    }
-
-    /// Hata yokken de yerini korur (saydam); mesaj görünüp kaybolurken alttaki içerik kaymaz.
-    private var errorMessage: some View {
-        Text(verbatim: (model.error ?? .invalidCode).message)
-            .font(Typography.caption)
-            .foregroundStyle(Theme.textError)
-            .fixedSize(horizontal: false, vertical: true)
-            .opacity(model.error == nil ? 0 : 1)
-            .accessibilityHidden(model.error == nil)
     }
 
     /// Klavyenin üstünde kalır: `safeAreaInset` klavye açıldığında yukarı taşınır.

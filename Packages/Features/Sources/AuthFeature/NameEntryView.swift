@@ -35,14 +35,15 @@ struct NameEntryView: View {
         .onAppear {
             focusedField = .first
         }
-        .alert(Text("signup.name.error.saveFailed", bundle: .onsarj), isPresented: $model.saveFailed) {
-            Button(role: .cancel) {
-            } label: {
-                Text("common.ok", bundle: .onsarj)
-            }
-        } message: {
-            Text("account.failure.message", bundle: .onsarj)
-        }
+        .statusToast(
+            model.saveFailure.map {
+                StatusToast(
+                    .error, message: String(localized: "signup.name.error.saveFailed", bundle: .onsarj), id: $0)
+            },
+            placement: SignInStepChrome().toastPlacement,
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissSaveFailure
+        )
     }
 
     private var content: some View {

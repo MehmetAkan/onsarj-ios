@@ -7,16 +7,13 @@ import SwiftUI
 /// İki ayrı öğedir. Arama alanı kalan genişliği doldurur; arama alanı gibi görünür ama bir
 /// düğmedir: metin almaz, klavye açmaz, alt sayfayı büyütmez. Dokunulduğunda `onSearch` çağrılır
 /// ve arama ayrı bir ekranda açılır (K-25). VoiceOver'da yer tutucu metniyle düğme olarak okunur. Asistan butonu
-/// daire biçimindedir ve yüksekliği arama alanınınkine eşittir; yazı büyüdükçe birlikte büyür.
+/// daire biçimindedir ve yüksekliği arama alanınınkine eşittir; yazı büyüdükçe birlikte büyür (`MapSearchBarLayout`).
 struct MapSearchBar: View {
     let onSearch: () -> Void
     let onAssistant: () -> Void
 
-    /// Arama alanının ölçülen yüksekliği; asistan butonunun çapı.
-    @State private var fieldHeight: CGFloat = Spacing.minTapTarget
-
     var body: some View {
-        HStack(spacing: Spacing.sm) {
+        MapSearchBarLayout(spacing: Spacing.sm, minDiameter: Spacing.minTapTarget) {
             searchField
             assistantButton
         }
@@ -41,17 +38,12 @@ struct MapSearchBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("home.search.placeholder", bundle: .onsarj))
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.height
-        } action: { height in
-            fieldHeight = height
-        }
     }
 
     private var assistantButton: some View {
         Button(action: onAssistant) {
             AppIcon.assistant
-                .frame(width: fieldHeight, height: fieldHeight)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.backgroundCard, in: Circle())
                 .contentShape(Circle())
         }

@@ -87,11 +87,7 @@ struct StationInfoCard: View {
                 .foregroundStyle(Theme.textPrimary)
                 .textSelection(.enabled)
             Spacer(minLength: Spacing.sm)
-            CopyButton(
-                Text(StationDetailText.localized("stationDetail.copyAddress")),
-                copiedLabel: Text(StationDetailText.localized("stationDetail.addressCopied")),
-                onCopy: { onCopyAddress(address) }
-            )
+            CopyButton(Text(StationDetailText.localized("stationDetail.copyAddress"))) { onCopyAddress(address) }
         }
     }
 }

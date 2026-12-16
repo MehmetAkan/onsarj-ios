@@ -110,14 +110,14 @@ public struct SearchView: View {
         .task { await model.trackLocation() }
         .task { isFieldFocused = true }
         .task(id: model.suggestionRequest) { await model.refreshSuggestions() }
-        .alert(Text("search.resolveFailed.title", bundle: .onsarj), isPresented: $model.showsResolveError) {
-            Button(role: .cancel) {
-            } label: {
-                Text("common.ok", bundle: .onsarj)
-            }
-        } message: {
-            Text("search.resolveFailed.message", bundle: .onsarj)
-        }
+        .statusToast(
+            model.resolveFailure.map {
+                StatusToast(.error, message: String(localized: "search.resolveFailed", bundle: .onsarj), id: $0)
+            },
+            placement: .top,
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissResolveFailure
+        )
     }
 
     // MARK: - Başlangıç

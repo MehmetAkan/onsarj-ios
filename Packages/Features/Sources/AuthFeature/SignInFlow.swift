@@ -8,7 +8,7 @@ import SwiftUI
 /// Akış kendi `NavigationStack`'ini kurar; adımlar arası geçiş özelliğin içindedir. Uygulama katmanı akışı iki yerde
 /// gösterir:
 /// - **Açılış** (`entry: .welcome`): karşılama atlanamaz; telefon ekranında "Misafir olarak devam et" bulunur.
-/// - **Modal** (`entry: .phone` veya `.name`): tetikleyiciyle (Plan, `403 registration_required`, Ayarlar) açılır;
+/// - **Modal** (`entry: .phone` veya `.name`): tetikleyiciyle (Plan, `403 registration_required`) açılır;
 ///   telefon ve kod ekranında X bulunur, misafir düğmesi bulunmaz. Ad adımında X yoktur ve modal aşağı çekilerek
 ///   kapanmaz.
 ///
@@ -81,24 +81,14 @@ public struct SignInFlow: View {
     }
 
     private func phoneEntry(chrome: SignInStepChrome) -> some View {
-        PhoneEntryView(
-            model: PhoneEntryModel(formatter: formatter, onSubmit: model.requestCode(for:)),
-            chrome: chrome,
-            showsReason: showsReason,
-            onContinueAsGuest: onContinueAsGuest
-        )
+        steps.phoneEntry(chrome: chrome, showsReason: showsReason, onContinueAsGuest: onContinueAsGuest)
     }
 
     private var verificationCode: some View {
-        let parsed = formatter.parse(model.phoneNumber ?? "", for: formatter.defaultCountry())
-        return VerificationCodeView(
-            model: VerificationCodeModel(
-                phoneNumber: "\(parsed.country.displayDialCode) \(parsed.formatted)",
-                resendInterval: TimeInterval(model.challenge?.resendAfter ?? 0),
-                onSubmit: model.verify,
-                onResend: model.resendCode
-            ),
-            chrome: SignInStepChrome(onBack: model.pop, onClose: onClose)
-        )
+        steps.verificationCode(chrome: SignInStepChrome(onBack: model.pop, onClose: onClose))
+    }
+
+    private var steps: SignInSteps {
+        SignInSteps(model: model, formatter: formatter)
     }
 }

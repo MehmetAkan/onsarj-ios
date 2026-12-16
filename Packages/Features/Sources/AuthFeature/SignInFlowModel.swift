@@ -6,6 +6,9 @@ import OnsarjDomain
 ///
 /// Kod doğrulanınca ad gerekiyorsa ad adımı akışın köküne geçer ve yığın boşalır: ad ekranından kod ya da telefon
 /// ekranına hiçbir yoldan dönülemez (kod tek kullanımlıktır, oturum artık kayıtlıdır).
+///
+/// Yığınsız girişte (`SignInHostedFlow`) adımlar ev sahibinin yoluna itilir (`host`); ad gerekiyorsa akış kendi
+/// köküne geçmez, `onNeedsName` çağrılır ve ad adımını uygulama katmanı geri dönülemeyecek biçimde açar.
 @MainActor
 @Observable
 final class SignInFlowModel {
@@ -30,6 +33,12 @@ final class SignInFlowModel {
         case code
     }
 
+    /// Yığınsız girişte adımların itildiği ev sahibi yolu.
+    struct HostNavigation {
+        let push: @MainActor (Step) -> Void
+        let pop: @MainActor () -> Void
+    }
+
     private(set) var root: Root
     var path: [Step] = []
     /// Son gönderilen kodun oturumu; yalnızca bellekte.
@@ -40,16 +49,25 @@ final class SignInFlowModel {
     @ObservationIgnored private let signIn: any PhoneSignIn
     @ObservationIgnored private let account: any AccountRepository
     @ObservationIgnored private let onFinished: @MainActor () -> Void
+    @ObservationIgnored private let host: HostNavigation?
+    @ObservationIgnored private let onNeedsName: (@MainActor () -> Void)?
 
+    /// - Parameters:
+    ///   - host: Verilirse adımlar akışın kendi yığınına (`path`) değil ev sahibinin yoluna itilir.
+    ///   - onNeedsName: Verilirse ad gerektiğinde akış ad köküne geçmez, bu çağrılır (yığınsız giriş).
     init(
         entry: SignInEntry,
         signIn: any PhoneSignIn,
         account: any AccountRepository,
+        host: HostNavigation? = nil,
+        onNeedsName: (@MainActor () -> Void)? = nil,
         onFinished: @escaping @MainActor () -> Void
     ) {
         root = Root(entry)
         self.signIn = signIn
         self.account = account
+        self.host = host
+        self.onNeedsName = onNeedsName
         self.onFinished = onFinished
     }
 
@@ -60,19 +78,31 @@ final class SignInFlowModel {
 
     /// Karşılamadan telefon ekranına.
     func openPhone() {
-        path.append(.phone)
+        push(.phone)
     }
 
     func pop() {
+        if let host {
+            host.pop()
+            return
+        }
         guard !path.isEmpty else { return }
         path.removeLast()
+    }
+
+    private func push(_ step: Step) {
+        if let host {
+            host.push(step)
+        } else {
+            path.append(step)
+        }
     }
 
     /// Numaraya kod gönderir; başarılıysa kod ekranı açılır.
     func requestCode(for phoneNumber: String) async throws(PhoneSignInError) {
         challenge = try await signIn.start(phoneNumber: phoneNumber)
         self.phoneNumber = phoneNumber
-        path.append(.code)
+        push(.code)
     }
 
     /// Kodu yeniden gönderir; yeni bekleme süresini (saniye) döner.
@@ -90,6 +120,10 @@ final class SignInFlowModel {
         self.challenge = nil
         guard result.needsName else {
             onFinished()
+            return
+        }
+        if let onNeedsName {
+            onNeedsName()
             return
         }
         path.removeAll()

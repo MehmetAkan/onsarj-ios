@@ -170,6 +170,11 @@ struct BackendDependencies: Sendable {
             restored: session.restoredSession, onboardingCompleted: onboarding.isCompleted, now: .now)
     }
 
+    /// Açılıştaki erişim, Keychain'deki oturumdan (ağ beklenmez); misafir mi kararı ilk yenilemeye kadar buna göre.
+    var launchAccess: AccountAccess {
+        AccountAccess(restored: session.restoredSession, now: .now)
+    }
+
     /// Oturum istem dışı bittiğinde biten oturumun türü (tek dinleyici: `RootView`).
     var sessionEndings: AsyncStream<StoredSession.Kind> {
         session.endings

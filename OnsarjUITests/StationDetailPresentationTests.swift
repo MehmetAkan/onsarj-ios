@@ -25,7 +25,7 @@ final class StationDetailPresentationTests: XCTestCase {
             "dense",
         ]
         // Karşılama seçimi yapılmış sayılır (K-30).
-        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
     }
 
     @MainActor

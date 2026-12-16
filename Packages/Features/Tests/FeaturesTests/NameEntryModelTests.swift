@@ -67,7 +67,7 @@ struct NameEntryModelTests {
         }
         await failing.save()
         #expect(saved == ["Ayşe Kaya"])
-        #expect(failing.saveFailed)
+        #expect(failing.saveFailure != nil)
         #expect(!failing.isSaving)
     }
 }

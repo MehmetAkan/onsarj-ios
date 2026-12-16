@@ -205,7 +205,7 @@ struct SearchModelTests {
         #expect(await fake.resolved == [PlaceSuggestion.ID("p1")])
         #expect(calls.selected.count == 1)
         #expect(await fake.history.isEmpty)
-        #expect(model.resolvingRowID == nil && !model.showsResolveError)
+        #expect(model.resolvingRowID == nil && model.resolveFailure == nil)
     }
 
     @Test("Yer çözülemezse uyarı gösterilir, seçim bildirilmez")
@@ -219,7 +219,7 @@ struct SearchModelTests {
 
         await model.select(try #require(model.suggestions.first))
 
-        #expect(model.showsResolveError)
+        #expect(model.resolveFailure != nil)
         #expect(calls.selected.isEmpty)
     }
 
@@ -253,7 +253,7 @@ struct SearchModelTests {
 
         #expect(model.history.isEmpty)
         #expect(await fake.history.isEmpty)
-        #expect(!model.showsResolveError)
+        #expect(model.resolveFailure == nil)
         #expect(calls.selected.isEmpty)
         #expect(model.resolvingRowID == nil)
     }

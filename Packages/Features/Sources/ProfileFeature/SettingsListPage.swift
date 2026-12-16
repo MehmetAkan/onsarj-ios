@@ -5,7 +5,8 @@ import UIKit
 
 /// Ayarlar listesi: gruplu kartlarda yalnızca sayfası olan satırlar ve altta destek kimliği.
 ///
-/// - Hesap (misafirde "Giriş yap / Kayıt ol"); Araç, Şarj, Rotalama (başka özelliklerin sayfaları,
+/// - Hesap (Ayarlar yalnızca kayıtlı kullanıcıya açılır, K-30 ek notu); Araç, Şarj, Rotalama
+///   (başka özelliklerin sayfaları,
 ///   `SettingsDestination`).
 /// - Ekran ve görünüm; Gizlilik ve veri.
 /// - Destek Merkezi (web sayfası; adresi tanımlı değilse satır yok); Hakkında.
@@ -14,7 +15,6 @@ struct SettingsListPage: View {
     let model: SettingsModel
     let account: AccountModel
     let supportURL: URL?
-    let onSignIn: (() -> Void)?
     let onOpenPage: (SettingsPage) -> Void
     let onOpen: (SettingsDestination) -> Void
     let onClose: () -> Void
@@ -25,13 +25,8 @@ struct SettingsListPage: View {
         ScrollView {
             VStack(spacing: Spacing.xl) {
                 SettingsCard {
-                    if let onSignIn {
-                        SettingsRow(
-                            title: Text("settings.signIn", bundle: .onsarj), icon: .settingsAccount, action: onSignIn)
-                    } else {
-                        SettingsRow(title: Text("settings.account", bundle: .onsarj), icon: .settingsAccount) {
-                            onOpenPage(.account)
-                        }
+                    SettingsRow(title: Text("settings.account", bundle: .onsarj), icon: .settingsAccount) {
+                        onOpenPage(.account)
                     }
                     InsetDivider()
                     SettingsRow(
@@ -66,25 +61,29 @@ struct SettingsListPage: View {
                     }
                     SettingsRow(title: Text("settings.about", bundle: .onsarj), icon: .about) { onOpenPage(.about) }
                 }
-                if onSignIn == nil, let supportID = account.account?.supportID {
+                if let supportID = account.account?.supportID {
                     supportFooter(supportID)
                 }
             }
             .settingsContent()
         }
         .settingsPage(Text("settings.title", bundle: .onsarj), onBack: nil, onClose: onClose)
-        .alert(
-            Text("settings.vehicleLoadFailed", bundle: .onsarj),
-            isPresented: Binding(get: { model.isVehicleLoadFailed }, set: { model.isVehicleLoadFailed = $0 })
-        ) {
-            Button(action: openVehicle) {
-                Text("common.retry", bundle: .onsarj)
-            }
-            Button(role: .cancel) {
-            } label: {
-                Text("common.cancel", bundle: .onsarj)
-            }
-        }
+        .statusToast(
+            model.notice.map { StatusToast($0.toastKind, message: $0.message, id: $0.id) },
+            placement: .modalHeader(leadingButton: false),
+            action: retryAction,
+            visibleDuration: retryAction == nil ? StatusToast.defaultDuration : StatusToast.actionDuration,
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissNotice
+        )
+    }
+
+    /// Araç okunamadıysa bildirimdeki "Tekrar dene".
+    private var retryAction: StatusToastAction? {
+        guard model.notice?.kind == .vehicleLoadFailed else { return nil }
+        return StatusToastAction(
+            Text("common.retry", bundle: .onsarj), accessibilityIdentifier: "settings.vehicleLoadFailed.retry",
+            perform: retryVehicle)
     }
 
     /// "Destek için hesap kimliğiniz: 3052735" ve kopyala düğmesi.
@@ -96,20 +95,38 @@ struct SettingsListPage: View {
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .textSelection(.enabled)
-            CopyButton(
-                Text("settings.supportID.copy", bundle: .onsarj),
-                copiedLabel: Text("settings.supportID.copied", bundle: .onsarj)
-            ) {
+            CopyButton(Text("settings.supportID.copy", bundle: .onsarj)) {
                 UIPasteboard.general.string = supportID
+                model.supportIDCopied()
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// "Tekrar dene": bildirim kapanır, araç yeniden okunur.
+    private func retryVehicle() {
+        model.dismissNotice()
+        openVehicle()
     }
 
     /// Etkin aracın ayarları; araç yoksa "Araç ekle".
     private func openVehicle() {
         Task {
             if let destination = await model.vehicleDestination() { onOpen(destination) }
+        }
+    }
+}
+
+extension SettingsNotice {
+    fileprivate var toastKind: StatusToast.Kind {
+        kind == .vehicleLoadFailed ? .error : .success
+    }
+
+    fileprivate var message: String {
+        switch kind {
+        case .vehicleLoadFailed: String(localized: "settings.vehicleLoadFailed", bundle: .onsarj)
+        case .vehicleAdded: String(localized: "garage.vehicleAdded", bundle: .onsarj)
+        case .supportIDCopied: String(localized: "settings.supportID.copied", bundle: .onsarj)
         }
     }
 }

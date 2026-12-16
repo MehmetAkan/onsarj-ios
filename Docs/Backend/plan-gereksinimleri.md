@@ -16,7 +16,7 @@ Kabul: OpenAPI doğrulayıcıdan hatasız; Antalya → Karaman → Gaziantep pla
 
 ## Durum (2026-12-14)
 
-Kaynak: backend'in teslim ettiği `Docs/Backend/onsarj-api-v2.json` ve test ortamı (`testapi.onsarj.co`, misafir
+Kaynak: backend'in teslim ettiği sözleşme (`onsarj-api-v2.json` olarak geldi, esas belge `onsarj-api.json`'a yazıldı) ve test ortamı (`testapi.onsarj.co`, misafir
 oturumu, `vehicle_variant_id` ile BYD Atto 3, Antalya → Karaman → Gaziantep, başlangıç %80). Ayrıntı ve tüm
 `X-Request-ID`'ler: `api-inceleme.md` bölüm 11.
 

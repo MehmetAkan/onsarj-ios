@@ -207,6 +207,19 @@ public enum Theme {
 
     /// `infoSubtle` zemin üzerindeki metin.
     public static let onInfoSubtle = Color(light: Palette.blue700, dark: Palette.blue300)
+
+    // MARK: - Bildirim (StatusToast)
+
+    /// Hata ve uyarı bildiriminin zemini. Beyaz metinle en az 4.5:1 karşıtlık için açık temada 600 basamağı; koyu
+    /// temada bir basamak koyulaşır, gece sürüşünde göz almaz.
+    public static let feedbackError = Color(light: Palette.red600, dark: Palette.red700)
+
+    /// Başarı bildiriminin zemini. Beyaz metinle en az 4.5:1 karşıtlık için 700 basamağı; koyu temada bir basamak
+    /// koyulaşır.
+    public static let feedbackSuccess = Color(light: Palette.green700, dark: Palette.green800)
+
+    /// `feedbackError` ve `feedbackSuccess` üzerindeki metin ve simge.
+    public static let onFeedback = Color(light: .white, dark: .white)
 }
 
 extension Color {

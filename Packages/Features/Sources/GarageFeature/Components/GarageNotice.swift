@@ -4,8 +4,8 @@ import Localization
 import OnsarjDomain
 import SwiftUI
 
-/// Garaj ekranlarının altında kısa süre görünen bildirim. Her bildirimin kimliği yenidir; aynı bildirim
-/// art arda da gösterilir.
+/// Garaj ekranlarının üstünde kısa süre görünen hata bildirimi (`StatusToast`). Her bildirimin kimliği yenidir;
+/// aynı bildirim art arda da gösterilir.
 struct GarageNotice: Equatable, Identifiable {
     enum Kind: Equatable {
         /// Yazma başarısız; ekrandaki değer eski haline döndü.
@@ -69,17 +69,16 @@ struct GarageLimits: Sendable {
 }
 
 extension View {
-    /// Varsa bildirimi ekranın altında ortak bildirim şeridiyle (`NoticeBanner`) gösterir.
-    func garageNotice(_ notice: GarageNotice?, onDismiss: @escaping () -> Void) -> some View {
-        overlay(alignment: .bottom) {
-            if let notice {
-                NoticeBanner(
-                    message: notice.message, id: notice.id, closeLabel: Text("common.close", bundle: .onsarj),
-                    onDismiss: onDismiss
-                )
-                .padding(.horizontal, Spacing.screenMargin)
-                .padding(.bottom, Spacing.lg)
-            }
-        }
+    /// Varsa bildirimi sayfanın üstünde kırmızı bildirimle (`StatusToast`) gösterir.
+    /// - Parameter leadingButton: Görünen sayfanın üst çubuğunda geri oku var mı; bildirim okun sağına oturur.
+    func garageNotice(
+        _ notice: GarageNotice?, leadingButton: Bool, onDismiss: @escaping () -> Void
+    ) -> some View {
+        statusToast(
+            notice.map { StatusToast(.error, message: $0.message, id: $0.id) },
+            placement: .modalHeader(leadingButton: leadingButton),
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: onDismiss
+        )
     }
 }

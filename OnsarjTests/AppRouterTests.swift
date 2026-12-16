@@ -1,6 +1,8 @@
 import AuthFeature
+import DesignSystem
 import OnsarjDomain
 import StationDetailFeature
+import SwiftUI
 import Testing
 
 @testable import Onsarj
@@ -36,28 +38,80 @@ struct AppRouterTests {
         #expect(router.flow == .welcome)
     }
 
-    @Test("Oturum bitti şeridi her bildirimde yeni kimlik alır")
-    func sessionEndedNotice() {
+    @Test("Oturum bitti bildirimi kırmızıdır ve her bildirimde yeni kimlik alır")
+    func sessionEndedToast() {
         let router = AppRouter(flow: .home)
         router.sessionDidEnd()
-        let first = router.sessionEndedNotice
+        let first = router.homeToast
         router.sessionDidEnd()
-        #expect(first != nil)
-        #expect(router.sessionEndedNotice != first)
+        #expect(first?.kind == .error)
+        #expect(router.homeToast?.id != first?.id)
     }
 
-    @Test("403 modalı açık sayfanın üstünde açılır; başka sayfa açıksa açılmaz")
-    func registrationRequiredHost() {
+    @Test("Ana sayfadan araç eklenince garaj kapanır ve yeşil bildirim görünür")
+    func vehicleAddedToast() {
         let router = AppRouter(flow: .home)
-        #expect(router.registrationRequiredHost == .root)
+        router.garage = .addVehicle
+        router.vehicleAdded()
+        #expect(router.garage == nil)
+        #expect(router.homeToast?.kind == .success)
+    }
+
+    @Test("403: Hedefler açıksa onun üstünde modal; hiçbir sayfa yoksa küçük modal; başka sayfa açıksa hiçbiri")
+    func registrationPrompt() {
+        let router = AppRouter(flow: .home)
+        #expect(router.registrationPrompt == .guestPrompt)
         router.isSettingsPresented = true
-        #expect(router.registrationRequiredHost == .settings)
+        #expect(router.registrationPrompt == nil)
         router.isSettingsPresented = false
         router.garage = .vehicles
-        #expect(router.registrationRequiredHost == nil)
+        #expect(router.registrationPrompt == nil)
         router.garage = nil
         router.routeDraft = RouteDraft(fromCurrentLocationTo: RoutePoint(kind: .station(Self.station)))
-        #expect(router.registrationRequiredHost == .route)
+        #expect(router.registrationPrompt == .route)
+    }
+
+    @Test("Misafir: küçük modalda seçim yapılınca modal kapanır, ardından telefon sayfası itilir (K-30 ek notu)")
+    func guestPromptPushesSignIn() {
+        let router = AppRouter(flow: .home)
+        router.promptGuest()
+        #expect(router.isGuestPromptPresented)
+        #expect(router.registrationPrompt == nil)
+
+        router.guestPromptChose(.signUp)
+        #expect(!router.isGuestPromptPresented)
+        #expect(router.homePath.isEmpty, "Modal kapanmadan sayfa itilmez")
+
+        router.presentPendingSignIn()
+        #expect(router.homePath == NavigationPath([HomeDestination.signIn(.signUp)]))
+        router.presentPendingSignIn()
+        #expect(router.homePath.count == 1, "Seçim bir kez itilir")
+
+        router.promptGuest()
+        #expect(!router.isGuestPromptPresented, "Kayıt/giriş sayfası açıkken küçük modal açılmaz")
+    }
+
+    @Test("Küçük modal seçimsiz kapanırsa sayfa itilmez")
+    func guestPromptClosedWithoutChoice() {
+        let router = AppRouter(flow: .home)
+        router.promptGuest()
+        router.isGuestPromptPresented = false
+        router.presentPendingSignIn()
+        #expect(router.homePath.isEmpty)
+    }
+
+    @Test("Kayıt/giriş bitince haritaya dönülür; ad gerekiyorsa ad adımı açılır")
+    func signInCompletion() {
+        let router = AppRouter(flow: .home)
+        router.homePath.append(HomeDestination.signIn(.signIn))
+        router.signInFinished()
+        #expect(router.homePath.isEmpty)
+        #expect(router.flow == .home)
+
+        router.homePath.append(HomeDestination.signIn(.signUp))
+        router.signInNeedsName()
+        #expect(router.homePath.isEmpty)
+        #expect(router.flow == .nameEntry)
     }
 
     private static let station = Station(

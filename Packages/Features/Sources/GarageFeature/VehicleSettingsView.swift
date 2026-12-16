@@ -41,7 +41,7 @@ public struct VehicleSettingsView: View {
             flow.settings(onBack: nil, onEdit: { valueTarget = $0 })
                 .navigationDestination(for: VehicleSettingsFlow.Destination.self, destination: flow.destination)
         }
-        .garageNotice(model.notice, onDismiss: model.dismissNotice)
+        .garageNotice(model.notice, leadingButton: !path.isEmpty, onDismiss: model.dismissNotice)
         .vehicleValueEditor($valueTarget, model: model)
         .task { await model.load() }
     }

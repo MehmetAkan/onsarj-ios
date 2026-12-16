@@ -1,11 +1,14 @@
 import AuthFeature
 import CoreGraphics
+import DesignSystem
 import Foundation
+import Localization
 import MapEngine
 import Observation
 import OnsarjDomain
 import RoutePlanningFeature
 import StationDetailFeature
+import SwiftUI
 
 /// Özellikler arası tek geçiş noktası (CLAUDE.md 5.3 kural 1).
 ///
@@ -32,36 +35,72 @@ final class AppRouter {
         }
     }
 
-    /// Kayıt/giriş modalını sunan sayfa. Aynı anda tek sayfa sunulabildiği için modal, açık olan sayfanın üstünde
-    /// açılır.
-    enum SignInHost: Equatable {
-        /// Ana harita (başka sayfa açık değil).
-        case root
-        /// Hedefler ("Plan").
+    /// `403 registration_required` gelince ne açılacağı.
+    enum RegistrationPrompt: Equatable {
+        /// Hiçbir sayfa açık değil: misafir için küçük modal.
+        case guestPrompt
+        /// Hedefler açık: kayıt/giriş modalı Hedefler'in üstünde (`signInModal`).
         case route
-        /// Ayarlar ("Giriş yap / Kayıt ol").
-        case settings
     }
 
     /// Şu anki akış.
     private(set) var flow: Flow
 
-    /// Kayıt/giriş modalının sunulduğu sayfa; modal açılmadan hemen önce yazılır.
-    var signInHost: SignInHost?
+    /// Ana haritanın üstündeki bildirim ("Oturumun sona erdi", "Araç eklendi"); her bildirimde yeni kimlik,
+    /// kapanınca `nil`.
+    var homeToast: StatusToast?
 
-    /// "Oturumun sona erdi" şeridi; her bildirimde yeni kimlik, kapanınca `nil`.
-    var sessionEndedNotice: UUID?
-
-    /// `403 registration_required` için modalın sunulabileceği sayfa: Hedefler ya da Ayarlar açıksa o, hiçbir sayfa
-    /// açık değilse ana harita. Başka bir sayfa (arama, istasyon, garaj…) açıksa `nil`: modal açılmaz, istek hatası o
-    /// sayfada gösterilir.
-    var registrationRequiredHost: SignInHost? {
+    /// `403 registration_required` için açılacak modal: Hedefler açıksa onun üstünde kayıt/giriş modalı, hiçbir sayfa
+    /// açık değilse küçük modal. Başka bir sayfa (arama, istasyon, garaj, Ayarlar…) açıksa ya da kayıt/giriş sayfası
+    /// itilmişse `nil`: modal açılmaz, istek hatası o sayfada gösterilir.
+    var registrationPrompt: RegistrationPrompt? {
         if routeDraft != nil { return .route }
-        if isSettingsPresented { return .settings }
-        let hasOtherSheet =
-            isRouteOpen || isSearchPresented || isPlanOptionsPresented || vehicleSettings != nil || garage != nil
-            || stationSheet != nil
-        return hasOtherSheet ? nil : .root
+        let hasOtherPage =
+            isRouteOpen || isSearchPresented || isPlanOptionsPresented || isSettingsPresented || vehicleSettings != nil
+            || garage != nil || stationSheet != nil || isGuestPromptPresented || !homePath.isEmpty
+        return hasOtherPage ? nil : .guestPrompt
+    }
+
+    // MARK: - Misafir (K-30 ek notu)
+
+    /// Ana haritanın yığını; misafirin kayıt/giriş sayfaları buraya itilir (`HomeDestination`).
+    var homePath = NavigationPath()
+
+    /// Misafirin küçük modalı ("Giriş yap" / "Kaydol") açık mı.
+    var isGuestPromptPresented = false
+
+    /// Küçük modalda seçilen yol; modal kapanınca (`presentPendingSignIn`) telefon sayfası itilir. Aynı anda modal
+    /// kapanıp sayfa itilmez.
+    private var pendingSignIn: SignInIntent?
+
+    /// Misafir ana haritada bir aksiyona dokundu: aksiyon yerine küçük modal açılır.
+    func promptGuest() {
+        guard homePath.isEmpty else { return }
+        isGuestPromptPresented = true
+    }
+
+    /// Küçük modalda "Giriş yap" ya da "Kaydol" seçildi: modal kapanır, ardından telefon sayfası itilir.
+    func guestPromptChose(_ intent: SignInIntent) {
+        pendingSignIn = intent
+        isGuestPromptPresented = false
+    }
+
+    /// Küçük modal kapandı; seçim yapıldıysa telefon sayfası ana haritanın yığınına itilir.
+    func presentPendingSignIn() {
+        guard let pendingSignIn else { return }
+        self.pendingSignIn = nil
+        homePath.append(HomeDestination.signIn(pendingSignIn))
+    }
+
+    /// Kayıt/giriş tamamlandı: sayfalar yığından çıkar, ana haritaya dönülür.
+    func signInFinished() {
+        homePath = NavigationPath()
+    }
+
+    /// Kayıt tamamlandı ama ad gerekiyor: sayfalar yığından çıkar, ad adımı geri dönülemeyecek biçimde açılır.
+    func signInNeedsName() {
+        homePath = NavigationPath()
+        flow = .nameEntry
     }
 
     /// Arama sayfası ana haritanın üstünde büyük bir modal olarak açık mı (K-25).
@@ -223,12 +262,19 @@ final class AppRouter {
     /// Çıkış yapıldı veya hesap silindi (K-30): Ayarlar kapanır, karşılamaya dönülür.
     func didSignOut() {
         isSettingsPresented = false
+        homePath = NavigationPath()
         flow = .welcome
     }
 
-    /// Kayıtlı oturum istem dışı bitti (kullanıcı misafir olarak devam eder): ana haritada şerit gösterilir.
+    /// Kayıtlı oturum istem dışı bitti (kullanıcı misafir olarak devam eder): ana haritada kırmızı bildirim.
     func sessionDidEnd() {
-        sessionEndedNotice = UUID()
+        homeToast = .error(String(localized: "session.ended", bundle: .onsarj))
+    }
+
+    /// Ana sayfadan açılan garajda araç eklendi: garaj kapanır, ana haritada yeşil "Araç eklendi".
+    func vehicleAdded() {
+        garage = nil
+        homeToast = .success(String(localized: "garage.vehicleAdded", bundle: .onsarj))
     }
 
     /// - Parameter flow: Açılıştaki akış.
@@ -240,6 +286,12 @@ final class AppRouter {
     func completeLaunchFlow() {
         flow = .home
     }
+}
+
+/// Ana haritanın yığınına itilen sayfalar.
+enum HomeDestination: Hashable {
+    /// Misafirin küçük modalda seçtiği kayıt/giriş yolu: telefon sayfası.
+    case signIn(SignInIntent)
 }
 
 /// Araç ayarları modalının sunumu: hangi aracın ayarları açık.

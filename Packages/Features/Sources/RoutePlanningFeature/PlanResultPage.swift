@@ -18,12 +18,10 @@ import SwiftUI
 /// **Alt düğmeler:** solda içeriği kadar "Haritada gör" (`onShowMap`, planı haritada durak durak gezer), kalan
 /// genişlikte "Sürüş"; vurgu Sürüş'tedir.
 ///
-/// **Şerit:** durak düzenlendikten sonra "Sürüş"ün hemen üstünde değişikliğin özeti ve "Geri al" görünür
-/// (`NoticeBanner`); birkaç saniye sonra kendiliğinden kapanır, VoiceOver açıkken kullanıcı kapatır.
+/// **Bildirim:** durak düzenlendikten sonra sayfanın üstünde, geri okunun yanında değişikliğin özeti ve "Geri al"
+/// yeşil bildirimle görünür (`StatusToast`); birkaç saniye sonra kendiliğinden kapanır, VoiceOver açıkken kullanıcı
+/// kapatır.
 struct PlanResultPage: View {
-    /// Düzenleme şeridinin görünme süresi; eylemi olduğu için ortak varsayılandan uzundur.
-    private static let changeBannerDuration = Duration.seconds(6)
-
     let title: String
     @Bindable var model: PlanResultModel
     /// Büyük kademede mi; durak listesi yalnızca o zaman çizilir.
@@ -52,6 +50,17 @@ struct PlanResultPage: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.backgroundSheet.ignoresSafeArea())
         .hidesNavigationBar()
+        .statusToast(
+            model.change.map {
+                StatusToast(
+                    $0.kind == .failed ? .error : .success, message: StopEditText.banner($0, locale: locale), id: $0.id)
+            },
+            placement: .modalHeader(leadingButton: true),
+            action: changeAction,
+            visibleDuration: StatusToast.actionDuration,
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissChange
+        )
     }
 
     private var header: some View {
@@ -133,34 +142,17 @@ struct PlanResultPage: View {
         .disabled(model.selectedPlan == nil)
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.md)
-        .overlay(alignment: .top) {
-            // Sıfır yükseklikli çerçeve düğmenin üst kenarındadır; şerit altına hizalanıp yukarı taşar, düğmeyi
-            // örtmez ve sayfanın yüksekliğini değiştirmez.
-            if let change = model.change {
-                changeBanner(change)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(height: 0, alignment: .bottom)
-            }
-        }
     }
 
-    /// Son düzenlemenin özeti; geri alınabiliyorsa "Geri al".
-    private func changeBanner(_ change: PlanChange) -> some View {
-        NoticeBanner(
-            message: StopEditText.banner(change, locale: locale),
-            id: change.id,
-            visibleDuration: Self.changeBannerDuration,
-            action: change.canUndo
-                ? NoticeBanner.Action(
-                    Text("routePlanning.editStop.undo", bundle: .onsarj),
-                    accessibilityIdentifier: "routePlanning.editStop.undo",
-                    perform: model.undo)
-                : nil,
-            closeLabel: Text("common.close", bundle: .onsarj),
-            onDismiss: model.dismissChange
+    /// Son düzenlemenin bildirimindeki "Geri al"; yalnızca geri alınabiliyorsa. Düzenleme başarılıysa bildirim yeşil,
+    /// plan alınamadıysa kırmızıdır.
+    private var changeAction: StatusToastAction? {
+        guard model.change?.canUndo == true else { return nil }
+        return StatusToastAction(
+            Text("routePlanning.editStop.undo", bundle: .onsarj),
+            accessibilityIdentifier: "routePlanning.editStop.undo",
+            perform: model.undo
         )
-        .padding(.horizontal, Spacing.screenMargin)
-        .accessibilityIdentifier("routePlanning.editStop.banner")
     }
 
     /// İskelet kart ve "Rota planlanıyor…". Haritada tahmini rota kalır.

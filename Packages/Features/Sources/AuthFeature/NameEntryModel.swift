@@ -28,8 +28,8 @@ final class NameEntryModel {
     /// Kaydetme sürüyor.
     private(set) var isSaving = false
 
-    /// Kaydetme başarısız; uyarı gösterilir, kapatılınca `false`.
-    var saveFailed = false
+    /// Kaydetme başarısız; üstte kırmızı bildirim gösterilir. Her başarısızlıkta yeni kimlik, kapanınca `nil`.
+    private(set) var saveFailure: UUID?
 
     @ObservationIgnored private let onSave: SaveHandler
 
@@ -64,12 +64,16 @@ final class NameEntryModel {
         fullName != nil && !isSaving
     }
 
-    /// Adı kaydeder; başarısızsa uyarı gösterilir.
+    /// Adı kaydeder; başarısızsa hata bildirimi gösterilir.
     func save() async {
         guard canContinue, let fullName else { return }
         isSaving = true
         defer { isSaving = false }
-        saveFailed = await !onSave(fullName)
+        saveFailure = await onSave(fullName) ? nil : UUID()
+    }
+
+    func dismissSaveFailure() {
+        saveFailure = nil
     }
 
     private static func limited(_ value: String) -> String {

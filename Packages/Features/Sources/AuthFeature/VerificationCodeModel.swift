@@ -20,8 +20,13 @@ final class VerificationCodeModel {
     /// Girilen kod; yalnızca rakam, en fazla `codeLength` hane.
     private(set) var code: String
 
-    /// Son gönderimin ya da yeniden göndermenin hatası. Yeni bir rakam yazıldığında temizlenir.
+    /// Son gönderimin ya da yeniden göndermenin hatası; alan kırmızı çerçeveyle gösterilir. Yeni bir rakam
+    /// yazıldığında temizlenir.
     private(set) var error: PhoneSignInError?
+
+    /// Ekranın üstündeki kırmızı bildirim; her başarısızlıkta yenidir, yeni bir rakam yazıldığında veya bildirim
+    /// kapanınca `nil`.
+    private(set) var failure: SignInFailure?
 
     /// Süren gönderim. Varken ikinci bir gönderim başlatılmaz.
     private(set) var submission: Task<Void, Never>?
@@ -60,6 +65,7 @@ final class VerificationCodeModel {
         self.resendCountdownStart = startedAt
         self.code = Self.sanitized(code)
         self.error = error
+        failure = error.map { SignInFailure(error: $0) }
         self.onSubmit = onSubmit
         self.onResend = onResend
     }
@@ -88,6 +94,7 @@ final class VerificationCodeModel {
         guard digits != code else { return }
         if digits.count > code.count {
             error = nil
+            failure = nil
         }
         code = digits
         if isComplete {
@@ -111,12 +118,21 @@ final class VerificationCodeModel {
         do {
             try await onSubmit(code)
         } catch {
-            self.error = error
+            fail(error)
             if error == .invalidCode {
                 self.code = ""
             }
             restartCountdownIfRateLimited(error, at: .now)
         }
+    }
+
+    private func fail(_ error: PhoneSignInError) {
+        self.error = error
+        failure = SignInFailure(error: error)
+    }
+
+    func dismissFailure() {
+        failure = nil
     }
 
     private static func sanitized(_ input: String) -> String {
@@ -154,7 +170,7 @@ final class VerificationCodeModel {
                 code = ""
                 error = nil
             } catch {
-                self.error = error
+                fail(error)
                 restartCountdownIfRateLimited(error, at: date)
             }
         }

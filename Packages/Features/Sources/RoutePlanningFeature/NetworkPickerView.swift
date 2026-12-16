@@ -40,7 +40,7 @@ struct NetworkPickerView: View {
         }
         .background(Theme.backgroundSheet.ignoresSafeArea())
         .hidesNavigationBar()
-        .preferencesSaveFailure(model.preferences)
+        .preferencesSaveFailure(model.preferences, leadingButton: true)
         .task { isFieldFocused = true }
         .task(id: model.request) { await model.search() }
     }

@@ -8,7 +8,7 @@ import SwiftUI
 /// olarak bildirir, görünümü uygulama katmanı `destination` ile üretir. Uygulama katmanı o sayfayı özelliğin yığınsız
 /// girişiyle, bu yığının yolu (`NavigationPath`) ve modalı kapatan kapanışla kurar; sayfa geri okuyla listeye döner,
 /// X modalın tamamını kapatır (CLAUDE.md 5.3 notu). Araç eklenir veya silinirse sayfa üçüncü parametredeki kapanışı
-/// çağırır: yığın listeye döner ve "Araç" satırının hedefi yenilenir.
+/// çağırır: yığın listeye döner, "Araç" satırının hedefi yenilenir ve eklemede listede "Araç eklendi" görünür.
 ///
 /// Web bağlantıları (destek, politika, koşullar) uygulama içinde Safari görünümüyle açılır.
 public struct SettingsView<Destination: View>: View {
@@ -19,9 +19,9 @@ public struct SettingsView<Destination: View>: View {
     private let locationAccess: LocationAccess
     private let formatPhoneNumber: @MainActor (String) -> String
     private let onSignedOut: () -> Void
-    private let onSignIn: (() -> Void)?
     private let onClose: () -> Void
-    private let destination: (SettingsDestination, Binding<NavigationPath>, @escaping () -> Void) -> Destination
+    private let destination:
+        (SettingsDestination, Binding<NavigationPath>, @escaping (SettingsVehicleChange) -> Void) -> Destination
 
     /// - Parameters:
     ///   - vehicleRepository: "Araç" satırının hedefi (etkin aracın ayarları veya "Araç ekle") buradan çözülür.
@@ -30,8 +30,6 @@ public struct SettingsView<Destination: View>: View {
     ///   - locationAccess: Konum izninin güncel durumu (Gizlilik ve veri).
     ///   - formatPhoneNumber: E.164 numarayı ekrandaki biçimine çevirir.
     ///   - onSignedOut: Çıkış yapıldı veya hesap silindi.
-    ///   - onSignIn: Verilirse oturum misafirdir: "Hesap" satırı "Giriş yap / Kayıt ol" olur ve buna dokunulunca
-    ///     çağrılır (K-30). Kayıt olununca `nil` verilir ve hesap yeniden okunur.
     ///   - onClose: X'e dokunuldu; modal kapatılmalı.
     ///   - destination: Başka bir özelliğin sayfası; yığının yolu ve "araçlar değişti" kapanışı verilir, sayfa yolun
     ///     son öğesidir.
@@ -42,10 +40,9 @@ public struct SettingsView<Destination: View>: View {
         locationAccess: LocationAccess,
         formatPhoneNumber: @escaping @MainActor (String) -> String,
         onSignedOut: @escaping () -> Void,
-        onSignIn: (() -> Void)? = nil,
         onClose: @escaping () -> Void,
         @ViewBuilder destination:
-            @escaping (SettingsDestination, Binding<NavigationPath>, @escaping () -> Void)
+            @escaping (SettingsDestination, Binding<NavigationPath>, @escaping (SettingsVehicleChange) -> Void)
             -> Destination
     ) {
         _model = State(initialValue: SettingsModel(vehicleRepository: vehicleRepository))
@@ -54,7 +51,6 @@ public struct SettingsView<Destination: View>: View {
         self.locationAccess = locationAccess
         self.formatPhoneNumber = formatPhoneNumber
         self.onSignedOut = onSignedOut
-        self.onSignIn = onSignIn
         self.onClose = onClose
         self.destination = destination
     }
@@ -65,7 +61,6 @@ public struct SettingsView<Destination: View>: View {
                 model: model,
                 account: account,
                 supportURL: links.support,
-                onSignIn: onSignIn,
                 onOpenPage: { path.append($0) },
                 onOpen: { path.append($0) },
                 onClose: onClose
@@ -75,7 +70,7 @@ public struct SettingsView<Destination: View>: View {
         }
         .opensWebLinksInApp()
         .task { await model.load() }
-        .task(id: onSignIn == nil) { await account.load() }
+        .task { await account.load() }
     }
 
     @ViewBuilder
@@ -124,9 +119,9 @@ public struct SettingsView<Destination: View>: View {
     }
 
     /// Araç eklendi veya silindi: listeye dönülür, "Araç" satırının hedefi yeniden okunur.
-    private func vehiclesDidChange() {
+    private func vehiclesDidChange(_ change: SettingsVehicleChange) {
         path = NavigationPath()
-        Task { await model.vehiclesDidChange() }
+        Task { await model.vehiclesDidChange(change) }
     }
 }
 

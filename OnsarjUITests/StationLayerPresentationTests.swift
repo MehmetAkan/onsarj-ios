@@ -114,7 +114,7 @@ final class StationLayerPresentationTests: XCTestCase {
             scenario,
         ]
         // Karşılama seçimi yapılmış sayılır (K-30).
-        app.launchArguments += ["-onsarjSkipOnboarding", "YES"]
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
         XCUIDevice.shared.location = XCUILocation(location: location)
         app.launch()
         XCTAssertTrue(app.buttons["Nereye gitmek istiyorsun?"].waitForExistence(timeout: 15))

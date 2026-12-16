@@ -22,7 +22,10 @@ final class PhoneEntryModel {
     var isCountryPickerPresented = false
 
     /// Son isteğin hatası; numara değişince temizlenir.
-    var error: PhoneSignInError?
+    private(set) var error: PhoneSignInError?
+
+    /// Ekranın üstündeki kırmızı bildirim: alan hatası dışındaki hatalar. Her başarısızlıkta yenidir, kapanınca `nil`.
+    private(set) var failure: SignInFailure?
 
     /// Süren istek. Varken ikinci istek başlatılmaz.
     private(set) var submission: Task<Void, Never>?
@@ -44,15 +47,13 @@ final class PhoneEntryModel {
         self.onSubmit = onSubmit
     }
 
-    /// Alan hatası: numara reddedildi. Diğer hatalar genel uyarıdır.
+    /// Alan hatası: numara reddedildi; alanın altında gösterilir. Diğer hatalar üstte bildirimdir (`failure`).
     var fieldError: PhoneSignInError? {
         error == .invalidPhoneNumber ? error : nil
     }
 
-    /// Genel uyarı olarak gösterilen hata.
-    var alertError: PhoneSignInError? {
-        guard let error, error != .invalidPhoneNumber else { return nil }
-        return error
+    func dismissFailure() {
+        failure = nil
     }
 
     /// "Devam": numara geçerli ve istek sürmüyor.
@@ -76,6 +77,9 @@ final class PhoneEntryModel {
                 try await onSubmit(e164)
             } catch {
                 self.error = error
+                if error != .invalidPhoneNumber {
+                    failure = SignInFailure(error: error)
+                }
             }
         }
     }

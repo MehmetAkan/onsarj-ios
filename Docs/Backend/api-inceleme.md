@@ -476,8 +476,8 @@ durak stratejisi, kaçınma ve ağ değişikliği → yeniden açılış → ter
 
 ## 11. Backend güncellemesi (2026-12-14): sözleşme v2 doğrulaması
 
-Backend'in güncel sözleşmesi `Docs/Backend/onsarj-api-v2.json` adıyla teslim edildi; `onsarj-api.json` eski sürüm
-olarak duruyor (11.4 madde 4). Bu bölüm neyin gerçekten değiştiğini ve test ortamındaki karşılığını kaydeder.
+Backend'in güncel sözleşmesi `onsarj-api-v2.json` adıyla teslim edildi; içeriği esas belge `onsarj-api.json`'a
+yazıldı ve ayrı dosya kaldırıldı (11.4 madde 4). Bu bölüm neyin gerçekten değiştiğini ve test ortamındaki karşılığını kaydeder.
 
 ### 11.1 Sözleşme doğrulaması
 
@@ -542,8 +542,9 @@ bilinmeyen anahtar olarak atlanıyor. Gerçek ortam turunda (11.7) bağlı ekran
    istemcinin (Android) kaydettiği istasyonları siler. İstasyonlar API-6'da backend'e taşınınca kendiliğinden kalkar.
 3. **Sürüm numarası:** sözleşme değiştiği hâlde `info.version` `1.0.0`. Değişikliklerin izlenebilmesi için artırılmalı
    (ör. `1.1.0`).
-4. **Dosya adı:** sözleşme ayrı bir dosyayla (`onsarj-api-v2.json`) geldi. K-10 ek notu ve DTO başlıkları
-   `onsarj-api.json`'a başvuruyor. Hangisinin esas olacağına proje sahibi karar verecek.
+4. **Dosya adı:** sözleşme ayrı bir dosyayla (`onsarj-api-v2.json`) geldi. **Çözüldü (2026-12-14):** tek esas belge
+   `onsarj-api.json` (K-10 ek notu ve DTO başlıklarıyla uyumlu); v2 içeriği oraya yazıldı, ayrı dosya kaldırıldı.
+   Backend'den istek: sonraki sürümler aynı dosya adıyla ve artırılmış `info.version` ile gelsin.
 5. **Bilgi:** `StationDetail`, `StationSummary`'deki `rating`'i (`RatingBrief`) `allOf` ile `RatingSummary`'ye
    genişletiyor. Geçerli, çünkü `RatingSummary` `RatingBrief`'in alanlarını içeriyor. Kod üreticileri bu tür alan
    ezmesinde uyarı verebilir.
@@ -622,3 +623,31 @@ değişmez.
 | 10.5 Bilinmeyen yer kimliği | `404` | Hâlâ `500 internal_error` (`464081b9-c982-42d4-bf5a-63386bc4e54b`) | Açık |
 | 10.5 Öneride adın tekrarı | — | 5 öneriden 4'ünde (`798144f3-0f8e-4dca-89dd-7f4b3890b0d9`) | Açık |
 | Plan ekleri 1–6 (`plan-gereksinimleri.md`) | Var | Doğrulandı | Çözüldü |
+
+### 11.7 Gerçek ortam turu (2026-12-14)
+
+**Yöntem:** geçici UI testi (`RealEnvTourProbe`, iş bitince silindi), `verify.sh ui`, iOS 27 simülatörü (iPhone 17),
+Debug derlemesi, gerçek backend (`testapi.onsarj.co`), misafir oturumu, konum Antalya. Ekran görüntüleri
+`ui-last.xcresult`'tan çıkarılıp tek tek incelendi; istekler uygulamanın kendi günlüğünden (yöntem, yol şablonu,
+durum, süre, `X-Request-ID`) alındı.
+
+**Sonuç:** tur geçti (`build 0:13 · ui 1:35 · toplam 1:49`). Altı ekranın hepsi gerçek veriyle doğru çizildi; 12
+isteğin hepsi `200`. v2'deki yeni zorunlu alanlar hiçbir ekranı bozmadı (11.3).
+
+| Ekran | Görülen | İstek → durum · `X-Request-ID` |
+|---|---|---|
+| Açılış | Saklı misafir oturumu; araç kartı (`%42`, `≈196 km`); haritada istasyon pinleri | `GET /me/vehicles` → 200 · `61e7a40c-5f09-4b17-818a-4cfc09bf822e`; `GET /app-config` → 200 · `b2c9ec5e-5ca2-43be-a0bc-367239ed571c`; `GET /me/route-preferences` → 200 · `5bbe8b55-520f-4cff-8143-72ed2415fee7`; `GET /stations/map` → 200 · `1a005a93-5c86-434d-8c67-7e3d4f186896` |
+| Yakındaki istasyonlar | Süzgeç çipleri; kartlarda ad, güç, ünite sayısı, uzaklık | `GET /me/vehicles` → 200 · `b8b21ac1-7c0c-47bc-b592-13ad21834f66`; `GET /charging-networks` → 200 · `e76f124b-664c-49b1-b2d0-e5c40833d065`; `GET /stations/nearby` → 200 · `09e739bf-d04b-4797-bba9-f94c2c725ef5` |
+| İstasyon detayı | Ad, açıklama, güç, ünite, "Tüm EV'lere açık", adres; haritada seçili pin | `GET /stations/{id}` → 200 · `8551b7f3-8512-4120-88c8-0226f5f36759` |
+| Arama ("İzmir") | 8 yer önerisi, ilki "İzmir, Türkiye" | `GET /places/suggest` → 200 · `0fc21498-9e0b-40b9-9303-27c20fd9f445` |
+| Plan seçenekleri | Şarj duraklamaları, kaçınma çipleri, "Tercih edilen ağ yok." | `GET /me/route-preferences` → 200 · `65b15972-f103-4ff7-a6d4-51bf41ea0e8e` |
+| Şarj ağları | Tercih edilen ve kaçınılan ağ listeleri boş | Yeni istek yok (ağ listesi yakındakilerde alınmıştı) |
+
+**Notlar:**
+- İlk koşu aramayı kapatma adımında durdu. Sebep testin kendisiydi: arama alanında metin varken "Kapat" yerine
+  "Ara" görünüyor (bilinen davranış, `SearchPresentationTests`). Test önce metni temizleyecek şekilde düzeltildi;
+  uygulamada değişiklik yok.
+- Test ortamında `amenities` boş, `available_evse_count` ve `rating` `null` (11.5); ekranlarda bu alanlara bağlı bir
+  şey yok.
+- Bilinen yük: arama önerisinde ad tekrarı sürüyor ("Izmirli Ali Efendi Sokak, Selçuk, Izmirli Ali Efendi Sokak…";
+  11.6, 10.5).

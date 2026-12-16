@@ -18,6 +18,8 @@ import UIKit
 /// sayfa zaten bir rotanın içinden açılmıştır (proje sahibinin kararı, R2).
 public struct StationDetailView: View {
     @State private var model: StationDetailModel
+    /// Adres kopyalanınca üstte yeşil "Adres kopyalandı".
+    @State private var copyToast: StatusToast?
     private let onBack: (() -> Void)?
     private let onClose: () -> Void
     private let onDirections: ((Station.ID) -> Void)?
@@ -69,9 +71,10 @@ public struct StationDetailView: View {
         )
     }
 
-    /// Sistem panosuna yazar.
-    private static func copyToPasteboard(_ text: String) {
+    /// Sistem panosuna yazar ve "Adres kopyalandı" bildirimini gösterir.
+    private func copyAddress(_ text: String) {
         UIPasteboard.general.string = text
+        copyToast = .success(StationDetailText.localized("stationDetail.addressCopied"))
     }
 
     /// - Parameters:
@@ -102,6 +105,12 @@ public struct StationDetailView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { topButtons }
         .background(Theme.backgroundSheet)
+        .statusToast(
+            copyToast,
+            placement: .floatingButtons(leadingButton: true, trailingButton: true),
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: { copyToast = nil }
+        )
         .task { await model.load() }
     }
 
@@ -166,7 +175,7 @@ public struct StationDetailView: View {
             }
             if StationInfoCard.hasContent(detail) {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    StationInfoCard(detail: detail, now: context.date) { Self.copyToPasteboard($0) }
+                    StationInfoCard(detail: detail, now: context.date) { copyAddress($0) }
                 }
             }
             if !detail.connectorGroups.isEmpty {

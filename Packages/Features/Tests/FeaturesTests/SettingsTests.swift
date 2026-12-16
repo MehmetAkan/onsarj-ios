@@ -104,33 +104,56 @@ struct SettingsModelTests {
         #expect(await repository.callCount == 1)
     }
 
-    @Test("Okuma başarısızsa hedef yok ve hata gösterilir; tekrar denemede açılır")
+    @Test("Okuma başarısızsa hedef yok ve hata bildirimi gösterilir; tekrar denemede açılır")
     func failureThenRetry() async {
         let repository = FakeVehicleRepository(result: .failure)
         let model = SettingsModel(vehicleRepository: repository)
         await model.load()
-        #expect(!model.isVehicleLoadFailed, "Ön okumanın hatası gösterilmez")
+        #expect(model.notice == nil, "Ön okumanın hatası gösterilmez")
 
         #expect(await model.vehicleDestination() == nil)
-        #expect(model.isVehicleLoadFailed)
+        #expect(model.notice?.kind == .vehicleLoadFailed)
 
         await repository.setResult(.success([]))
-        model.isVehicleLoadFailed = false
+        model.dismissNotice()
         #expect(await model.vehicleDestination() == .addVehicle)
-        #expect(!model.isVehicleLoadFailed)
+        #expect(model.notice == nil)
     }
 
-    @Test("Araç eklenince veya silinince hedef yeniden okunur")
-    func vehiclesDidChangeReloads() async {
+    @Test("Araç eklenince hedef yeniden okunur ve \"Araç eklendi\" gösterilir")
+    func vehicleAddedReloads() async {
         let repository = FakeVehicleRepository(result: .success([]))
         let model = SettingsModel(vehicleRepository: repository)
         await model.load()
         #expect(await model.vehicleDestination() == .addVehicle)
 
         await repository.setResult(.success([TestVehicles.dolphin()]))
-        await model.vehiclesDidChange()
+        await model.vehiclesDidChange(.added)
         #expect(await model.vehicleDestination() == .vehicleSettings(TestVehicles.dolphin().id))
         #expect(await repository.callCount == 2)
+        #expect(model.notice?.kind == .vehicleAdded)
+    }
+
+    @Test("Araç silinince hedef yeniden okunur; bildirim gösterilmez")
+    func vehicleDeletedReloadsSilently() async {
+        let repository = FakeVehicleRepository(result: .success([TestVehicles.dolphin()]))
+        let model = SettingsModel(vehicleRepository: repository)
+        await model.load()
+
+        await repository.setResult(.success([]))
+        await model.vehiclesDidChange(.deleted)
+        #expect(await model.vehicleDestination() == .addVehicle)
+        #expect(model.notice == nil)
+    }
+
+    @Test("Destek kimliği kopyalanınca her seferinde yeni bildirim")
+    func supportIDCopied() {
+        let model = SettingsModel(vehicleRepository: FakeVehicleRepository(result: .success([])))
+        model.supportIDCopied()
+        let first = model.notice
+        model.supportIDCopied()
+        #expect(first?.kind == .supportIDCopied)
+        #expect(model.notice?.id != first?.id)
     }
 }
 

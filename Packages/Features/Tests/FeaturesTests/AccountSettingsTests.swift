@@ -121,7 +121,7 @@ struct AccountModelTests {
         #expect(model.failure == nil)
     }
 
-    @Test("Okuma başarısızsa hata hali; başarısız işlemler uyarı açar ve false döner")
+    @Test("Okuma başarısızsa hata hali; başarısız işlemler hata bildirimi açar ve false döner")
     func failures() async {
         let repository = ScriptedAccountRepository(fails: true)
         let model = AccountModel(repository: repository)
@@ -129,11 +129,11 @@ struct AccountModelTests {
         #expect(model.phase == .failed)
 
         await model.save(.name, value: "Ayşe Kaya")
-        #expect(model.failure == .save)
+        #expect(model.failure?.kind == .save)
         #expect(await model.signOut() == false)
-        #expect(model.failure == .signOut)
+        #expect(model.failure?.kind == .signOut)
         #expect(await model.deleteAccount() == false)
-        #expect(model.failure == .delete)
+        #expect(model.failure?.kind == .delete)
         #expect(!model.isEndingSession)
     }
 

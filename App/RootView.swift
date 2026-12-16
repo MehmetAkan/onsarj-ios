@@ -2,6 +2,7 @@ import AuthFeature
 import DesignSystem
 import GarageFeature
 import HomeMapFeature
+import Localization
 import LocationKit
 import MapEngine
 import OnsarjDomain
@@ -16,7 +17,8 @@ import UIKit
 ///
 /// Ekranların kapanışları burada `AppRouter` çağrılarına bağlanır. Açılışta kayıtlı oturum yoksa ve karşılama seçimi
 /// yapılmadıysa karşılama atlanamaz; kayıtlı ama adsız oturumda önce ad istenir. Oturumun istem dışı bitmesi ve
-/// `403 registration_required` burada dinlenir.
+/// `403 registration_required` burada dinlenir. Misafir yalnızca haritayı görür; aksiyonları küçük modalı açar
+/// (K-30 ek notu).
 struct RootView: View {
     let dependencies: AppDependencies
 
@@ -42,70 +44,7 @@ struct RootView: View {
             case .nameEntry:
                 launchFlow(.name)
             case .home:
-                // Butonların açacağı ekranlar henüz yazılmadı; istekler o ekranlar yazıldığında
-                // `AppRouter`'a bağlanır. Arama sayfası büyük bir modal olarak açılır (K-25).
-                HomeMapView(
-                    locationSource: dependencies.locationSource,
-                    vehicleRepository: dependencies.vehicleRepository,
-                    batteryLevelStore: dependencies.batteryLevelStore,
-                    stationRepository: dependencies.stationRepository,
-                    onMenu: unlessRouteOpen { router.isSettingsPresented = true },
-                    onSearchTapped: unlessRouteOpen { router.isSearchPresented = true },
-                    onAssistant: {},
-                    onCategory: { _ in },
-                    onOptions: unlessRouteOpen { router.isPlanOptionsPresented = true },
-                    onSavedPlans: {},
-                    onNearbyChargers: { origin in
-                        router.openNearbyStations(
-                            from: origin.userLocation.map(StationListOrigin.userLocation)
-                                ?? .mapCenter(origin.mapCenter))
-                    },
-                    onSwitchVehicle: unlessRouteOpen { router.garage = .vehicles },
-                    onVehicleSettings: { id in
-                        guard !router.isRouteOpen else { return }
-                        router.vehicleSettings = VehicleSettingsPresentation(vehicleID: id)
-                    },
-                    onAddVehicle: unlessRouteOpen { router.garage = .addVehicle },
-                    selectedStation: Binding(get: { router.selectedStation }, set: router.mapSelectionChanged),
-                    presentedSheetTop: router.presentedSheetTop,
-                    hidesSheet: router.hidesHomeSheet,
-                    routePreview: router.routePreview,
-                    vehicleRevision: router.vehicleRevision,
-                    mapStyle: MapStyle(MapPreference(storedKind: storedMapKind, simplifiedNight: storedSimplifiedNight))
-                )
-                .sheet(isPresented: $router.isSearchPresented, onDismiss: router.presentPendingRoute) {
-                    searchSheet
-                }
-                .sheet(isPresented: $router.isPlanOptionsPresented) {
-                    planOptionsSheet
-                }
-                .sheet(isPresented: $router.isSettingsPresented, onDismiss: router.vehiclesDidChange) {
-                    SettingsSheet(
-                        dependencies: dependencies,
-                        router: router,
-                        onSignedOut: signedOut,
-                        onClose: { router.isSettingsPresented = false }
-                    )
-                }
-                .sheet(item: $router.vehicleSettings, onDismiss: router.vehiclesDidChange) { presentation in
-                    vehicleSettingsSheet(presentation)
-                }
-                .sheet(item: $router.garage, onDismiss: router.vehiclesDidChange) { presentation in
-                    garageSheet(presentation)
-                }
-                .sheet(
-                    isPresented: isStationSheetPresented,
-                    onDismiss: {
-                        stationSheetDetent = .medium
-                        router.presentPendingRoute()
-                    },
-                    content: { stationSheet }
-                )
-                .sheet(isPresented: isRouteSheetPresented, onDismiss: router.presentPendingGarage) {
-                    RouteSheet(dependencies: dependencies, router: router)
-                }
-                .signInModal(host: .root, router: router, dependencies: dependencies)
-                .sessionEndedNotice(router.sessionEndedNotice) { router.sessionEndedNotice = nil }
+                home
             }
         }
         .task { await listenForSessionEndings() }
@@ -116,6 +55,134 @@ struct RootView: View {
         }
     }
 
+    /// Ana harita ve onun sayfaları. Harita bir `NavigationStack`'in köküdür (çubuğu gizli): misafirin kayıt/giriş
+    /// sayfaları modal olarak değil, sayfa geçişiyle bu yığına itilir (K-30 ek notu).
+    private var home: some View {
+        NavigationStack(path: $router.homePath) {
+            homeMap
+                .statusToast(
+                    router.homeToast,
+                    placement: .floatingButtons(leadingButton: false, trailingButton: true),
+                    closeLabel: Text("common.close", bundle: .onsarj),
+                    onDismiss: { router.homeToast = nil }
+                )
+                .hidesNavigationBar()
+                .navigationDestination(for: HomeDestination.self, destination: homeDestination)
+        }
+        .sheet(isPresented: $router.isGuestPromptPresented, onDismiss: router.presentPendingSignIn) {
+            GuestPromptView(onChoose: router.guestPromptChose, onClose: { router.isGuestPromptPresented = false })
+                .onsarjDynamicTypeRange()
+        }
+        .sheet(isPresented: $router.isSearchPresented, onDismiss: router.presentPendingRoute) {
+            searchSheet
+        }
+        .sheet(isPresented: $router.isPlanOptionsPresented) {
+            planOptionsSheet
+        }
+        .sheet(isPresented: $router.isSettingsPresented, onDismiss: router.vehiclesDidChange) {
+            SettingsSheet(
+                dependencies: dependencies,
+                onSignedOut: signedOut,
+                onClose: { router.isSettingsPresented = false }
+            )
+        }
+        .sheet(item: $router.vehicleSettings, onDismiss: router.vehiclesDidChange) { presentation in
+            vehicleSettingsSheet(presentation)
+        }
+        .sheet(item: $router.garage, onDismiss: router.vehiclesDidChange) { presentation in
+            garageSheet(presentation)
+        }
+        .sheet(
+            isPresented: isStationSheetPresented,
+            onDismiss: {
+                stationSheetDetent = .medium
+                router.presentPendingRoute()
+            },
+            content: { stationSheet }
+        )
+        .sheet(isPresented: isRouteSheetPresented, onDismiss: router.presentPendingGarage) {
+            RouteSheet(dependencies: dependencies, router: router)
+        }
+    }
+
+    /// Ana harita. Butonların açacağı ekranlardan yazılmamış olanların (asistan, kategoriler, kayıtlı planlar)
+    /// istekleri boştur. Arama sayfası büyük bir modal olarak açılır (K-25). Misafirde harita kaydırılır, yakınlaşır
+    /// ve "Konumuma dön" çalışır; diğer her aksiyon küçük modalı açar (`performHomeAction`).
+    private var homeMap: some View {
+        HomeMapView(
+            locationSource: dependencies.locationSource,
+            vehicleRepository: dependencies.vehicleRepository,
+            batteryLevelStore: dependencies.batteryLevelStore,
+            stationRepository: dependencies.stationRepository,
+            onMenu: { performHomeAction { router.isSettingsPresented = true } },
+            onSearchTapped: { performHomeAction { router.isSearchPresented = true } },
+            onAssistant: { performHomeAction {} },
+            onCategory: { _ in performHomeAction {} },
+            onOptions: { performHomeAction { router.isPlanOptionsPresented = true } },
+            onSavedPlans: { performHomeAction {} },
+            onNearbyChargers: { origin in
+                performHomeAction {
+                    router.openNearbyStations(
+                        from: origin.userLocation.map(StationListOrigin.userLocation) ?? .mapCenter(origin.mapCenter))
+                }
+            },
+            onSwitchVehicle: { performHomeAction { router.garage = .vehicles } },
+            onVehicleSettings: { id in
+                performHomeAction { router.vehicleSettings = VehicleSettingsPresentation(vehicleID: id) }
+            },
+            onAddVehicle: { performHomeAction { router.garage = .addVehicle } },
+            selectedStation: Binding(get: { router.selectedStation }, set: mapSelectionChanged),
+            presentedSheetTop: router.presentedSheetTop,
+            hidesSheet: router.hidesHomeSheet,
+            routePreview: router.routePreview,
+            vehicleRevision: router.vehicleRevision,
+            mapStyle: MapStyle(MapPreference(storedKind: storedMapKind, simplifiedNight: storedSimplifiedNight))
+        )
+    }
+
+    /// Ana haritadaki bir aksiyon. Hedefler açıkken hiçbir şey yapılmaz (aynı anda iki sayfa sunulamaz); misafirde
+    /// aksiyon yapılmaz, küçük modal açılır (K-30 ek notu).
+    private func performHomeAction(_ action: () -> Void) {
+        guard !router.isRouteOpen else { return }
+        if dependencies.authGate.access == .guest {
+            router.promptGuest()
+        } else {
+            action()
+        }
+    }
+
+    /// Haritada pine ya da boş haritaya dokunuldu. Misafirde pin seçilmez, küçük modal açılır.
+    private func mapSelectionChanged(_ station: Station?) {
+        if station != nil, dependencies.authGate.access == .guest {
+            if !router.isRouteOpen { router.promptGuest() }
+            return
+        }
+        router.mapSelectionChanged(station)
+    }
+
+    /// Ana haritanın yığınına itilen sayfa: misafirin seçtiği kayıt/giriş yolu.
+    @ViewBuilder
+    private func homeDestination(_ destination: HomeDestination) -> some View {
+        switch destination {
+        case .signIn(let intent):
+            SignInHostedFlow(
+                intent: intent,
+                signIn: dependencies.backend.phoneSignIn,
+                account: dependencies.accountRepository,
+                formatter: dependencies.phoneNumberFormatter,
+                path: $router.homePath,
+                onNeedsName: {
+                    router.signInNeedsName()
+                    refreshAccess()
+                },
+                onFinished: {
+                    router.signInFinished()
+                    refreshAccess()
+                }
+            )
+        }
+    }
+
     /// Görünüm tercihini pencerelere uygular; açık modallar ve harita stili anında geçer.
     private func applyAppearance(_ preference: AppearancePreference) {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
@@ -123,11 +190,6 @@ struct RootView: View {
                 window.overrideUserInterfaceStyle = preference.userInterfaceStyle
             }
         }
-    }
-
-    /// Hedefler açıkken ana sayfadan başka bir sayfa açılmaz: aynı anda iki sayfa sunulamaz.
-    private func unlessRouteOpen(_ action: @escaping () -> Void) -> () -> Void {
-        { if !router.isRouteOpen { action() } }
     }
 
     /// İstasyon sayfası (detay veya liste) açık mı. Sayfa kapanınca (X, aşağı çekme) seçim kalkar.
@@ -248,6 +310,7 @@ struct RootView: View {
             catalog: dependencies.vehicleCatalog,
             appConfig: dependencies.appConfig,
             start: presentation == .vehicles ? .vehicles : .addVehicle,
+            onAdded: router.vehicleAdded,
             onClose: { router.garage = nil }
         )
         .presentationDragIndicator(.visible)
@@ -302,13 +365,18 @@ struct RootView: View {
         }
     }
 
-    /// Bir istek `403 registration_required` aldı: kayıt/giriş modalı açık sayfanın üstünde açılır.
+    /// Bir istek `403 registration_required` aldı: Hedefler açıksa kayıt/giriş modalı onun üstünde, hiçbir sayfa açık
+    /// değilse misafire küçük modal açılır.
     private func listenForRegistrationRequired() async {
         for await _ in dependencies.backend.registrationRequiredSignals {
-            guard router.flow == .home, let host = router.registrationRequiredHost else { continue }
+            guard router.flow == .home, let prompt = router.registrationPrompt else { continue }
             await dependencies.authGate.refresh()
-            router.signInHost = host
-            dependencies.authGate.requestSignIn(.registrationRequired)
+            switch prompt {
+            case .route:
+                dependencies.authGate.requestSignIn(.registrationRequired)
+            case .guestPrompt:
+                if dependencies.authGate.access == .guest { router.promptGuest() }
+            }
         }
     }
 }

@@ -1,4 +1,3 @@
-import AuthFeature
 import DesignSystem
 import Foundation
 import GarageFeature
@@ -12,16 +11,16 @@ import SwiftUI
 ///
 /// Başka özelliklerin sayfaları (araç, şarj ağları, plan seçenekleri) Ayarlar'ın yığınında, o özelliklerin yığınsız
 /// girişiyle açılır (CLAUDE.md 5.3 notu): Ayarlar yalnızca `SettingsDestination` bildirir, görünümü burası üretir ve
-/// ona Ayarlar'ın yolunu, "araçlar değişti" kapanışını ve modalı kapatan kapanışı verir. Geri okuyla listeye dönülür,
+/// ona Ayarlar'ın yolunu, "araç eklendi/silindi" kapanışlarını ve modalı kapatan kapanışı verir. Geri okuyla
+/// listeye dönülür,
 /// X Ayarlar'ın tamamını kapatır; araç eklenince veya silinince Ayarlar listesine dönülür. Modal kapanınca ana
 /// sayfadaki araç kartı yeniden yüklenir (`RootView`).
 ///
 /// Ayarlar'ın tanımadığı modüllerden gelenler burada çevrilir: konum izni (`LocationKit`), telefon numarasının
-/// biçimi (`PhoneNumbers`) ve Info.plist'teki dış bağlantı adresleri. Misafirde "Hesap" satırı "Giriş yap / Kayıt ol"
-/// olur ve kayıt/giriş modalını bu sayfanın üstünde açar (K-30).
+/// biçimi (`PhoneNumbers`) ve Info.plist'teki dış bağlantı adresleri. Ayarlar yalnızca kayıtlı kullanıcıya açılır
+/// (K-30 ek notu); misafir menü düğmesine dokununca küçük modal açılır.
 struct SettingsSheet: View {
     let dependencies: AppDependencies
-    let router: AppRouter
     let onSignedOut: () -> Void
     let onClose: () -> Void
 
@@ -35,11 +34,9 @@ struct SettingsSheet: View {
             locationAccess: locationAccess,
             formatPhoneNumber: formatPhoneNumber,
             onSignedOut: onSignedOut,
-            onSignIn: signIn,
             onClose: onClose,
             destination: destination
         )
-        .signInModal(host: .settings, router: router, dependencies: dependencies)
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()
         .task {
@@ -47,17 +44,6 @@ struct SettingsSheet: View {
                 locationAccess = LocationAccess(authorization)
             }
         }
-    }
-
-    /// Misafirde "Giriş yap / Kayıt ol": modal Ayarlar'ın üstünde açılır; kayıt olununca satır "Hesap"a döner.
-    private var signIn: (() -> Void)? {
-        guard dependencies.authGate.access == .guest else { return nil }
-        return openSignIn
-    }
-
-    private func openSignIn() {
-        router.signInHost = .settings
-        dependencies.authGate.requestSignIn(.settings)
     }
 
     /// E.164 numara, cihazın ülkesinin biçimiyle: "+90 532 123 45 67".
@@ -71,7 +57,7 @@ struct SettingsSheet: View {
     private func destination(
         _ destination: SettingsDestination,
         path: Binding<NavigationPath>,
-        onVehiclesChanged: @escaping () -> Void
+        onVehiclesChanged: @escaping (SettingsVehicleChange) -> Void
     ) -> some View {
         switch destination {
         case .vehicleSettings(let vehicleID):
@@ -88,7 +74,7 @@ struct SettingsSheet: View {
     private func garageFlow(
         _ entry: GarageHostedFlow.Entry,
         path: Binding<NavigationPath>,
-        onVehiclesChanged: @escaping () -> Void
+        onVehiclesChanged: @escaping (SettingsVehicleChange) -> Void
     ) -> some View {
         GarageHostedFlow(
             entry: entry,
@@ -96,7 +82,8 @@ struct SettingsSheet: View {
             catalog: dependencies.vehicleCatalog,
             appConfig: dependencies.appConfig,
             path: path,
-            onVehiclesChanged: onVehiclesChanged,
+            onAdded: { onVehiclesChanged(.added) },
+            onDeleted: { onVehiclesChanged(.deleted) },
             onClose: onClose
         )
     }

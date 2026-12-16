@@ -52,8 +52,11 @@ final class AppDependencies {
         backend.accountRepository
     }
 
-    /// Kayıt/giriş modalının tek kapısı (K-30): Plan, `403 registration_required` ve Ayarlar buradan açar.
-    private(set) lazy var authGate = AuthGate { [backend] in await backend.accountAccess() }
+    /// Kayıt/giriş kapısı (K-30): Plan ve `403 registration_required` modalı buradan açar; misafirin ana haritadaki
+    /// aksiyonları `access`'e bakılarak küçük modala döner. İlk durum Keychain'deki oturumdan gelir (ağ beklenmez).
+    private(set) lazy var authGate = AuthGate(initialAccess: backend.launchAccess) { [backend] in
+        await backend.accountAccess()
+    }
 
     /// Yer araması (K-29 ek notu): backend üzerinden; `-onsarjBackend fixture` kipinde sahte backend
     /// (`BackendDependencies`).

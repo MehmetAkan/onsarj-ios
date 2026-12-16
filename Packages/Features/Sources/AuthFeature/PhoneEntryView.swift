@@ -10,6 +10,7 @@ import SwiftUI
 /// bulunur (K-30); tetikleyiciyle açılan modalda bulunmaz, gerekçe metni ve X gösterilir.
 struct PhoneEntryView: View {
     private let chrome: SignInStepChrome
+    private let titleKey: LocalizedStringKey
     private let showsReason: Bool
     private let onContinueAsGuest: (() -> Void)?
 
@@ -17,16 +18,19 @@ struct PhoneEntryView: View {
 
     /// - Parameters:
     ///   - chrome: Üst çubuktaki geri ve X.
+    ///   - titleKey: Üst çubuk başlığı: "Hesap oluştur" ya da (misafirin "Giriş yap" seçiminde) "Giriş yap".
     ///   - showsReason: "Rota planlamak için…" gerekçesi gösterilir mi.
     ///   - onContinueAsGuest: Verilirse "Misafir olarak devam et" düğmesi gösterilir.
     init(
         model: PhoneEntryModel,
         chrome: SignInStepChrome,
+        titleKey: LocalizedStringKey = SignInIntent.signUp.phoneTitleKey,
         showsReason: Bool = false,
         onContinueAsGuest: (() -> Void)? = nil
     ) {
         _model = State(initialValue: model)
         self.chrome = chrome
+        self.titleKey = titleKey
         self.showsReason = showsReason
         self.onContinueAsGuest = onContinueAsGuest
     }
@@ -39,7 +43,7 @@ struct PhoneEntryView: View {
             actions
         }
         .safeAreaInset(edge: .top) {
-            SignInHeader(titleKey: "signup.phone.navTitle", chrome: chrome)
+            SignInHeader(titleKey: titleKey, chrome: chrome)
         }
         .background(Theme.backgroundPrimary.ignoresSafeArea())
         .hidesNavigationBar()
@@ -48,18 +52,7 @@ struct PhoneEntryView: View {
                 model.select(country)
             }
         }
-        .alert(
-            Text("signup.error.title", bundle: .onsarj),
-            isPresented: Binding(get: { model.alertError != nil }, set: { if !$0 { model.error = nil } }),
-            presenting: model.alertError
-        ) { _ in
-            Button(role: .cancel) {
-            } label: {
-                Text("common.ok", bundle: .onsarj)
-            }
-        } message: { error in
-            Text(verbatim: error.message)
-        }
+        .signInFailureToast(model.failure, chrome: chrome, onDismiss: model.dismissFailure)
         .onChange(of: model.fieldError) { _, error in
             if let error {
                 AccessibilityNotification.Announcement(error.message).post()

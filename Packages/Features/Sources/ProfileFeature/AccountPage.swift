@@ -56,7 +56,7 @@ struct AccountPage: View {
                 Text("common.cancel", bundle: .onsarj)
             }
         }
-        .accountFailureAlert(model)
+        .accountFailureToast(model)
     }
 
     private func content(_ account: UserAccount) -> some View {
@@ -142,28 +142,23 @@ struct AccountPage: View {
 }
 
 extension View {
-    /// Hesap işlemi başarısız olunca gösterilen uyarı.
-    func accountFailureAlert(_ model: AccountModel) -> some View {
-        alert(
-            Text(model.failure?.titleKey ?? "common.saveFailed", bundle: .onsarj),
-            isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
-        ) {
-            Button(role: .cancel) {
-            } label: {
-                Text("common.ok", bundle: .onsarj)
-            }
-        } message: {
-            Text("account.failure.message", bundle: .onsarj)
-        }
+    /// Hesap işlemi başarısız olunca sayfanın üstünde, geri okunun yanında kırmızı bildirim (`StatusToast`).
+    func accountFailureToast(_ model: AccountModel) -> some View {
+        statusToast(
+            model.failure.map { StatusToast(.error, message: $0.kind.message, id: $0.id) },
+            placement: .modalHeader(leadingButton: true),
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissFailure
+        )
     }
 }
 
-extension AccountModel.Failure {
-    var titleKey: LocalizedStringKey {
+extension AccountModel.Failure.Kind {
+    fileprivate var message: String {
         switch self {
-        case .save: "common.saveFailed"
-        case .signOut: "account.signOut.failed"
-        case .delete: "account.delete.failed"
+        case .save: String(localized: "account.failure.save", bundle: .onsarj)
+        case .signOut: String(localized: "account.failure.signOut", bundle: .onsarj)
+        case .delete: String(localized: "account.failure.delete", bundle: .onsarj)
         }
     }
 }

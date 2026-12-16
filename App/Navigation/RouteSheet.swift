@@ -62,15 +62,15 @@ struct RouteSheet: View {
             .sheet(item: $router.routePick) { target in
                 routePickSheet(target, in: router.routeDraft ?? current)
             }
-            .signInModal(host: .route, router: router, dependencies: dependencies)
+            .signInModal(dependencies: dependencies)
             .onsarjDynamicTypeRange()
         }
     }
 
-    /// "Plan" (K-30): misafirde kayıt/giriş modalı Hedefler'in üstünde açılır; başarılıysa plan kaldığı yerden başlar.
+    /// "Plan" (K-30): misafirde ya da adsız oturumda kayıt/giriş modalı Hedefler'in üstünde açılır; başarılıysa plan
+    /// kaldığı yerden başlar. Misafir ana haritadan Hedefler'e ulaşamaz (K-30 ek notu); kapı yine de korur.
     private func authorizePlan() async -> Bool {
-        router.signInHost = .route
-        return await dependencies.authGate.authorizePlan()
+        await dependencies.authGate.authorizePlan()
     }
 
     /// Taslağın bağı. Sayfa kapanırken taslak `nil` olur ama içerik kapanış hareketi boyunca bir süre daha çizilir;

@@ -42,7 +42,6 @@ struct AuthGateTests {
         let request = await waitForRequest(gate)
         #expect(request?.purpose == .plan)
         #expect(request?.entry == .phone)
-        #expect(request?.showsReason == true)
 
         session.access = .registered
         await gate.finish(signedIn: true)
@@ -72,19 +71,17 @@ struct AuthGateTests {
         #expect(await plan.value)
     }
 
-    @Test("403 registration_required aynı modalı gerekçeyle açar; Ayarlar gerekçesiz; kayıtlıda açılmaz")
+    @Test("403 registration_required aynı modalı açar; açık modal varken yenisi açılmaz; kayıtlıda açılmaz")
     func requestSignIn() async {
         let gate = AuthGate { .guest }
         await gate.refresh()
         gate.requestSignIn(.registrationRequired)
-        #expect(await waitForRequest(gate)?.showsReason == true)
-        gate.requestSignIn(.settings)
-        #expect(gate.request?.purpose == .registrationRequired, "Açık modal varken yenisi açılmaz")
+        let first = await waitForRequest(gate)
+        #expect(first?.purpose == .registrationRequired)
+        gate.requestSignIn(.registrationRequired)
+        #expect(gate.request?.id == first?.id, "Açık modal varken yenisi açılmaz")
         await gate.finish(signedIn: false)
-
-        gate.requestSignIn(.settings)
-        #expect(await waitForRequest(gate)?.showsReason == false)
-        await gate.finish(signedIn: false)
+        #expect(gate.request == nil)
 
         let registered = AuthGate { .registered }
         await registered.refresh()
@@ -100,6 +97,16 @@ struct AuthGateTests {
         #expect(AccountAccess(state: .guest(id), needsName: false) == .guest)
         #expect(AccountAccess(state: .registered(id), needsName: true) == .needsName)
         #expect(AccountAccess(state: .registered(id), needsName: false) == .registered)
+    }
+
+    @Test("Kapının ilk durumu açılıştaki oturumdan gelir; ilk yenilemeye kadar geçerlidir (K-30 ek notu)")
+    func initialAccess() async {
+        let session = Session(.guest)
+        let gate = AuthGate(initialAccess: .registered) { session.access }
+        #expect(gate.access == .registered, "Kayıtlı kullanıcı açılışta bir an misafir sayılmaz")
+        await gate.refresh()
+        #expect(gate.access == .guest)
+        #expect(AuthGate { .registered }.access == .guest)
     }
 }
 
@@ -134,5 +141,19 @@ struct LaunchDestinationTests {
         let destination = LaunchDestination(
             restored: restored, onboardingCompleted: onboardingCompleted, now: Self.now)
         #expect(destination == expected)
+    }
+
+    @Test(
+        "Açılıştaki erişim: kayıtlı, adsız kayıtlı; misafir, oturum yok ve süresi geçmiş kayıtlı misafir sayılır",
+        arguments: [
+            (StoredSession?.some(session(.registered)), AccountAccess.registered),
+            (session(.registered, needsName: true), .needsName),
+            (session(.guest), .guest),
+            (nil, .guest),
+            (session(.registered, expired: true), .guest),
+        ]
+    )
+    func launchAccess(restored: StoredSession?, expected: AccountAccess) {
+        #expect(AccountAccess(restored: restored, now: Self.now) == expected)
     }
 }

@@ -123,6 +123,10 @@ public enum AppIcon: Sendable, Hashable {
     case directions
     /// Uyarı, kısıtlama. `exclamationmark.triangle` (iOS 13)
     case warning
+    /// Hata ve uyarı bildirimi (`StatusToast`). `exclamationmark.triangle.fill` (iOS 13)
+    case failure
+    /// Başarı bildirimi (`StatusToast`). `checkmark.circle.fill` (iOS 13)
+    case success
     /// Puan yıldızı. `star.fill` (iOS 13)
     case rating
 
@@ -261,6 +265,8 @@ public enum AppIcon: Sendable, Hashable {
         case .address: .symbol("mappin")
         case .directions: .symbol("location.north.fill")
         case .warning: .symbol("exclamationmark.triangle")
+        case .failure: .symbol("exclamationmark.triangle.fill")
+        case .success: .symbol("checkmark.circle.fill")
         case .rating: .symbol("star.fill")
         case .currentLocation: .symbol("scope")
         case .routeStop: .symbol("mappin")

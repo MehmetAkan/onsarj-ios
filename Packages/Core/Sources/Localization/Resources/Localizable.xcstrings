@@ -55,24 +55,6 @@
         }
       }
     },
-    "account.delete.failed" : {
-      "comment" : "Hesap silme başarısız uyarısı.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't delete your account"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hesap silinemedi"
-          }
-        }
-      }
-    },
     "account.delete.heading" : {
       "comment" : "Hesap silme sayfası: başlık metni.",
       "extractionState" : "manual",
@@ -235,20 +217,56 @@
         }
       }
     },
-    "account.failure.message" : {
-      "comment" : "Hesap: başarısız işlem uyarısının açıklaması.",
+    "account.failure.delete" : {
+      "comment" : "Hesap silme: hesap silinemedi; üstte kırmızı bildirim.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check your connection and try again."
+            "value" : "Couldn't delete your account. Check your connection and try again."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bağlantını kontrol edip tekrar dene."
+            "value" : "Hesap silinemedi. Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "account.failure.save" : {
+      "comment" : "Hesap: alan kaydedilemedi; üstte kırmızı bildirim.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the change. Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Değişiklik kaydedilemedi. Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "account.failure.signOut" : {
+      "comment" : "Hesap: çıkış yapılamadı; üstte kırmızı bildirim.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sign out. Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış yapılamadı. Bağlantını kontrol edip tekrar dene."
           }
         }
       }
@@ -375,24 +393,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çıkış yapılsın mı?"
-          }
-        }
-      }
-    },
-    "account.signOut.failed" : {
-      "comment" : "Hesap: çıkış başarısız uyarısı.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't sign out"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Çıkış yapılamadı"
           }
         }
       }
@@ -735,24 +735,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sonuç bulunamadı"
-          }
-        }
-      }
-    },
-    "common.ok" : {
-      "comment" : "Uyarıyı kapatan düğme.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OK"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tamam"
           }
         }
       }
@@ -1299,6 +1281,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "garage.vehicleAdded" : {
+      "comment" : "Araç eklendi; ana haritada veya Ayarlar listesinde yeşil bildirim.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vehicle added"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç eklendi"
+          }
+        }
+      }
+    },
+    "guestPrompt.body" : {
+      "comment" : "Misafir küçük modalı: başlık altındaki açıklama.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in or create an account to plan routes, search places and see charging stations."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota planlamak, yer aramak ve şarj istasyonlarını görmek için giriş yap ya da hesap oluştur."
+          }
+        }
+      }
+    },
+    "guestPrompt.signIn" : {
+      "comment" : "Misafir küçük modalı: birincil düğme; giriş sayfasına gider.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giriş yap"
+          }
+        }
+      }
+    },
+    "guestPrompt.signUp" : {
+      "comment" : "Misafir küçük modalı: ikincil düğme; kayıt sayfasına gider.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign up"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydol"
+          }
+        }
+      }
+    },
+    "guestPrompt.title" : {
+      "comment" : "Misafir küçük modalı: başlık (K-30 ek notu).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to continue"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam etmek için giriş yap"
           }
         }
       }
@@ -4237,38 +4309,20 @@
         }
       }
     },
-    "search.resolveFailed.message" : {
-      "comment" : "Arama: konum alınamadı uyarısının açıklaması.",
+    "search.resolveFailed" : {
+      "comment" : "Arama: seçilen yerin konumu alınamadı; üstte kırmızı bildirim.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check your connection and try again."
+            "value" : "Couldn't get this place. Check your connection and try again."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bağlantını kontrol edip tekrar dene."
-          }
-        }
-      }
-    },
-    "search.resolveFailed.title" : {
-      "comment" : "Arama: seçilen yerin konumu alınamadığında çıkan uyarının başlığı.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't get this place"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yer alınamadı"
+            "value" : "Yer alınamadı. Bağlantını kontrol edip tekrar dene."
           }
         }
       }
@@ -4687,24 +4741,6 @@
         }
       }
     },
-    "settings.signIn" : {
-      "comment" : "Ayarlar: misafirde Hesap satırının yerine; kayıt/giriş modalını açar (K-30).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in / Sign up"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Giriş yap / Kayıt ol"
-          }
-        }
-      }
-    },
     "settings.support" : {
       "comment" : "Ayarlar listesi: destek sayfasını açan satır.",
       "extractionState" : "manual",
@@ -4921,6 +4957,24 @@
         }
       }
     },
+    "signin.phone.navTitle" : {
+      "comment" : "Telefon girişi ekranı, misafir \"Giriş yap\"ı seçtiğinde gezinme çubuğu başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giriş yap"
+          }
+        }
+      }
+    },
     "signup.country.search" : {
       "comment" : "Ülke seçici, arama alanının yer tutucusu.",
       "extractionState" : "manual",
@@ -5029,24 +5083,6 @@
         }
       }
     },
-    "signup.error.title" : {
-      "comment" : "Kayıt/giriş: genel hata uyarısının başlığı.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't continue"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Devam edilemedi"
-          }
-        }
-      }
-    },
     "signup.error.unavailable" : {
       "comment" : "Kayıt/giriş: diğer sunucu hataları.",
       "extractionState" : "manual",
@@ -5108,13 +5144,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't save your name"
+            "value" : "Couldn't save your name. Check your connection and try again."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adın kaydedilemedi"
+            "value" : "Adın kaydedilemedi. Bağlantını kontrol edip tekrar dene."
           }
         }
       }
