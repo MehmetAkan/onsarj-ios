@@ -336,6 +336,9 @@ gri, detaydaki soket rozetleri gri ve yalnızca toplamı gösteriyor. `available
 
 ### 9.4 Soru: sunucu kümesine dokununca ne olmalı
 
+**Çözüldü (sözleşme 1.2.0, 2026-12-16):** kümede `bbox` ve `expansion_zoom` var; iOS `expansion_zoom`'u kullanıyor
+(`stations.md`). Aşağısı eski metin.
+
 `StationCluster` yalnızca `count` ve konum taşıyor; kümenin kapsadığı kutu ya da dağıldığı yakınlaşma yok. iOS
 kümeye dokununca haritayı sabit iki düzey yakınlaştırıyor (`StationLayer.serverClusterZoomStep`). Kümeye
 `expansion_zoom` ya da `bbox` eklenebilir mi? Kümeleme eşiği de belgelenmeli: test ortamında 797 istasyonluk bölge
@@ -615,7 +618,7 @@ değişmez.
 | 8.6 Standart profil kimliği | Belgede yok | — | Açık |
 | 8.8 `nickname` sınırı | — | — | Bilgi |
 | 9.3 Canlı durum | — | Hepsi `unknown`, `live_availability: false` | Bilgi |
-| 9.4 Küme `expansion_zoom` / `bbox` | Yok | — | Açık |
+| 9.4 Küme `expansion_zoom` / `bbox` | Var (1.2.0) | Var (`f05c3af9-52b2-4fd8-b998-821f43031e85`) | Çözüldü (iOS `expansion_zoom` kullanıyor) |
 | 10.1 `Place.id` belge hatası | Düzeldi | — | Çözüldü |
 | 10.3 "Kayıt yok" ile "varsayılan" | Var (`updated_at`) | Kayıt yokken `null`, varsayılan kaydedilince dolu (`19a7a9ea-44a8-40f2-91ff-82a6a77e0734`, `fb53d346-c382-46c1-a91e-f5fbd995d7ef`) | Çözüldü |
 | 10.4 Misafir kaydı | — | Yine doğrulandı | Bilgi |

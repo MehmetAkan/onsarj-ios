@@ -50,6 +50,7 @@ struct FixtureStationBackendTests {
             return
         }
         #expect(clusters.reduce(0) { $0 + $1.count } == 2400)
+        #expect(clusters.allSatisfy { (8...20).contains($0.expansionZoom) })
         guard case .stations(let stations) = try await repository.stationMap(in: Self.antalya, zoom: 10) else {
             Issue.record("İstasyon bekleniyordu")
             return

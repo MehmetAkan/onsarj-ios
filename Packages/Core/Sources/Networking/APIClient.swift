@@ -23,14 +23,14 @@ public final class APIClient: Sendable {
     /// Bir isteğin yanıtlanması için beklenen en uzun süre.
     public static let requestTimeout: Duration = .seconds(30)
 
-    private static let requestIDHeader = "X-Request-ID"
+    static let requestIDHeader = "X-Request-ID"
     private static let retryAfterHeader = "Retry-After"
 
-    private let configuration: APIConfiguration
-    private let transport: any HTTPTransport
-    private let tokens: (any AccessTokenProviding)?
+    let configuration: APIConfiguration
+    let transport: any HTTPTransport
+    let tokens: (any AccessTokenProviding)?
     private let languageCode: String
-    private let log = Log(.network)
+    let log = Log(.network)
 
     /// - Parameters:
     ///   - configuration: Adres ve `User-Agent`.
@@ -58,18 +58,23 @@ public final class APIClient: Sendable {
         do {
             return try await perform(request, baseURL: baseURL, token: token)
         } catch APIError.server(let rejection) where rejection.httpStatus == 401 && rejection.code == .invalidToken {
-            guard let token, let tokens else { throw APIError.server(rejection) }
-            let fresh: String
-            do {
-                fresh = try await tokens.refreshedAccessToken(replacing: token)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch let error as APIError {
-                throw error
-            } catch {
-                throw APIError.server(rejection)
-            }
+            let fresh = try await refreshedToken(replacing: token, after: rejection)
             return try await perform(request, baseURL: baseURL, token: fresh)
+        }
+    }
+
+    /// `401 invalid_token` alan token'ın yenisi. Token ya da kaynak yoksa, yenileme ağ dışı bir sebeple düşerse ilk
+    /// `401` fırlatılır; yenileme `APIError` ile düşerse (ör. `offline`) o hata.
+    func refreshedToken(replacing token: String?, after rejection: APIServerError) async throws -> String {
+        guard let token, let tokens else { throw APIError.server(rejection) }
+        do {
+            return try await tokens.refreshedAccessToken(replacing: token)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as APIError {
+            throw error
+        } catch {
+            throw APIError.server(rejection)
         }
     }
 
@@ -84,11 +89,7 @@ public final class APIClient: Sendable {
         let requestID = response.value(forHTTPHeaderField: Self.requestIDHeader)
         log.info(Self.summary(request, status: response.statusCode, duration: .now - start, requestID: requestID))
         guard (200..<300).contains(response.statusCode) else {
-            let error = Self.error(from: data, response: response, requestID: requestID)
-            if case .server(let server) = error, server.httpStatus == 403, server.code == .registrationRequired {
-                registrationRequiredContinuation.yield()
-            }
-            throw error
+            throw failure(from: data, response: response, requestID: requestID)
         }
         if data.isEmpty, let empty = EmptyResponse() as? Response {
             return empty
@@ -99,6 +100,15 @@ public final class APIClient: Sendable {
             log.error("\(Self.endpoint(request)) yanıtı çözülemedi: \(Self.path(of: error))")
             throw APIError.undecodable(httpStatus: response.statusCode, requestID: requestID)
         }
+    }
+
+    /// `2xx` dışı yanıtın hatası; `403 registration_required` ayrıca `registrationRequired` akışına bildirilir.
+    func failure(from data: Data, response: HTTPURLResponse, requestID: String?) -> APIError {
+        let error = Self.error(from: data, response: response, requestID: requestID)
+        if case .server(let server) = error, server.httpStatus == 403, server.code == .registrationRequired {
+            registrationRequiredContinuation.yield()
+        }
+        return error
     }
 
     /// Taşıyıcıya gönderir; `URLError`'ı `APIError`'a çevirir.
@@ -114,7 +124,7 @@ public final class APIClient: Sendable {
         }
     }
 
-    private func makeURLRequest<Response>(
+    func makeURLRequest<Response>(
         _ request: APIRequest<Response>, baseURL: URL, token: String?
     ) throws -> URLRequest {
         // Yol `APIRequest`'te kodlandı; `appending(path:)` onu ikinci kez kodlardı ("%2F" → "%252F").

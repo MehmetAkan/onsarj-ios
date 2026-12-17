@@ -20,10 +20,14 @@ struct RoutePlanConstraintsFixtureTests {
     /// 9 Aralık 2026, 15:00 (İstanbul).
     private static let afternoon = Date(timeIntervalSince1970: 1_796_817_600)
 
-    private let vehicles = FixtureVehicleHarness().repository
+    private let vehicles: RemoteVehicleRepository
 
-    private var planner: FixtureRoutePlanner {
-        FixtureRoutePlanner(vehicleRepository: vehicles, estimator: FailingEstimator(), timeZone: Self.istanbul)
+    private let planner: RemoteRoutePlanner
+
+    init() {
+        let vehicles = FixtureVehicleHarness().repository
+        self.vehicles = vehicles
+        planner = .fixture(vehicles: vehicles, estimator: FailingEstimator(), timeZone: Self.istanbul)
     }
 
     private struct FailingEstimator: RouteEstimating {
@@ -65,15 +69,14 @@ struct RoutePlanConstraintsFixtureTests {
             sameSideOnly: true)
         var preferences = RoutePreferences.default
         preferences.avoidStation(Station.ID("k"))
-        let body = try #require(
-            RoutePlanRequestDTO(try await request(constraints, preferences: preferences), timeZone: Self.istanbul))
+        let body = try #require(PlanCreateDTO(try await request(constraints, preferences: preferences)))
         let dto = try #require(body.constraints)
-        #expect(dto.replacedStops == [.init(originalStationId: "a", replacementStationId: "b")])
-        #expect(dto.avoidedStationIds == ["c", "z"] && dto.pinnedStationIds == ["p"])
-        #expect(dto.minimumStopMinutes == ["b": 30] && dto.departureTargetPercent == ["b": 90])
+        #expect(dto.replaceStations == [.init(originalStationID: "a", replacementStationID: "b")])
+        #expect(dto.avoidStationIDs == ["c", "z"] && dto.pinnedStationIDs == ["p"])
+        #expect(dto.minStopDurationS == ["b": 1800] && dto.departSocFraction == ["b": 0.9])
         #expect(dto.sameSideOnly)
-        #expect(body.preferences?.avoidedStationIds == ["k"])
-        let decoded = try JSONDecoder().decode(RoutePlanRequestDTO.self, from: try JSONEncoder().encode(body))
+        #expect(body.preferences?.avoidedStationIDs == ["k"])
+        let decoded = try JSONDecoder().decode(PlanCreateDTO.self, from: try JSONEncoder().encode(body))
         #expect(decoded == body)
     }
 
@@ -136,7 +139,7 @@ struct RoutePlanConstraintsFixtureTests {
     func sameSideOnly() async throws {
         let constrained = try await request(RoutePlanConstraints(sameSideOnly: true))
         let plan = try await recommended(constrained)
-        let opposite = StopAlternativeDTO.oppositeSide
+        let opposite = ChargeStopAlternativeDTO.oppositeSide
         #expect(chargeStations(plan).allSatisfy { FixtureRoutePlanBackend.roadSide(of: $0.rawValue) != opposite })
         for index in plan.stops.indices where plan.stops[index].isCharge {
             let alternatives = try await planner.alternatives(for: index, in: plan, request: constrained)

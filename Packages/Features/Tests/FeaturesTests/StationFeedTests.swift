@@ -154,7 +154,7 @@ actor RecordingStationRepository: StationRepository {
         }
         let inside = stations.filter { box.contains($0.coordinate) }
         guard zoom < clustersBelowZoom, let first = inside.first else { return .stations(inside) }
-        return .clusters([StationCluster(count: inside.count, coordinate: first.coordinate)])
+        return .clusters([StationCluster(count: inside.count, coordinate: first.coordinate, expansionZoom: zoom + 2)])
     }
 
     func stationDetail(_ id: Station.ID) async throws -> StationDetail {

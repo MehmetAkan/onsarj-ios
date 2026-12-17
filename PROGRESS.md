@@ -54,7 +54,7 @@ görünüyor ve ~500 ms birleşip backend'e yazılıyor (`GET`/`PUT /me/route-pr
 (`POST /auth/guest`) ve `GET /app-config`. Adım 61 (API-2): telefonla kayıt/giriş (`otp/start`, `otp/verify`), hesap
 (`/me`, çıkış, silme), `403 registration_required` sinyali ve "oturum sona erdi" şeridi bağlı. Adım 62 (API-3):
 araç kataloğu, garaj (`/me/vehicles`) ve sürüş profilleri bağlı. Adım 63 (API-4): istasyonlar (harita, yakındakiler,
-detay) ve şarj ağları bağlı. Adım 65 (API-5): rota tercihleri ve yer araması bağlı. Plan (API-6) hâlâ fixture'da. UI testleri `-onsarjBackend fixture`
+detay) ve şarj ağları bağlı. Adım 65 (API-5): rota tercihleri ve yer araması bağlı. Plan (API-6): SSE okuyucu (6a) sözleşme DTO'ları, eşleme ve fixture (6b), Domain hata türleri ve aşama bildirimi (6c), gerçek istemci `RemoteRoutePlanner` (6d-1) hazır; 6d-2 ile uygulamaya bağlandı (Release planı gerçek backend'den ister, Debug fixture kipi `FixtureRoutePlanServer`). Sırada 6e, sonra ekran (6f). UI testleri `-onsarjBackend fixture`
 ile ağa çıkmadan koşar. Sözleşme bulguları: [Docs/Backend/api-inceleme.md](Docs/Backend/api-inceleme.md).
 
 **İstasyon katmanı (Adım 41; backend Adım 63):** Haritada şarj istasyonları pin ve küme olarak görünüyor (GeoJSON
@@ -129,6 +129,226 @@ diğerleri boş.
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 75 — API-6d-2: plan fixture'ı taşıma katmanında, uygulama gerçek istemciye bağlı
+
+**Tarih:** 2026-12-16
+
+### Ne yapıldı
+- `FixtureRoutePlanServer` (yalnızca Debug): plan uç noktalarını `FixtureTransport` rotaları olarak taklit eder. `POST /plans` planı hesaplar, saklar ve `202 queued` döner; olay akışı `queued`, üç `stage` ve `completed`; `GET /plans/{id}`, `cancel` ve durak alternatifleri saklanan işten.
+- `FixtureRoutePlanner` silindi. Fixture artık gerçek istemcinin (`RemoteRoutePlanner`) yolundan geçer: istek, SSE, hata eşlemesi ve `Plan` eşlemesi gerçek kod.
+- İş kimlikleri `plan_1`, `plan_2`…; önerilen plan işin kimliğini, alternatifler `plan_N_2`, `plan_N_3`… taşır.
+- Yeni senaryolar: `failed` (`routing`'den sonra `failed`, yeniden denenebilir) ve `rateLimited` (`429 rate_limited`, `Retry-After: 30`). `slow` artık olay akışını ve alternatifleri 4 sn geciktirir.
+- `App/Composition`: `BackendDependencies.routePlanner(vehicles:estimator:)` her kipte `RemoteRoutePlanner` döner; fixture kipinde (`-onsarjBackend fixture`) istemci `FixtureRoutePlanServer`'a bağlanır. `UnavailableRoutePlanner` kalktı; Release planı gerçek backend'den ister.
+- `routes.md` ve `Docs/Backend/README.md` yeni bağlantıya göre güncellendi.
+
+### Dosyalar
+- Eklenen: `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanServer.swift`, `Packages/Services/Tests/ServicesTests/RoutePlanHarness.swift`
+- Değişen: `Fixtures/FixtureRoutePlanBackend.swift`, `FixtureRoutePlanBackend+Response.swift`, `FixtureRoutePlanBackend+Alternatives.swift` (belge), `FixtureRoutePlanScenario.swift`; `Tests/ServicesTests/RoutePlanFixtureTests.swift`, `RoutePlanConstraintsFixtureTests.swift`; `App/Composition/BackendDependencies.swift`, `App/Composition/AppDependencies.swift`; `Docs/Backend/routes.md`, `Docs/Backend/README.md`
+- Silinen: `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanner.swift`
+
+### Kararlar
+- Release'de plan gerçek backend'e bağlanır (yöneticinin 6c/6d onayı, madde 2).
+- Debug'ın fixture olmayan kipi de planı gerçek backend'den ister.
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:14 · tests(Services) 0:08 · toplam 0:26` (Services 24 süit, 167 test; diğer paketler değişmediği için atlandı).
+- `verify.sh ui RoutePlanPresentationTests` ✓ — `build 0:06 · ui 2:50 · toplam 2:57` (iOS 27).
+- `verify.sh ui StopEditPresentationTests` ✓ — `build 0:04 · ui 3:16 · toplam 3:20` (iOS 27).
+
+### Bilinen eksikler
+- Ekranda aşama animasyonu, yeni hata türlerinin ayrımı ve plan uyarıları yok (6f). `failed` ve `rateLimited` senaryolarının UI testi 6f-1'de.
+- Gerçek ortamda uçtan uca plan denenemedi (K-30 + SMS, B-07). TestFlight'ta plan için kayıtlı test hesabı gerekir.
+
+### Sıradaki adım
+- API-6e: kalıcı kaçınılan istasyonlar `PUT /me/route-preferences` içindeki `avoided_station_ids`'e.
+
+## Adım 74 — API-6d-1: gerçek plan istemcisi (RemoteRoutePlanner)
+
+**Tarih:** 2026-12-16
+
+### Ne yapıldı
+- `RemoteRoutePlanner` (RoutePlanningService): `POST /plans?geometry=none` (yeni `Idempotency-Key`; yanıtı kaybolan istek aynı anahtarla bir kez tekrar) → `GET /plans/{id}/events` (aşamalar `onStage`'e, sırayla ve birer kez) → `GET /plans/{id}` (varsayılan `simplified` çizgi) → 6b eşlemesi.
+- Akış uç olaysız biterse ya da koparsa durum 2 sn arayla `?geometry=none` ile yoklanır; toplam 90 sn aşılırsa hesap iptal edilir, `failed(retryable: true)`.
+- Görev iptal edilince `POST /plans/{id}/cancel` gönderilir (sonucu beklenmez). `429 too_many_active_plans` sonrası `Retry-After` kadar (en çok 5 sn) bekleyip bir kez yeniden denenir.
+- Hata eşlemesi: bağlantı → `offline`; 429 → `rateLimited`; 503 / `status: failed` → `failed(retryable:)`; 410 ve plan uçlarında 404 → `expired`; diğerleri `unavailable`.
+- Durak alternatifleri `GET /plans/{plan.id}/charge-stops/{sıra}/alternatives?limit=8`; şarj durağı olmayan sırada istek gitmez.
+- `Log` kategorisi `routePlanning` eklendi.
+
+### Dosyalar
+- Eklenen: `Packages/Services/Sources/RoutePlanningService/RemoteRoutePlanner.swift`, `RemoteRoutePlanner+Errors.swift`, `PlanRequests.swift`, `DTO/PlanEventDTO.swift`; `Packages/Services/Tests/ServicesTests/RemoteRoutePlannerTests.swift` (8 test)
+- Değişen: `Packages/Core/Sources/OnsarjCore/Log.swift` (kategori), `Packages/Services/Sources/RoutePlanningService/DTO/PlanDTOs.swift` (durum sabitleri), `Packages/Services/Tests/ServicesTests/RoutePlanTests.swift` (`PlanJSON` testler arasında paylaşıldı), `Docs/Backend/routes.md` (istemci akışı ve hata tablosu)
+- Silinen: yok
+
+### Kararlar
+- Final `GET` sunucunun varsayılan `simplified` çizgisini alır (plan önizlemesi). Navigasyon için tam çizgi gerekirse API-8'de `full` istenir.
+- `403 registration_required` planlayıcıda `unavailable`; misafir modalı istemcinin genel sinyaliyle açılır (K-30).
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:11 · tests(Core) 0:03 · tests(Services) 0:06 · toplam 0:23` (Core 65 + 10 XCTest, Services 166 test).
+
+### Bilinen eksikler
+- İstemci uygulamaya henüz bağlı değil; Debug fixture'ı ve Release hâlâ eski yoldan (6d-2).
+- Gerçek ortamda uçtan uca deneme yapılamadı (K-30 + SMS, B-07).
+
+### Sıradaki adım
+- API-6d-2: plan fixture'ı `FixtureTransport` rotalarına (202, SSE, GET, cancel, alternatifler), `FixtureRoutePlanner` silinir, `App/Composition` fixture ve gerçek kipte `RemoteRoutePlanner`.
+
+## Adım 73 — API-6c: plan hataları ve aşama bildirimi (Domain)
+
+**Tarih:** 2026-12-16
+
+### Ne yapıldı
+- `RoutePlanError`'a dört durum eklendi: `failed(retryable:)` (hesap bitmedi; `failure.retryable`, `503 planner_busy`), `rateLimited(retryAfter:)` (429), `expired` (410, plan yeniden istenir), `offline` (bağlantı yok / zaman aşımı). Mevcut `unreachable`, `noRoute`, `unavailable` korundu.
+- Yeni `RoutePlanStage` (`queued`, `routing`, `optimizing`, `verifying`; sözleşmedeki SSE `stage` sırası).
+- `RoutePlanning.plan(_:onStage:)`: aşamalar geri bildirim kapanışıyla bildirilir (proje sahibi/yönetici kararı: kapanış, akış değil). Uzantıdaki `plan(_:)` eski çağrıyı korur; ekran kodu değişmedi. İptal `Task.cancel` ile kalır.
+- `FixtureRoutePlanner` aşamaları sırayla bildirir; `slow` senaryosunda 4 sn gecikme aşamalara eşit bölünür.
+- Protokole uyan önizleme kaynağı, test sahteleri ve App'teki `UnavailableRoutePlanner` yeni imzaya geçti (yalnızca imza).
+
+### Dosyalar
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/RoutePlanStage.swift`
+- Değişen: `Packages/Domain/Sources/OnsarjDomain/Models/RoutePlanError.swift`, `Protocols/RoutePlanning.swift`; `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanner.swift`, `FixtureRoutePlanScenario.swift` (yorum); `Packages/Features/Sources/RoutePlanningFeature/Components/PreviewPlanSources.swift`; `App/Composition/AppDependencies.swift` (`UnavailableRoutePlanner` imzası); testler `Domain/Tests/DomainTests/RoutePlanTests.swift`, `Services/Tests/ServicesTests/RoutePlanFixtureTests.swift`, `Features/Tests/FeaturesTests/PlanResultModelTests.swift`, `StopEditTests.swift`
+- Silinen: yok
+
+### Kararlar
+- Aşama bildirimi kapanışla (öneri A); 6d-2'de Release'de plan gerçek backend'e bağlanır (yönetici onayı, 2026-12-16). Plan: `/mnt/project-files/plans/api-6cd-plan.md`.
+- Yeni hata türleri ekranda henüz ayrılmıyor; ekran `unreachable` dışındakileri "Tekrar dene" olarak gösterir (6f).
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:21 · tests(Domain) 0:03 · tests(Features) 0:27 · tests(Services) 0:11 · toplam 1:06` (Domain 65, Features 54, Services 158 test).
+
+### Bilinen eksikler
+- Yeni hata türlerini üreten gerçek istemci yok (6d). Ekranda aşama animasyonu ve hata ayrımı yok (6f).
+
+### Sıradaki adım
+- API-6d-1: `RemoteRoutePlanner` (POST + SSE + GET, yoklama, iptal, 429/410, `Idempotency-Key`, alternatifler) ve birim testleri.
+
+## Adım 72 — API-6b: plan sözleşmesi DTO'ları, eşleme ve fixture (sözleşme 1.4.0)
+
+**Tarih:** 2026-12-16
+
+### Ne yapıldı
+- Plan isteği ve yanıtı sözleşmeye (`onsarj-api.json` 1.4.0) taşındı: `POST /plans` gövdesi (`PlanCreateDTO`, `WaypointDTO`, UTC `departure_time`, `start_soc_fraction`), kısıtlar (`PlanConstraintsDTO`: saniye ve 0…1 kesir), yanıt (`PlanDTO`, `PlanResultDTO`, `RoutePointDTO`, `PlanLegDTO`, `ChargeStopDTO`, `PlanWarningDTO`), durak alternatifleri (`ChargeStopAlternativesDTO`, `ChargeStopAlternativeDTO`). Eski `/routes/plan` DTO'ları silindi.
+- Eşleme yeniden yazıldı: `RoutePlanMapper` (yalnızca `succeeded` iş; `feasibility` dışı → `noRoute` / `unreachable` / `unavailable`; alternatifler kendi `plan_id`'siyle, en çok 2) ve yeni `RoutePlanStopMapper` (duraklar `waypoints` ile birebir, yüzdeler bacaklardan ya da şarj durağından, istasyon özeti yoksa durağın alanlarından).
+- İstasyon özeti tek yerde: `StationSummaryDTO` / `StationSummaryMapper` `StationDTO` hedefine taşındı; harita listesi (`StationMapDTO`, `StationMapMapper`) ve plan aynı eşlemeyi kullanır. Eski `StationDTO` / `StationMapper` silindi.
+- Domain: `RoutePlanWarning` (12 kod) ve `RoutePlan.warnings` (varsayılan boş; 6c onaylı Domain değişikliği).
+- `UserRoutePreferencesDTO`'ya `avoided_station_ids` eklendi; yalnızca plan isteğinde gönderilir.
+- Plan fixture'ı sözleşme biçiminde yanıt üretir (`plan_1`, `plan_2`…; ulaşılamayan istekte `no_feasible_plan_found`); kısıt ve alternatif hesapları yeni birimlere çevrildi. Fixture hâlâ bitmiş planı doğrudan döner (SSE ve yoklama 6d).
+
+### Dosyalar
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/RoutePlanWarning.swift`; `Packages/Services/Sources/StationDTO/StationSummaryDTO.swift`, `StationSummaryMapper.swift`; `Packages/Services/Sources/StationService/DTO/StationMapDTO.swift`, `StationMapMapper.swift`; `Packages/Services/Sources/RoutePlanningService/DTO/PlanCreateDTO.swift`, `PlanConstraintsDTO.swift`, `PlanDTOs.swift`, `ChargeStopAlternativeDTOs.swift`, `RoutePlanStopMapper.swift`
+- Değişen: `Domain/.../RoutePlan.swift`; `RoutePlanningService/DTO/RoutePlanMapper.swift`, `UserRoutePreferencesDTO.swift`, `RoutePreferencesDTO.swift` (yorum); `RoutePlanningService/Fixtures/FixtureRoutePlanner.swift`, `FixtureRoutePlanBackend.swift`, `+Response.swift`, `+Alternatives.swift`, `+Constraints.swift`, `+Routes.swift`; `StationService/RemoteStationRepository.swift`, `DTO/StationDetailDTO.swift`, `DTO/StationDetailMapper.swift`, `Fixtures/DenseStationGenerator.swift`, `Fixtures/FixtureStationBackend+Queries.swift` (`import StationDTO`); testler `RoutePlanTests.swift` (sözleşme JSON'uyla yeniden yazıldı), `RoutePlanFixtureTests.swift` (profil testi aracın etkin profilini değiştirir), `RoutePlanConstraintsFixtureTests.swift`, `StationRepositoryTests.swift`; `Docs/Backend/routes.md` (plan ve alternatif bölümleri sözleşmeye göre yeniden yazıldı), `Docs/Backend/README.md`
+- Silinen: `StationDTO/StationDTO.swift`, `StationDTO/StationMapper.swift`, `StationService/DTO/StationSummaryDTO.swift`, `StationService/DTO/StationSummaryMapper.swift`, `RoutePlanningService/DTO/RoutePlanRequestDTO.swift`, `RoutePlanConstraintsDTO.swift`, `RoutePlanDTOs.swift`, `StopAlternativesDTOs.swift`
+
+### Kararlar
+- Plan isteği profil kimliği taşımaz; backend aracın etkin profilini kullanır (`PlanCreate`). `RoutePlanRequest.drivingProfileID` Domain'de kalır, istekte kullanılmaz.
+- Durak kimliği `"{plan_id}_{sıra}"`.
+- Açık: plan sonrası "Sürüş" rotayı nerede açacak (uygulama içi navigasyon / harici harita) karar kartında bekliyor; CLAUDE.md sabit kararı "harici uygulamaya yönlendirme yok" ile çelişiyor.
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:12 · tests(Services) 0:07 · toplam 0:22` (Services 157 test; Domain 64 test önceki koşuda geçti).
+- `verify.sh ui RoutePlanPresentationTests` ✓ — `build 0:23 · ui 3:11 · toplam 3:41` (iOS 27).
+- `verify.sh ui StopEditPresentationTests` ✓ — `build 0:05 · ui 3:15 · toplam 3:21` (iOS 27).
+
+### Bilinen eksikler
+- Fixture iş akışını (202, SSE, `GET /plans/{id}`) taklit etmez; uyarı üretmez; `request`, `soc_profile` gibi kullanılmayan alanları doldurmaz.
+- `status: failed`, 429 ve süresi dolan plan bugün `unavailable`; ayrı hatalar 6d.
+- Uyarılar modelde var, ekranda gösterilmiyor (6f).
+
+### Sıradaki adım
+- API-6c/6d: `RoutePlanError` yeni durumları, aşama ilerleme protokolü, `RemoteRoutePlanner` (POST + SSE + GET, iptal, `Idempotency-Key`, 429).
+
+## Adım 71 — API-6a: SSE okuyucu (Networking)
+
+Tarih: 2026-12-16 · **Durum: tamamlandı.**
+
+**Ne yapıldı**
+- `ServerSentEventParser`: `text/event-stream` gövdesini parça parça okur (WHATWG). `\n`, `\r\n`, `\r` satır sonları,
+  parça sınırı satır ya da `\r\n` ortasında; `: ping` yorumları, `retry` ve tanınmayan alanlar yok sayılır; `id`
+  sonraki olaylara taşınır; `data`'sız olay ve boş satırsız biten yarım olay gönderilmez; UTF-8 olmayan satır atlanır.
+- `APIClient.events(_:resumingAfter:policy:)` (`APIClient+EventStream.swift`): başlıklar, kimlik ve `401 invalid_token`
+  yenilemesi `send` ile aynı; `Accept: text/event-stream`, varsa `Last-Event-ID`. Uç olay (`EventStreamPolicy.isTerminal`)
+  gelince akış biter, sonrası yok sayılır (B-04 savunması). Uç olaysız kapanan ya da kopan bağlantı son `id` ile yeniden
+  açılır; yeni olay getirmeyen ardışık bağlantı sınırı aşılırsa ağ hatası fırlatılır ya da akış uç olaysız biter
+  (çağıran `GET /plans/{id}` ile sorar). `2xx` dışı yanıt `APIError` (yeniden denenmez); `403 registration_required`
+  bildirimi korunur.
+- `HTTPTransport.stream`: yeni gereksinim; varsayılanı `send` ile tüm gövdeyi tek parça verir. `URLSessionTransport`
+  `URLSession.bytes` ile satır satır verir.
+- `APIClient`: `401` yenilemesi (`refreshedToken(replacing:after:)`) ve `2xx` dışı yanıt hatası (`failure(from:…)`)
+  ortak yardımcılara alındı; `send` ve `events` ikisini de kullanır.
+- `FixtureTransport.Response.eventStream(_:)`; `Content-Type` verilirse korunur (varsayılan `application/json`).
+
+**Dosyalar**
+- Eklendi: `Packages/Core/Sources/Networking/ServerSentEvent.swift`, `ServerSentEventParser.swift`,
+  `EventStreamPolicy.swift`, `APIClient+EventStream.swift`; `Packages/Core/Tests/CoreTests/ServerSentEventParserTests.swift`,
+  `APIClientEventStreamTests.swift`.
+- Değişti: `Packages/Core/Sources/Networking/APIClient.swift`, `HTTPTransport.swift`, `Fixtures/FixtureTransport.swift`.
+
+**Kararlar**
+- API-6 planı (6a–6g) proje sahibince onaylandı. Yeni bağımlılık yok, Domain değişmedi.
+- Sözleşme 1.4.0 (B-01, B-03, B-04, B-08, B-14 ve `429` kod ayrımı) 6b ve 6d'de kullanılacak.
+
+**Doğrulama**
+- İlk `verify.sh quick`: lint ✗ (`optional_data_string_conversion`, ayrıştırıcı); düzeltildi.
+- `verify.sh tests Core` ✓ — `tests(Core) 0:05 · toplam 0:05`.
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:11 · tests(Core) 0:04 · tests(Domain) 0:01 · tests(Features) 0:48 ·
+  tests(MapboxKit) 0:55 · tests(Services) 0:10 · toplam 2:15`. Core 75, Domain 64, Features 5, MapboxKit 20, Services 154
+  test geçti.
+- UI testi ve iOS 18 denetimi yok: ekran değişmedi.
+
+**Bilinen eksikler**
+- Gerçek ortamda SSE (2 dakikalık kapanma, kopma sonrası devam) sınanmadı; 6d'de.
+- Akış henüz hiçbir serviste kullanılmıyor.
+
+**Sıradaki adım:** API-6b — sözleşme DTO'ları ve eşleme, fixture'ın sözleşme biçimine geçmesi, `routes.md`.
+
+---
+
+## Adım 70 — Sözleşme 1.4.0: backend düzeltmelerinin doğrulanması ve küme açılma yakınlaşması
+
+Tarih: 2026-12-16 · **Durum: tamamlandı.**
+
+**Ne yapıldı**
+- Backend'in 2026-12-14 eksik listesine (B-01–B-19) verdiği yanıtlar canlı test ortamında misafir oturumuyla sınandı (açılan planlar iptal edildi, kayıt yazılmadı, SMS gönderilmedi). B-02, B-03, B-04, B-06, B-08, B-09, B-11, B-14, B-15, B-16 ve B-17 kapandı. B-18 kısmen kapandı.
+- Proje sahibi sözleşmeyi güncelledi (`onsarj-api.json`, `info.version` 1.0.0 → 1.4.0). Eski sözleşmeyle farkı çıkarıldı. Bağlı uçlarda kırıcı bir değişiklik yok, mevcut DTO'lar yeni yanıtları çözüyor.
+- Backend kümesine dokununca harita artık sabit iki düzey yakınlaşmıyor. Kümenin üzerine, backend'in verdiği `expansion_zoom` düzeyine gidiyor (`StationLayer`, `serverClusterZoomStep` kaldırıldı).
+- `StationCluster` (Domain) `expansionZoom` aldı. DTO'ya `expansion_zoom` eklendi. Eşleyici bu alanı zorunlu tutuyor ve 1–20 aralığını denetliyor. Fixture backend gibi değer üretiyor: kutunun ~390 pt'ye sığdığı düzey, en az istek + 1, en çok 20.
+- Yeni sürekli eksik listesi `Docs/Backend/backend-eksikler.md` açıldı. Bulunan yeni eksikler bu belgeye eklenecek. B-20 (özette `amenities` boş) ve B-21 (detayda olanaklar her istasyonda aynı) bu turda bulundu.
+
+**Dosyalar**
+- Eklenen: `Docs/Backend/backend-eksikler.md`.
+- Değişen: `Packages/Domain/Sources/OnsarjDomain/Models/StationCluster.swift`; `Packages/Services/Sources/StationService/DTO/StationSummaryDTO.swift`, `StationSummaryMapper.swift`, `Fixtures/FixtureStationBackend+Queries.swift`; `Packages/MapboxKit/Sources/MapEngine/Stations/StationLayer.swift`; testler `ServicesTests/StationRepositoryTests.swift`, `FixtureStationBackendTests.swift`, `FeaturesTests/StationFeedTests.swift`; `Docs/Backend/README.md`, `stations.md`, `api-inceleme.md` (9.4 çözüldü).
+- Sözleşme (`Docs/Backend/onsarj-api.json`) proje sahibi tarafından güncellendi.
+
+**Kararlar**
+- Proje sahibinin onayıyla `OnsarjDomain` modeli değişti (`StationCluster.expansionZoom`).
+- `bbox` okunmuyor. Sözleşme kutuya sığdırmayı öneriyor, ama alttaki sayfa haritanın bir kısmını kapatıyor. Bu yüzden iOS kümenin ortasına `expansion_zoom` ile yakınlaşıyor; sözleşme bu yolu da veriyor.
+- `GET /places/suggest`'e `limit` eklenmedi. Ekran, varsayılan 8 önerinin tamamını gösteriyor; daha az öneri isteyen bir ürün kararı yok.
+- B-06: Backend misafire 3 plan hakkı tanıyor (`guest_plan_limit`). iOS'ta K-30 geçerli, kodda değişiklik yok.
+- API-6'yı etkileyenler (bu adımda koda alınmadı, API-6 işinde ele alınacak):
+  - Alternatif planın kendi `plan_id`'si var. "Sürüş" ve "Durağı düzenle" bu kimlikle çalışır; `pinned_station_ids` ile yeniden plan istemeye gerek kalmadı.
+  - Yeni alanlar: `Plan.failure` ve SSE `failure_reason`; `RoutePoint.name` artık `null` olabilir.
+  - Çizgi varsayılan olarak sadeleştirilmiş geliyor; seçenekler `?geometry=` ve `polyline6`.
+  - `429` iki ayrı kodla geliyor: `too_many_active_plans` ve `rate_limited`.
+
+**Doğrulama**
+- `verify.sh quick`: swift-format ✓, build ✓. Swiftlint ✗: kalan tek hata (`optional_data_string_conversion`) bu adımın dosyası değil; API-6 çalışmasının commit edilmemiş `Networking/ServerSentEventParser.swift` dosyasında. Bu adımın iki satır uzunluğu hatası düzeltildi. lint 0:02 · build 0:06 · toplam 0:08.
+- Lint hatası quick'in test adımını atladığı için testler ayrı koşuldu:
+  - `verify.sh tests Services`: 154 test ✓ (0:10).
+  - `verify.sh tests Domain`: 64 test ✓ (0:03).
+  - `verify.sh tests Features FeaturesTests/StationFeedTests`: 5 test ✓ (1:00).
+- UI testi koşulmadı. Yeni ekran yok. Küme dokunma UI testi (`testClustersExpandOnTap`) iOS 26 ve üstünde atlanıyor, ayrıca backend kümesini değil istemci kümesini sınıyor.
+
+**Bilinen eksikler**
+- Backend kümesine dokunma gerçek ortamda simülatörde elle denenmedi.
+- B-01 (`failure`), B-05 (`429` kodları) ve B-07 (SMS) test ortamında sınanmadı (`backend-eksikler.md`, "Doğrulanmayı bekleyenler").
+- Sözleşmede eklenen ürün alanları bağlanmadı: çalışma saatleri, fiyat, son şarj, istasyon araması, e-posta, `support_code`, marka logosu, nominal kapasite, konnektör düzenleme.
+
+**Sıradaki adım**
+- API-6 (plan) yukarıdaki sözleşme değişiklikleriyle bağlanır.
+- `support_code` Ayarlar'daki destek kimliğine bağlanır (Adım 69'daki eksik).
 
 ---
 

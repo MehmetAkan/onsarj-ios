@@ -4,7 +4,7 @@ iOS istemcisinin backend'den beklediği uç noktalar, JSON biçimleri ve doğrul
 Buradaki JSON örnekleri istemcideki fixture'larla **birebir aynı alan adlarını** taşır; backend
 bu biçimi verdiğinde istemcide yalnızca depo uygulaması değişir (CLAUDE.md K-23, K-26).
 
-**Esas belge OpenAPI sözleşmesidir:** [onsarj-api.json](onsarj-api.json) (K-10, OpenAPI 3.0.3). Bu klasördeki
+**Esas belge OpenAPI sözleşmesidir:** [onsarj-api.json](onsarj-api.json) (K-10, OpenAPI 3.0.3; `info.version` 1.4.0, sürüm geçmişi belgenin başında). Bu klasördeki
 diğer belgeler sözleşmeden önce yazılmış **önerilerdir**; alan adları (`camelCase`) ve hata gövdesi (`field`)
 sözleşmeyle çelişir ve sözleşme geçerlidir (`snake_case`, `fields`, `request_id`). Her alan bağlandığında ilgili belge
 sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-inceleme.md](api-inceleme.md)'de.
@@ -13,7 +13,8 @@ sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-i
 |---|---|---|
 | [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: oturum ve `GET /app-config` (API-1), giriş ve hesap (API-2), katalog, garaj ve profiller (API-3), istasyonlar ve şarj ağları (API-4), rota tercihleri ve yer araması (API-5); diğerleri fixture |
 | [api-inceleme.md](api-inceleme.md) | Sözleşmenin iOS incelemesi: belge hataları, eksikler, sorular | — |
-| [backend-eksikler-2026-12.md](backend-eksikler-2026-12.md) | Backend ekibine iletilen öncelikli eksik listesi (API-6 öncesi, test ortamı kanıtlarıyla) | — |
+| [backend-eksikler.md](backend-eksikler.md) | Backend'de açık eksikler: sürekli liste, yeni bulunan eksik buraya eklenir (B-20'den devam) | — |
+| [backend-eksikler-2026-12.md](backend-eksikler-2026-12.md) | 2026-12-14 turu (B-01–B-19); kapananlar ve kalanlar `backend-eksikler.md`'de | — |
 | [account.md](account.md) | Telefonla giriş (`otp/start`, `otp/verify`), hesap (`GET`/`PATCH`/`DELETE /me`), çıkış (`/auth/logout`) | Bağlı (Adım 61); Debug'da `-onsarjBackend fixture` ile `FixtureAuthBackend` |
 | [vehicles.md](vehicles.md) | Garaj (`/me/vehicles`): liste, ekleme, güncelleme, silme, varsayılan araç; sürüş profilleri | Bağlı (Adım 62); Debug'da `-onsarjBackend fixture` ile `FixtureVehicleBackend` |
 | [vehicle-catalog.md](vehicle-catalog.md) | Araç kataloğu: marka → model → varyant, kaynak atfı | Bağlı (Adım 62); Debug'da `-onsarjBackend fixture` ile `FixtureVehicleBackend` |
@@ -21,7 +22,7 @@ sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-i
 | [places.md](places.md) | Yer araması (`/places/suggest`, `/places/retrieve/{id}`), oturum belirteci | Bağlı (Adım 65); Debug'da `-onsarjBackend fixture` ile `FixturePlaceBackend` |
 | [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu (`/charging-networks`): arama ve kimlikle getirme | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
 | [stations.md](stations.md) | Şarj istasyonları: harita (`/stations/map`, backend kümeleri), yakındakiler (`/stations/nearby`, süzgeç ve sıralama), detay (`/stations/{id}`, üniteler) | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
-| [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota, K-28: Mapbox Directions) ve şarj duraklı plan: `POST /routes/plan` (alternatifler, duraklar, varış yüzdeleri) | Debug'da fixture; Release'de ön rota ve plan hata verir |
+| [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota, K-28: Mapbox Directions) ve şarj duraklı plan: `POST /plans`, `GET /plans/{id}`, durak alternatifleri (sözleşme 1.4.0) | Ön rota Mapbox Directions (K-28); plan `RemoteRoutePlanner` ile backend'den, Debug fixture kipinde `FixtureRoutePlanServer`'dan |
 
 ## K-26 özeti
 

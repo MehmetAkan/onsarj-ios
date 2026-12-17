@@ -133,12 +133,12 @@ extension FixtureRoutePlanBackend {
         let availabilities: [(String, Int?)] = [("available", total), ("partial", total / 2), ("unknown", nil)]
         let (availability, available) = availabilities[(seed + 2 * index) % availabilities.count]
         return FixtureChargerRecord(
-            station: StationDTO(
+            station: FixtureChargerRecord.StationRecord(
                 id: isRestArea ? "st_plan_\(seed)_\(number)r" : "st_plan_\(seed)_\(number)",
                 name: "\(network.name ?? "") \(isRestArea ? "Dinlenme Tesisi" : "Yol Üstü") \(number)",
+                availability: availability,
                 network: network,
-                coordinate: CoordinateDTO(latitude: coordinate.latitude, longitude: coordinate.longitude),
-                availability: availability),
+                coordinate: RouteCoordinateDTO(latitude: coordinate.latitude, longitude: coordinate.longitude)),
             chargerPowerKw: generatedPowers[(seed + index) % generatedPowers.count], availableCount: available,
             totalCount: total, amenities: (seed + index).isMultiple(of: 2) ? ["food", "restroom"] : ["parking"],
             rating: nil)

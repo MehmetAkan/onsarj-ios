@@ -5,7 +5,9 @@ import Foundation
 /// (`-onsarjBackend fixture`) ve birim testleri internetsiz koşar; `APIClient`'in başlık, kimlik, hata ve çözme yolu
 /// gerçek ağdaki gibi çalışır.
 ///
-/// Her yanıta `X-Request-ID` eklenir. Tanımsız uç nokta sözleşmedeki `Error` şemasıyla `404 not_found` döner.
+/// Her yanıta `X-Request-ID` eklenir; `Content-Type` verilmediyse `application/json`dur. SSE uçları
+/// `Response.eventStream` ile bütün akışı tek seferde döner (`HTTPTransport.stream`'in varsayılanı). Tanımsız uç
+/// nokta sözleşmedeki `Error` şemasıyla `404 not_found` döner.
 /// Yoldaki `{ad}` biçimli bölüm bir yol parametresidir ve boş olmayan herhangi bir bölümle eşleşir
 /// (ör. "/me/vehicles/{id}"); yanıtlayan değerleri `pathSegments(of:)` ile okur.
 public struct FixtureTransport: HTTPTransport {
@@ -55,6 +57,19 @@ public struct FixtureTransport: HTTPTransport {
             Response(status: status, body: Data(json.utf8), headers: headers)
         }
 
+        /// `200` ve `text/event-stream` gövdesi: olaylar sırayla, her biri `id`, `event` ve `data` satırlarıyla.
+        public static func eventStream(_ events: [ServerSentEvent], headers: [String: String] = [:]) -> Response {
+            let text = events.map { event in
+                let id = event.id.map { "id: \($0)\n" } ?? ""
+                let data = event.data.split(separator: "\n", omittingEmptySubsequences: false)
+                    .map { "data: \($0)\n" }.joined()
+                return id + "event: \(event.event)\n" + data + "\n"
+            }
+            var headers = headers
+            headers["Content-Type"] = "text/event-stream"
+            return Response(status: 200, body: Data(text.joined().utf8), headers: headers)
+        }
+
         /// Sözleşmedeki `Error` şemasında hata.
         public static func error(_ status: Int, code: String, headers: [String: String] = [:]) -> Response {
             json(
@@ -82,7 +97,7 @@ public struct FixtureTransport: HTTPTransport {
         }
         let response = await route?.respond(request) ?? .error(404, code: "not_found")
         var headers = response.headers
-        headers["Content-Type"] = "application/json"
+        headers["Content-Type"] = headers["Content-Type"] ?? "application/json"
         headers["X-Request-ID"] = headers["X-Request-ID"] ?? "fixture-\(UUID().uuidString.prefix(8).lowercased())"
         guard
             let http = HTTPURLResponse(

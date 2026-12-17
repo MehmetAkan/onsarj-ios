@@ -1,7 +1,7 @@
 import OnsarjDomain
 
-/// Rota tercihlerinin JSON biçimi: cihazdaki kayıt (`UserDefaultsRoutePreferencesStore`) ve plan isteğindeki
-/// `preferences` alanı (`RoutePlanRequestDTO`). Biçim `Docs/Backend/route-preferences.md`'dedir.
+/// Rota tercihlerinin cihazdaki kaydının JSON biçimi (`UserDefaultsRoutePreferencesStore`). Biçim
+/// `Docs/Backend/route-preferences.md`'dedir. Backend'e giden biçim `UserRoutePreferencesDTO`'dur.
 struct RoutePreferencesDTO: Codable, Equatable {
     /// Tercih edilen ağ kaydı. Yeni biçim düz dizgedir; eski biçimdeki nesnenin yalnızca `id`'si okunur.
     struct Preferred: Codable, Equatable {

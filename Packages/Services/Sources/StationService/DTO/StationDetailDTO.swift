@@ -1,4 +1,5 @@
 // Şemalar: `StationDetail`, `Evse`, `Connector`, `RatingSummary` (`Docs/Backend/onsarj-api.json`, K-10 ek notu).
+import StationDTO
 
 /// `StationDetail`: özet (`StationSummary`) alanlarının üstüne adres, erişim, üniteler, puan ve kaynak bilgisi. Özet
 /// alanları aynı JSON nesnesindedir (`allOf`). `country_code`, `time_zone`, `source`, `source_updated_at` ve

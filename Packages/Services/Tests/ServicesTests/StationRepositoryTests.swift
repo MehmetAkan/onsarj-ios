@@ -1,6 +1,7 @@
 import Foundation
 import Networking
 import OnsarjDomain
+import StationDTO
 import Testing
 
 @testable import StationService
@@ -54,16 +55,32 @@ struct StationRepositoryTests {
     func mapClusters() async throws {
         let harness = try StationHarness { _, _ in
             StationHarness.ok(
-                #"{"stations":[],"clusters":[{"count":1820,"longitude":29.0,"latitude":41.0},"#
-                    + #"{"count":12,"longitude":28.9,"latitude":41.1}],"clustered":true,"total":1832}"#)
+                #"{"stations":[],"clusters":[{"count":1820,"longitude":29.0,"latitude":41.0,"#
+                    + #""bbox":[28.5,40.6,29.4,41.3],"expansion_zoom":9},"#
+                    + #"{"count":12,"longitude":28.9,"latitude":41.1,"bbox":[28.88,41.09,28.92,41.11],"#
+                    + #""expansion_zoom":14}],"clustered":true,"total":1832}"#)
         }
         let content = try await harness.repository.stationMap(in: Self.box, zoom: 7)
         #expect(
             content
                 == .clusters([
-                    StationCluster(count: 1820, coordinate: GeoCoordinate(latitude: 41, longitude: 29)),
-                    StationCluster(count: 12, coordinate: GeoCoordinate(latitude: 41.1, longitude: 28.9)),
+                    StationCluster(
+                        count: 1820, coordinate: GeoCoordinate(latitude: 41, longitude: 29), expansionZoom: 9),
+                    StationCluster(
+                        count: 12, coordinate: GeoCoordinate(latitude: 41.1, longitude: 28.9), expansionZoom: 14),
                 ]))
+    }
+
+    @Test(
+        "Harita: açılma yakınlaşması eksik ya da aralık dışı küme tüm yanıtı geçersiz kılar",
+        arguments: ["", #","expansion_zoom":0"#, #","expansion_zoom":21"#])
+    func mapClusterExpansionZoomInvalid(_ zoomField: String) async throws {
+        let harness = try StationHarness { _, _ in
+            StationHarness.ok(
+                #"{"stations":[],"clusters":[{"count":5,"longitude":29.0,"latitude":41.0"# + zoomField
+                    + #"}],"clustered":true,"total":5}"#)
+        }
+        await #expect(throws: (any Error).self) { try await harness.repository.stationMap(in: Self.box, zoom: 7) }
     }
 
     @Test("Harita: geçersiz kayıt tüm yanıtı geçersiz kılar")

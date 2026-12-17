@@ -1,12 +1,16 @@
-/// Backend'in kümelediği istasyonlar (`GET /stations/map`, `clustered: true`): sayı ve kümenin konumu.
+/// Backend'in kümelediği istasyonlar (`GET /stations/map`, `clustered: true`): sayı, kümenin konumu ve kümeye
+/// dokununca gidilecek yakınlaşma.
 public struct StationCluster: Sendable, Hashable {
     /// Kümedeki istasyon sayısı.
     public let count: Int
     public let coordinate: GeoCoordinate
+    /// Kümenin kapsadığı alanın telefon ekranına sığdığı yaklaşık yakınlaşma; backend hesaplar.
+    public let expansionZoom: Double
 
-    public init(count: Int, coordinate: GeoCoordinate) {
+    public init(count: Int, coordinate: GeoCoordinate, expansionZoom: Double) {
         self.count = count
         self.coordinate = coordinate
+        self.expansionZoom = expansionZoom
     }
 }
 

@@ -1,0 +1,199 @@
+// Geçici veri (K-23, K-26): backend hazır olana kadar plan uç noktaları bu sunucudan gelir; backend bağlanınca dosya
+// silinir. Planlar ÖRNEKTİR.
+#if DEBUG
+import Foundation
+import Networking
+import OnsarjDomain
+
+/// Plan uç noktalarının bellekteki sunucusu; `RemoteRoutePlanner` fixture istemcisiyle (`FixtureTransport`) buna
+/// bağlanır, böylece Debug ve UI testleri gerçek istemcinin yolundan geçer.
+///
+/// - `POST /plans`: gövdeyi çözer, planı hemen hesaplar (`FixtureRoutePlanBackend`) ve saklar; `202 queued` döner.
+///   Durakları belli olan planların bacakları tahmini rota kaynağından (Debug'da Mapbox Directions) istenir ve plan
+///   bu gerçek bacaklarla yeniden hesaplanır (`FixtureRoutePlanReplay`); kaynak hata verirse fixture çizgisi kalır.
+/// - `GET /plans/{id}/events`: `queued`, üç `stage` ve `completed` olayları bir seferde.
+/// - `GET /plans/{id}`: saklanan bitmiş plan; `geometry` sorgusu yok sayılır.
+/// - `POST /plans/{id}/cancel`: işi iptal edilmiş sayar.
+/// - Alternatifler: planın saklanan isteğinden ve şarj duraklarından hesaplanır (`+Alternatives`).
+///
+/// Backend'in araç kaydı yerine araç deposu kullanılır (aracın kapasitesi ve etkin profilin tüketimi). Senaryolar
+/// `FixtureRoutePlanScenario`'dadır.
+public actor FixtureRoutePlanServer {
+    private struct Job {
+        /// Planı üreten istek (senaryoya göre düzenlenmiş).
+        let body: Data
+        /// Bitmiş plan (`Plan`).
+        let response: Data
+        /// Plan kimliği (önerilen ve alternatifler) → noktaların şarj istasyonu, sırayla; şarj durağı olmayan `nil`.
+        let stations: [String: [String?]]
+        var cancelled = false
+    }
+
+    private let vehicles: any VehicleRepository
+    private let estimator: any RouteEstimating
+    private let scenario: FixtureRoutePlanScenario
+    private let timeZone: TimeZone
+    private var jobs: [String: Job] = [:]
+    private var jobCount = 0
+
+    /// - Parameters:
+    ///   - vehicles: İstekteki aracın ve etkin profilin kaynağı.
+    ///   - estimator: Bacakların çizgisi, mesafesi ve süresi.
+    ///   - scenario: Denenecek hal.
+    ///   - timeZone: `evening` senaryosunda akşam saatinin hesaplandığı saat dilimi.
+    public init(
+        vehicles: any VehicleRepository,
+        estimator: any RouteEstimating,
+        scenario: FixtureRoutePlanScenario = .default,
+        timeZone: TimeZone = .current
+    ) {
+        self.vehicles = vehicles
+        self.estimator = estimator
+        self.scenario = scenario
+        self.timeZone = timeZone
+    }
+
+    /// Plan uç noktalarının fixture rotaları.
+    public nonisolated var routes: [FixtureTransport.Route] {
+        [
+            FixtureTransport.Route(.post, PlanCreateDTO.path) { await self.create($0) },
+            FixtureTransport.Route(.get, "/plans/{id}") { await self.plan($0) },
+            FixtureTransport.Route(.get, "/plans/{id}/events") { await self.events($0) },
+            FixtureTransport.Route(.post, "/plans/{id}/cancel") { await self.cancel($0) },
+            FixtureTransport.Route(.get, ChargeStopAlternativesDTO.path) { await self.alternatives($0) },
+        ]
+    }
+
+    // MARK: - Uç noktalar
+
+    private func create(_ request: URLRequest) async -> FixtureTransport.Response {
+        if scenario == .rateLimited {
+            return .error(429, code: "rate_limited", headers: ["Retry-After": "\(Self.retryAfterSeconds)"])
+        }
+        guard let data = request.httpBody, let dto = try? JSONDecoder().decode(PlanCreateDTO.self, from: data),
+            let body = try? JSONEncoder().encode(departing(dto))
+        else { return .error(422, code: "validation_failed") }
+        let list = (try? await vehicles.vehicles()) ?? []
+        let needed = (try? FixtureRoutePlanBackend.legs(for: body, vehicles: list, scenario: scenario)) ?? []
+        let legs = await estimates(for: needed)
+        jobCount += 1
+        let id = "plan_\(jobCount)"
+        guard
+            let response = try? FixtureRoutePlanBackend.respond(
+                to: body, jobID: id, vehicles: list, scenario: scenario, legs: legs)
+        else { return .error(422, code: "validation_failed") }
+        jobs[id] = Job(body: body, response: response, stations: Self.stations(in: response))
+        return Self.status(id, PlanDTO.queued, code: 202)
+    }
+
+    private func plan(_ request: URLRequest) -> FixtureTransport.Response {
+        let id = Self.segment(1, of: request)
+        guard let job = jobs[id] else { return .error(404, code: "not_found") }
+        if job.cancelled { return Self.status(id, PlanDTO.cancelled) }
+        if scenario == .failed {
+            return .json(
+                200,
+                #"{"id": "\#(id)", "status": "failed", "failure": {"reason": "timeout", "retryable": true}}"#)
+        }
+        return FixtureTransport.Response(status: 200, body: job.response)
+    }
+
+    private func events(_ request: URLRequest) async -> FixtureTransport.Response {
+        let id = Self.segment(1, of: request)
+        guard jobs[id] != nil else { return .error(404, code: "not_found") }
+        if scenario == .slow { try? await Task.sleep(for: FixtureRoutePlanScenario.slowResponseDelay) }
+        if jobs[id]?.cancelled == true { return .eventStream([Self.event(1, "cancelled", "cancelled")]) }
+        var events = [Self.event(1, "queued", "queued")]
+        let stages = scenario == .failed ? ["routing"] : ["routing", "optimizing", "verifying"]
+        for stage in stages {
+            events.append(
+                ServerSentEvent(
+                    id: "\(events.count + 1)", event: "stage",
+                    data: #"{"job_status":"running","stage":"\#(stage)"}"#))
+        }
+        let end = scenario == .failed ? ("failed", "failed") : ("completed", "succeeded")
+        events.append(Self.event(events.count + 1, end.0, end.1))
+        return .eventStream(events)
+    }
+
+    private func cancel(_ request: URLRequest) -> FixtureTransport.Response {
+        let id = Self.segment(1, of: request)
+        guard jobs[id] != nil else { return .error(404, code: "not_found") }
+        jobs[id]?.cancelled = true
+        return Self.status(id, PlanDTO.cancelled)
+    }
+
+    /// Alternatifleri istenen planın kendisi ya da ait olduğu işin bir alternatifi olabilir.
+    private func alternatives(_ request: URLRequest) async -> FixtureTransport.Response {
+        let planID = Self.segment(1, of: request)
+        guard let job = jobs.values.first(where: { $0.stations[planID] != nil }),
+            let stations = job.stations[planID], let index = Int(Self.segment(3, of: request)),
+            stations.indices.contains(index), let stationID = stations[index]
+        else { return .error(404, code: "not_found") }
+        if scenario == .slow { try? await Task.sleep(for: FixtureRoutePlanScenario.slowResponseDelay) }
+        let list = (try? await vehicles.vehicles()) ?? []
+        guard
+            let body = try? FixtureRoutePlanBackend.alternatives(
+                for: job.body, planStationIDs: stations.compactMap { $0 }, stationID: stationID, vehicles: list)
+        else { return .error(422, code: "validation_failed") }
+        return FixtureTransport.Response(status: 200, body: body)
+    }
+
+    // MARK: - Yardımcılar
+
+    private static let retryAfterSeconds = 30
+
+    /// `evening` senaryosunda kalkışı akşama alır; diğerlerinde gövde aynen kalır.
+    private func departing(_ body: PlanCreateDTO) -> PlanCreateDTO {
+        guard scenario == .evening,
+            let requested = body.departureTime.flatMap(PlanTime.date(from:)),
+            let departure = FixtureRoutePlanScenario.eveningDeparture(on: requested, timeZone: timeZone)
+        else { return body }
+        return PlanCreateDTO(
+            origin: body.origin, destination: body.destination, via: body.via, userVehicleID: body.userVehicleID,
+            startSocFraction: body.startSocFraction, departureTime: PlanTime.string(from: departure),
+            preferences: body.preferences, constraints: body.constraints)
+    }
+
+    /// Bacakların tahmini rotaları, eşzamanlı. Alınamayan bacak sonuçta yoktur; o bacağı içeren plan fixture
+    /// çizgisiyle kalır.
+    private func estimates(
+        for legs: Set<FixtureRoutePlanReplay.Leg>
+    ) async -> [FixtureRoutePlanReplay.Leg: RouteEstimate] {
+        await withTaskGroup(of: (FixtureRoutePlanReplay.Leg, RouteEstimate?).self) { group in
+            for leg in legs {
+                group.addTask { [estimator] in (leg, try? await estimator.estimate([leg.from, leg.to]).primary) }
+            }
+            var result: [FixtureRoutePlanReplay.Leg: RouteEstimate] = [:]
+            for await (leg, estimate) in group {
+                result[leg] = estimate
+            }
+            return result
+        }
+    }
+
+    /// Bitmiş plandaki her planın (önerilen ve alternatifler) noktalarının şarj istasyonları.
+    private static func stations(in response: Data) -> [String: [String?]] {
+        guard let dto = try? JSONDecoder().decode(PlanDTO.self, from: response), let id = dto.id else { return [:] }
+        var stations: [String: [String?]] = [:]
+        if let result = dto.result { stations[id] = (result.waypoints ?? []).map(\.stationID) }
+        for alternative in dto.alternatives ?? [] {
+            if let planID = alternative.planID { stations[planID] = (alternative.waypoints ?? []).map(\.stationID) }
+        }
+        return stations
+    }
+
+    private static func status(_ id: String, _ status: String, code: Int = 200) -> FixtureTransport.Response {
+        .json(code, #"{"id": "\#(id)", "status": "\#(status)"}"#)
+    }
+
+    private static func event(_ number: Int, _ name: String, _ status: String) -> ServerSentEvent {
+        ServerSentEvent(id: "\(number)", event: name, data: #"{"job_status":"\#(status)"}"#)
+    }
+
+    private static func segment(_ index: Int, of request: URLRequest) -> String {
+        let segments = FixtureTransport.pathSegments(of: request)
+        return segments.indices.contains(index) ? segments[index] : ""
+    }
+}
+#endif

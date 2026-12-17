@@ -14,8 +14,7 @@ import UIKit
 ///   üstüne biner. Kullanıcının konum noktası (`puck`) varsa katmanlar onun altına girer; nokta sonradan
 ///   eklenirse zaten en üste eklenir. Konum noktası pinlerin altında kalmaz.
 /// - **Dokunma:** pine dokununca `onStationTapped`, kümeye dokununca kümenin açıldığı yakınlaşmaya
-///   yumuşak geçiş (backend kümesinde açılma düzeyi bilinmez; `serverClusterZoomStep` kadar yakınlaşılır), boş
-///   haritaya dokununca `onMapTapped`.
+///   yumuşak geçiş (backend kümesinde backend'in verdiği `expansion_zoom`), boş haritaya dokununca `onMapTapped`.
 @MainActor
 final class StationLayer {
     var onStationTapped: ((Station.ID) -> Void)?
@@ -40,6 +39,8 @@ final class StationLayer {
         static let stationID = "stationID"
         static let image = "image"
         static let pointCount = "point_count"
+        /// Backend kümesinin açılma yakınlaşması (`StationCluster.expansionZoom`).
+        static let expansionZoom = "expansion_zoom"
     }
 
     /// Kümeleme: birleşme yarıçapı (pt) ve kümelemenin süreceği en büyük yakınlaşma. 15 sokak düzeyidir
@@ -51,9 +52,6 @@ final class StationLayer {
 
     /// Kümeye dokununca yakınlaşma geçişinin süresi (sn).
     private static let expansionDuration: TimeInterval = 0.5
-    /// Backend kümesine dokununca yakınlaşma adımı: iki düzey, görünen alanın kenarı dörtte birine iner. Backend
-    /// kümelerinin açıldığı düzeyi bildirmez; tek adım yeterince yaklaşır, küme gerekirse yeniden bölünür.
-    static let serverClusterZoomStep: Double = 2
 
     private weak var mapView: MapboxMaps.MapView?
     private let images: StationImageFactory
@@ -217,7 +215,10 @@ final class StationLayer {
                 geometry: Point(
                     CLLocationCoordinate2D(
                         latitude: cluster.coordinate.latitude, longitude: cluster.coordinate.longitude)))
-            feature.properties = [Property.pointCount: .number(Double(cluster.count))]
+            feature.properties = [
+                Property.pointCount: .number(Double(cluster.count)),
+                Property.expansionZoom: .number(cluster.expansionZoom),
+            ]
             return feature
         }
         map.updateGeoJSONSource(
@@ -272,8 +273,8 @@ final class StationLayer {
                 )))
     }
 
-    /// İstemcinin ve backend'in kümelerine dokunma: istemci kümesi dağıldığı yakınlaşmaya, backend kümesi sabit bir
-    /// adım yakınlaşır.
+    /// İstemcinin ve backend'in kümelerine dokunma: ikisi de kümenin açıldığı yakınlaşmaya gider; istemci kümesinde
+    /// bu düzeyi Mapbox, backend kümesinde backend verir.
     private func addClusterInteractions(to map: MapboxMap) {
         cancelables.append(
             AnyCancelable(
@@ -287,7 +288,7 @@ final class StationLayer {
             AnyCancelable(
                 map.addInteraction(
                     TapInteraction(.layer(ID.serverClusters)) { [weak self] feature, context in
-                        self?.zoomIn(on: feature.originalFeature, at: context.coordinate)
+                        self?.expandServerCluster(feature.originalFeature, at: context.coordinate)
                         return true
                     }
                 )))
@@ -307,12 +308,11 @@ final class StationLayer {
         mapView.mapboxMap.getGeoJsonClusterExpansionZoom(forSourceId: ID.source, feature: cluster, completion: expand)
     }
 
-    /// Haritayı backend kümesinin üzerine `serverClusterZoomStep` kadar yakınlaştırır.
-    private func zoomIn(on cluster: Feature, at coordinate: CLLocationCoordinate2D) {
-        guard let mapView else { return }
+    /// Haritayı backend kümesinin üzerine, backend'in verdiği açılma yakınlaşmasına yumuşakça götürür.
+    private func expandServerCluster(_ cluster: Feature, at coordinate: CLLocationCoordinate2D) {
+        guard let mapView, case .number(let zoom)? = cluster.properties?[Property.expansionZoom] else { return }
         let center: CLLocationCoordinate2D =
             if case .point(let point)? = cluster.geometry { point.coordinates } else { coordinate }
-        let zoom = min(mapView.mapboxMap.cameraState.zoom + Self.serverClusterZoomStep, Clustering.maxZoom + 1)
         mapView.viewport.idle()
         mapView.camera.ease(to: CameraOptions(center: center, zoom: zoom), duration: Self.expansionDuration)
     }

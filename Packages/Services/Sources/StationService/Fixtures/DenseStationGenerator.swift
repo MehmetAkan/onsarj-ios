@@ -1,6 +1,7 @@
 // Debug fixture'ı (K-23): kümeleme ve performans sınaması için. Yalnızca Debug derlemesinde var.
 #if DEBUG
 import Foundation
+import StationDTO
 
 /// `dense` senaryosunun kayıtlarını üretir: Antalya çevresinde 1000, doğusunda (Manavgat–Alanya iç kesimi) 1400 kayıt.
 /// Üretim sabit tohumludur; her çağrı aynı listeyi verir. Adlar, konumlar ve üniteler örnektir. İlk 1000 kaydın konumu

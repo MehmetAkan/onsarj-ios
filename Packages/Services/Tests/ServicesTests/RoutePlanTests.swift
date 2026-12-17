@@ -4,6 +4,89 @@ import Testing
 
 @testable import RoutePlanningService
 
+/// Sözleşme biçimindeki (`Plan`, `PlanResult`) örnek yanıtlar. Değerler örnektir.
+enum PlanJSON {
+    static let station = """
+        {"id": "st_050", "name": "ZES Manavgat Otogar", "longitude": 31.443, "latitude": 36.787,
+         "network_id": "4e0c7a10-0000-4000-8000-000000000001", "network_name": "ZES", "network_logo_url": null,
+         "max_power_kw": 180, "connector_types": ["ccs2"], "evse_count": 4, "available_evse_count": 3,
+         "amenities": ["food", "spa"], "rating": {"average": 4.4, "count": 37}, "status": "busy"}
+        """
+
+    static func chargeStops(station: String = station, arriveFraction: Double = 0.42) -> String {
+        """
+        [{"waypoint_index": 1, "station_id": "st_050", "station_name": "ZES Manavgat Otogar",
+          "network_id": "4e0c7a10-0000-4000-8000-000000000001", "network_name": "ZES",
+          "longitude": 31.443, "latitude": 36.787, "power_kw": 180, "arrive_soc_fraction": \(arriveFraction),
+          "depart_soc_fraction": 0.8, "charge_duration_s": 1260, "station": \(station)}]
+        """
+    }
+
+    static func waypoints(viaKind: String = "via") -> String {
+        """
+        [{"kind": "origin", "longitude": 30.7, "latitude": 36.9, "eta": null, "etd": "2026-12-09T12:00:00Z"},
+         {"kind": "charge_stop", "longitude": 31.443, "latitude": 36.787, "station_id": "st_050",
+          "eta": "2026-12-09T13:35:00Z", "etd": "2026-12-09T13:56:00Z"},
+         {"kind": "\(viaKind)", "longitude": 33.21, "latitude": 37.18, "name": "Karaman",
+          "eta": "2026-12-09T18:56:00Z", "etd": "2026-12-09T18:56:00Z"},
+         {"kind": "destination", "longitude": 37.38, "latitude": 37.07, "name": "Gaziantep",
+          "eta": "2026-12-09T22:21:00Z", "etd": null}]
+        """
+    }
+
+    static let legs = """
+        [{"from_index": 0, "to_index": 1, "distance_m": 120400, "duration_s": 5700,
+          "start_soc_fraction": 0.8, "end_soc_fraction": 0.42},
+         {"from_index": 1, "to_index": 2, "distance_m": 400000, "duration_s": 18000,
+          "start_soc_fraction": 0.8, "end_soc_fraction": 0.3},
+         {"from_index": 2, "to_index": 3, "distance_m": 400000, "duration_s": 12000,
+          "start_soc_fraction": 0.3, "end_soc_fraction": 0.1}]
+        """
+
+    static func result(
+        planID: String = "plan_1",
+        label: String = "recommended",
+        advantage: String = "energy_saving",
+        waypoints: String = waypoints(),
+        chargeStops: String = chargeStops(),
+        legs: String = legs
+    ) -> String {
+        """
+        {"plan_id": "\(planID)", "label": "\(label)",
+         "comparison": {"delta_duration_s": -840, "advantage": "\(advantage)"},
+         "summary": {"distance_m": 968200, "drive_duration_s": 42960, "charge_duration_s": 7560,
+                     "total_duration_s": 51660, "drive_energy_wh": 171300},
+         "waypoints": \(waypoints), "legs": \(legs), "charge_stops": \(chargeStops),
+         "geometry": {"type": "LineString", "coordinates": [[30.7, 36.9], [33.2, 37.2], [37.4, 37.1]]},
+         "warnings": [{"code": "live_availability_unknown"}, {"code": "future_code"}]}
+        """
+    }
+
+    static func plan(
+        status: String = "succeeded",
+        feasibility: String = "feasible",
+        result: String = result(),
+        alternatives: [String] = []
+    ) -> Data {
+        Data(
+            """
+            {"id": "plan_1", "status": "\(status)", "feasibility": "\(feasibility)", "result": \(result),
+             "alternatives": [\(alternatives.joined(separator: ","))]}
+            """
+            .utf8)
+    }
+
+    static func infeasible(_ feasibility: String, warning: String?) -> Data {
+        let warnings = warning.map { #"[{"code": "\#($0)"}]"# } ?? "[]"
+        return Data(
+            """
+            {"id": "plan_9", "status": "succeeded", "feasibility": "\(feasibility)",
+             "result": {"plan_id": "plan_9", "warnings": \(warnings)}}
+            """
+            .utf8)
+    }
+}
+
 @Suite("Plan: istek ve yanıt eşlemesi")
 struct RoutePlanMappingTests {
     private static let points = [
@@ -15,65 +98,11 @@ struct RoutePlanMappingTests {
         ),
     ]
 
-    private static let defaultCharge = """
-        {"chargeMinutes": 21, "chargerPowerKw": 180, "availableCount": 3, "totalCount": 4,
-         "amenities": AMENITIES, "rating": {"average": 4.4, "count": 37}}
-        """
-
-    private static func response(
-        label: String = "recommended",
-        advantage: String? = "energy_saving",
-        amenities: String = #"["food", "spa"]"#,
-        arrivalPercent: Int = 42,
-        chargeBlock: String = defaultCharge,
-        destinationIndex: Int = 2
-    ) -> Data {
-        let advantageJSON = advantage.map { "\"\($0)\"" } ?? "null"
-        let charge = chargeBlock.replacingOccurrences(of: "AMENITIES", with: amenities)
-        return Data(
-            """
-            {"plans": [{
-              "id": "plan_1", "label": "\(label)", "totalDurationMinutes": 861, "drivingMinutes": 716,
-              "chargingMinutes": 126, "distanceKm": 968.2, "energyKwh": 171.3, "deltaMinutes": -14,
-              "advantage": \(advantageJSON),
-              "geometry": {"type": "LineString", "coordinates": [[30.7, 36.9], [33.2, 37.2], [37.4, 37.1]]},
-              "stops": \(stopsJSON(charge: charge, arrivalPercent: arrivalPercent, destinationIndex: destinationIndex))
-            }]}
-            """
-            .utf8)
-    }
-
-    private static func stopsJSON(charge: String, arrivalPercent: Int, destinationIndex: Int) -> String {
-        """
-        [
-            {"id": "s0", "type": "origin", "pointIndex": 0, "coordinate": {"latitude": 36.9, "longitude": 30.7},
-             "arrivalTime": null, "departureTime": "2026-12-09T15:00:00+03:00", "arrivalBatteryPercent": null,
-             "departureBatteryPercent": 80, "charge": null,
-             "legToNext": {"durationMinutes": 95, "distanceKm": 120.4}},
-            {"id": "s1", "type": "charge", "station": {"id": "st_050", "name": "ZES Manavgat Otogar",
-             "availability": "busy",
-             "network": {"id": "4e0c7a10-0000-4000-8000-000000000001", "name": "ZES", "logo_url": null},
-             "coordinate": {"latitude": 36.787, "longitude": 31.443}},
-             "coordinate": {"latitude": 36.787, "longitude": 31.443}, "arrivalTime": "2026-12-09T13:35:00Z",
-             "departureTime": "2026-12-09T13:56:00Z", "arrivalBatteryPercent": \(arrivalPercent),
-             "departureBatteryPercent": 80, "charge": \(charge),
-             "legToNext": {"durationMinutes": 300, "distanceKm": 400}},
-            {"id": "s2", "type": "waypoint", "pointIndex": 1, "coordinate": {"latitude": 37.18, "longitude": 33.21},
-             "arrivalTime": "2026-12-09T18:56:00Z", "departureTime": "2026-12-09T18:56:00Z",
-             "arrivalBatteryPercent": 30, "departureBatteryPercent": 30,
-             "legToNext": {"durationMinutes": 200, "distanceKm": 400}},
-            {"id": "s3", "type": "destination", "pointIndex": \(destinationIndex),
-             "coordinate": {"latitude": 37.07, "longitude": 37.38}, "arrivalTime": "2026-12-10T01:21:00+03:00",
-             "arrivalBatteryPercent": 10}
-        ]
-        """
-    }
-
     private static func plans(_ data: Data) throws -> [RoutePlan] {
-        try RoutePlanMapper.plans(from: JSONDecoder().decode(RoutePlanResponseDTO.self, from: data), points: points)
+        try RoutePlanMapper.plans(from: JSONDecoder().decode(PlanDTO.self, from: data), points: points)
     }
 
-    @Test("İstek gövdesi: noktalar, araç, profil, yüzde, saat dilimli kalkış ve tercihler")
+    @Test("İstek gövdesi: noktalar, araç, kesir, UTC kalkış, tercihler ve kısıtlar")
     func requestBody() throws {
         let draft = try #require(RouteDraft(points: Self.points))
         let request = RoutePlanRequest(
@@ -82,30 +111,35 @@ struct RoutePlanMappingTests {
             drivingProfileID: DrivingProfile.ID("prof_1"), startBattery: BatteryLevel(percent: 80),
             preferences: RoutePreferences(chargeStops: .fewer, avoid: [.tolls]),
             departureTime: Date(timeIntervalSince1970: 1_796_817_600))
-        let istanbul = try #require(TimeZone(identifier: "Europe/Istanbul"))
-        let dto = try #require(RoutePlanRequestDTO(request, timeZone: istanbul))
-        #expect(RoutePlanRequestDTO.path == "/routes/plan")
-        #expect(dto.points.map(\.type) == ["currentLocation", "place", "place"])
-        #expect(dto.points[0].latitude == 36.88 && dto.points[0].name == nil)
-        #expect(dto.points[1].name == "Karaman")
-        #expect(dto.vehicleId == "veh_1" && dto.drivingProfileId == "prof_1" && dto.startBatteryPercent == 80)
-        #expect(dto.departureTime == "2026-12-09T15:00:00+03:00")
+        let dto = try #require(PlanCreateDTO(request))
+        #expect(PlanCreateDTO.path == "/plans")
+        #expect(dto.origin?.latitude == 36.88 && dto.origin?.name == nil)
+        #expect(dto.via.map(\.name) == ["Karaman"] && dto.destination?.name == "Gaziantep")
+        #expect(dto.userVehicleID == "veh_1" && dto.startSocFraction == 0.8)
+        #expect(dto.departureTime == "2026-12-09T12:00:00Z")
         #expect(dto.preferences?.chargeStops == "fewer" && dto.preferences?.avoid == ["tolls"])
+        #expect(dto.constraints?.sameSideOnly == false)
+        let json = try #require(String(bytes: try JSONEncoder().encode(dto), encoding: .utf8))
+        #expect(json.contains("\"user_vehicle_id\"") && json.contains("\"start_soc_fraction\""))
         let withoutLocation = RoutePlanRequest(
             draft: draft, currentLocation: nil, vehicleID: Vehicle.ID("v"), drivingProfileID: DrivingProfile.ID("p"),
             startBattery: .initial, preferences: .default, departureTime: .now)
-        #expect(RoutePlanRequestDTO(withoutLocation, timeZone: istanbul) == nil)
+        #expect(PlanCreateDTO(withoutLocation) == nil)
     }
 
-    @Test("Yanıt eşlemesi: zamanlar, yüzdeler, duraklar, şarj bilgisi")
+    @Test("Yanıt eşlemesi: birimler, zamanlar, yüzdeler, duraklar, şarj bilgisi, uyarılar")
     func mapping() throws {
-        let plan = try #require(try Self.plans(Self.response()).first)
-        #expect(plan.label == .recommended && plan.advantage == .energySaving && plan.deltaMinutes == -14)
-        #expect(plan.totalDurationMinutes == 861 && plan.distanceKm == 968.2 && plan.energyKwh == 171.3)
+        let plan = try #require(try Self.plans(PlanJSON.plan()).first)
+        #expect(plan.id == RoutePlan.ID("plan_1") && plan.label == .recommended && plan.advantage == .energySaving)
+        #expect(plan.deltaMinutes == -14 && plan.totalDurationMinutes == 861 && plan.drivingMinutes == 716)
+        #expect(plan.chargingMinutes == 126 && plan.distanceKm == 968.2 && plan.energyKwh == 171.3)
         #expect(plan.chargeStopCount == 1 && plan.geometry.count == 3)
-        #expect(plan.stops[0].departureTime == RoutePlanTime.date(from: "2026-12-09T12:00:00Z"))
+        #expect(plan.warnings == [.liveAvailabilityUnknown])
+        #expect(plan.stops.map(\.id.rawValue) == ["plan_1_0", "plan_1_1", "plan_1_2", "plan_1_3"])
+        #expect(plan.stops[0].departureTime == PlanTime.date(from: "2026-12-09T12:00:00Z"))
         #expect(plan.stops[1].arrivalTime == plan.stops[0].departureTime?.addingTimeInterval(95 * 60))
         #expect(plan.stops[1].arrivalBatteryPercent == 42 && plan.stops[1].departureBatteryPercent == 80)
+        #expect(plan.stops[2].arrivalBatteryPercent == 30 && plan.stops[3].arrivalBatteryPercent == 10)
         let charging = try #require(plan.stops[1].charging)
         #expect(charging.chargeMinutes == 21 && charging.chargerPowerKw == 180)
         #expect(charging.availableCount == 3 && charging.totalCount == 4)
@@ -119,9 +153,30 @@ struct RoutePlanMappingTests {
                 && plan.stops[0].legToNext == RouteLeg(durationMinutes: 95, distanceKm: 120.4))
     }
 
+    @Test("Alternatifler kendi plan kimliğiyle gelir; en çok iki tanesi alınır")
+    func alternatives() throws {
+        let alternatives = (2...4).map { PlanJSON.result(planID: "plan_\($0)", label: "fastest") }
+        let plans = try Self.plans(PlanJSON.plan(alternatives: alternatives))
+        #expect(plans.map(\.id.rawValue) == ["plan_1", "plan_2", "plan_3"])
+        #expect(plans[1].label == .fastest && plans[1].stops[0].id.rawValue == "plan_2_0")
+        #expect(throws: RoutePlanError.unavailable) {
+            try Self.plans(PlanJSON.plan(alternatives: [PlanJSON.result(planID: "")]))
+        }
+    }
+
+    @Test("İstasyon özeti yoksa durak kendi alanlarından kurulur, ünite sayısı bilinmez")
+    func missingStationSummary() throws {
+        let result = PlanJSON.result(chargeStops: PlanJSON.chargeStops(station: "null"))
+        let plan = try #require(try Self.plans(PlanJSON.plan(result: result)).first)
+        let station = try #require(plan.stops[1].station)
+        #expect(station.id == Station.ID("st_050") && station.name == "ZES Manavgat Otogar")
+        #expect(station.availability == .unknown && plan.stops[1].charging?.totalCount == 0)
+    }
+
     @Test("Tanınmayan etiket ve avantaj nil olur")
     func unknownValues() throws {
-        let plan = try #require(try Self.plans(Self.response(label: "cheapest", advantage: "scenic")).first)
+        let result = PlanJSON.result(label: "cheapest", advantage: "scenic")
+        let plan = try #require(try Self.plans(PlanJSON.plan(result: result)).first)
         #expect(plan.label == nil && plan.advantage == nil)
         #expect(RoutePlanMapper.label(from: "fewest_stops") == .fewestStops)
         #expect(RoutePlanMapper.label(from: "fastest") == .fastest)
@@ -130,11 +185,31 @@ struct RoutePlanMappingTests {
         #expect(RoutePlanMapper.advantage(from: nil) == nil)
     }
 
-    @Test("Geçersiz yanıt kullanılmaz: yüzde aralık dışı, şarjsız şarj durağı, olmayan nokta")
+    @Test("Plan çıkmayan iş: karayolu yoksa noRoute, menzil yetmiyorsa unreachable, diğerleri unavailable")
+    func infeasible() {
+        #expect(throws: RoutePlanError.noRoute) {
+            try Self.plans(PlanJSON.infeasible("no_feasible_plan_found", warning: "no_road_route"))
+        }
+        #expect(throws: RoutePlanError.unreachable) {
+            try Self.plans(PlanJSON.infeasible("no_feasible_plan_found", warning: "no_reachable_charger"))
+        }
+        #expect(throws: RoutePlanError.unreachable) {
+            try Self.plans(PlanJSON.infeasible("search_budget_exhausted", warning: nil))
+        }
+        #expect(throws: RoutePlanError.unavailable) {
+            try Self.plans(PlanJSON.infeasible("invalid_input", warning: nil))
+        }
+        #expect(throws: RoutePlanError.unavailable) { try Self.plans(PlanJSON.plan(status: "failed")) }
+    }
+
+    @Test("Geçersiz yanıt kullanılmaz: kesir aralık dışı, şarjsız şarj durağı, tutarsız nokta türü, eksik bacak")
     func invalidResponses() {
-        #expect(throws: RoutePlanError.unavailable) { try Self.plans(Self.response(arrivalPercent: 120)) }
-        #expect(throws: RoutePlanError.unavailable) { try Self.plans(Self.response(chargeBlock: "null")) }
-        #expect(throws: RoutePlanError.unavailable) { try Self.plans(Self.response(destinationIndex: 7)) }
-        #expect(throws: RoutePlanError.unavailable) { try Self.plans(Data(#"{"plans": []}"#.utf8)) }
+        let outOfRange = PlanJSON.result(chargeStops: PlanJSON.chargeStops(arriveFraction: 1.2))
+        let withoutCharge = PlanJSON.result(chargeStops: "[]")
+        let wrongKind = PlanJSON.result(waypoints: PlanJSON.waypoints(viaKind: "charge_stop"))
+        let missingLeg = PlanJSON.result(legs: "[]")
+        for result in [outOfRange, withoutCharge, wrongKind, missingLeg] {
+            #expect(throws: RoutePlanError.unavailable) { try Self.plans(PlanJSON.plan(result: result)) }
+        }
     }
 }

@@ -26,7 +26,9 @@ import VehicleService
 /// - `-onsarjStationScenario dense`: 2400 istasyonluk yoğun veri (`FixtureStationScenario`); varsayılan elle yazılmış
 ///   liste;
 /// - `-onsarjResetRoutePreferences YES`: açılışta rota tercihleri sıfırlanır, fixture backend'deki kayıt ve cihazdaki
-///   kayıt (kalıcılığı sınayan UI testinin ilk açılışı; simülatörün verisine elle dokunulmaz).
+///   kayıt (kalıcılığı sınayan UI testinin ilk açılışı; simülatörün verisine elle dokunulmaz);
+/// - `-onsarjRouteScenario default|unreachable|slow|evening|failed|rateLimited`: plan sunucusunun hali
+///   (`FixtureRoutePlanScenario`).
 struct BackendDependencies: Sendable {
     /// Tek oturum yöneticisi. İstem dışı biten oturum `session.endings` ile bildirilir.
     let session: SessionManager
@@ -52,6 +54,8 @@ struct BackendDependencies: Sendable {
     let routePreferencesStore: any RoutePreferencesStoring
     /// Yer araması (`/places`). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
     let placeSearch: any PlaceSearching
+    /// `-onsarjBackend fixture` kipi mi (yalnızca Debug'da `true` olabilir).
+    private let isFixture: Bool
 
     /// `-onsarjBackend` argümanının `UserDefaults` anahtarı ve fixture değeri.
     private static let backendKey = "onsarjBackend"
@@ -76,7 +80,7 @@ struct BackendDependencies: Sendable {
             vehicleRepository: RemoteVehicleRepository(client: client),
             stationRepository: RemoteStationRepository(client: client),
             chargingNetworkCatalog: RemoteChargingNetworkCatalog(client: client),
-            localRoutePreferences: UserDefaultsRoutePreferencesStore())
+            localRoutePreferences: UserDefaultsRoutePreferencesStore(), isFixture: false)
     }
 
     private init(
@@ -87,8 +91,10 @@ struct BackendDependencies: Sendable {
         vehicleRepository: any VehicleRepository,
         stationRepository: any StationRepository,
         chargingNetworkCatalog: any ChargingNetworkCatalog,
-        localRoutePreferences: UserDefaultsRoutePreferencesStore
+        localRoutePreferences: UserDefaultsRoutePreferencesStore,
+        isFixture: Bool
     ) {
+        self.isFixture = isFixture
         self.session = session
         self.client = client
         self.onboarding = onboarding
@@ -101,6 +107,24 @@ struct BackendDependencies: Sendable {
         accountRepository = RemoteAccountRepository(client: client, session: session, onboarding: onboarding)
         routePreferencesStore = RemoteRoutePreferencesStore(client: client, local: localRoutePreferences)
         placeSearch = RemotePlaceSearch(client: client)
+    }
+
+    /// Şarj duraklı plan (`/plans`, SSE). Fixture kipinde bellekteki plan sunucusu (`FixtureRoutePlanServer`): araç ve
+    /// etkin profil `vehicles`'tan, gerçek bacaklar `estimator`'dan; senaryo `-onsarjRouteScenario
+    /// default|unreachable|slow|evening|failed|rateLimited` (`FixtureRoutePlanScenario`).
+    func routePlanner(vehicles: any VehicleRepository, estimator: any RouteEstimating) -> any RoutePlanning {
+        #if DEBUG
+        if isFixture {
+            let value = UserDefaults.standard.string(forKey: FixtureRoutePlanScenario.userDefaultsKey)
+            let server = FixtureRoutePlanServer(
+                vehicles: vehicles, estimator: estimator, scenario: FixtureRoutePlanScenario(value: value))
+            let planClient = APIClient(
+                configuration: FixtureTransport.configuration, transport: FixtureTransport(routes: server.routes),
+                tokens: session, locale: Self.interfaceLocale)
+            return RemoteRoutePlanner(client: planClient)
+        }
+        #endif
+        return RemoteRoutePlanner(client: client)
     }
 
     #if DEBUG
@@ -138,7 +162,7 @@ struct BackendDependencies: Sendable {
             vehicleRepository: RemoteVehicleRepository(fixtureClient: client),
             stationRepository: RemoteStationRepository(fixtureClient: client),
             chargingNetworkCatalog: RemoteChargingNetworkCatalog(fixtureClient: client),
-            localRoutePreferences: localRoutePreferences)
+            localRoutePreferences: localRoutePreferences, isFixture: true)
     }
 
     /// Rota tercihlerinin fixture backend'i ve cihazdaki kaydı; `-onsarjResetRoutePreferences` ikisini de siler.

@@ -17,7 +17,9 @@ struct PlanResultModelTests {
             self.error = error
         }
 
-        func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
+        func plan(
+            _ request: RoutePlanRequest, onStage: @escaping @Sendable (RoutePlanStage) async -> Void
+        ) async throws -> [RoutePlan] {
             requests.append(request)
             if let error { throw error }
             return TestPlans.plans

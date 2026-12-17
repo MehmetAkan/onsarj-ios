@@ -37,8 +37,11 @@ anlatır. API-4'ten (2026-12-13) önceki öneri biçimi (`GET /stations?bbox=`, 
   tek lekeye döner; proje sahibinin kararı).
 - `clustered: false`: `stations` gelir, istemci Mapbox kaynak düzeyinde kümeler. Alınan bölge yakınlaşmadan bağımsız
   hatırlanır (son 8 bölge), içinde kalan görünüm için yeniden istenmez.
-- `clustered: true`: `clusters` (`count`, `longitude`, `latitude`) çizilir. Bölge aynı tam sayı yakınlaşmada
-  hatırlanır. Kümeye dokununca harita sabit iki adım yakınlaşır (`StationLayer.serverClusterZoomStep`).
+- `clustered: true`: `clusters` (`count`, `longitude`, `latitude`, `expansion_zoom`) çizilir. Bölge aynı tam sayı
+  yakınlaşmada hatırlanır. Kümeye dokununca harita kümenin üzerine, backend'in verdiği `expansion_zoom`'a yumuşakça
+  gider (sözleşme 1.2.0). `expansion_zoom` eksik ya da 1–20 dışındaysa yanıt geçersiz sayılır. `bbox` okunmaz:
+  sözleşme kutuya sığdırmayı öneriyor, ama alttaki sayfa haritanın bir kısmını kapattığı için iOS kümenin
+  ortasına yakınlaşmayı sürdürüyor (sözleşmenin `expansion_zoom` için verdiği seçenek).
 - Hata kullanıcıya gösterilmez; bölge alınmamış sayılır, kamera yeniden durunca tekrar denenir.
 
 ### Yakındakiler: `GET /stations/nearby`

@@ -32,7 +32,7 @@ public struct RemoteStationRepository: StationRepository {
 
     public func stationMap(in box: GeoBoundingBox, zoom: Double) async throws -> StationMapContent {
         let dto = try await send(StationRequests.map(in: box, zoom: zoom))
-        return try StationSummaryMapper.content(from: dto, acceptsFileLogoURLs: acceptsFileLogoURLs)
+        return try StationMapMapper.content(from: dto, acceptsFileLogoURLs: acceptsFileLogoURLs)
     }
 
     public func stationDetail(_ id: Station.ID) async throws -> StationDetail {
@@ -42,7 +42,7 @@ public struct RemoteStationRepository: StationRepository {
 
     public func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] {
         let list = try await send(StationRequests.nearby(query))
-        return try StationSummaryMapper.items(from: list, acceptsFileLogoURLs: acceptsFileLogoURLs)
+        return try StationMapMapper.items(from: list, acceptsFileLogoURLs: acceptsFileLogoURLs)
     }
 
     private func send<Response>(_ request: APIRequest<Response>) async throws -> Response {

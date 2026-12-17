@@ -2,6 +2,7 @@
 import Foundation
 import Networking
 import OnsarjDomain
+import StationDTO
 
 /// Harita ve yakındakiler: sözleşmedeki parametreler, süzme, sıralama ve kümeleme.
 extension FixtureStationBackend {
@@ -42,8 +43,22 @@ extension FixtureStationBackend {
                 return StationClusterDTO(
                     count: members.count,
                     longitude: members.compactMap(\.longitude).reduce(0, +) / count,
-                    latitude: members.compactMap(\.latitude).reduce(0, +) / count)
+                    latitude: members.compactMap(\.latitude).reduce(0, +) / count,
+                    expansionZoom: expansionZoom(of: members, requestedZoom: zoom))
             }
+    }
+
+    /// Backend gibi: üyelerin kutusunun ~390 pt genişliğe (512 pt'lik döşemede) sığdığı yakınlaşma; en az istekteki
+    /// yakınlaşmanın bir üstü, en çok 20.
+    private func expansionZoom(of members: [StationSummaryDTO], requestedZoom: Double) -> Int {
+        let longitudes = members.compactMap(\.longitude)
+        let latitudes = members.compactMap(\.latitude)
+        let span = max(
+            (longitudes.max() ?? 0) - (longitudes.min() ?? 0), (latitudes.max() ?? 0) - (latitudes.min() ?? 0))
+        let lowest = Int(requestedZoom.rounded(.down)) + 1
+        guard span > 0 else { return 20 }
+        let fitting = Int(log2(390 * 360 / (512 * span)).rounded(.down))
+        return min(max(fitting, lowest), 20)
     }
 
     // MARK: - Yakındakiler

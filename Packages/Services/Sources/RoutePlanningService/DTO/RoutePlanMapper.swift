@@ -2,38 +2,59 @@ import Foundation
 import OnsarjDomain
 import StationDTO
 
-/// Plan yanıtını Domain modeline çevirir. Yarım plan ekrana ve navigasyona taşınmaz: zorunlu alanı eksik,
+/// Bitmiş planı (`PlanDTO`) Domain modeline çevirir. Yarım plan ekrana ve navigasyona taşınmaz: zorunlu alanı eksik,
 /// aralık dışı veya çözülemeyen bir değer `RoutePlanError.unavailable` fırlatır. Tanınmayan etiket ve avantaj
-/// `nil`, tanınmayan olanak atlanır, tanınmayan müsaitlik `unknown` olur (backend yeni değer ekleyebilir).
+/// `nil`, tanınmayan olanak ve uyarı atlanır (backend yeni değer ekleyebilir).
+///
+/// Birimler: süreler saniyeden dakikaya (yuvarlanır), mesafe metreden km'ye, enerji Wh'den kWh'ye, batarya 0…1
+/// kesrinden yüzdeye (yuvarlanır) çevrilir.
 enum RoutePlanMapper {
-    /// En çok bu kadar alternatif gösterilir; fazlası atlanır.
-    static let maximumPlanCount = 3
+    /// Önerilenin yanında en çok bu kadar alternatif gösterilir; fazlası atlanır.
+    static let maximumAlternativeCount = 2
 
-    /// - Parameter points: İstekteki noktalar; ara durak ve hedef `pointIndex` ile bunlara bağlanır.
-    static func plans(from dto: RoutePlanResponseDTO, points: [RoutePoint]) throws -> [RoutePlan] {
-        guard let plans = dto.plans, !plans.isEmpty else { throw RoutePlanError.unavailable }
-        return try plans.prefix(maximumPlanCount).map { try plan(from: $0, points: points) }
+    /// Bitmiş planın önerilen sonucu ve alternatifleri; ilki önerilen plandır, kimliği `Plan.id`'dir, alternatifler
+    /// kendi `plan_id`'leriyle gelir.
+    /// - Parameter points: İstekteki noktalar; ara nokta ve hedef bunlara bağlanır.
+    static func plans(from dto: PlanDTO, points: [RoutePoint]) throws -> [RoutePlan] {
+        guard dto.status == PlanDTO.succeeded, let id = nonEmpty(dto.id) else { throw RoutePlanError.unavailable }
+        guard dto.feasibility == PlanDTO.feasible else { throw infeasibility(of: dto) }
+        guard let result = dto.result else { throw RoutePlanError.unavailable }
+        let recommended = try plan(from: result, id: id, points: points)
+        let alternatives = try (dto.alternatives ?? []).prefix(maximumAlternativeCount)
+            .map { alternative in
+                guard let alternativeID = nonEmpty(alternative.planID) else { throw RoutePlanError.unavailable }
+                return try plan(from: alternative, id: alternativeID, points: points)
+            }
+        return [recommended] + alternatives
     }
 
-    static func plan(from dto: RoutePlanDTO, points: [RoutePoint]) throws -> RoutePlan {
-        guard let id = nonEmpty(dto.id),
-            let total = dto.totalDurationMinutes, total >= 0,
-            let driving = dto.drivingMinutes, driving >= 0,
-            let charging = dto.chargingMinutes, charging >= 0,
-            let distanceKm = dto.distanceKm, distanceKm >= 0,
-            let energyKwh = dto.energyKwh, energyKwh >= 0,
-            let stopDTOs = dto.stops, stopDTOs.count >= 2
-        else { throw RoutePlanError.unavailable }
-        let geometry = try line(from: dto.geometry)
-        let stops = try stopDTOs.map { try stop(from: $0, points: points) }
-        guard case .origin = stops[0].kind, case .destination = stops[stops.count - 1].kind else {
-            throw RoutePlanError.unavailable
+    /// Plan çıkmayan bitmiş iş: karayolu yoksa `noRoute`, menzil ya da kısıt yetmiyorsa `unreachable`; veri ya da
+    /// sağlayıcı eksikliği gibi geçici durumlar `unavailable`.
+    static func infeasibility(of dto: PlanDTO) -> RoutePlanError {
+        let warnings = warnings(from: dto.result?.warnings)
+        switch dto.feasibility {
+        case "no_feasible_plan_found", "search_budget_exhausted":
+            return warnings.contains(.noRoadRoute) ? .noRoute : .unreachable
+        default:
+            return .unavailable
         }
+    }
+
+    static func plan(from dto: PlanResultDTO, id: String, points: [RoutePoint]) throws -> RoutePlan {
+        guard let summary = dto.summary,
+            let total = duration(summary.totalDurationS), let driving = duration(summary.driveDurationS),
+            let charging = duration(summary.chargeDurationS),
+            let distance = summary.distanceM, distance >= 0,
+            let energy = summary.driveEnergyWh, energy >= 0
+        else { throw RoutePlanError.unavailable }
         return RoutePlan(
             id: RoutePlan.ID(id), label: label(from: dto.label), totalDurationMinutes: total,
-            drivingMinutes: driving, chargingMinutes: charging, distanceKm: distanceKm, energyKwh: energyKwh,
-            geometry: geometry, deltaMinutes: dto.deltaMinutes, advantage: advantage(from: dto.advantage),
-            stops: stops)
+            drivingMinutes: driving, chargingMinutes: charging, distanceKm: distance / 1000, energyKwh: energy / 1000,
+            geometry: try line(from: dto.geometry),
+            deltaMinutes: dto.comparison?.deltaDurationS.map(minutes),
+            advantage: advantage(from: dto.comparison?.advantage),
+            stops: try RoutePlanStopMapper.stops(from: dto, planID: id, points: points),
+            warnings: warnings(from: dto.warnings))
     }
 
     static func label(from value: String?) -> RoutePlanLabel? {
@@ -54,78 +75,52 @@ enum RoutePlanMapper {
         }
     }
 
-    // MARK: - Durak
-
-    static func stop(from dto: RoutePlanStopDTO, points: [RoutePoint]) throws -> RoutePlanStop {
-        guard let id = nonEmpty(dto.id), let coordinate = coordinate(from: dto.coordinate) else {
-            throw RoutePlanError.unavailable
-        }
-        let kind = try kind(from: dto, points: points)
-        let charging = try dto.charge.map(charging(from:))
-        guard (charging != nil) == (dto.type == RoutePlanStopDTO.chargeType) else { throw RoutePlanError.unavailable }
-        return RoutePlanStop(
-            id: RoutePlanStop.ID(id), kind: kind, coordinate: coordinate,
-            arrivalTime: try time(from: dto.arrivalTime), departureTime: try time(from: dto.departureTime),
-            arrivalBatteryPercent: try percent(dto.arrivalBatteryPercent),
-            departureBatteryPercent: try percent(dto.departureBatteryPercent),
-            charging: charging, legToNext: try dto.legToNext.map(leg(from:)))
+    static func warnings(from dtos: [PlanWarningDTO]?) -> [RoutePlanWarning] {
+        (dtos ?? []).compactMap { $0.code.flatMap(RoutePlanWarning.init(rawValue:)) }
     }
 
-    private static func kind(from dto: RoutePlanStopDTO, points: [RoutePoint]) throws -> RoutePlanStop.Kind {
-        switch dto.type {
-        case RoutePlanStopDTO.originType:
-            return .origin
-        case RoutePlanStopDTO.waypointType:
-            return .waypoint(try point(at: dto.pointIndex, in: points))
-        case RoutePlanStopDTO.destinationType:
-            return .destination(try point(at: dto.pointIndex, in: points))
-        case RoutePlanStopDTO.chargeType:
-            guard let station = dto.station else { throw RoutePlanError.unavailable }
-            return .charge(try self.station(from: station))
-        default:
-            throw RoutePlanError.unavailable
-        }
-    }
+    // MARK: - İstasyon
 
-    private static func point(at index: Int?, in points: [RoutePoint]) throws -> RoutePoint {
-        guard let index, points.indices.contains(index) else { throw RoutePlanError.unavailable }
-        return points[index]
-    }
-
-    /// İstasyon özeti: `GET /stations` kaydıyla aynı eşleme (`StationMapper`); eşlenemezse plan geçersizdir.
-    static func station(from dto: StationDTO) throws -> Station {
+    /// İstasyon özeti: istasyon ekranlarıyla aynı eşleme (`StationSummaryMapper`); eşlenemezse plan geçersizdir.
+    static func station(from dto: StationSummaryDTO, at index: Int) throws -> Station {
         do {
-            return try StationMapper.station(from: dto, at: 0, acceptsFileLogoURLs: false)
+            return try StationSummaryMapper.station(from: dto, at: index, acceptsFileLogoURLs: false)
         } catch {
             throw RoutePlanError.unavailable
         }
     }
 
-    static func charging(from dto: PlanChargeDTO) throws -> RoutePlanCharging {
-        guard let minutes = dto.chargeMinutes, minutes >= 0,
-            let power = dto.chargerPowerKw, power > 0,
-            let total = dto.totalCount, total >= 0
-        else { throw RoutePlanError.unavailable }
-        if let available = dto.availableCount, !(0...total).contains(available) { throw RoutePlanError.unavailable }
-        let rating = dto.rating.flatMap { rating in
-            rating.average.flatMap { average in rating.count.map { RatingSummary(average: average, count: $0) } }
-        }
-        return RoutePlanCharging(
-            chargeMinutes: minutes, chargerPowerKw: power, availableCount: dto.availableCount, totalCount: total,
-            amenities: (dto.amenities ?? []).compactMap(Amenity.init(rawValue:)), rating: rating)
-    }
-
-    private static func leg(from dto: RouteLegDTO) throws -> RouteLeg {
-        guard let minutes = dto.durationMinutes, minutes >= 0, let distance = dto.distanceKm, distance >= 0 else {
+    /// Ünite sayıları; eksik ya da aralık dışıysa plan geçersizdir.
+    static func units(of dto: StationSummaryDTO, at index: Int) throws -> (total: Int, available: Int?) {
+        do {
+            return try StationSummaryMapper.units(from: dto, at: index)
+        } catch {
             throw RoutePlanError.unavailable
         }
-        return RouteLeg(durationMinutes: minutes, distanceKm: distance)
     }
 
     // MARK: - Değerler
 
-    /// GeoJSON çizgisi; ön rotanın eşlemesiyle aynı kurallar.
+    /// Saniye → dakika, yuvarlanmış.
+    static func minutes(_ seconds: Double) -> Int {
+        Int((seconds / 60).rounded())
+    }
+
+    /// Eksi olmayan süre, dakika; yoksa ya da eksiyse `nil`.
+    private static func duration(_ seconds: Double?) -> Int? {
+        guard let seconds, seconds >= 0, seconds.isFinite else { return nil }
+        return minutes(seconds)
+    }
+
+    /// 0…1 kesri → yüzde; yoksa ya da aralık dışıysa `nil`.
+    static func percent(_ fraction: Double?) -> Int? {
+        guard let fraction, (0...1).contains(fraction) else { return nil }
+        return Int((fraction * 100).rounded())
+    }
+
+    /// GeoJSON çizgisi; ön rotanın eşlemesiyle aynı kurallar. `?geometry=none` ile gelen `null` boş çizgidir.
     private static func line(from dto: LineStringDTO?) throws -> [GeoCoordinate] {
+        guard let dto else { return [] }
         do {
             return
                 try RouteEstimateMapper.estimate(
@@ -137,30 +132,7 @@ enum RoutePlanMapper {
         }
     }
 
-    private static func coordinate(from dto: RouteCoordinateDTO?) -> GeoCoordinate? {
-        guard let latitude = dto?.latitude, let longitude = dto?.longitude else { return nil }
-        let coordinate = GeoCoordinate(latitude: latitude, longitude: longitude)
-        return coordinate.isValid ? coordinate : nil
-    }
-
-    /// Yoksa `nil`; varsa çözülmeli.
-    private static func time(from value: String?) throws -> Date? {
-        guard let value else { return nil }
-        guard let date = RoutePlanTime.date(from: value) else { throw RoutePlanError.unavailable }
-        return date
-    }
-
-    /// Yoksa `nil`; varsa 0…100 olmalı.
-    private static func percent(_ value: Int?) throws -> Int? {
-        guard let value else { return nil }
-        guard (0...100).contains(value) else { throw RoutePlanError.unavailable }
-        return value
-    }
-
-    private static func nonEmpty(_ value: String?) -> String? {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
-            return nil
-        }
-        return trimmed
+    static func nonEmpty(_ value: String?) -> String? {
+        StationSummaryMapper.nonEmpty(value)
     }
 }

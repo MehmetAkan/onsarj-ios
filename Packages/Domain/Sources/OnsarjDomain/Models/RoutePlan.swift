@@ -33,6 +33,8 @@ public struct RoutePlan: Sendable, Hashable, Identifiable {
     public let advantage: PlanAdvantage?
     /// Başlangıç ve hedef dahil sıralı duraklar.
     public let stops: [RoutePlanStop]
+    /// Sonucun varsayımları ve sınırları, backend'in sırasıyla.
+    public let warnings: [RoutePlanWarning]
 
     public init(
         id: ID,
@@ -45,7 +47,8 @@ public struct RoutePlan: Sendable, Hashable, Identifiable {
         geometry: [GeoCoordinate],
         deltaMinutes: Int?,
         advantage: PlanAdvantage?,
-        stops: [RoutePlanStop]
+        stops: [RoutePlanStop],
+        warnings: [RoutePlanWarning] = []
     ) {
         self.id = id
         self.label = label
@@ -58,6 +61,7 @@ public struct RoutePlan: Sendable, Hashable, Identifiable {
         self.deltaMinutes = deltaMinutes
         self.advantage = advantage
         self.stops = stops
+        self.warnings = warnings
     }
 
     /// Şarj duraklarının sayısı.

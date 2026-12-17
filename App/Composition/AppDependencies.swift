@@ -107,21 +107,10 @@ final class AppDependencies {
         return MapboxRouteEstimator(accessToken: mapboxAccessToken)
     }
 
-    /// Şarj duraklı plan (R2). Debug'da fixture (K-23, K-26): istekler bellekteki bir backend gibi yanıtlanır, araç
-    /// ve profil araç deposundan okunur. Senaryo başlatma argümanıyla seçilir: `-onsarjRouteScenario unreachable`
-    /// (her istek "ulaşılamıyor"); varsayılan hesaplanan plan. Release'de hata: backend bağlanana kadar uydurma plan
-    /// dağıtıma girmez; plan sonucu "Rota planlanamadı" gösterir.
-    private(set) lazy var routePlanner: any RoutePlanning = makeRoutePlanner()
-
-    private func makeRoutePlanner() -> any RoutePlanning {
-        #if DEBUG
-        let value = UserDefaults.standard.string(forKey: FixtureRoutePlanScenario.userDefaultsKey)
-        let scenario = FixtureRoutePlanScenario(value: value)
-        return FixtureRoutePlanner(vehicleRepository: vehicleRepository, estimator: routeEstimator, scenario: scenario)
-        #else
-        return UnavailableRoutePlanner()
-        #endif
-    }
+    /// Şarj duraklı plan (R2): backend (`/plans`, SSE); `-onsarjBackend fixture` kipinde bellekteki plan sunucusu
+    /// (`BackendDependencies.routePlanner`).
+    private(set) lazy var routePlanner: any RoutePlanning = backend.routePlanner(
+        vehicles: vehicleRepository, estimator: routeEstimator)
 
     /// Şarj ağı kataloğu (`/charging-networks`); backend kipi `vehicleRepository` ile aynıdır.
     var chargingNetworkCatalog: any ChargingNetworkCatalog {
@@ -151,18 +140,3 @@ final class AppDependencies {
         #endif
     }
 }
-
-#if !DEBUG
-/// Release'de, backend bağlanana kadar plan ve durak alternatifleri yoktur.
-private struct UnavailableRoutePlanner: RoutePlanning {
-    func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
-        throw RoutePlanError.unavailable
-    }
-
-    func alternatives(
-        for stopIndex: Int, in plan: RoutePlan, request: RoutePlanRequest
-    ) async throws -> [StopAlternative] {
-        throw RoutePlanError.unavailable
-    }
-}
-#endif

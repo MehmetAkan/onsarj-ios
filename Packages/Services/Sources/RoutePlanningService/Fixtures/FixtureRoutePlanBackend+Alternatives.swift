@@ -5,9 +5,10 @@
 import Foundation
 import OnsarjDomain
 
-/// `GET /routes/plans/{planId}/stops/{stopIndex}/alternatives` uç noktasının bellekteki karşılığı.
+/// `GET /plans/{id}/charge-stops/{waypoint_index}/alternatives` uç noktasının bellekteki karşılığı.
 ///
-/// Gerçek backend planı kimliğiyle saklar; fixture saklamaz, planı isteğinden ve şarj duraklarından yeniden bulur.
+/// Fixture sunucusu (`FixtureRoutePlanServer`) yalnızca planın isteğini ve şarj duraklarını saklar; plan bunlardan
+/// yeniden bulunur.
 ///
 /// **Hesap** (`Docs/Backend/routes.md` → Durak alternatifleri):
 /// - **Adaylar:** rotanın yakın istasyonları (hazır rotada çizgiye en çok 30 km uzaktaki fixture istasyonları,
@@ -26,7 +27,7 @@ extension FixtureRoutePlanBackend {
     private static let positionToleranceKm: Double = 2
 
     /// - Parameters:
-    ///   - body: Planı üreten istek (`RoutePlanRequestDTO`).
+    ///   - body: Planı üreten istek (`PlanCreateDTO`).
     ///   - planStationIDs: Planın şarj duraklarının istasyonları, sırayla (backend'in plan kaydının yerine).
     ///   - stationID: Alternatifleri istenen durağın istasyonu.
     static func alternatives(
@@ -50,13 +51,12 @@ extension FixtureRoutePlanBackend {
             alternative(charger, replacing: stopCharger, in: base, current: current, request: request)
         }
         let sorted = alternatives.sorted { first, second in
-            let lhs: (Int, Int) = (first.tripDeltaMinutes ?? 0, first.detourMinutes ?? 0)
-            let rhs: (Int, Int) = (second.tripDeltaMinutes ?? 0, second.detourMinutes ?? 0)
+            let lhs: (Double, Double) = (first.tripDeltaS ?? 0, first.detourS ?? 0)
+            let rhs: (Double, Double) = (second.tripDeltaS ?? 0, second.detourS ?? 0)
             return lhs < rhs
         }
         return try JSONEncoder()
-            .encode(
-                StopAlternativesResponseDTO(alternatives: Array(sorted.prefix(alternativeLimit))))
+            .encode(ChargeStopAlternativesDTO(alternatives: Array(sorted.prefix(alternativeLimit))))
     }
 
     /// Durağın değiştirilebileceği aralık (km): önceki şarj durağından (yoksa kalkıştan) sonraki şarj durağına
@@ -76,7 +76,7 @@ extension FixtureRoutePlanBackend {
         in base: FixtureRoutePlanCalculator.Route,
         current: Candidate,
         request: ValidRequest
-    ) -> StopAlternativeDTO? {
+    ) -> ChargeStopAlternativeDTO? {
         let constraints = request.constraints.replacing(stop.id, with: charger.id)
         let calculator = FixtureRoutePlanCalculator(
             route: base.constrained(by: constraints), vehicle: request.vehicle, startPercent: request.startPercent,
@@ -91,18 +91,17 @@ extension FixtureRoutePlanBackend {
         let delta = replanned.totalMinutes + detour - current.totalMinutes - detourMinutes(stop.offsetKm)
         let position =
             if charger.km < stop.km - positionToleranceKm {
-                StopAlternativeDTO.earlier
+                ChargeStopAlternativeDTO.earlier
             } else if charger.km > stop.km + positionToleranceKm {
-                StopAlternativeDTO.later
+                ChargeStopAlternativeDTO.later
             } else {
-                StopAlternativeDTO.same
+                ChargeStopAlternativeDTO.same
             }
         let record = charger.record
-        return StopAlternativeDTO(
-            station: record.station, chargerPowerKw: record.chargerPowerKw, availableCount: record.availableCount,
-            totalCount: record.totalCount, amenities: record.amenities, rating: record.rating,
-            tripDeltaMinutes: delta, detourMinutes: detour, roadSide: roadSide(of: charger.id), position: position,
-            arrivalBatteryPercent: arrival)
+        return ChargeStopAlternativeDTO(
+            station: record.summary, tripDeltaS: Double(delta * 60), detourS: Double(detour * 60),
+            roadSide: roadSide(of: charger.id), position: position, arriveSocFraction: Double(arrival) / 100,
+            powerKw: record.chargerPowerKw)
     }
 
     private static func detourMinutes(_ offsetKm: Double) -> Int {
