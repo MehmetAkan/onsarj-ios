@@ -50,6 +50,10 @@ struct BackendDependencies: Sendable {
     let stationRepository: any StationRepository
     /// Şarj ağları (`/charging-networks`).
     let chargingNetworkCatalog: any ChargingNetworkCatalog
+    /// Favori istasyonlar (`/me/favorites`).
+    let favoriteStations: any FavoriteStations
+    /// İstasyon oyları (`/stations/{id}/rating`).
+    let stationRating: any StationRating
     /// Rota tercihleri (`/me/route-preferences`); kalıcı kaçınılan istasyonlar cihazda.
     let routePreferencesStore: any RoutePreferencesStoring
     /// Yer araması (`/places`). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
@@ -102,6 +106,8 @@ struct BackendDependencies: Sendable {
         self.vehicleRepository = vehicleRepository
         self.stationRepository = stationRepository
         self.chargingNetworkCatalog = chargingNetworkCatalog
+        favoriteStations = Self.favoriteStations(client: client, isFixture: isFixture)
+        stationRating = RemoteStationRating(client: client)
         vehicleCatalog = RemoteVehicleCatalog(client: client)
         phoneSignIn = RemotePhoneSignIn(client: client, session: session, onboarding: onboarding)
         accountRepository = RemoteAccountRepository(client: client, session: session, onboarding: onboarding)
@@ -125,6 +131,14 @@ struct BackendDependencies: Sendable {
         }
         #endif
         return RemoteRoutePlanner(client: client)
+    }
+
+    /// Fixture kipinde logolar yerel dosyadır; favori listesi onları kabul eden istemciyle çözülür.
+    private static func favoriteStations(client: APIClient, isFixture: Bool) -> any FavoriteStations {
+        #if DEBUG
+        if isFixture { return RemoteFavoriteStations(fixtureClient: client) }
+        #endif
+        return RemoteFavoriteStations(client: client)
     }
 
     #if DEBUG

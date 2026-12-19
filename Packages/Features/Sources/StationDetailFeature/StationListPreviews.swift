@@ -55,7 +55,7 @@ struct StationListViewPreviews: PreviewProvider {
             model: StationListModel(
                 origin: origin, filters: StationListFilters(), repository: repository,
                 vehicleRepository: PreviewNoVehicleRepository(), networkCatalog: PreviewNetworkCatalog()),
-            stationRepository: repository)
+            sources: PreviewStationRatings.sources(stations: repository))
     }
 }
 #endif

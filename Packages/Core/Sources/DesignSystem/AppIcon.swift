@@ -129,6 +129,10 @@ public enum AppIcon: Sendable, Hashable {
     case success
     /// Puan yıldızı. `star.fill` (iOS 13)
     case rating
+    /// Favoriye ekle (boş kalp). `heart` (iOS 13)
+    case favorite
+    /// Favoride (dolu kalp). `heart.fill` (iOS 13)
+    case favoriteSelected
 
     /// Rotada kullanıcının konumu ("Benim konumum"). `scope` (iOS 13)
     case currentLocation
@@ -268,6 +272,8 @@ public enum AppIcon: Sendable, Hashable {
         case .failure: .symbol("exclamationmark.triangle.fill")
         case .success: .symbol("checkmark.circle.fill")
         case .rating: .symbol("star.fill")
+        case .favorite: .symbol("heart")
+        case .favoriteSelected: .symbol("heart.fill")
         case .currentLocation: .symbol("scope")
         case .routeStop: .symbol("mappin")
         case .routeDestination: .symbol("flag.fill")

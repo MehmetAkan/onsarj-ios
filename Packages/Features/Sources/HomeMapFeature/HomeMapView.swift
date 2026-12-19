@@ -42,13 +42,11 @@ public struct HomeMapView: View {
 
     private let onMenu: () -> Void
     private let onSearchTapped: () -> Void
-    private let onAssistant: () -> Void
     private let onCategory: (PlaceCategory) -> Void
     private let onOptions: () -> Void
     private let onSavedPlans: () -> Void
     private let onNearbyChargers: (NearbyStationsOrigin) -> Void
     private let onSwitchVehicle: () -> Void
-    private let onVehicleSettings: (Vehicle.ID) -> Void
     private let vehicleRevision: Int
     private let onAddVehicle: () -> Void
     @Binding private var selectedStation: Station?
@@ -64,13 +62,11 @@ public struct HomeMapView: View {
     ///   - stationRepository: Haritadaki şarj istasyonlarının kaynağı.
     ///   - onMenu: Sağ üstteki menü butonuna dokunulduğunda çağrılır.
     ///   - onSearchTapped: Arama alanına dokunulduğunda çağrılır; arama ayrı bir ekranda açılır.
-    ///   - onAssistant: Arama alanının yanındaki yapay zekâ asistanı butonuna dokunulduğunda çağrılır.
     ///   - onCategory: Kategori şeridindeki bir çipe dokunulduğunda, o kategoriyle çağrılır.
-    ///   - onOptions: Alt sayfadaki "Seçenekler" butonuna dokunulduğunda çağrılır.
-    ///   - onSavedPlans: Alt sayfadaki "Kayıtlı planlar" butonuna dokunulduğunda çağrılır.
+    ///   - onOptions: Araç kartındaki seçenekler simgesine dokunulduğunda çağrılır; plan seçenekleri açılır.
+    ///   - onSavedPlans: Arama alanının yanındaki "Kayıtlı planlar" butonuna dokunulduğunda çağrılır.
     ///   - onNearbyChargers: Şimşek butonuna dokunulduğunda, kullanıcının konumu ve harita merkeziyle çağrılır.
     ///   - onSwitchVehicle: Araç kartında araç adına dokunulduğunda çağrılır.
-    ///   - onVehicleSettings: Araç kartında ayarlar simgesine dokunulduğunda, kartın aracıyla çağrılır.
     ///   - onAddVehicle: Araç yokken kartta "Araç ekle"ye dokunulduğunda çağrılır.
     ///   - selectedStation: Haritada seçili istasyon. Pine dokununca yazılır, boş haritaya dokununca `nil` olur;
     ///     dışarıdan `nil` yapılınca pin seçimi kalkar. Dışarıdan verilen istasyon haritada yüklü olmasa da
@@ -91,13 +87,11 @@ public struct HomeMapView: View {
         stationRepository: any StationRepository,
         onMenu: @escaping () -> Void,
         onSearchTapped: @escaping () -> Void,
-        onAssistant: @escaping () -> Void,
         onCategory: @escaping (PlaceCategory) -> Void,
         onOptions: @escaping () -> Void,
         onSavedPlans: @escaping () -> Void,
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void,
         onSwitchVehicle: @escaping () -> Void,
-        onVehicleSettings: @escaping (Vehicle.ID) -> Void,
         onAddVehicle: @escaping () -> Void,
         selectedStation: Binding<Station?>,
         presentedSheetTop: CGFloat?,
@@ -111,13 +105,11 @@ public struct HomeMapView: View {
             vehicleCard: VehicleCardModel(repository: vehicleRepository, batteryStore: batteryLevelStore),
             onMenu: onMenu,
             onSearchTapped: onSearchTapped,
-            onAssistant: onAssistant,
             onCategory: onCategory,
             onOptions: onOptions,
             onSavedPlans: onSavedPlans,
             onNearbyChargers: onNearbyChargers,
             onSwitchVehicle: onSwitchVehicle,
-            onVehicleSettings: onVehicleSettings,
             onAddVehicle: onAddVehicle,
             selectedStation: selectedStation,
             presentedSheetTop: presentedSheetTop,
@@ -133,13 +125,11 @@ public struct HomeMapView: View {
         vehicleCard: VehicleCardModel,
         onMenu: @escaping () -> Void = {},
         onSearchTapped: @escaping () -> Void = {},
-        onAssistant: @escaping () -> Void = {},
         onCategory: @escaping (PlaceCategory) -> Void = { _ in },
         onOptions: @escaping () -> Void = {},
         onSavedPlans: @escaping () -> Void = {},
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void = { _ in },
         onSwitchVehicle: @escaping () -> Void = {},
-        onVehicleSettings: @escaping (Vehicle.ID) -> Void = { _ in },
         onAddVehicle: @escaping () -> Void = {},
         selectedStation: Binding<Station?> = .constant(nil),
         presentedSheetTop: CGFloat? = nil,
@@ -152,13 +142,11 @@ public struct HomeMapView: View {
         _vehicleCard = State(initialValue: vehicleCard)
         self.onMenu = onMenu
         self.onSearchTapped = onSearchTapped
-        self.onAssistant = onAssistant
         self.onCategory = onCategory
         self.onOptions = onOptions
         self.onSavedPlans = onSavedPlans
         self.onNearbyChargers = onNearbyChargers
         self.onSwitchVehicle = onSwitchVehicle
-        self.onVehicleSettings = onVehicleSettings
         self.onAddVehicle = onAddVehicle
         _selectedStation = selectedStation
         self.presentedSheetTop = presentedSheetTop
@@ -327,12 +315,10 @@ public struct HomeMapView: View {
     private var sheetActions: HomeSheetActions {
         HomeSheetActions(
             search: onSearchTapped,
-            assistant: onAssistant,
+            savedPlans: onSavedPlans,
             category: onCategory,
             options: onOptions,
-            savedPlans: onSavedPlans,
             switchVehicle: onSwitchVehicle,
-            vehicleSettings: onVehicleSettings,
             addVehicle: onAddVehicle
         )
     }

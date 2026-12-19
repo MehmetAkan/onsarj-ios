@@ -116,7 +116,7 @@ struct ConnectorDTO: Codable {
     }
 }
 
-/// `RatingSummary`: topluluk oyları. `distribution` "1"…"5" puanının oy sayısıdır; ekranda kullanılmaz.
+/// `RatingSummary`: topluluk oyları. `distribution` "1"…"5" puanının oy sayısıdır; yalnızca oy sayfası kullanır.
 struct RatingSummaryDTO: Codable {
     var average: Double?
     var count: Int?

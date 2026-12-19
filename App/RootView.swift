@@ -86,9 +86,6 @@ struct RootView: View {
                 onClose: { router.isSettingsPresented = false }
             )
         }
-        .sheet(item: $router.vehicleSettings, onDismiss: router.vehiclesDidChange) { presentation in
-            vehicleSettingsSheet(presentation)
-        }
         .sheet(item: $router.garage, onDismiss: router.vehiclesDidChange) { presentation in
             garageSheet(presentation)
         }
@@ -105,7 +102,7 @@ struct RootView: View {
         }
     }
 
-    /// Ana harita. Butonların açacağı ekranlardan yazılmamış olanların (asistan, kategoriler, kayıtlı planlar)
+    /// Ana harita. Butonların açacağı ekranlardan yazılmamış olanların (kategoriler, kayıtlı planlar)
     /// istekleri boştur. Arama sayfası büyük bir modal olarak açılır (K-25). Misafirde harita kaydırılır, yakınlaşır
     /// ve "Konumuma dön" çalışır; diğer her aksiyon küçük modalı açar (`performHomeAction`).
     private var homeMap: some View {
@@ -116,7 +113,6 @@ struct RootView: View {
             stationRepository: dependencies.stationRepository,
             onMenu: { performHomeAction { router.isSettingsPresented = true } },
             onSearchTapped: { performHomeAction { router.isSearchPresented = true } },
-            onAssistant: { performHomeAction {} },
             onCategory: { _ in performHomeAction {} },
             onOptions: { performHomeAction { router.isPlanOptionsPresented = true } },
             onSavedPlans: { performHomeAction {} },
@@ -127,9 +123,6 @@ struct RootView: View {
                 }
             },
             onSwitchVehicle: { performHomeAction { router.garage = .vehicles } },
-            onVehicleSettings: { id in
-                performHomeAction { router.vehicleSettings = VehicleSettingsPresentation(vehicleID: id) }
-            },
             onAddVehicle: { performHomeAction { router.garage = .addVehicle } },
             selectedStation: Binding(get: { router.selectedStation }, set: mapSelectionChanged),
             presentedSheetTop: router.presentedSheetTop,
@@ -206,7 +199,7 @@ struct RootView: View {
     /// harita etkileşime açıktır: başka bir pine dokununca seçim değişir ve sayfa kapanmadan o istasyonla yenilenir
     /// (`.id`); boş haritaya dokununca sayfa kapanır. Şimşekten açılan liste odaklı bir ekrandır; harita dokunmaya
     /// kapalıdır. Sayfanın orta kademedeki üst kenarı haritaya bildirilir; seçili pin onun üstünde kalan alanın
-    /// ortasına gelir. "Yol tarifi al" sayfayı kapatır ve Hedefler'i açar. Oylar henüz yazılmadı; o istek boş.
+    /// ortasına gelir. "Yol tarifi al" sayfayı kapatır ve Hedefler'i açar; oylar detayın içinde açılır.
     private var stationSheet: some View {
         Group {
             switch router.stationSheet {
@@ -214,10 +207,9 @@ struct RootView: View {
                 if let station = router.selectedStation {
                     StationDetailView(
                         station: station,
-                        repository: dependencies.stationRepository,
+                        sources: dependencies.stationDetailSources,
                         onClose: router.closeStationSheet,
-                        onDirections: router.directionsRequested,
-                        onShowReviews: { _ in }
+                        onDirections: router.directionsRequested
                     )
                     .id(station.id)
                 }
@@ -225,14 +217,13 @@ struct RootView: View {
                 StationListView(
                     origin: origin,
                     filters: router.stationListFilters,
-                    stationRepository: dependencies.stationRepository,
+                    sources: dependencies.stationDetailSources,
                     vehicleRepository: dependencies.vehicleRepository,
                     networkCatalog: dependencies.chargingNetworkCatalog,
                     onFiltersChange: { router.stationListFilters = $0 },
                     onSelectionChange: router.listSelectionChanged,
                     onClose: router.closeStationSheet,
-                    onDirections: router.directionsRequested,
-                    onShowReviews: { _ in }
+                    onDirections: router.directionsRequested
                 )
             case nil:
                 EmptyView()
@@ -285,18 +276,6 @@ struct RootView: View {
             networkCatalog: dependencies.chargingNetworkCatalog,
             stationRepository: dependencies.stationRepository,
             onClose: { router.isPlanOptionsPresented = false }
-        )
-        .presentationDragIndicator(.visible)
-        .onsarjDynamicTypeRange()
-    }
-
-    /// Araç ayarları; plan seçenekleriyle aynı sunum. Kapanınca ana sayfadaki kart yeniden yüklenir.
-    private func vehicleSettingsSheet(_ presentation: VehicleSettingsPresentation) -> some View {
-        VehicleSettingsView(
-            repository: dependencies.vehicleRepository,
-            appConfig: dependencies.appConfig,
-            vehicleID: presentation.vehicleID,
-            onClose: { router.vehicleSettings = nil }
         )
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()

@@ -26,7 +26,8 @@ telefon sayfasını haritanın yığınına sayfa geçişiyle iter. Ayarlar ve H
 **Ana sayfa:** Alt sayfa kendi bileşenimiz `DetentSheet` (K-22); iOS'un `presentationDetents`
 yapısı kullanılmıyor. **İki kademeli** (küçük, orta; K-25, Adım 33): arama alanı sayfayı
 büyütmez, `onSearchTapped` ile dışarı bildirir; arama ayrı bir ekran olacak. Sayfada arama
-satırı, kategori çipleri, araç kartı (Adım 33) ve alt butonlar var. Araç verisi, katalog ve sürüş profilleri
+satırı (arama alanı ve "Kayıtlı planlar" dairesi), kategori çipleri ve araç kartı var; plan seçenekleri araç
+kartındaki kaydırıcı simgesinden açılır (Adım 77). Asistan düğmesi ve alt butonlar kaldırıldı. Araç verisi, katalog ve sürüş profilleri
 backend'den geliyor (Adım 62); UI testleri `-onsarjBackend fixture` ile sahte backend kullanıyor.
 Harita düğmeleri (Adım 45): sağ üstte menü; sağ kenarda şimşek ve altında konumuma dön (sayfayla kayar);
 Mapbox logosu varsayılan yerinde (sol alt, sayfanın arkasında, sabit); bilgi (i) düğmesi solda, konumuma dön ile
@@ -54,7 +55,7 @@ görünüyor ve ~500 ms birleşip backend'e yazılıyor (`GET`/`PUT /me/route-pr
 (`POST /auth/guest`) ve `GET /app-config`. Adım 61 (API-2): telefonla kayıt/giriş (`otp/start`, `otp/verify`), hesap
 (`/me`, çıkış, silme), `403 registration_required` sinyali ve "oturum sona erdi" şeridi bağlı. Adım 62 (API-3):
 araç kataloğu, garaj (`/me/vehicles`) ve sürüş profilleri bağlı. Adım 63 (API-4): istasyonlar (harita, yakındakiler,
-detay) ve şarj ağları bağlı. Adım 65 (API-5): rota tercihleri ve yer araması bağlı. Plan (API-6): SSE okuyucu (6a) sözleşme DTO'ları, eşleme ve fixture (6b), Domain hata türleri ve aşama bildirimi (6c), gerçek istemci `RemoteRoutePlanner` (6d-1) hazır; 6d-2 ile uygulamaya bağlandı (Release planı gerçek backend'den ister, Debug fixture kipi `FixtureRoutePlanServer`). Sırada 6e, sonra ekran (6f). UI testleri `-onsarjBackend fixture`
+detay) ve şarj ağları bağlı. Adım 65 (API-5): rota tercihleri ve yer araması bağlı. Plan (API-6): SSE okuyucu (6a) sözleşme DTO'ları, eşleme ve fixture (6b), Domain hata türleri ve aşama bildirimi (6c), gerçek istemci `RemoteRoutePlanner` (6d-1) hazır; 6d-2 ile uygulamaya bağlandı (Release planı gerçek backend'den ister, Debug fixture kipi `FixtureRoutePlanServer`). API-6'nın kalanı (6e, 6f) API-7'den sonra. API-7a (favoriler ve oylar) veri katmanı ve ekranlarıyla bitti (Adım 76, 78); sırada 7b kayıtlı planlar. UI testleri `-onsarjBackend fixture`
 ile ağa çıkmadan koşar. Sözleşme bulguları: [Docs/Backend/api-inceleme.md](Docs/Backend/api-inceleme.md).
 
 **İstasyon katmanı (Adım 41; backend Adım 63):** Haritada şarj istasyonları pin ve küme olarak görünüyor (GeoJSON
@@ -131,6 +132,106 @@ diğerleri boş.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
 
 ---
+
+## Adım 78 — API-7a: favori düğmesi ve oylar sayfası (ekranlar)
+
+**Tarih:** 2026-12-19
+
+### Ne yapıldı
+- İstasyon detayının başlığına favori düğmesi (boş/dolu kalp): iyimser güncellenir, istek başarısızsa eski haline döner ve kırmızı StatusToast "Favori güncellenemedi" çıkar; dokunsal geri bildirim, VoiceOver etiketi duruma göre. Misafire de açık.
+- Oylar sayfası (`StationRatingsPage`): büyük ortalama ve oy sayısı, 5'ten 1'e dağılım çubukları, "Oyunuz" (beş yıldız) ve "Oyumu sil". Oy kaydedilince/silinince yeşil, başarısızsa kırmızı bildirim; oysuzda "Henüz oy yok", yüklenemezse `RetryMessage`. Değişen özet ve oy detaydaki derecelendirmeye yansır.
+- Sayfa "Oyları göster" ile **detayın içinde** açılır (kendi geri/kapat düğmeleri, kayarak geçiş; hareket azaltmada solma). Detay üç yerde açıldığı (pin sayfası, liste yığını, plan yığını) için ev sahibinin yığınına itilmez; `AppRouter` ve `Route` değişmedi.
+- "Oyları göster" olanaklar bölümünde kalır; olanak yoksa derecelendirme başlığının yanında çıkar (oylara giden tek yol kalmasın diye).
+- Oy vermeden önce hesap istenir (K-30): `AuthGate.authorize(_:)` (yeni `Purpose.rating`); `authorizePlan()` aynı yolu kullanır. Vazgeçilirse oy gönderilmez.
+- Detay ve liste artık tek kaynak paketi alır (`StationDetailSources`: istasyonlar, favoriler, oylar, oy izni); `onShowReviews` kapanışları kalktı. `App/Composition`: favori ve oy istemcileri bağlandı (fixture kipinde favoriler yerel logoları kabul eden istemciyle).
+
+### Dosyalar
+- Eklenen: `Packages/Features/Sources/StationDetailFeature/StationDetailSources.swift`, `StationRatingsModel.swift`, `StationRatingsPage.swift`, `StationRatingsPreviews.swift`, `Components/FavoriteButton.swift`, `Components/RatingSection.swift` (AmenitiesSection'dan ayrıldı, `ShowReviewsLink` ile), `Components/RatingOverview.swift`, `Components/MyRatingPicker.swift`, `Components/PreviewStationRatings.swift`; `Packages/Features/Tests/FeaturesTests/StationRatingsModelTests.swift` (5 test), `StationUserDataFakes.swift`; `OnsarjUITests/StationRatingsPresentationTests.swift`
+- Değişen: `StationDetailFeature/StationDetailView.swift`, `StationDetailModel.swift`, `StationListView.swift`, `StationDetailPreviews.swift`, `StationListPreviews.swift`, `Components/AmenitiesSection.swift`; `Packages/Features/Sources/AuthFeature/AuthGate.swift`; `Packages/Core/Sources/DesignSystem/AppIcon.swift` (`favorite`, `favoriteSelected`: `heart`, `heart.fill`, iOS 13); `Packages/Core/Sources/Localization/Resources/Localizable.xcstrings` (16 yeni anahtar, TR/EN); `Packages/Features/Tests/FeaturesTests/StationDetailModelTests.swift`; `App/Composition/AppDependencies.swift`, `App/Composition/BackendDependencies.swift`, `App/RootView.swift`, `App/Navigation/RouteSheet.swift`
+- Silinen: yok
+
+### Kararlar
+- Ekran yerleşimi proje sahibinin onayladığı öneriye göre (`plans/api-7a-ekran-onerisi.md`, 2026-12-17).
+- Oy yazma iyimser değil (sunucu yanıtıyla güncellenir); favori iyimser.
+- Favori listesi ekranı yok (ayrı karar).
+
+### Doğrulama
+- `verify.sh ui StationRatingsPresentationTests` ✓ — `build 0:03 · ui 0:43 · toplam 0:47` (iOS 27). İlk deneme başka bir ajanın aynı simülatörde eşzamanlı koşan UI testi yüzünden öldü; tek başına tekrarında geçti.
+- `verify.sh tests Features` ✓ — `tests(Features) 0:17` (33 grup, 207 test); `verify.sh tests Services` ✓ — `tests(Services) 0:06` (25 grup, 173 test).
+- Derleme ✓. `verify.sh quick`'in lint adımı bu görevin dışındaki iki satırda düşüyor (Adım 77'nin `HomeBottomSheet.swift:8` ve `MapSearchBar.swift:10` belge satırları 120 karakteri aşıyor); bu görevin dosyaları swiftlint ve swift-format'tan ayrı ayrı temiz geçti.
+
+### Bilinen eksikler
+- `OnsarjUITests` swiftlint kapsamında değil; yeni UI test dosyası diğerleri gibi `XCUIApplication!` kullanıyor ve test fonksiyonu 30 satırı aşıyor (açık yol verilince swiftlint uyarıyor).
+- Misafirin kayıt modalı UI testiyle sınanmadı (fixture misafirin `403`'ünü taklit etmez; uygulama modalı oy göndermeden açar).
+- Ana sayfadaki "Kayıtlı planlar" simgesi de `heart`; favori kalbiyle aynı simge. Tasarımda ayrılması gerekebilir.
+- iOS 18 ekran görüntüsü denetimi yapılmadı.
+
+### Sıradaki adım
+- 7b: kayıtlı planlar (veri katmanı, sonra liste ve "Kaydet").
+
+## Adım 77 — Ana sayfa: Kayıtlı planlar ve Seçenekler düğmelerinin taşınması
+
+**Tarih:** 2026-12-20
+
+### Ne yapıldı
+- Arama alanının yanındaki yapay zekâ asistanı dairesi kaldırıldı; yerine kalp simgeli "Kayıtlı planlar" dairesi geldi (boyut ve yazı boyutuyla büyüme davranışı aynı). Kayıtlı planlar ekranı henüz yok; istek App'te boş, misafirde küçük modal açılır.
+- Araç kartındaki dişli simgesi kaydırıcı (`AppIcon.options`) oldu ve artık plan seçeneklerini açar; VoiceOver etiketi "Seçenekler".
+- Alt sayfanın altındaki "Seçenekler" ve "Kayıtlı planlar" düğmeleri (`HomeBottomActions`) kaldırıldı. Orta kademe içeriğe göre hesaplandığı için sayfa kendiliğinden kısaldı; şimşek ve konumuma dön düğmeleri sayfayla aşağı indi.
+- `HomeMapView`'dan `onAssistant` ve `onVehicleSettings` kapanışları kaldırıldı. Ana sayfadan açılan araç ayarları modalı (`AppRouter.vehicleSettings`, `VehicleSettingsPresentation`, `RootView.vehicleSettingsSheet`) kaldırıldı; araç ayarlarına Menü → Ayarlar → Araç yolundan ulaşılır.
+- Kullanılmayan metinler (`home.accessibility.assistant`, `vehicleCard.settings`) silindi; `home.action.options` ve `home.action.savedPlans` açıklamaları yeni yerlerine göre güncellendi.
+
+### Dosyalar
+- Silinen: `Packages/Features/Sources/HomeMapFeature/Components/HomeBottomActions.swift`
+- Değişen: `Packages/Features/Sources/HomeMapFeature/HomeMapView.swift`, `Components/HomeBottomSheet.swift`, `Components/HomeSheetActions.swift`, `Components/MapSearchBar.swift`, `Components/VehicleCard.swift`; `Packages/Core/Sources/DesignSystem/Components/ActionTileButton.swift` (yalnızca belge); `Packages/Core/Sources/Localization/Resources/Localizable.xcstrings`; `App/RootView.swift`, `App/Navigation/AppRouter.swift`
+- Eklenen: yok
+
+### Kararlar
+- Proje sahibinin isteği (2026-12-19): asistan şimdilik yok, ileriki fazda gelirse yeniden yerleştirilir. `AppIcon.assistant` ve simge varlığı tasarım sisteminde kaldı.
+- Kart simgesi dişli yerine kaydırıcı (yönetici onayı): dişli araç ayarlarını çağrıştırıyordu.
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:04 · tests(Core) 0:12 · tests(Features) 0:32 · toplam 0:51` (Features 207 test, Core 75 test).
+- `verify.sh ui PlanOptionsPresentationTests` ✓ — `build 0:04 · ui 1:19 · toplam 1:23` (Seçenekler artık araç kartındaki simgeden açılıyor). İlk koşu, başka bir görevin aynı simülatörde eşzamanlı UI testi yüzünden yarıda kesildi; tekrar koşu temiz geçti.
+- Ekran görüntüsü: iPhone 17 (iOS 27, araçlı) ve iPhone 16 (iOS 18.5, araçsız) — yerleşim doğru.
+
+### Bilinen eksikler
+- `GarageFeature.VehicleSettingsView` (kendi yığınını kuran araç ayarları modalı) artık uygulamada kullanılmıyor; yalnızca önizlemesi var. Kaldırılması GarageFeature'a dokunduğu için bu adımda yapılmadı, proje sahibinin kararına bırakıldı.
+- Araç yokken kartta seçenekler simgesi olmadığı için plan seçeneklerine ana sayfadan ulaşılmaz (Ayarlar → Rotalama yolu açık).
+
+### Sıradaki adım
+- Kayıtlı planlar ekranı (7b veri katmanıyla birlikte).
+
+## Adım 76 — API-7a: favori istasyonlar ve oylar (veri katmanı)
+
+**Tarih:** 2026-12-17
+
+### Ne yapıldı
+- Domain'e (proje sahibinin onayıyla, 2026-12-17) yalnızca ekleme: `FavoriteStations` ve `StationRating` protokolleri, `RatingDistribution` modeli (özet + 1–5 dağılımı). Mevcut imzalar değişmedi.
+- Gerçek istemciler: `RemoteFavoriteStations` (`GET /me/favorites`, `PUT`/`DELETE /me/favorites/{id}`) ve `RemoteStationRating` (`GET`/`PUT`/`DELETE /stations/{id}/rating`; 1–5 dışındaki puan gönderilmez). İstekler `StationUserRequests`, DTO'lar `StationRatingDTO`, eşleme `RatingDistributionMapper`.
+- İstasyon uçlarının hata eşlemesi ve günlüğü `StationRequestSender`'a alındı; `RemoteStationRepository` ve yeni istemciler aynı yolu kullanır (`404` → `stationNotFound`).
+- Fixture (yalnızca Debug): `FixtureStationBackend+User` ve bellekteki `FixtureStationUserState`. Kullanıcının oyu topluluk dağılımına eklenir, ortalama bir ondalıkla yeniden hesaplanır; istasyon detayındaki `is_favorite`, `my_rating` ve özet bu hale göre dolar.
+- `Docs/Backend/stations.md` (yeni bölüm "Favoriler ve oylar") ve `Docs/Backend/README.md` güncellendi.
+
+### Dosyalar
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Protocols/FavoriteStations.swift`, `Protocols/StationRating.swift`, `Models/RatingDistribution.swift`; `Packages/Domain/Tests/DomainTests/RatingDistributionTests.swift`; `Packages/Services/Sources/StationService/RemoteFavoriteStations.swift`, `RemoteStationRating.swift`, `StationUserRequests.swift`, `StationRequestSender.swift`, `DTO/StationRatingDTO.swift`, `DTO/RatingDistributionMapper.swift`, `Fixtures/FixtureStationBackend+User.swift`, `Fixtures/FixtureStationUserState.swift`; `Packages/Services/Tests/ServicesTests/StationUserDataTests.swift` (6 test)
+- Değişen: `Packages/Services/Sources/StationService/RemoteStationRepository.swift` (gönderim ortak yere), `DTO/StationDetailMapper.swift` (`rating(from:)` modül içine açıldı), `DTO/StationDetailDTO.swift` (belge), `Fixtures/FixtureStationBackend.swift` (detay kullanıcı haliyle, yeni rotalar); `Docs/Backend/stations.md`, `Docs/Backend/README.md`
+- Silinen: yok
+
+### Kararlar
+- Favori listesi `StationListItem` döner (güç ve ünite sayısı liste satırı için; uzaklık yok).
+- İstemciler uygulamaya (`App/Composition`) ekranlarla birlikte bağlanacak; kullanılmayan bağlantı eklenmedi.
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:02 · build 0:13 · tests(Services) 0:06 · toplam 0:21` (Services 25 grup, 173 test). Domain bir önceki turda koştu: 14 grup, 66 test ✓ (aynı içerik).
+- Ara turlarda iki düzeltme: 121 karakterlik belge satırı; fixture'da favori yolundaki istasyon kimliği yanlış bölümden okunuyordu (`/me/favorites/{id}` → 3. bölüm).
+
+### Bilinen eksikler
+- Ekran yok: istasyon detayında favori düğmesi ve "Oyları göster" sayfası ayrı adım (yerleşim önerisi proje sahibinde).
+- Fixture, misafirin oy yazmasını (`403 registration_required`) taklit etmez; oturum türünü bilmez.
+- Favoriler ve oylar yalnızca bellekte; çevrimdışı önbellek K-06'ya bağlı.
+
+### Sıradaki adım
+- 7a ekranları (onaylanırsa) ya da 7b: kayıtlı planlar veri katmanı (`/me/saved-plans`).
 
 ## Adım 75 — API-6d-2: plan fixture'ı taşıma katmanında, uygulama gerçek istemciye bağlı
 

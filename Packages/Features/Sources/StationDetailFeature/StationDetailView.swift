@@ -12,38 +12,41 @@ import UIKit
 /// Başlık pinden bilinen özetle hemen görünür; detay yüklenirken geri kalanı iskelet olarak çizilir, yüklenemezse
 /// hata ve "Tekrar dene" gösterilir.
 ///
-/// Sayfa kendi sunumunu yapmaz (CLAUDE.md 5.3 kural 1): kapatma, yol tarifi ve oylar kapanışlarla dışarı
-/// bildirilir. Yakındaki istasyonlar listesinden itildiğinde solda geri düğmesi, sağda paylaş ve kapat durur.
+/// Başlığın sağında favori düğmesi (iyimser; başarısızsa eski haline döner ve kırmızı bildirim). "Oyları göster" oylar
+/// sayfasını aynı yerde açar (`StationRatingsPage`); sayfa üç farklı yerde (pin sayfası, liste yığını, plan yığını)
+/// açıldığı için alt sayfa ev sahibinin yığınına değil detayın kendi içine itilir, böylece uygulama katmanı değişmez.
+///
+/// Sayfa kendi sunumunu yapmaz (CLAUDE.md 5.3 kural 1): kapatma ve yol tarifi kapanışlarla dışarı bildirilir.
+/// Yakındaki istasyonlar listesinden itildiğinde solda geri düğmesi, sağda paylaş ve kapat durur.
 /// Başka bir özelliğin yığınında itildiğinde (plan sonucundaki şarj durağı) de öyledir ve "Yol tarifi al" çizilmez:
 /// sayfa zaten bir rotanın içinden açılmıştır (proje sahibinin kararı, R2).
 public struct StationDetailView: View {
     @State private var model: StationDetailModel
-    /// Adres kopyalanınca üstte yeşil "Adres kopyalandı".
-    @State private var copyToast: StatusToast?
+    /// Adres kopyalanınca yeşil "Adres kopyalandı"; favori güncellenemezse kırmızı bildirim.
+    @State private var toast: StatusToast?
+    /// Oylar sayfası açık mı.
+    @State private var isShowingRatings = false
     private let onBack: (() -> Void)?
     private let onClose: () -> Void
     private let onDirections: ((Station.ID) -> Void)?
-    private let onShowReviews: (Station.ID) -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
     ///   - station: Pinden bilinen özet; başlık bununla hemen çizilir.
-    ///   - repository: Detayın kaynağı.
+    ///   - sources: Detay, favoriler ve oylar.
     ///   - onClose: Kapat (X) düğmesi.
     ///   - onDirections: "Yol tarifi al".
-    ///   - onShowReviews: "Oyları göster".
     public init(
         station: Station,
-        repository: any StationRepository,
+        sources: StationDetailSources,
         onClose: @escaping () -> Void,
-        onDirections: @escaping (Station.ID) -> Void,
-        onShowReviews: @escaping (Station.ID) -> Void
+        onDirections: @escaping (Station.ID) -> Void
     ) {
         self.init(
-            model: StationDetailModel(station: station, repository: repository),
+            model: StationDetailModel(station: station, sources: sources),
             onClose: onClose,
-            onDirections: onDirections,
-            onShowReviews: onShowReviews
+            onDirections: onDirections
         )
     }
 
@@ -51,30 +54,41 @@ public struct StationDetailView: View {
     ///
     /// - Parameters:
     ///   - station: Bilinen özet; başlık bununla hemen çizilir.
-    ///   - repository: Detayın kaynağı.
+    ///   - sources: Detay, favoriler ve oylar.
     ///   - onBack: Geri düğmesi; ev sahibi yığından bu sayfayı çıkarır.
     ///   - onClose: Kapat (X) düğmesi; ev sahibinin modalını kapatır.
-    ///   - onShowReviews: "Oyları göster".
     public init(
         station: Station,
-        repository: any StationRepository,
+        sources: StationDetailSources,
         onBack: @escaping () -> Void,
-        onClose: @escaping () -> Void,
-        onShowReviews: @escaping (Station.ID) -> Void
+        onClose: @escaping () -> Void
     ) {
         self.init(
-            model: StationDetailModel(station: station, repository: repository),
+            model: StationDetailModel(station: station, sources: sources),
             onBack: onBack,
             onClose: onClose,
-            onDirections: nil,
-            onShowReviews: onShowReviews
+            onDirections: nil
         )
     }
 
     /// Sistem panosuna yazar ve "Adres kopyalandı" bildirimini gösterir.
     private func copyAddress(_ text: String) {
         UIPasteboard.general.string = text
-        copyToast = .success(StationDetailText.localized("stationDetail.addressCopied"))
+        toast = .success(StationDetailText.localized("stationDetail.addressCopied"))
+    }
+
+    private func toggleFavorite() {
+        Task {
+            do {
+                try await model.toggleFavorite()
+            } catch {
+                toast = .error(StationDetailText.localized("stationDetail.favorite.failed"))
+            }
+        }
+    }
+
+    private func showRatings() {
+        withAnimation(reduceMotion ? nil : .default) { isShowingRatings = true }
     }
 
     /// - Parameters:
@@ -84,17 +98,33 @@ public struct StationDetailView: View {
         model: StationDetailModel,
         onBack: (() -> Void)? = nil,
         onClose: @escaping () -> Void = {},
-        onDirections: ((Station.ID) -> Void)? = { _ in },
-        onShowReviews: @escaping (Station.ID) -> Void = { _ in }
+        onDirections: ((Station.ID) -> Void)? = { _ in }
     ) {
         _model = State(initialValue: model)
         self.onBack = onBack
         self.onClose = onClose
         self.onDirections = onDirections
-        self.onShowReviews = onShowReviews
     }
 
     public var body: some View {
+        ZStack {
+            if isShowingRatings {
+                StationRatingsPage(
+                    model: StationRatingsModel(
+                        stationID: model.station.id, myRating: model.myRating, sources: model.sources,
+                        changes: model.ratingChanges),
+                    onBack: { withAnimation(reduceMotion ? nil : .default) { isShowingRatings = false } },
+                    onClose: onClose
+                )
+                .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+            } else {
+                detailPage
+                    .transition(reduceMotion ? .opacity : .move(edge: .leading))
+            }
+        }
+    }
+
+    private var detailPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xl) {
                 header
@@ -106,10 +136,10 @@ public struct StationDetailView: View {
         .safeAreaInset(edge: .top, spacing: 0) { topButtons }
         .background(Theme.backgroundSheet)
         .statusToast(
-            copyToast,
+            toast,
             placement: .floatingButtons(leadingButton: true, trailingButton: true),
             closeLabel: Text("common.close", bundle: .onsarj),
-            onDismiss: { copyToast = nil }
+            onDismiss: { toast = nil }
         )
         .task { await model.load() }
     }
@@ -137,16 +167,21 @@ public struct StationDetailView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(verbatim: model.station.network?.name ?? model.station.name)
-                .font(Typography.title)
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            if model.station.network != nil {
-                Text(verbatim: model.station.name)
-                    .font(Typography.body)
-                    .foregroundStyle(Theme.textSecondary)
+        HStack(alignment: .top, spacing: Spacing.sm) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(verbatim: model.station.network?.name ?? model.station.name)
+                    .font(Typography.title)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                if model.station.network != nil {
+                    Text(verbatim: model.station.name)
+                        .font(Typography.body)
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            FavoriteButton(
+                isFavorite: model.isFavorite, isEnabled: model.detail != nil, action: toggleFavorite)
         }
     }
 
@@ -185,9 +220,11 @@ public struct StationDetailView: View {
                 TariffsSection(tariffs: tariffs)
             }
             if let amenities = detail.amenities, !amenities.isEmpty {
-                AmenitiesSection(amenities: amenities) { onShowReviews(model.station.id) }
+                AmenitiesSection(amenities: amenities, onShowReviews: showRatings)
+                RatingSection(rating: model.rating, onShowReviews: nil)
+            } else {
+                RatingSection(rating: model.rating, onShowReviews: showRatings)
             }
-            RatingSection(rating: detail.rating)
             StationSourceFooter(detail: detail)
         }
     }

@@ -21,7 +21,7 @@ sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-i
 | [route-preferences.md](route-preferences.md) | Rota planlama tercihleri (`/me/route-preferences`), cihazdaki eski kaydın geçişi | Bağlı (Adım 65); kalıcı kaçınılan istasyonlar cihazda; Debug'da `-onsarjBackend fixture` ile `FixtureRoutePreferencesBackend` |
 | [places.md](places.md) | Yer araması (`/places/suggest`, `/places/retrieve/{id}`), oturum belirteci | Bağlı (Adım 65); Debug'da `-onsarjBackend fixture` ile `FixturePlaceBackend` |
 | [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu (`/charging-networks`): arama ve kimlikle getirme | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
-| [stations.md](stations.md) | Şarj istasyonları: harita (`/stations/map`, backend kümeleri), yakındakiler (`/stations/nearby`, süzgeç ve sıralama), detay (`/stations/{id}`, üniteler) | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
+| [stations.md](stations.md) | Şarj istasyonları: harita (`/stations/map`, backend kümeleri), yakındakiler (`/stations/nearby`, süzgeç ve sıralama), detay (`/stations/{id}`, üniteler), favoriler (`/me/favorites`) ve oylar (`/stations/{id}/rating`) | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
 | [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota, K-28: Mapbox Directions) ve şarj duraklı plan: `POST /plans`, `GET /plans/{id}`, durak alternatifleri (sözleşme 1.4.0) | Ön rota Mapbox Directions (K-28); plan `RemoteRoutePlanner` ile backend'den, Debug fixture kipinde `FixtureRoutePlanServer`'dan |
 
 ## K-26 özeti

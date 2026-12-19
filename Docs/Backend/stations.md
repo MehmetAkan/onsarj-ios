@@ -91,11 +91,33 @@ kaydı ise sessizce silinir (satır kalkar, uyarı yok).
 | `rating` | Ortalama ve sayı; `count` 0 ya da ortalama 1–5 dışındaysa "Değerlendirme yok" |
 | `green_energy` | `true` ise "Yenilenebilir enerji" satırı |
 | `attribution`, `operator_name`, `last_verified_at` | Sayfanın altında küçük metin: atıf, "İşletmeci: …", "Son doğrulama: 12 Ara 2026" |
-| `is_favorite`, `my_rating` | Domain'e eşlenir (puan 1–5 dışındaysa yok); arayüz yok |
+| `is_favorite`, `my_rating` | Domain'e eşlenir (puan 1–5 dışındaysa yok); arayüz yok ([Favoriler ve oylar](#favoriler-ve-oylar-api-7a)) |
 
 Özet satırındaki müsaitlik detayda ünitelerden sayılır (backend'in verdiği veriden hesap). Sözleşmede olmayan
 bölümler (çalışma saatleri, son başarılı şarj, tarifeler, olanaklar, fotoğraf) çizilmez; Domain'de alanları isteğe
 bağlıdır.
+
+## Favoriler ve oylar (API-7a)
+
+Domain: `FavoriteStations`, `StationRating`, `RatingDistribution`. İstemci: `RemoteFavoriteStations`,
+`RemoteStationRating`, `StationUserRequests`, `StationRatingDTO`, `RatingDistributionMapper`
+(`Packages/Services/Sources/StationService`). Hata eşlemesi istasyon uçlarıyla ortak (`StationRequestSender`): `404`
+`StationRepositoryError.stationNotFound`, diğerleri olduğu gibi.
+
+| Yöntem | Yol | iOS'ta |
+|---|---|---|
+| `GET` | `/me/favorites` | Favori listesi (`StationListItem`, uzaklıksız), en yeni başta |
+| `PUT` / `DELETE` | `/me/favorites/{id}` | Ekle / çıkar; tekrarı etkisiz. Misafire açık |
+| `GET` | `/stations/{id}/rating` | Özet ve 1–5 dağılımı (token'sız). Oyu olmayan istasyonda `nil` |
+| `PUT` | `/stations/{id}/rating` | `{ "score": 1…5 }`; aralık dışı puan istemcide gönderilmez. Misafir `403 registration_required` → kayıt modalı (K-30) |
+| `DELETE` | `/stations/{id}/rating` | Kullanıcının oyunu siler |
+
+Dağılımda "1"…"5" dışındaki anahtar ve negatif sayı atılır, eksik puan 0 sayılır; dağılım hiç gelmezse özet yine
+gösterilir. Ekranlar (favori düğmesi, "Oyları göster" sayfası) henüz yok; uygulamaya ekranlarla birlikte bağlanır.
+
+**Fixture:** `FixtureStationBackend+User` ve `FixtureStationUserState` (yalnızca Debug, bellekte). Kullanıcının oyu
+kaydın topluluk dağılımına bir oy olarak eklenir, ortalama bir ondalıkla yeniden hesaplanır; detaydaki `is_favorite`,
+`my_rating` ve özet bu hale göre dolar. Misafirin oy yazması (`403`) taklit edilmez.
 
 ## Fixture
 

@@ -7,6 +7,7 @@ import Observation
 /// - **Plan:** `authorizePlan()` plan başlatan tek yoldur. Kayıtlı ve adlıysa hemen `true`; misafirse kayıt/giriş,
 ///   adsızsa ad modalı açılır ve sonuç beklenir: başarılıysa `true` (plan kaldığı yerden başlar), vazgeçilirse `false`.
 ///   Misafirken plan isteği gönderilmez.
+/// - **Oy verme:** `authorize(.rating)` aynı kuralla çalışır.
 /// - **Kayıt gerekiyor (`403 registration_required`):** `requestSignIn` aynı modalı açar, sonuç beklenmez.
 ///
 /// Misafirin ana haritadaki aksiyonları bu modala değil küçük modala (`GuestPromptView`) gider; uygulama katmanı
@@ -20,6 +21,8 @@ public final class AuthGate {
     public enum Purpose: Sendable, Equatable {
         /// Hedefler'de "Plan"; telefon ekranı gerekçe metnini gösterir.
         case plan
+        /// İstasyonun oylar sayfasında oy verme.
+        case rating
         /// Backend bir istekte kayıt istedi; gerekçe metni gösterilir.
         case registrationRequired
     }
@@ -56,11 +59,17 @@ public final class AuthGate {
 
     /// Plan başlatılabilir mi; gerekirse modalı açar ve sonucunu bekler.
     public func authorizePlan() async -> Bool {
+        await authorize(.plan)
+    }
+
+    /// Hesap isteyen bir eylem (plan, oy verme) yapılabilir mi: kayıtlı ve adlıysa hemen `true`; değilse kayıt/giriş
+    /// ya da ad modalı açılır ve sonucu beklenir.
+    public func authorize(_ purpose: Purpose) async -> Bool {
         await refresh()
         switch access {
         case .registered: return true
-        case .needsName: return await present(.plan, entry: .name)
-        case .guest: return await present(.plan, entry: .phone)
+        case .needsName: return await present(purpose, entry: .name)
+        case .guest: return await present(purpose, entry: .phone)
         }
     }
 

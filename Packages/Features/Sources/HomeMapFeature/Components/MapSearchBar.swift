@@ -2,20 +2,21 @@ import DesignSystem
 import Localization
 import SwiftUI
 
-/// Alt sayfanın başlığındaki arama satırı: arama alanı ve yapay zekâ asistanı butonu.
+/// Alt sayfanın başlığındaki arama satırı: arama alanı ve "Kayıtlı planlar" butonu.
 ///
 /// İki ayrı öğedir. Arama alanı kalan genişliği doldurur; arama alanı gibi görünür ama bir
 /// düğmedir: metin almaz, klavye açmaz, alt sayfayı büyütmez. Dokunulduğunda `onSearch` çağrılır
-/// ve arama ayrı bir ekranda açılır (K-25). VoiceOver'da yer tutucu metniyle düğme olarak okunur. Asistan butonu
-/// daire biçimindedir ve yüksekliği arama alanınınkine eşittir; yazı büyüdükçe birlikte büyür (`MapSearchBarLayout`).
+/// ve arama ayrı bir ekranda açılır (K-25). VoiceOver'da yer tutucu metniyle düğme olarak okunur. Kayıtlı planlar
+/// butonu daire biçimindedir ve yüksekliği arama alanınınkine eşittir; yazı büyüdükçe birlikte büyür
+/// (`MapSearchBarLayout`).
 struct MapSearchBar: View {
     let onSearch: () -> Void
-    let onAssistant: () -> Void
+    let onSavedPlans: () -> Void
 
     var body: some View {
         MapSearchBarLayout(spacing: Spacing.sm, minDiameter: Spacing.minTapTarget) {
             searchField
-            assistantButton
+            savedPlansButton
         }
         .font(Typography.body)
     }
@@ -40,15 +41,16 @@ struct MapSearchBar: View {
         .accessibilityLabel(Text("home.search.placeholder", bundle: .onsarj))
     }
 
-    private var assistantButton: some View {
-        Button(action: onAssistant) {
-            AppIcon.assistant
+    private var savedPlansButton: some View {
+        Button(action: onSavedPlans) {
+            AppIcon.savedPlans
+                .foregroundStyle(Theme.textPrimary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.backgroundCard, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("home.accessibility.assistant", bundle: .onsarj))
+        .accessibilityLabel(Text("home.action.savedPlans", bundle: .onsarj))
     }
 
     private var fieldShape: RoundedRectangle {

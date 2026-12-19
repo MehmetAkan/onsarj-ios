@@ -44,10 +44,9 @@ struct RouteSheet: View {
                 stationDetail: { station, onBack in
                     StationDetailView(
                         station: station,
-                        repository: dependencies.stationRepository,
+                        sources: dependencies.stationDetailSources,
                         onBack: onBack,
-                        onClose: router.closeRoute,
-                        onShowReviews: { _ in }
+                        onClose: router.closeRoute
                     )
                     // İstasyon listesindeki gibi: detayın kendi başlık şeridi var; sistem çubuğu ikinci geri oku çizer.
                     .hidesNavigationBar()

@@ -51,7 +51,7 @@ enum StationDetailMapper {
     }
 
     /// Oyu olmayan ya da ortalaması 1–5 dışında olan özet gösterilmez.
-    private static func rating(from dto: RatingSummaryDTO?) -> RatingSummary? {
+    static func rating(from dto: RatingSummaryDTO?) -> RatingSummary? {
         guard let average = dto?.average, let count = dto?.count, count > 0, (1...5).contains(average) else {
             return nil
         }

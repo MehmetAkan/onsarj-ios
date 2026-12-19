@@ -7,11 +7,10 @@ import SwiftUI
 ///
 /// Haller (`VehicleCardModel.State`):
 /// - **Yükleniyor:** kartın alanı korunur, içerik görünmez.
-/// - **Araç var:** üstte araç adı (dokununca araç değiştirme) ve ayarlar; ortada yüzde, menzil ve
+/// - **Araç var:** üstte araç adı (dokununca araç değiştirme) ve plan seçenekleri simgesi; ortada yüzde, menzil ve
 ///   araç görseli; altta çubuk. Görsel yoksa, yüklenemezse veya yazı boyutu `xxxLarge` ve
 ///   üstündeyse görsel alanı hiç çizilmez, yazılar tüm genişliği kullanır.
-/// - **Araç yok:** kart çizilmez; yerine tam genişlikte, simgeli "Araç ekle" düğmesi durur (`ActionTileButton`,
-///   alttaki "Seçenekler" ve "Kayıtlı planlar" ile aynı yükseklik ve görünüm).
+/// - **Araç yok:** kart çizilmez; yerine tam genişlikte, simgeli "Araç ekle" düğmesi durur (`ActionTileButton`).
 /// - **Hata:** kısa açıklama ve "Tekrar dene".
 ///
 /// Araç yok dışındaki haller aynı yüksekliği korur: kart, dolu halin satırlarıyla aynı yazı tiplerinden oluşan
@@ -22,7 +21,7 @@ import SwiftUI
 struct VehicleCard: View {
     let model: VehicleCardModel
     let onSwitchVehicle: () -> Void
-    let onVehicleSettings: (Vehicle.ID) -> Void
+    let onOptions: () -> Void
     let onAddVehicle: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -110,17 +109,15 @@ struct VehicleCard: View {
             switchVehicleButton(vehicle)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button {
-                onVehicleSettings(vehicle.id)
-            } label: {
-                AppIcon.settings
+            Button(action: onOptions) {
+                AppIcon.options
                     .font(Typography.headline)
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("vehicleCard.settings", bundle: .onsarj))
+            .accessibilityLabel(Text("home.action.options", bundle: .onsarj))
         }
     }
 
@@ -265,7 +262,7 @@ struct VehicleCardPreviews: PreviewProvider {
             repository: PreviewVehicleRepository(content: item.content),
             batteryStore: PreviewBatteryLevelStore(percent: item.percent)
         )
-        return VehicleCard(model: model, onSwitchVehicle: {}, onVehicleSettings: { _ in }, onAddVehicle: {})
+        return VehicleCard(model: model, onSwitchVehicle: {}, onOptions: {}, onAddVehicle: {})
             .task { await model.load() }
             .padding(Spacing.screenMargin)
             .frame(maxHeight: .infinity)

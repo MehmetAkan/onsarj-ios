@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Simge ve etiketi yatayda ortalayan, bulunduğu genişliği dolduran buton: ana sayfadaki
-/// "Seçenekler" ve "Kayıtlı planlar" gibi.
+/// "Araç ekle" gibi.
 ///
 /// Zemin `Theme.backgroundCard`, köşe `Radius.field` (aynı yükseklikteki arama alanıyla aynı),
 /// etiket `Typography.buttonSmall` ve `Theme.textPrimary`. Dokunma alanı en az

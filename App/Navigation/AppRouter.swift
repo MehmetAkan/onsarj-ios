@@ -56,7 +56,7 @@ final class AppRouter {
     var registrationPrompt: RegistrationPrompt? {
         if routeDraft != nil { return .route }
         let hasOtherPage =
-            isRouteOpen || isSearchPresented || isPlanOptionsPresented || isSettingsPresented || vehicleSettings != nil
+            isRouteOpen || isSearchPresented || isPlanOptionsPresented || isSettingsPresented
             || garage != nil || stationSheet != nil || isGuestPromptPresented || !homePath.isEmpty
         return hasOtherPage ? nil : .guestPrompt
     }
@@ -112,9 +112,6 @@ final class AppRouter {
     /// Ayarlar (menü düğmesi) ana haritanın üstünde modal olarak açık mı. Araç, şarj ağları ve plan seçenekleri
     /// sayfaları da bu modalın yığınında açılır.
     var isSettingsPresented = false
-
-    /// Ayarları açık olan araç; `nil` ise araç ayarları modalı kapalı.
-    var vehicleSettings: VehicleSettingsPresentation?
 
     /// "Araçlarınız" / "Araç ekle" modalı; `nil` ise kapalı.
     var garage: GaragePresentation?
@@ -292,13 +289,6 @@ final class AppRouter {
 enum HomeDestination: Hashable {
     /// Misafirin küçük modalda seçtiği kayıt/giriş yolu: telefon sayfası.
     case signIn(SignInIntent)
-}
-
-/// Araç ayarları modalının sunumu: hangi aracın ayarları açık.
-struct VehicleSettingsPresentation: Identifiable, Equatable {
-    let vehicleID: Vehicle.ID
-
-    var id: String { vehicleID.rawValue }
 }
 
 /// Haritanın üstündeki istasyon sayfası.

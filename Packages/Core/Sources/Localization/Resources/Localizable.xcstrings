@@ -1375,24 +1375,6 @@
         }
       }
     },
-    "home.accessibility.assistant" : {
-      "comment" : "Ana sayfa, arama alanının yanındaki yapay zekâ asistanı butonunun VoiceOver etiketi. Butonda metin yok, yalnızca simge var.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistant"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Asistan"
-          }
-        }
-      }
-    },
     "home.accessibility.menu" : {
       "comment" : "Ana sayfa, sağ üstteki menü butonunun (üç çizgi simgesi) VoiceOver etiketi.",
       "extractionState" : "manual",
@@ -1430,7 +1412,7 @@
       }
     },
     "home.action.options" : {
-      "comment" : "Ana sayfa, alt sayfanın altındaki seçenekler butonu (kaydırıcı simgesi).",
+      "comment" : "Ana sayfa araç kartı: sağ üstteki kaydırıcı simgeli plan seçenekleri butonu (VoiceOver etiketi). Butonda metin yok, yalnızca simge var.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1448,7 +1430,7 @@
       }
     },
     "home.action.savedPlans" : {
-      "comment" : "Ana sayfa, alt sayfanın altındaki kayıtlı rota planları butonu (kalp simgesi).",
+      "comment" : "Ana sayfa, arama alanının yanındaki kalp simgeli kayıtlı rota planları butonu (VoiceOver etiketi). Butonda metin yok, yalnızca simge var.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -5809,6 +5791,60 @@
         }
       }
     },
+    "stationDetail.favorite.add" : {
+      "comment" : "İstasyon detayı: favori düğmesinin VoiceOver etiketi (favoride değil).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to favorites"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorilere ekle"
+          }
+        }
+      }
+    },
+    "stationDetail.favorite.failed" : {
+      "comment" : "İstasyon detayı: favori güncellenemedi bildirimi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't update favorites. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favori güncellenemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "stationDetail.favorite.remove" : {
+      "comment" : "İstasyon detayı: favori düğmesinin VoiceOver etiketi (favoride).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from favorites"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorilerden çıkar"
+          }
+        }
+      }
+    },
     "stationDetail.greenEnergy" : {
       "comment" : "İstasyon detayı, bilgi kartı: istasyon yenilenebilir enerji kullanıyor.",
       "extractionState" : "manual",
@@ -6206,7 +6242,7 @@
       }
     },
     "stationDetail.showReviews" : {
-      "comment" : "İstasyon detayı: olanaklar başlığının yanındaki bağlantı.",
+      "comment" : "İstasyon detayı: olanaklar (yoksa derecelendirme) başlığının yanındaki bağlantı.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -6877,6 +6913,240 @@
         }
       }
     },
+    "stationRatings.count" : {
+      "comment" : "Oylar sayfası: toplam oy sayısı; %@ biçimlenmiş sayı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ratings: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ oy"
+          }
+        }
+      }
+    },
+    "stationRatings.empty" : {
+      "comment" : "Oylar sayfası: hiç oy yokken.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ratings yet. Be the first to rate."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz oy yok. İlk oyu siz verin."
+          }
+        }
+      }
+    },
+    "stationRatings.loadFailed" : {
+      "comment" : "Oylar sayfası: özet yüklenemedi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ratings couldn't be loaded."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oylar yüklenemedi."
+          }
+        }
+      }
+    },
+    "stationRatings.remove" : {
+      "comment" : "Oylar sayfası: kullanıcının oyunu silen düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove my rating"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oyumu sil"
+          }
+        }
+      }
+    },
+    "stationRatings.removeFailed" : {
+      "comment" : "Oylar sayfası: oy silinemedi bildirimi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't remove your rating. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oyunuz silinemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "stationRatings.removed" : {
+      "comment" : "Oylar sayfası: oy silindi bildirimi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rating was removed"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oyunuz silindi"
+          }
+        }
+      }
+    },
+    "stationRatings.row.accessibility" : {
+      "comment" : "Oylar sayfası: dağılım satırının VoiceOver etiketi; puan ve oy sayısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld stars: %2$lld ratings"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld puan: %2$lld oy"
+          }
+        }
+      }
+    },
+    "stationRatings.saveFailed" : {
+      "comment" : "Oylar sayfası: oy kaydedilemedi bildirimi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save your rating. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oyunuz kaydedilemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "stationRatings.saved" : {
+      "comment" : "Oylar sayfası: oy kaydedildi bildirimi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rating was saved"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oyunuz kaydedildi"
+          }
+        }
+      }
+    },
+    "stationRatings.star.accessibility" : {
+      "comment" : "Oylar sayfası: yıldız düğmesinin VoiceOver etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate %lld out of 5"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / 5 puan ver"
+          }
+        }
+      }
+    },
+    "stationRatings.title" : {
+      "comment" : "Oylar sayfasının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ratings"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oylar"
+          }
+        }
+      }
+    },
+    "stationRatings.yours" : {
+      "comment" : "Oylar sayfası: kullanıcının oyu bölümünün başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your rating"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oyunuz"
+          }
+        }
+      }
+    },
+    "stationRatings.yours.hint" : {
+      "comment" : "Oylar sayfası: yıldızların üstündeki açıklama.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a star to rate."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puan vermek için bir yıldıza dokunun."
+          }
+        }
+      }
+    },
     "vehicleCard.addVehicle" : {
       "comment" : "Ana sayfa araç kartı, araç yokken: araç ekleme butonu.",
       "extractionState" : "manual",
@@ -6945,24 +7215,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "≈%lld km menzil"
-          }
-        }
-      }
-    },
-    "vehicleCard.settings" : {
-      "comment" : "Ana sayfa araç kartı: dişli simgeli araç ayarları butonu (VoiceOver etiketi).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vehicle settings"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Araç ayarları"
           }
         }
       }

@@ -8,6 +8,7 @@ import PhoneNumbers
 import PlaceService
 import RoutePlanningService
 import SearchFeature
+import StationDetailFeature
 import StationService
 import VehicleService
 
@@ -126,6 +127,14 @@ final class AppDependencies {
     var stationRepository: any StationRepository {
         backend.stationRepository
     }
+
+    /// İstasyon detayı, liste, favoriler ve oylar; oy vermeden önce hesap istenir (K-30).
+    private(set) lazy var stationDetailSources = StationDetailSources(
+        stations: backend.stationRepository,
+        favorites: backend.favoriteStations,
+        ratings: backend.stationRating,
+        authorizeRating: { [authGate] in await authGate.authorize(.rating) }
+    )
 
     #if DEBUG
     /// Fixture görselleri (araç görseli, ağ logoları); fixture backend kurulurken bir kez yazılır.

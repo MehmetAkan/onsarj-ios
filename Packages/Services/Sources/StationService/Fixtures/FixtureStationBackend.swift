@@ -21,6 +21,8 @@ public final class FixtureStationBackend: Sendable {
 
     let records: [StationDetailDTO]
     let networks: [ChargingNetworkDTO]
+    /// Favoriler ve kullanıcının oyları (`+User`).
+    let userState = FixtureStationUserState()
 
     /// - Parameters:
     ///   - scenario: Yoğunluk (`-onsarjStationScenario`).
@@ -39,17 +41,17 @@ public final class FixtureStationBackend: Sendable {
         [
             .init(.get, "/stations/map") { self.map($0) },
             .init(.get, "/stations/nearby") { self.nearby($0) },
-            .init(.get, "/stations/{id}") { self.detail($0) },
+            .init(.get, "/stations/{id}") { await self.detail($0) },
             .init(.get, "/charging-networks") { self.chargingNetworks($0) },
-        ]
+        ] + userRoutes
     }
 
     // MARK: - Detay
 
-    private func detail(_ request: URLRequest) -> FixtureTransport.Response {
+    private func detail(_ request: URLRequest) async -> FixtureTransport.Response {
         let id = FixtureTransport.pathSegments(of: request).last
         guard let record = records.first(where: { $0.summary.id == id }) else { return .error(404, code: "not_found") }
-        return Self.encoded(record)
+        return Self.encoded(await personalized(record))
     }
 
     // MARK: - Ağlar

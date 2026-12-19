@@ -10,63 +10,57 @@ import SwiftUI
 /// merkezine göre aranır ve listenin üstünde not çıkar. Karta dokununca detay aynı modal içinde itilir
 /// (geri ile listeye dönülür) ve seçim dışarı bildirilir.
 ///
-/// Liste kendi sunumunu yapmaz (CLAUDE.md 5.3 kural 1): kapatma, yol tarifi, oylar, seçim ve süzgeç
-/// değişiklikleri kapanışlarla dışarı bildirilir.
+/// Liste kendi sunumunu yapmaz (CLAUDE.md 5.3 kural 1): kapatma, yol tarifi, seçim ve süzgeç değişiklikleri
+/// kapanışlarla dışarı bildirilir.
 public struct StationListView: View {
     @State private var model: StationListModel
     @State private var isExtraFiltersPresented = false
-    private let stationRepository: any StationRepository
+    private let sources: StationDetailSources
     private let onClose: () -> Void
     private let onDirections: (Station.ID) -> Void
-    private let onShowReviews: (Station.ID) -> Void
 
     /// - Parameters:
     ///   - origin: Kullanıcının konumu ya da (konum yoksa) harita merkezi.
     ///   - filters: Açılıştaki süzgeçler (oturum boyunca uygulama katmanında tutulur).
-    ///   - stationRepository: Liste ve detayın kaynağı.
+    ///   - sources: Liste, detay, favoriler ve oylar.
     ///   - vehicleRepository: "Aracımla uyumlu" için etkin araç.
     ///   - networkCatalog: "Ağlar" çipinin seçenekleri.
     ///   - onFiltersChange: Süzgeçler değişti.
     ///   - onSelectionChange: Detayı açık istasyon değişti (karta dokunuldu, geri dönüldü); haritada seçilir.
     ///   - onClose: X.
     ///   - onDirections: Karttaki veya detaydaki yol tarifi.
-    ///   - onShowReviews: Detaydaki "Oyları göster".
     public init(
         origin: StationListOrigin,
         filters: StationListFilters,
-        stationRepository: any StationRepository,
+        sources: StationDetailSources,
         vehicleRepository: any VehicleRepository,
         networkCatalog: any ChargingNetworkCatalog,
         onFiltersChange: @escaping (StationListFilters) -> Void,
         onSelectionChange: @escaping (Station?) -> Void,
         onClose: @escaping () -> Void,
-        onDirections: @escaping (Station.ID) -> Void,
-        onShowReviews: @escaping (Station.ID) -> Void
+        onDirections: @escaping (Station.ID) -> Void
     ) {
         self.init(
             model: StationListModel(
-                origin: origin, filters: filters, repository: stationRepository,
+                origin: origin, filters: filters, repository: sources.stations,
                 vehicleRepository: vehicleRepository, networkCatalog: networkCatalog,
                 onFiltersChange: onFiltersChange, onSelectionChange: onSelectionChange),
-            stationRepository: stationRepository,
+            sources: sources,
             onClose: onClose,
-            onDirections: onDirections,
-            onShowReviews: onShowReviews
+            onDirections: onDirections
         )
     }
 
     init(
         model: StationListModel,
-        stationRepository: any StationRepository,
+        sources: StationDetailSources,
         onClose: @escaping () -> Void = {},
-        onDirections: @escaping (Station.ID) -> Void = { _ in },
-        onShowReviews: @escaping (Station.ID) -> Void = { _ in }
+        onDirections: @escaping (Station.ID) -> Void = { _ in }
     ) {
         _model = State(initialValue: model)
-        self.stationRepository = stationRepository
+        self.sources = sources
         self.onClose = onClose
         self.onDirections = onDirections
-        self.onShowReviews = onShowReviews
     }
 
     public var body: some View {
@@ -157,11 +151,10 @@ public struct StationListView: View {
 
     private func detail(_ station: Station) -> some View {
         StationDetailView(
-            model: StationDetailModel(station: station, repository: stationRepository),
+            model: StationDetailModel(station: station, sources: sources),
             onBack: { model.path.removeLast() },
             onClose: onClose,
-            onDirections: onDirections,
-            onShowReviews: onShowReviews
+            onDirections: onDirections
         )
         .hidesNavigationBar()
     }

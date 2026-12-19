@@ -43,7 +43,7 @@ struct StationDetailViewPreviews: PreviewProvider {
         StationDetailView(
             model: StationDetailModel(
                 station: PreviewStationDetails.station,
-                repository: PreviewStationRepository(content: content)))
+                sources: PreviewStationRatings.sources(stations: PreviewStationRepository(content: content))))
     }
 }
 #endif
