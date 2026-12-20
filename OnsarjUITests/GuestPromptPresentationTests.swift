@@ -5,8 +5,8 @@ import XCTest
 /// - Aramaya dokununca küçük modal açılır ("Giriş yap" / "Kaydol"); arama açılmaz. X modalı kapatır.
 /// - "Kaydol" telefon sayfasını sayfa geçişiyle açar ("Hesap oluştur", geri oku var, X ve misafir düğmesi yok); geri
 ///   okuyla haritaya dönülür.
-/// - Menü → "Giriş yap" → "Giriş yap" başlıklı telefon sayfası → numara → 123456 → ad → harita; artık menü Ayarlar'ı
-///   açar.
+/// - Menü → "Giriş yap" → "Giriş yap" başlıklı telefon sayfası → numara → 123456 → ad → "Hesabı oluştur" (altında şartlar notu) → harita;
+///   artık menü Ayarlar'ı açar.
 /// - Kayıtlı numara (`existingUser`): arama → "Giriş yap" → numara → 123456 → harita (ad sorulmaz); artık arama açılır.
 ///
 /// Her adımda ekran görüntüsü eklenir.
@@ -67,7 +67,7 @@ final class GuestPromptPresentationTests: XCTestCase {
 
         menu.tap()
         XCTAssertTrue(app.buttons[signInButton].waitForExistence(timeout: 5), "Misafirde Ayarlar yerine küçük modal")
-        XCTAssertFalse(app.buttons["Hesap"].exists)
+        XCTAssertFalse(app.buttons["settings.profile"].exists)
         app.buttons[signInButton].tap()
 
         XCTAssertTrue(app.staticTexts["Telefon numaran nedir?"].waitForExistence(timeout: 5))
@@ -86,13 +86,18 @@ final class GuestPromptPresentationTests: XCTestCase {
 
         app.typeText("Ayşe")
         app.textFields["Soyad"].tap()
-        app.typeText("Kaya")
-        app.buttons["Devam"].tap()
+        app.typeText("Kaya\n")
+        let next = app.buttons["Hesabı oluştur"]
+        XCTAssertTrue(next.isEnabled, "Onay kutusu yok; ad girilince hesap oluşturulur")
+        XCTAssertTrue(app.staticTexts["consent.notice"].waitForExistence(timeout: 5), "Şartlar notu düğmenin altında")
+        XCTAssertFalse(app.switches.firstMatch.exists, "Pazarlama izni kayıtta sorulmaz")
+        attachScreenshot("3b-onay")
+        next.tap()
 
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "Kayıttan sonra haritaya dönülmeli")
         attachScreenshot("4-harita")
         menu.tap()
-        XCTAssertTrue(app.buttons["Hesap"].waitForExistence(timeout: 5), "Kayıtlı kullanıcı Ayarlar'ı açar")
+        XCTAssertTrue(app.buttons["settings.profile"].waitForExistence(timeout: 5), "Kayıtlı kullanıcı Ayarlar'ı açar")
         XCTAssertFalse(app.buttons[signUpButton].exists)
         attachScreenshot("4-ayarlar")
     }

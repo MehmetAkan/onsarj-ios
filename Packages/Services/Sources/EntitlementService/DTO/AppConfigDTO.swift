@@ -22,6 +22,8 @@ struct AppConfigDTO: Codable, Sendable, Equatable {
     let connectorTypes: [String]
     /// Şema: `PlaceCategory`; tanınmayan değerler eşlemede atlanır.
     let placeCategories: [String]
+    /// B-24, sözleşmede henüz yok: alan gelmezse `nil` ve rıza ekranları gösterilmez.
+    let legalDocuments: [LegalDocumentDTO]?
 
     enum CodingKeys: String, CodingKey {
         case features
@@ -29,5 +31,19 @@ struct AppConfigDTO: Codable, Sendable, Equatable {
         case planning
         case connectorTypes = "connector_types"
         case placeCategories = "place_categories"
+        case legalDocuments = "legal_documents"
+    }
+}
+
+/// `AppConfig.legal_documents` öğesi (B-24): belge türü, güncel sürümü ve metnin adresi.
+struct LegalDocumentDTO: Codable, Sendable, Equatable {
+    let kind: String
+    let version: String
+    let url: String
+
+    enum CodingKeys: String, CodingKey {
+        case kind
+        case version
+        case url
     }
 }

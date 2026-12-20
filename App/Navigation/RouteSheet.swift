@@ -31,7 +31,8 @@ struct RouteSheet: View {
                     },
                     preferencesStore: dependencies.routePreferencesStore,
                     networkCatalog: dependencies.chargingNetworkCatalog,
-                    stationRepository: dependencies.stationRepository
+                    stationRepository: dependencies.stationRepository,
+                    savedPlans: dependencies.savedPlans
                 ),
                 actions: DestinationsActions(
                     onBack: router.closeRoute,
@@ -41,6 +42,7 @@ struct RouteSheet: View {
                     onPreviewChange: { router.routePreview = $0 },
                     authorizePlan: authorizePlan
                 ),
+                launch: router.routeLaunch,
                 stationDetail: { station, onBack in
                     StationDetailView(
                         station: station,

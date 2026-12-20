@@ -61,4 +61,29 @@ struct AppConfigProviderTests {
         await config.refresh()
         #expect(await config.currentConfig() == nil)
     }
+
+    @Test("Yasal belgeler eşlenir; tanınmayan tür ve https olmayan adres atlanır; alan yoksa boş")
+    func legalDocuments() async throws {
+        let suite = "onsarj.tests.appConfig.\(UUID().uuidString)"
+        defer {
+            UserDefaults().removePersistentDomain(forName: suite)
+            UserDefaults().removePersistentDomain(forName: suite + ".2")
+        }
+        let documents = """
+            ,"legal_documents":[
+              {"kind":"terms","version":"2026-11","url":"https://example.com/terms"},
+              {"kind":"cookies","version":"1","url":"https://example.com/cookies"},
+              {"kind":"privacy","version":"2026-11","url":"http://example.com/privacy"}]}
+            """
+        let json = String(Self.json.dropLast()) + documents
+        let config = try provider(suite: suite) { _ in URLProtocolStub.Reply(200, json: json) }
+        await config.refresh()
+        let value = try #require(await config.currentConfig())
+        #expect(value.legalDocuments.map(\.kind) == [.terms])
+        #expect(value.legalDocument(.terms)?.version == "2026-11")
+
+        let withoutField = try provider(suite: suite + ".2") { _ in URLProtocolStub.Reply(200, json: Self.json) }
+        await withoutField.refresh()
+        #expect(try #require(await withoutField.currentConfig()).legalDocuments.isEmpty)
+    }
 }

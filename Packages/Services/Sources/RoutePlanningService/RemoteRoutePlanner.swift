@@ -5,10 +5,10 @@ import OnsarjDomain
 
 /// Şarj duraklı plan, backend üzerinden (`Docs/Backend/routes.md` → Plan; API-6d).
 ///
-/// **Akış:** `POST /plans` (yeni `Idempotency-Key`) → `GET /plans/{id}/events` (SSE; aşamalar `onStage`'e) →
-/// `completed` gelince `GET /plans/{id}` ve 6b eşlemesi. Akış yeniden bağlanma hakkını bitirirse ya da koparsa durum
-/// `GET /plans/{id}?geometry=none` ile yoklanır. Toplam bekleme `Timing.deadline`'ı aşarsa hesap iptal edilir ve
-/// `failed(retryable: true)` döner.
+/// **Akış:** `POST /plans` (kayıtlı plandan açıldıysa `POST /me/saved-plans/{id}/plans`; yeni `Idempotency-Key`) →
+/// `GET /plans/{id}/events` (SSE; aşamalar `onStage`'e) → `completed` gelince `GET /plans/{id}` ve 6b eşlemesi. Akış
+/// yeniden bağlanma hakkını bitirirse ya da koparsa durum `GET /plans/{id}?geometry=none` ile yoklanır. Toplam bekleme
+/// `Timing.deadline`'ı aşarsa hesap iptal edilir ve `failed(retryable: true)` döner.
 ///
 /// **İptal:** çağıran görev iptal edilince sunucudaki hesap `POST /plans/{id}/cancel` ile iptal edilir (sonucu
 /// beklenmez); eşzamanlı 3 hesap sınırı böyle korunur.
@@ -47,8 +47,7 @@ public struct RemoteRoutePlanner: RoutePlanning {
     public func plan(
         _ request: RoutePlanRequest, onStage: @escaping @Sendable (RoutePlanStage) async -> Void
     ) async throws -> [RoutePlan] {
-        guard let body = PlanCreateDTO(request) else { throw RoutePlanError.unavailable }
-        let created = try await create(body)
+        let created = try await create(try Self.creation(for: request))
         guard let id = RoutePlanMapper.nonEmpty(created.id) else { throw RoutePlanError.unavailable }
         let reporter = StageReporter(onStage)
         if created.status == PlanDTO.queued { await reporter.report(.queued) }
@@ -77,8 +76,21 @@ public struct RemoteRoutePlanner: RoutePlanning {
 
     // MARK: - Hesabı başlatma
 
-    private func create(_ body: PlanCreateDTO) async throws -> PlanDTO {
-        let request = try PlanRequests.create(body, key: IdempotencyKey())
+    /// Hesabı başlatan istek: kayıtlı plandan açıldıysa ve kısıt yoksa kayıtlı girdiyle
+    /// (`POST /me/saved-plans/{id}/plans`), değilse `POST /plans`.
+    static func creation(for request: RoutePlanRequest) throws -> APIRequest<PlanDTO> {
+        let key = IdempotencyKey()
+        if let savedPlanID = request.savedPlanID, request.constraints == .none {
+            let body = SavedPlanRunDTO(
+                userVehicleID: request.vehicleID.rawValue,
+                startSocFraction: Double(request.startBatteryPercent) / 100)
+            return try SavedPlanRequests.run(savedPlanID, body, key: key)
+        }
+        guard let body = PlanCreateDTO(request) else { throw RoutePlanError.unavailable }
+        return try PlanRequests.create(body, key: key)
+    }
+
+    private func create(_ request: APIRequest<PlanDTO>) async throws -> PlanDTO {
         var retriedConnection = false
         var retriedBusy = false
         while true {

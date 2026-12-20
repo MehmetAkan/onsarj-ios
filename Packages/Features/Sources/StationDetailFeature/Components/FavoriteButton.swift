@@ -1,10 +1,12 @@
 import DesignSystem
 import SwiftUI
 
-/// Detay başlığının sağındaki favori düğmesi: boş ya da dolu kalp. Detay yüklenene kadar pasif.
+/// Favori düğmesi: gri daire içinde boş ya da dolu kalp, nötr renkte. Pin detayında "Yol tarifi al"ın yanında büyük,
+/// başka bir yığında itilen detayda üstte paylaşın yanında normal boyutta durur. Detay yüklenene kadar soluk ve pasif.
 struct FavoriteButton: View {
     let isFavorite: Bool
     let isEnabled: Bool
+    var size: CircleIconButton.Size = .regular
     let action: () -> Void
 
     private var labelKey: String {
@@ -12,23 +14,14 @@ struct FavoriteButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            Group {
-                if isFavorite {
-                    AppIcon.favoriteSelected.foregroundStyle(Theme.brandPrimary)
-                } else {
-                    AppIcon.favorite.foregroundStyle(Theme.textSecondary)
-                }
-            }
-            .font(Typography.title)
-            .frame(minWidth: Spacing.minTapTarget, minHeight: Spacing.minTapTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        CircleIconButton(
+            icon: isFavorite ? .favoriteSelected : .favorite,
+            accessibilityLabel: Text(StationDetailText.localized(labelKey)),
+            size: size,
+            action: action
+        )
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0)
         .sensoryFeedback(.selection, trigger: isFavorite)
-        .accessibilityLabel(StationDetailText.localized(labelKey))
         .accessibilityIdentifier("stationDetail.favorite")
     }
 }

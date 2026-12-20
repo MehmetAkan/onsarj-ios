@@ -1,9 +1,10 @@
 import CoreLocation
 import XCTest
 
-/// Üstte, geri okunun yanında beliren hap bildirimi (`StatusToast`), fixture backend'le (`-onsarjBackend fixture`):
-/// - Yanlış SMS kodu: kırmızı bildirim geri okunun sağında, metin "Kod doğru değil…"; birkaç saniye sonra kaybolur.
-/// - Ana sayfadan araç eklenince modal kapanır ve haritada yeşil "Araç eklendi" görünür.
+/// Ekranın en üstünde kenardan kenara beliren bildirim kartı (`StatusToast`), fixture backend'le
+/// (`-onsarjBackend fixture`):
+/// - Yanlış SMS kodu: kart sayfa başlığının üstünde, metin "Kod doğru değil…"; birkaç saniye sonra kaybolur.
+/// - Ana sayfadan araç eklenince modal kapanır, haritada "Araç eklendi" görünür ve X kartı hemen kapatır.
 ///
 /// Her adımda ekran görüntüsü eklenir.
 final class StatusToastPresentationTests: XCTestCase {
@@ -40,9 +41,7 @@ final class StatusToastPresentationTests: XCTestCase {
 
         let toast = app.staticTexts[wrongCodeMessage]
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "Yanlış kodda kırmızı bildirim görünmeli")
-        let back = app.buttons["Geri"]
-        XCTAssertTrue(back.exists)
-        XCTAssertGreaterThan(toast.frame.minX, back.frame.maxX, "Bildirim geri okunun sağında olmalı")
+        XCTAssertTrue(app.buttons["statusToast.close"].exists, "Kartta her zaman kapatma düğmesi olmalı")
         XCTAssertLessThan(toast.frame.minY, app.staticTexts["Kodunu gir"].frame.minY, "Bildirim ekranın üstünde")
         attachScreenshot("1-yanlis-kod")
 
@@ -69,9 +68,12 @@ final class StatusToastPresentationTests: XCTestCase {
         XCTAssertTrue(element(containing: "V1 RWD", type: .button).waitForExistence(timeout: 5))
         element(containing: "V1 RWD", type: .button).tap()
 
-        XCTAssertTrue(app.staticTexts["Araç eklendi"].waitForExistence(timeout: 5), "Haritada yeşil bildirim görünmeli")
-        XCTAssertTrue(app.buttons["Menü"].isHittable, "Bildirim menü düğmesini örtmemeli")
+        let toast = app.staticTexts["Araç eklendi"]
+        XCTAssertTrue(toast.waitForExistence(timeout: 5), "Haritada başarı bildirimi görünmeli")
         attachScreenshot("1-arac-eklendi")
+        app.buttons["statusToast.close"].tap()
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 2), "X bildirimi hemen kapatmalı")
+        XCTAssertTrue(app.buttons["Menü"].isHittable, "Kart kapanınca menü düğmesi dokunulabilir")
     }
 
     private func element(containing text: String, type: XCUIElement.ElementType) -> XCUIElement {

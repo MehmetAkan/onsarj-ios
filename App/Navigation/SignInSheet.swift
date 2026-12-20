@@ -20,6 +20,7 @@ struct SignInSheet: View {
             signIn: dependencies.backend.phoneSignIn,
             account: dependencies.accountRepository,
             formatter: dependencies.phoneNumberFormatter,
+            consents: dependencies.consentServices,
             onClose: { finish(signedIn: false) },
             onFinished: { finish(signedIn: true) }
         )

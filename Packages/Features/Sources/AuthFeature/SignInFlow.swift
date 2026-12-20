@@ -3,7 +3,8 @@ import OnsarjDomain
 import PhoneNumbers
 import SwiftUI
 
-/// Kayıt/giriş akışı (K-30): karşılama veya telefon → SMS kodu → (yeni ya da adsız hesapta) ad.
+/// Kayıt/giriş akışı (K-30): karşılama veya telefon → SMS kodu → (yeni ya da adsız hesapta) ad, şartlar ve aydınlatma
+/// onayı, isteğe bağlı pazarlama izni.
 ///
 /// Akış kendi `NavigationStack`'ini kurar; adımlar arası geçiş özelliğin içindedir. Uygulama katmanı akışı iki yerde
 /// gösterir:
@@ -18,6 +19,7 @@ public struct SignInFlow: View {
     private let formatter: PhoneNumberFormatter
     private let onContinueAsGuest: (() -> Void)?
     private let onClose: (() -> Void)?
+    private let consents: ConsentServices?
 
     @State private var model: SignInFlowModel
 
@@ -27,6 +29,7 @@ public struct SignInFlow: View {
     ///   - signIn: Kod gönderme ve doğrulama.
     ///   - account: Ad adımında adı kaydeder.
     ///   - formatter: Uygulama boyunca paylaşılan telefon numarası biçimleyicisi.
+    ///   - consents: Ad adımındaki şartlar, aydınlatma ve pazarlama onayının kaynakları.
     ///   - onContinueAsGuest: Verilirse telefon ekranında "Misafir olarak devam et" bulunur (yalnızca açılış).
     ///   - onClose: Verilirse telefon ve kod ekranında X bulunur (modal); vazgeçildi.
     ///   - onFinished: Kayıt/giriş tamamlandı.
@@ -36,6 +39,7 @@ public struct SignInFlow: View {
         signIn: any PhoneSignIn,
         account: any AccountRepository,
         formatter: PhoneNumberFormatter,
+        consents: ConsentServices? = nil,
         onContinueAsGuest: (() -> Void)? = nil,
         onClose: (() -> Void)? = nil,
         onFinished: @escaping @MainActor () -> Void
@@ -44,6 +48,7 @@ public struct SignInFlow: View {
             initialValue: SignInFlowModel(entry: entry, signIn: signIn, account: account, onFinished: onFinished))
         self.showsReason = showsReason
         self.formatter = formatter
+        self.consents = consents
         self.onContinueAsGuest = onContinueAsGuest
         self.onClose = onClose
     }
@@ -66,7 +71,8 @@ public struct SignInFlow: View {
         case .phone:
             phoneEntry(chrome: SignInStepChrome(onClose: onClose))
         case .name:
-            NameEntryView(model: NameEntryModel(onSave: model.saveName))
+            NameEntryView(
+                model: NameEntryModel(agreement: consents.map(ConsentAgreementModel.init), onSave: model.saveName))
         }
     }
 

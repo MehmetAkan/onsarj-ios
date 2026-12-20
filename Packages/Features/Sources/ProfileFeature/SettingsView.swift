@@ -14,6 +14,7 @@ import SwiftUI
 public struct SettingsView<Destination: View>: View {
     @State private var model: SettingsModel
     @State private var account: AccountModel
+    @State private var marketing: MarketingConsentModel
     @State private var path = NavigationPath()
     private let links: SettingsLinks
     private let locationAccess: LocationAccess
@@ -26,6 +27,8 @@ public struct SettingsView<Destination: View>: View {
     /// - Parameters:
     ///   - vehicleRepository: "Araç" satırının hedefi (etkin aracın ayarları veya "Araç ekle") buradan çözülür.
     ///   - accountRepository: Hesap bilgileri, çıkış ve hesap silme.
+    ///   - appConfig: Yasal belgeler (B-24); Gizlilik ve veri'deki pazarlama izni buradaki belgeye göre görünür.
+    ///   - consentRepository: Pazarlama izninin kaydı.
     ///   - links: Destek, gizlilik politikası ve kullanım koşulları adresleri.
     ///   - locationAccess: Konum izninin güncel durumu (Gizlilik ve veri).
     ///   - formatPhoneNumber: E.164 numarayı ekrandaki biçimine çevirir.
@@ -36,6 +39,8 @@ public struct SettingsView<Destination: View>: View {
     public init(
         vehicleRepository: any VehicleRepository,
         accountRepository: any AccountRepository,
+        appConfig: any AppConfigProviding,
+        consentRepository: any ConsentRepository,
         links: SettingsLinks,
         locationAccess: LocationAccess,
         formatPhoneNumber: @escaping @MainActor (String) -> String,
@@ -47,6 +52,7 @@ public struct SettingsView<Destination: View>: View {
     ) {
         _model = State(initialValue: SettingsModel(vehicleRepository: vehicleRepository))
         _account = State(initialValue: AccountModel(repository: accountRepository))
+        _marketing = State(initialValue: MarketingConsentModel(appConfig: appConfig, repository: consentRepository))
         self.links = links
         self.locationAccess = locationAccess
         self.formatPhoneNumber = formatPhoneNumber
@@ -63,6 +69,7 @@ public struct SettingsView<Destination: View>: View {
                 supportURL: links.support,
                 onOpenPage: { path.append($0) },
                 onOpen: { path.append($0) },
+                onSignedOut: onSignedOut,
                 onClose: onClose
             )
             .navigationDestination(for: SettingsPage.self, destination: page)
@@ -78,12 +85,15 @@ public struct SettingsView<Destination: View>: View {
         switch page {
         case .account:
             accountPage
+        case .editProfile:
+            EditProfilePage(account: account, onBack: pop)
         case .accountDeletion:
             AccountDeletionPage(model: account, onDeleted: onSignedOut, onBack: pop, onClose: onClose)
         case .display:
             DisplaySettingsPage(onBack: pop, onClose: onClose)
         case .privacy:
-            PrivacyPage(links: links, locationAccess: locationAccess, onBack: pop, onClose: onClose)
+            PrivacyPage(
+                links: links, locationAccess: locationAccess, marketing: marketing, onBack: pop, onClose: onClose)
         case .about:
             AboutPage(
                 termsURL: links.termsOfUse,
@@ -106,8 +116,8 @@ public struct SettingsView<Destination: View>: View {
         AccountPage(
             model: account,
             formatPhoneNumber: formatPhoneNumber,
+            onEditName: { path.append(SettingsPage.editProfile) },
             onOpenDeletion: { path.append(SettingsPage.accountDeletion) },
-            onSignedOut: onSignedOut,
             onBack: pop,
             onClose: onClose
         )
@@ -128,6 +138,7 @@ public struct SettingsView<Destination: View>: View {
 /// Ayarlar'ın kendi sayfaları.
 enum SettingsPage: Hashable {
     case account
+    case editProfile
     case accountDeletion
     case display
     case privacy

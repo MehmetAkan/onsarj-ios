@@ -49,6 +49,7 @@ struct RootView: View {
         }
         .task { await listenForSessionEndings() }
         .task { await listenForRegistrationRequired() }
+        .consentUpdates(dependencies: dependencies, router: router, onSignedOut: signedOut)
         .onsarjDynamicTypeRange()
         .onChange(of: storedAppearance, initial: true) { _, stored in
             applyAppearance(AppearancePreference(storedValue: stored))
@@ -76,6 +77,9 @@ struct RootView: View {
         .sheet(isPresented: $router.isSearchPresented, onDismiss: router.presentPendingRoute) {
             searchSheet
         }
+        .sheet(isPresented: $router.isSavedItemsPresented, onDismiss: router.presentPendingRoute) {
+            SavedItemsSheet(dependencies: dependencies, router: router)
+        }
         .sheet(isPresented: $router.isPlanOptionsPresented) {
             planOptionsSheet
         }
@@ -102,9 +106,9 @@ struct RootView: View {
         }
     }
 
-    /// Ana harita. Butonların açacağı ekranlardan yazılmamış olanların (kategoriler, kayıtlı planlar)
-    /// istekleri boştur. Arama sayfası büyük bir modal olarak açılır (K-25). Misafirde harita kaydırılır, yakınlaşır
-    /// ve "Konumuma dön" çalışır; diğer her aksiyon küçük modalı açar (`performHomeAction`).
+    /// Ana harita. Butonların açacağı ekranlardan yazılmamış olanın (kategoriler) isteği boştur. Arama sayfası büyük
+    /// bir modal olarak açılır (K-25). Misafirde harita kaydırılır, yakınlaşır ve "Konumuma dön" çalışır; diğer her
+    /// aksiyon küçük modalı açar (`performHomeAction`).
     private var homeMap: some View {
         HomeMapView(
             locationSource: dependencies.locationSource,
@@ -115,7 +119,7 @@ struct RootView: View {
             onSearchTapped: { performHomeAction { router.isSearchPresented = true } },
             onCategory: { _ in performHomeAction {} },
             onOptions: { performHomeAction { router.isPlanOptionsPresented = true } },
-            onSavedPlans: { performHomeAction {} },
+            onSavedPlans: { performHomeAction { router.isSavedItemsPresented = true } },
             onNearbyChargers: { origin in
                 performHomeAction {
                     router.openNearbyStations(
@@ -306,6 +310,7 @@ struct RootView: View {
             signIn: dependencies.backend.phoneSignIn,
             account: dependencies.accountRepository,
             formatter: dependencies.phoneNumberFormatter,
+            consents: dependencies.consentServices,
             onContinueAsGuest: onContinueAsGuest,
             onFinished: { completeLaunchFlow() }
         )

@@ -1,10 +1,11 @@
 import Foundation
 
-/// Hesap rozetindeki baş harfler: ilk ve son kelimenin ilk harfi; tek kelimede yalnızca ilk harf.
+/// Ad rozetindeki baş harfler: ilk ve son kelimenin ilk harfi; tek kelimede yalnızca ilk harf.
 ///
-/// Büyük harfe çevirme dile göredir: Türkçede "i" → "İ", "ı" → "I" olur.
-enum AccountInitials {
-    static func initials(of fullName: String, locale: Locale) -> String {
+/// Büyük harfe çevirme dile göredir: Türkçede "i" → "İ", "ı" → "I" olur. Kayıttaki ad adımı ve profil aynı kuralı
+/// kullanır.
+public enum NameInitials {
+    public static func initials(of fullName: String, locale: Locale) -> String {
         let words = fullName.split(whereSeparator: \.isWhitespace)
         guard let first = words.first?.first else { return "" }
         guard words.count > 1, let last = words.last?.first else { return capitalized(first, locale) }

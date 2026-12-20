@@ -43,6 +43,7 @@ public struct DestinationsView<StationDetail: View>: View {
     @State private var model: DestinationsModel
     @State var preferences: RoutePreferencesModel
     @State var plan: PlanResultModel
+    @State private var planSave: PlanSaveModel
     @State var path: [Destination] = []
     @State private var fittedHeight: CGFloat?
     @State private var planHeight: CGFloat?
@@ -60,6 +61,9 @@ public struct DestinationsView<StationDetail: View>: View {
     @State var focus: MapRoutePreview.Focus?
     /// "Plan" izni bekleniyor (kayıt/giriş modalı açık olabilir); ikinci dokunuş yok sayılır.
     @State private var isAuthorizingPlan = false
+    /// Kayıtlı planla açılışta plan henüz kendiliğinden başlatılmadı.
+    @State private var isLaunchPending = true
+    private let launch: SavedPlanLaunch?
     private let catalog: any ChargingNetworkCatalog
     private let actions: DestinationsActions
     private let stationDetail: (Station, _ onBack: @escaping () -> Void) -> StationDetail
@@ -68,11 +72,13 @@ public struct DestinationsView<StationDetail: View>: View {
     ///   - draft: Rota taslağı.
     ///   - sources: Ön rota, plan, araç, batarya, konum, tercih ve ağ kaynakları.
     ///   - actions: Ekranın dışarı bildirdiği istekler.
+    ///   - launch: Kayıtlı planla açılış; plan kendiliğinden başlar.
     ///   - stationDetail: Plan sonucunda şarj durağına dokunulunca itilen istasyon detayı; geri kapanışı verilir.
     public init(
         draft: Binding<RouteDraft>,
         sources: DestinationsSources,
         actions: DestinationsActions,
+        launch: SavedPlanLaunch? = nil,
         @ViewBuilder stationDetail: @escaping (Station, _ onBack: @escaping () -> Void) -> StationDetail
     ) {
         self.init(
@@ -88,8 +94,10 @@ public struct DestinationsView<StationDetail: View>: View {
             plan: PlanResultModel(
                 planner: sources.planner, vehicleRepository: sources.vehicleRepository,
                 batteryStore: sources.batteryStore),
+            planSave: PlanSaveModel(source: sources.savedPlans),
             catalog: sources.networkCatalog,
             actions: actions,
+            launch: launch,
             stationDetail: stationDetail
         )
     }
@@ -99,14 +107,18 @@ public struct DestinationsView<StationDetail: View>: View {
         model: DestinationsModel,
         preferences: RoutePreferencesModel,
         plan: PlanResultModel,
+        planSave: PlanSaveModel,
         catalog: any ChargingNetworkCatalog,
         actions: DestinationsActions,
+        launch: SavedPlanLaunch?,
         stationDetail: @escaping (Station, _ onBack: @escaping () -> Void) -> StationDetail
     ) {
         _draft = draft
+        self.launch = launch
         _model = State(initialValue: model)
         _preferences = State(initialValue: preferences)
         _plan = State(initialValue: plan)
+        _planSave = State(initialValue: planSave)
         self.catalog = catalog
         self.actions = actions
         self.stationDetail = stationDetail
@@ -150,6 +162,7 @@ public struct DestinationsView<StationDetail: View>: View {
         .onChange(of: planMapHeight) { updateDetent() }
         .onChange(of: draft, initial: true) { _, draft in model.draftDidChange(draft) }
         .onChange(of: planTrigger, initial: true) { _, trigger in requestPlan(trigger) }
+        .onChange(of: model.canPlan, initial: true) { _, canPlan in launchPlanIfNeeded(canPlan: canPlan) }
         .onChange(of: mapPreview, initial: true) { _, preview in actions.onPreviewChange(preview) }
         .task { await model.observeLocation() }
         .task { await preferences.load() }
@@ -183,9 +196,10 @@ public struct DestinationsView<StationDetail: View>: View {
 
     private var planResultPage: some View {
         PlanResultPage(
-            title: draft.destination.displayName
-                ?? String(localized: "routePlanning.currentLocation", bundle: .onsarj),
+            title: Self.name(of: draft.destination),
             model: plan,
+            saveModel: planSave,
+            defaultSaveName: defaultSaveName,
             isExpanded: detent == .large,
             origin: draft.points.first,
             onBack: pop,
@@ -202,6 +216,16 @@ public struct DestinationsView<StationDetail: View>: View {
 
     // MARK: - Plan
 
+    /// Noktanın adı; kullanıcının konumunda "Benim konumum".
+    private static func name(of point: RoutePoint) -> String {
+        point.displayName ?? String(localized: "routePlanning.currentLocation", bundle: .onsarj)
+    }
+
+    /// Plan kaydının ad önerisi: "Antalya → Gaziantep".
+    private var defaultSaveName: String {
+        "\(Self.name(of: draft.origin)) → \(Self.name(of: draft.destination))"
+    }
+
     /// Plan sonucu en üstteyken ne yapılacağı: tercihler okunduysa planı belirleyen girdilerle istek, okunamadıysa
     /// hata. Başka bir sayfadayken veya tercihler okunurken `nil` (istek atılmaz).
     private enum PlanTrigger: Equatable {
@@ -214,8 +238,18 @@ public struct DestinationsView<StationDetail: View>: View {
         switch preferences.loadState {
         case .loading: return nil
         case .failed: return .preferencesUnavailable
-        case .loaded: return .request(PlanResultModel.Input(draft: draft, preferences: preferences.preferences))
+        case .loaded:
+            let savedPlanID = launch?.draft == draft ? launch?.savedPlanID : nil
+            return .request(
+                PlanResultModel.Input(draft: draft, preferences: preferences.preferences, savedPlanID: savedPlanID))
         }
+    }
+
+    /// Kayıtlı planla açılışta plan, istenebilir olunca (konum biliniyorsa) bir kez kendiliğinden başlar.
+    private func launchPlanIfNeeded(canPlan: Bool) {
+        guard launch != nil, isLaunchPending, canPlan else { return }
+        isLaunchPending = false
+        startPlan()
     }
 
     /// "Plan": plan başlatan tek yol (K-30). İzin verilirse plan sonucu açılır ve istek oradan gider; verilmezse

@@ -10,7 +10,8 @@ public enum FixtureAppConfigBackend {
         .init(.get, "/app-config") { _ in .json(200, appConfigJSON) }
     ]
 
-    /// Şema: `AppConfig`.
+    /// Şema: `AppConfig`; `legal_documents` B-24 önerisidir (sözleşmede henüz yok). Sürüm `FixtureAuthBackend`'in
+    /// kayıtlı hesaplarının kabul ettiği sürümle aynıdır.
     static let appConfigJSON = """
         {
           "api_version": "v1",
@@ -25,7 +26,12 @@ public enum FixtureAppConfigBackend {
           },
           "notifications": { "push_enabled": false, "kinds": [] },
           "limits": { "max_vehicles": 10, "max_profiles": 10 },
-          "features": {}
+          "features": {},
+          "legal_documents": [
+            { "kind": "terms", "version": "2026-11", "url": "https://example.com/onsarj/terms" },
+            { "kind": "privacy", "version": "2026-11", "url": "https://example.com/onsarj/privacy" },
+            { "kind": "marketing", "version": "2026-11", "url": "https://example.com/onsarj/marketing" }
+          ]
         }
         """
 }

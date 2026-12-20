@@ -45,6 +45,8 @@ struct SettingsPreviews: PreviewProvider {
             SettingsView(
                 vehicleRepository: PreviewSettingsVehicles(),
                 accountRepository: PreviewSettingsAccount(),
+                appConfig: PreviewSettingsConsents(),
+                consentRepository: PreviewSettingsConsents(),
                 links: links,
                 locationAccess: .whileUsing,
                 formatPhoneNumber: { _ in PreviewSettingsAccount.formattedPhone },
@@ -59,11 +61,24 @@ struct SettingsPreviews: PreviewProvider {
         case .display:
             NavigationStack { DisplaySettingsPage(onBack: {}, onClose: {}) }
         case .privacy:
-            NavigationStack { PrivacyPage(links: links, locationAccess: .denied, onBack: {}, onClose: {}) }
+            privacyPage
         case .about:
             NavigationStack {
                 AboutPage(termsURL: links.termsOfUse, onOpenLicenses: {}, onBack: {}, onClose: {})
             }
+        }
+    }
+}
+
+extension SettingsPreviews {
+    @MainActor
+    fileprivate static var privacyPage: some View {
+        NavigationStack {
+            PrivacyPage(
+                links: links, locationAccess: .denied,
+                marketing: MarketingConsentModel(
+                    appConfig: PreviewSettingsConsents(), repository: PreviewSettingsConsents()),
+                onBack: {}, onClose: {})
         }
     }
 }
@@ -88,8 +103,8 @@ private struct PreviewAccountPages: View {
                 AccountPage(
                     model: model,
                     formatPhoneNumber: { _ in PreviewSettingsAccount.formattedPhone },
+                    onEditName: {},
                     onOpenDeletion: {},
-                    onSignedOut: {},
                     onBack: {},
                     onClose: {}
                 )
@@ -141,6 +156,30 @@ private struct PreviewSettingsVehicles: VehicleRepository {
     }
     func setActiveProfile(_ id: DrivingProfile.ID, for vehicleID: Vehicle.ID) async throws -> Vehicle {
         throw Unsupported()
+    }
+}
+/// Önizlemenin yasal belgeleri ve rıza kayıtları: pazarlama izni açık.
+private struct PreviewSettingsConsents: AppConfigProviding, ConsentRepository {
+    private static var documents: [LegalDocument] {
+        guard let url = URL(string: "https://example.com/marketing") else { return [] }
+        return [LegalDocument(kind: .marketing, version: "2026-11", url: url)]
+    }
+
+    func currentConfig() async -> AppConfig? {
+        AppConfig(
+            features: [:], limits: [:],
+            planning: AppConfig.Planning(defaultMinSOCFraction: 0.1, defaultMaxChargeSOCFraction: 0.8, maxViaPoints: 5),
+            connectorTypes: [], placeCategories: [], legalDocuments: Self.documents)
+    }
+
+    func refresh() async {}
+
+    func consents() async throws -> [Consent] {
+        [Consent(kind: .marketing, version: "2026-11", accepted: true, recordedAt: .now)]
+    }
+
+    func record(_ document: LegalDocument, accepted: Bool) async throws -> Consent {
+        Consent(kind: document.kind, version: document.version, accepted: accepted, recordedAt: .now)
     }
 }
 #endif

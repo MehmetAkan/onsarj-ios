@@ -92,7 +92,8 @@ struct SearchModelTests {
     private func makeModel(_ fake: FakeSearch, _ calls: Calls = Calls()) -> SearchModel {
         SearchModel(
             sources: SearchSources(
-                places: fake, stations: fake, history: fake, locationUpdates: { AsyncStream { $0.finish() } }),
+                places: fake, stations: fake, history: fake, savedPlaces: ScriptedSavedPlaces([]),
+                locationUpdates: { AsyncStream { $0.finish() } }),
             debounce: .zero,
             onSubmit: { calls.submitted.append($0) },
             onSelect: { calls.selected.append($0.kind) }
@@ -305,7 +306,8 @@ struct SearchPickModeTests {
         return SearchModel(
             mode: mode,
             sources: SearchSources(
-                places: fake, stations: fake, history: fake, locationUpdates: { AsyncStream { $0.finish() } }),
+                places: fake, stations: fake, history: fake, savedPlaces: ScriptedSavedPlaces([]),
+                locationUpdates: { AsyncStream { $0.finish() } }),
             debounce: .zero,
             onSubmit: { _ in },
             onSelect: { _ in },
@@ -330,5 +332,66 @@ struct SearchPickModeTests {
         let model = makeModel(mode: .pick(title: .chooseStart, offersCurrentLocation: true)) { selected += 1 }
         model.selectCurrentLocation()
         #expect(selected == 1)
+    }
+}
+
+@MainActor
+@Suite("SearchModel kayıt kipi")
+struct SearchSaveModeTests {
+    private final class Saved {
+        var places: [SavedPlace] = []
+    }
+
+    private func makeModel(
+        _ fake: FakeSearch, _ store: ScriptedSavedPlaces, saved: Saved, selected: Saved
+    ) -> SearchModel {
+        SearchModel(
+            mode: .save(.home),
+            sources: SearchSources(
+                places: fake, stations: fake, history: fake, savedPlaces: store,
+                locationUpdates: { AsyncStream { $0.finish() } }),
+            debounce: .zero,
+            onSubmit: { _ in },
+            onSelect: { _ in selected.places.append(SavedPlaceSamples.place("x", .other, name: "seçildi")) },
+            onPlaceSaved: { saved.places.append($0) }
+        )
+    }
+
+    @Test("Seçilen yer bu türde kaydedilir ve bildirilir; rota seçimi bildirilmez; kayıtlı yer çipleri gizli")
+    func savesSelection() async throws {
+        let fake = FakeSearch()
+        let suggestion = PlaceSuggestion(
+            id: PlaceSuggestion.ID("p1"), title: "Gaziantep", subtitle: "Türkiye", category: nil, distanceKm: nil)
+        await fake.set(places: [suggestion])
+        let store = ScriptedSavedPlaces([])
+        let saved = Saved()
+        let selected = Saved()
+        let model = makeModel(fake, store, saved: saved, selected: selected)
+        #expect(model.isSaving)
+        model.query = "Gazi"
+        await model.refreshSuggestions()
+        await model.select(try #require(model.suggestions.first))
+        #expect(saved.places.map(\.kind) == [.home])
+        #expect(saved.places.first?.name == "Gaziantep")
+        #expect(saved.places.first?.address == "Türkiye")
+        #expect(selected.places.isEmpty)
+        #expect(await store.all().count == 1)
+    }
+
+    @Test("Kayıt başarısızsa hata bildirimi çıkar, kayıt bildirilmez")
+    func saveFailure() async throws {
+        let fake = FakeSearch()
+        let suggestion = PlaceSuggestion(
+            id: PlaceSuggestion.ID("p1"), title: "Gaziantep", subtitle: nil, category: nil, distanceKm: nil)
+        await fake.set(places: [suggestion])
+        let store = ScriptedSavedPlaces([])
+        await store.set(save: .failure(.listFull))
+        let saved = Saved()
+        let model = makeModel(fake, store, saved: saved, selected: Saved())
+        model.query = "Gazi"
+        await model.refreshSuggestions()
+        await model.select(try #require(model.suggestions.first))
+        #expect(model.saveFailure?.error == .listFull)
+        #expect(saved.places.isEmpty)
     }
 }

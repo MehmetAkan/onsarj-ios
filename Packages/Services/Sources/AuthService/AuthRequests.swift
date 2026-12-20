@@ -40,4 +40,12 @@ enum AuthRequests {
 
     /// `DELETE /me` → `204`.
     static let deleteMe = APIRequest<EmptyResponse>(method: .delete, path: "/me")
+
+    /// `GET /me/consents` → `200 { consents }`. Misafir de okuyabilir.
+    static let consents = APIRequest<ConsentListDTO>(method: .get, path: "/me/consents")
+
+    /// `PUT /me/consents` → `200 Consent`; geçersiz gövdede `422`.
+    static func recordConsent(_ body: RecordConsentRequestDTO) throws -> APIRequest<ConsentDTO> {
+        try APIRequest(method: .put, path: "/me/consents", jsonBody: body)
+    }
 }

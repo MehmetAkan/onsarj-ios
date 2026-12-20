@@ -4,7 +4,7 @@ import XCTest
 /// Kayıt/giriş (K-30), fixture backend'le (`-onsarjBackend fixture`; kod her zaman 123456):
 /// - İlk açılış → karşılama → telefon → "Misafir olarak devam et" → harita; yeniden açılış doğrudan haritaya gelir.
 /// - Misafirin ana haritadaki aksiyonları: `GuestPromptPresentationTests`.
-/// - Kayıtlı oturum: Ayarlar → Hesap → Çıkış yap → karşılama.
+/// - Kayıtlı oturum: Ayarlar → (listenin sonundaki) Çıkış yap → karşılama.
 ///
 /// Her adımda ekran görüntüsü eklenir.
 final class SignInPresentationTests: XCTestCase {
@@ -62,12 +62,9 @@ final class SignInPresentationTests: XCTestCase {
         let menu = app.buttons["Menü"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
-        let account = app.buttons["Hesap"]
-        XCTAssertTrue(account.waitForExistence(timeout: 5))
-        account.tap()
         let signOut = app.buttons["Çıkış yap"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 5))
-        attachScreenshot("1-hesap")
+        attachScreenshot("1-ayarlar")
 
         signOut.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))

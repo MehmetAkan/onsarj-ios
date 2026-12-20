@@ -11,6 +11,8 @@ import os
 /// - Numara E.164 değilse `422 validation_failed`.
 /// - Senaryo (`-onsarjAuthScenario`): `newUser` (varsayılan; numara yeni, ad adımı gelir), `existingUser` (numara
 ///   kayıtlı ve adlı; ad adımı gelmez), `registered` (uygulama kayıtlı ve adlı bir oturumla açılır).
+/// - Rızalar (`GET`/`PUT /me/consents`): yeni kullanıcı ve misafirin kaydı yoktur. Kayıtlı hesaplar şartları ve
+///   aydınlatmayı `consentVersion` sürümünde kabul etmiştir; `-onsarjConsentScenario outdated` ile eski sürümde.
 public final class FixtureAuthBackend: Sendable {
     /// Senaryo; başlatma argümanından okunur.
     public enum Scenario: String, Sendable {
@@ -27,6 +29,25 @@ public final class FixtureAuthBackend: Sendable {
         }
     }
 
+    /// Kayıtlı hesapların rıza senaryosu; başlatma argümanından okunur.
+    public enum ConsentScenario: String, Sendable {
+        /// Şartlar ve aydınlatma güncel sürümde kabul edilmiş.
+        case current
+        /// Eski sürüm kabul edilmiş; açılışta "Şartlar güncellendi" onayı gelir.
+        case outdated
+
+        /// `-onsarjConsentScenario` argümanının `UserDefaults` anahtarı.
+        public static let userDefaultsKey = "onsarjConsentScenario"
+
+        /// Tanınmayan ya da eksik değer `current`'tır.
+        public init(value: String?) {
+            self = value.flatMap(ConsentScenario.init(rawValue:)) ?? .current
+        }
+    }
+
+    /// Fixture app-config'teki (`FixtureAppConfigBackend`) yasal belgelerin güncel sürümü.
+    static let consentVersion = "2026-11"
+
     /// Fixture'ın kabul ettiği tek kod.
     public static let validCode = "123456"
     /// Kayıtlı hesabın numarası ve adı (`existingUser`, `registered`).
@@ -39,6 +60,14 @@ public final class FixtureAuthBackend: Sendable {
         var phone: String?
         var fullName: String?
         let createdAt: Date
+        /// tür (`ConsentKind.rawValue`) → kayıt; tür başına tek kayıt.
+        var consents: [String: ConsentRecord] = [:]
+    }
+
+    private struct ConsentRecord {
+        let version: String
+        let accepted: Bool
+        let recordedAt: Date
     }
 
     private struct State {
@@ -52,19 +81,19 @@ public final class FixtureAuthBackend: Sendable {
     }
 
     private let scenario: Scenario
+    private let consentScenario: ConsentScenario
     private let state = OSAllocatedUnfairLock(initialState: State())
     /// `registered` senaryosunda açılıştaki saklı oturum.
     public let initialSession: StoredSession?
 
-    public init(scenario: Scenario) {
+    public init(scenario: Scenario, consents: ConsentScenario = .current) {
         self.scenario = scenario
+        consentScenario = consents
         guard scenario == .registered else {
             initialSession = nil
             return
         }
-        let user = User(
-            id: UUID().uuidString.lowercased(), kind: .registered, phone: Self.registeredPhone,
-            fullName: Self.registeredName, createdAt: .now)
+        let user = Self.registeredUser(phone: Self.registeredPhone, consents: consents)
         let tokens = Self.newTokens()
         state.withLock { state in
             state.users[user.id] = user
@@ -84,6 +113,8 @@ public final class FixtureAuthBackend: Sendable {
             .init(.patch, "/me") { self.updateMe(Self.body($0), bearer: Self.bearer($0)) },
             .init(.post, "/auth/logout") { self.logout(bearer: Self.bearer($0)) },
             .init(.delete, "/me") { self.deleteMe(bearer: Self.bearer($0)) },
+            .init(.get, "/me/consents") { self.consents(bearer: Self.bearer($0)) },
+            .init(.put, "/me/consents") { self.recordConsent(Self.body($0), bearer: Self.bearer($0)) },
         ]
     }
 
@@ -153,7 +184,34 @@ public final class FixtureAuthBackend: Sendable {
         return FixtureTransport.Response(status: 204, body: Data())
     }
 
+    private func consents(bearer: String?) -> FixtureTransport.Response {
+        guard let user = user(for: bearer) else { return .error(401, code: "invalid_token") }
+        let items = user.consents.sorted { $0.key < $1.key }.map { Self.consentObject(kind: $0.key, $0.value) }
+        return .json(200, Self.json(["consents": items]))
+    }
+
+    /// Misafir de kaydedebilir; tür başına tek kayıt, yenisi eskisinin yerini alır.
+    private func recordConsent(_ body: [String: Any], bearer: String?) -> FixtureTransport.Response {
+        guard let user = user(for: bearer) else { return .error(401, code: "invalid_token") }
+        guard let kind = body["kind"] as? String, ConsentKind(rawValue: kind) != nil,
+            let version = body["version"] as? String, (1...32).contains(version.count),
+            let accepted = body["accepted"] as? Bool
+        else { return .error(422, code: "validation_failed") }
+        let record = ConsentRecord(version: version, accepted: accepted, recordedAt: .now)
+        state.withLock { $0.users[user.id]?.consents[kind] = record }
+        return .json(200, Self.json(Self.consentObject(kind: kind, record)))
+    }
+
     // MARK: - Durum
+
+    /// Kayıtlı ve adlı hesap; rızaları senaryoya göre.
+    private static func registeredUser(phone: String, consents: ConsentScenario) -> User {
+        let version = consents == .current ? consentVersion : "2026-01"
+        let record = ConsentRecord(version: version, accepted: true, recordedAt: .now)
+        return User(
+            id: UUID().uuidString.lowercased(), kind: .registered, phone: phone, fullName: Self.registeredName,
+            createdAt: .now, consents: [ConsentKind.terms.rawValue: record, ConsentKind.privacy.rawValue: record])
+    }
 
     /// Senaryoya göre hesabı bulur ya da misafiri dönüştürür; misafirin token'ları geçersizleşir.
     private func signIn(phone: String, bearer: String?) -> (userID: String, isNewUser: Bool) {
@@ -164,16 +222,14 @@ public final class FixtureAuthBackend: Sendable {
                 return (existing.id, false)
             }
             if scenario != .newUser {
-                let user = User(
-                    id: UUID().uuidString.lowercased(), kind: .registered, phone: phone,
-                    fullName: Self.registeredName, createdAt: .now)
+                let user = Self.registeredUser(phone: phone, consents: consentScenario)
                 state.users[user.id] = user
                 return (user.id, false)
             }
             let id = guestID ?? UUID().uuidString.lowercased()
             state.users[id] = User(
                 id: id, kind: .registered, phone: phone, fullName: nil,
-                createdAt: state.users[id]?.createdAt ?? .now)
+                createdAt: state.users[id]?.createdAt ?? .now, consents: state.users[id]?.consents ?? [:])
             return (id, true)
         }
     }
@@ -221,6 +277,13 @@ public final class FixtureAuthBackend: Sendable {
             "created_at": user.createdAt.formatted(.iso8601),
         ]
         return json(object)
+    }
+
+    private static func consentObject(kind: String, _ record: ConsentRecord) -> [String: Any] {
+        [
+            "kind": kind, "version": record.version, "accepted": record.accepted,
+            "recorded_at": record.recordedAt.formatted(.iso8601),
+        ]
     }
 
     private static func tokensJSON(_ tokens: SessionTokens) -> String {

@@ -1,3 +1,5 @@
+import OnsarjDomain
+
 /// Arama sayfasının kipi.
 public enum SearchMode: Sendable, Hashable {
     /// Ana sayfadan açılan arama: kayıtlı yerler, geçmiş ve öneriler.
@@ -5,6 +7,9 @@ public enum SearchMode: Sendable, Hashable {
     /// Bir rota noktası seçmek için açılan arama (ör. "Durak ekle"). Üstte başlık görünür; seçilen satır
     /// `onSelect` ile bildirilir. `offersCurrentLocation` ise başlangıç halinde ilk satır "Benim konumum"dur.
     case pick(title: SearchPickTitle, offersCurrentLocation: Bool)
+    /// Kaydedilecek yeri seçmek için açılan arama ("Kaydedilenler"de "Ev ekle", "Yer ekle"). Üstte başlık görünür;
+    /// seçilen satır bu türde kaydedilir ve kayıt `onPlaceSaved` ile bildirilir. Kayıtlı yer çipleri gösterilmez.
+    case save(SavedPlace.Kind)
 }
 
 /// Seçim kipinin başlığı.

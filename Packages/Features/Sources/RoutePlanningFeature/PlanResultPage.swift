@@ -18,12 +18,17 @@ import SwiftUI
 /// **Alt düğmeler:** solda içeriği kadar "Haritada gör" (`onShowMap`, planı haritada durak durak gezer), kalan
 /// genişlikte "Sürüş"; vurgu Sürüş'tedir.
 ///
+/// **Kaydet:** her kartın sağ üstündeki yer imi ad modalını (`PlanSaveSheet`) açar; kayıt `PlanSaveModel`'dedir.
+///
 /// **Bildirim:** durak düzenlendikten sonra sayfanın üstünde, geri okunun yanında değişikliğin özeti ve "Geri al"
 /// yeşil bildirimle görünür (`StatusToast`); birkaç saniye sonra kendiliğinden kapanır, VoiceOver açıkken kullanıcı
 /// kapatır.
 struct PlanResultPage: View {
     let title: String
     @Bindable var model: PlanResultModel
+    let saveModel: PlanSaveModel
+    /// Kayıt adının önerisi ("Antalya → Gaziantep").
+    let defaultSaveName: String
     /// Büyük kademede mi; durak listesi yalnızca o zaman çizilir.
     let isExpanded: Bool
     /// İstekteki başlangıç noktası; durak listesindeki başlangıç kartının adı.
@@ -38,6 +43,8 @@ struct PlanResultPage: View {
     let onFindAlternatives: (Int) -> Void
     let onIdealHeightChange: (CGFloat) -> Void
     @Environment(\.locale) private var locale
+    /// Ad modalı açık olan alternatif.
+    @State private var naming: RoutePlan?
 
     var body: some View {
         Group {
@@ -51,16 +58,39 @@ struct PlanResultPage: View {
         .background(Theme.backgroundSheet.ignoresSafeArea())
         .hidesNavigationBar()
         .statusToast(
-            model.change.map {
-                StatusToast(
-                    $0.kind == .failed ? .error : .success, message: StopEditText.banner($0, locale: locale), id: $0.id)
-            },
+            toast,
             placement: .modalHeader(leadingButton: true),
             action: changeAction,
-            visibleDuration: StatusToast.actionDuration,
+            visibleDuration: model.change == nil ? StatusToast.defaultDuration : StatusToast.actionDuration,
             closeLabel: Text("common.close", bundle: .onsarj),
-            onDismiss: model.dismissChange
+            onDismiss: dismissToast
         )
+        .sheet(item: $naming) { plan in
+            PlanSaveSheet(
+                defaultName: defaultSaveName,
+                onSave: { await saveModel.save(plan, name: $0) },
+                onDone: { naming = nil }
+            )
+            .onsarjDynamicTypeRange()
+        }
+    }
+
+    /// Durak düzenlemesinin bildirimi; yoksa kaydın bildirimi.
+    private var toast: StatusToast? {
+        if let change = model.change {
+            return StatusToast(
+                change.kind == .failed ? .error : .success, message: StopEditText.banner(change, locale: locale),
+                id: change.id)
+        }
+        return saveModel.toast
+    }
+
+    private func dismissToast() {
+        if model.change != nil {
+            model.dismissChange()
+        } else {
+            saveModel.toast = nil
+        }
     }
 
     private var header: some View {
@@ -177,11 +207,16 @@ struct PlanResultPage: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Spacing.sm) {
                     ForEach(plans) { plan in
-                        PlanSummaryCard(plan: plan)
-                            .containerRelativeFrame(.horizontal)
-                            .id(plan.id)
-                            .accessibilityElement(children: .contain)
-                            .accessibilityIdentifier("routePlanning.planCard")
+                        PlanSummaryCard(
+                            plan: plan,
+                            save: .init(
+                                isSaved: saveModel.isSaved(plan), isSaving: saveModel.savingID == plan.id,
+                                action: { naming = plan })
+                        )
+                        .containerRelativeFrame(.horizontal)
+                        .id(plan.id)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("routePlanning.planCard")
                     }
                 }
                 .scrollTargetLayout()

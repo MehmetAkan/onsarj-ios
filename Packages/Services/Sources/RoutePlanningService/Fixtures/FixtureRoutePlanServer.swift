@@ -67,12 +67,20 @@ public actor FixtureRoutePlanServer {
     // MARK: - Uç noktalar
 
     private func create(_ request: URLRequest) async -> FixtureTransport.Response {
+        guard let data = request.httpBody, let dto = try? JSONDecoder().decode(PlanCreateDTO.self, from: data) else {
+            return .error(422, code: "validation_failed")
+        }
+        return await start(dto)
+    }
+
+    /// Hesabı başlatır: `POST /plans` ve kayıtlı plandan hesap (`FixtureSavedPlanBackend`) aynı yoldan geçer.
+    func start(_ dto: PlanCreateDTO) async -> FixtureTransport.Response {
         if scenario == .rateLimited {
             return .error(429, code: "rate_limited", headers: ["Retry-After": "\(Self.retryAfterSeconds)"])
         }
-        guard let data = request.httpBody, let dto = try? JSONDecoder().decode(PlanCreateDTO.self, from: data),
-            let body = try? JSONEncoder().encode(departing(dto))
-        else { return .error(422, code: "validation_failed") }
+        guard let body = try? JSONEncoder().encode(departing(dto)) else {
+            return .error(422, code: "validation_failed")
+        }
         let list = (try? await vehicles.vehicles()) ?? []
         let needed = (try? FixtureRoutePlanBackend.legs(for: body, vehicles: list, scenario: scenario)) ?? []
         let legs = await estimates(for: needed)
@@ -137,6 +145,21 @@ public actor FixtureRoutePlanServer {
                 for: job.body, planStationIDs: stations.compactMap { $0 }, stationID: stationID, vehicles: list)
         else { return .error(422, code: "validation_failed") }
         return FixtureTransport.Response(status: 200, body: body)
+    }
+
+    // MARK: - Kayıtlı planlar
+
+    /// Kaydedilecek planın girdisi ve özeti (`FixtureSavedPlanBackend`); plan önerilen ya da bir alternatif
+    /// olabilir. Plan yoksa ya da iptal edildiyse `nil`.
+    func savedPlanSource(of planID: String) -> FixtureSavedPlanSource? {
+        guard let job = jobs.values.first(where: { $0.stations[planID] != nil }), !job.cancelled,
+            let body = try? JSONDecoder().decode(PlanCreateDTO.self, from: job.body),
+            let plan = try? JSONDecoder().decode(PlanDTO.self, from: job.response)
+        else { return nil }
+        let result = plan.id == planID ? plan.result : plan.alternatives?.first { $0.planID == planID }
+        return FixtureSavedPlanSource(
+            body: body, distanceM: result?.summary?.distanceM, totalDurationS: result?.summary?.totalDurationS,
+            chargeStopCount: result.map { ($0.chargeStops ?? []).count })
     }
 
     // MARK: - Yardımcılar

@@ -8,8 +8,18 @@ import SwiftUI
 ///
 /// Değerler satıra sığmazsa alta kayar (`WrappingHStack`); büyük yazı boyutunda kart uzar, kesilmez. Değişen
 /// sayılar sabit genişlikli rakamla yazılır (CLAUDE.md 6.6).
+///
+/// `save` verilirse sağ üstte yer imi düğmesi çizilir: boşsa "Kaydet", doluysa kaydedilmiştir ve düğme pasiftir.
 struct PlanSummaryCard: View {
+    /// Kartın yer imi düğmesi.
+    struct SaveControl {
+        let isSaved: Bool
+        let isSaving: Bool
+        let action: () -> Void
+    }
+
     let plan: RoutePlan
+    var save: SaveControl?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
@@ -22,6 +32,9 @@ struct PlanSummaryCard: View {
                 Spacer(minLength: 0)
                 if let label = plan.label {
                     PlanLabelBadge(label: label)
+                }
+                if let save {
+                    saveButton(save)
                 }
             }
             WrappingHStack(spacing: Spacing.md) {
@@ -46,7 +59,28 @@ struct PlanSummaryCard: View {
         .padding(Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.card))
-        .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Theme.borderSubtle) }
+    }
+
+    private func saveButton(_ save: SaveControl) -> some View {
+        Button(action: save.action) {
+            (save.isSaved ? AppIcon.savedSelected : AppIcon.saved)
+                .font(Typography.buttonSmall)
+                .foregroundStyle(Theme.textPrimary)
+                .padding(Spacing.sm)
+                .background(Theme.backgroundSheet, in: Circle())
+                .frame(minWidth: Spacing.minTapTarget, minHeight: Spacing.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(save.isSaved || save.isSaving)
+        .padding(.vertical, -Spacing.md)
+        .padding(.trailing, -Spacing.md)
+        .accessibilityLabel(Text(Self.saveLabelKey(isSaved: save.isSaved), bundle: .onsarj))
+        .accessibilityIdentifier("routePlanning.save")
+    }
+
+    private static func saveLabelKey(isSaved: Bool) -> LocalizedStringKey {
+        isSaved ? "routePlanning.save.saved" : "routePlanning.save.action"
     }
 
     private func value(_ icon: AppIcon, _ text: String, _ accessibilityLabel: Text) -> some View {

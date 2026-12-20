@@ -27,19 +27,28 @@ public struct AppConfig: Sendable, Equatable {
     public let connectorTypes: [ConnectorType]
     /// Desteklenen yer kategorileri; tanınmayan değerler atlanır.
     public let placeCategories: [PlaceCategory]
+    /// Yasal belgelerin güncel sürümleri (B-24). Boşsa rıza ekranları gösterilmez.
+    public let legalDocuments: [LegalDocument]
 
     public init(
         features: [String: Bool],
         limits: [String: Int],
         planning: Planning,
         connectorTypes: [ConnectorType],
-        placeCategories: [PlaceCategory]
+        placeCategories: [PlaceCategory],
+        legalDocuments: [LegalDocument] = []
     ) {
         self.features = features
         self.limits = limits
         self.planning = planning
         self.connectorTypes = connectorTypes
         self.placeCategories = placeCategories
+        self.legalDocuments = legalDocuments
+    }
+
+    /// Türün güncel belgesi; yapılandırmada yoksa `nil`.
+    public func legalDocument(_ kind: ConsentKind) -> LegalDocument? {
+        legalDocuments.first { $0.kind == kind }
     }
 
     /// Özellik açık mı. Yapılandırmada anahtar yoksa **kapalı** sayılır: backend eksik anahtarın anlamını yazana kadar

@@ -54,15 +54,18 @@ final class AccountModel {
         }
     }
 
-    /// Alanı kaydeder; başarısızsa uyarı gösterilir.
-    func save(_ field: AccountField, value: String) async {
+    /// Alanı kaydeder. Başarılıysa `true`; değilse uyarı gösterilir.
+    @discardableResult
+    func save(_ field: AccountField, value: String) async -> Bool {
         do {
             switch field {
             case .name: account = try await repository.updateName(value)
             case .email: account = try await repository.updateEmail(value.isEmpty ? nil : value)
             }
+            return true
         } catch {
             failure = Failure(kind: .save)
+            return false
         }
     }
 

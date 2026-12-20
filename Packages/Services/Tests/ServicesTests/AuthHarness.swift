@@ -117,6 +117,13 @@ struct AuthHarness {
         requests.withLock { $0.last { $0.path == path }?.request.value(forHTTPHeaderField: "Authorization") }
     }
 
+    /// Yola giden son isteğin JSON gövdesi, karışık değer türleriyle (ör. `Bool`).
+    func object(of path: String) -> [String: Any] {
+        let request = requests.withLock { $0.last { $0.path == path }?.request }
+        let data = request.map(URLProtocolStub.body(of:)) ?? Data()
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+
     /// Yola giden son isteğin JSON gövdesi.
     func body(of path: String) -> [String: String] {
         let request = requests.withLock { $0.last { $0.path == path }?.request }

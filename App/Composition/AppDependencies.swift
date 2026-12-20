@@ -53,6 +53,16 @@ final class AppDependencies {
         backend.accountRepository
     }
 
+    /// Rıza kayıtları (`/me/consents`): kayıttaki onay, "Şartlar güncellendi" ve pazarlama izni.
+    var consentRepository: any ConsentRepository {
+        backend.consentRepository
+    }
+
+    /// Rıza ekranlarının kaynakları: kayıttaki onay ve "Şartlar güncellendi".
+    var consentServices: ConsentServices {
+        ConsentServices(appConfig: backend.appConfig, repository: backend.consentRepository)
+    }
+
     /// Kayıt/giriş kapısı (K-30): Plan ve `403 registration_required` modalı buradan açar; misafirin ana haritadaki
     /// aksiyonları `access`'e bakılarak küçük modala döner. İlk durum Keychain'deki oturumdan gelir (ağ beklenmez).
     private(set) lazy var authGate = AuthGate(initialAccess: backend.launchAccess) { [backend] in
@@ -65,13 +75,18 @@ final class AppDependencies {
         backend.placeSearch
     }
 
+    /// Kayıtlı yerler (`/me/saved-places`).
+    var savedPlaces: any SavedPlaces {
+        backend.savedPlaces
+    }
+
     /// Arama geçmişi; cihazda, yalnızca istasyonlar (K-29).
     private(set) lazy var searchHistoryStore: any SearchHistoryStoring = UserDefaultsSearchHistoryStore()
 
     /// Arama sayfasının kaynakları: yer araması, istasyonlar, geçmiş ve konum.
     func searchSources() -> SearchSources {
         SearchSources(
-            places: placeSearch, stations: stationRepository, history: searchHistoryStore,
+            places: placeSearch, stations: stationRepository, history: searchHistoryStore, savedPlaces: savedPlaces,
             locationUpdates: { [locationSource] in locationSource.locationUpdates() })
     }
 
@@ -108,10 +123,17 @@ final class AppDependencies {
         return MapboxRouteEstimator(accessToken: mapboxAccessToken)
     }
 
-    /// Şarj duraklı plan (R2): backend (`/plans`, SSE); `-onsarjBackend fixture` kipinde bellekteki plan sunucusu
-    /// (`BackendDependencies.routePlanner`).
-    private(set) lazy var routePlanner: any RoutePlanning = backend.routePlanner(
-        vehicles: vehicleRepository, estimator: routeEstimator)
+    /// Şarj duraklı plan (R2) ve kayıtlı planlar (API-7b): backend; `-onsarjBackend fixture` kipinde bellekteki plan
+    /// sunucusu (`BackendDependencies.planning`).
+    private lazy var planning = backend.planning(vehicles: vehicleRepository, estimator: routeEstimator)
+
+    var routePlanner: any RoutePlanning {
+        planning.planner
+    }
+
+    var savedPlans: any SavedPlans {
+        planning.savedPlans
+    }
 
     /// Şarj ağı kataloğu (`/charging-networks`); backend kipi `vehicleRepository` ile aynıdır.
     var chargingNetworkCatalog: any ChargingNetworkCatalog {

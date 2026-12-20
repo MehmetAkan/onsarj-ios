@@ -17,6 +17,9 @@ public struct RoutePlanRequest: Sendable, Equatable {
     /// Bu yolculuğun durak kısıtları ("Durağı düzenle").
     public var constraints: RoutePlanConstraints
     public let departureTime: Date
+    /// Plan kayıtlı bir plandan açıldıysa kaydın kimliği: kısıt yokken plan kayıtlı girdiden
+    /// (`POST /me/saved-plans/{id}/plans`) güncel araç ve başlangıç yüzdesiyle hesaplanır. Taslak değişince `nil`.
+    public let savedPlanID: SavedPlan.ID?
 
     public init(
         draft: RouteDraft,
@@ -26,7 +29,8 @@ public struct RoutePlanRequest: Sendable, Equatable {
         startBattery: BatteryLevel,
         preferences: RoutePreferences,
         constraints: RoutePlanConstraints = .none,
-        departureTime: Date
+        departureTime: Date,
+        savedPlanID: SavedPlan.ID? = nil
     ) {
         self.points = draft.points
         self.currentLocation = currentLocation
@@ -36,6 +40,7 @@ public struct RoutePlanRequest: Sendable, Equatable {
         self.preferences = preferences
         self.constraints = constraints
         self.departureTime = departureTime
+        self.savedPlanID = savedPlanID
     }
 
     /// Noktaların koordinatları; "Benim konumum" `currentLocation` ile çözülür. Çözülemeyen nokta varsa `nil`.

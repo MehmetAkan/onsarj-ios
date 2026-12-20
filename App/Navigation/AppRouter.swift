@@ -50,6 +50,9 @@ final class AppRouter {
     /// kapanınca `nil`.
     var homeToast: StatusToast?
 
+    /// Kabul bekleyen yasal belgeler ("Şartlar güncellendi"); doluyken onay tam ekran açılır, kapatılamaz.
+    var consentUpdate: ConsentUpdate?
+
     /// `403 registration_required` için açılacak modal: Hedefler açıksa onun üstünde kayıt/giriş modalı, hiçbir sayfa
     /// açık değilse küçük modal. Başka bir sayfa (arama, istasyon, garaj, Ayarlar…) açıksa ya da kayıt/giriş sayfası
     /// itilmişse `nil`: modal açılmaz, istek hatası o sayfada gösterilir.
@@ -112,6 +115,9 @@ final class AppRouter {
     /// Ayarlar (menü düğmesi) ana haritanın üstünde modal olarak açık mı. Araç, şarj ağları ve plan seçenekleri
     /// sayfaları da bu modalın yığınında açılır.
     var isSettingsPresented = false
+
+    /// "Kaydedilenler" (yer imi düğmesi) ana haritanın üstünde modal olarak açık mı.
+    var isSavedItemsPresented = false
 
     /// "Araçlarınız" / "Araç ekle" modalı; `nil` ise kapalı.
     var garage: GaragePresentation?
@@ -206,6 +212,36 @@ final class AppRouter {
         closeStationSheet()
     }
 
+    /// Hedefler kayıtlı bir planla açıldıysa açılışın bilgisi: plan kendiliğinden başlar. Hedefler kapanınca `nil`.
+    private(set) var routeLaunch: SavedPlanLaunch?
+
+    /// "Kaydedilenler"de bir plana dokunuldu: modal kapanır, ardından Hedefler kaydın noktalarıyla açılır ve plan
+    /// kendiliğinden hesaplanır.
+    func savedPlanSelected(_ launch: SavedPlanLaunch) {
+        pendingRouteDraft = launch.draft
+        routeLaunch = launch
+        isSavedItemsPresented = false
+    }
+
+    /// "Kaydedilenler"de bir yere rota istendi: modal kapanır, ardından Hedefler "Benim konumum → yer" ile açılır.
+    func savedPlaceSelected(_ point: RoutePoint) {
+        pendingRouteDraft = RouteDraft(fromCurrentLocationTo: point)
+        isSavedItemsPresented = false
+    }
+
+    /// "Kaydedilenler"de yer ekleme: kaydedilecek yerin türü; "Kaydedilenler"in üstünde arama kayıt kipinde açılır.
+    /// `nil` ise kapalı.
+    var placeSave: PlaceSaveRequest?
+
+    /// Kayıtlı yerlerin sürümü; aramada yer kaydedilince artar, "Kaydedilenler" yerleri yeniden yükler.
+    private(set) var savedPlacesRevision = 0
+
+    /// Aramada yer kaydedildi: arama kapanır, "Kaydedilenler" yerleri yeniden yükler.
+    func placeSaved() {
+        placeSave = nil
+        savedPlacesRevision += 1
+    }
+
     /// Önceki sayfa kapandı; bekleyen taslak varsa Hedefler açılır.
     func presentPendingRoute() {
         guard let pendingRouteDraft else { return }
@@ -242,6 +278,7 @@ final class AppRouter {
     /// Hedefler kapandı (geri, aşağı çekme): taslak ve haritadaki rota kalkar; kameraya dokunulmaz.
     func closeRoute() {
         routeDraft = nil
+        routeLaunch = nil
         routePreview = nil
         routePick = nil
         routeSheetTop = nil
@@ -258,6 +295,7 @@ final class AppRouter {
 
     /// Çıkış yapıldı veya hesap silindi (K-30): Ayarlar kapanır, karşılamaya dönülür.
     func didSignOut() {
+        consentUpdate = nil
         isSettingsPresented = false
         homePath = NavigationPath()
         flow = .welcome

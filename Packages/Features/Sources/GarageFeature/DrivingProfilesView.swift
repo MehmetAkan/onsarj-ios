@@ -84,6 +84,6 @@ struct StandardTag: View {
             .foregroundStyle(Theme.textSecondary)
             .padding(.horizontal, Spacing.sm)
             .padding(.vertical, Spacing.xs / 2)
-            .background(Theme.backgroundSubtle, in: Capsule())
+            .background(Theme.backgroundSheet, in: Capsule())
     }
 }

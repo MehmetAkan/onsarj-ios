@@ -19,9 +19,11 @@ kaldırıldı.
 | `POST` | `/auth/otp/start` | yok | `{phone}` (E.164) | `200 OtpChallenge` | Telefon ekranında "Devam" ve "Kodu tekrar gönder" |
 | `POST` | `/auth/otp/verify` | misafir | `{challenge_id, code}` | `200 Session` | Kod ekranı; yeni çift Keychain'e yazılır, eski çift bırakılır |
 | `GET` | `/me` | kayıtlı | — | `200 User` | Ayarlar → Hesap |
-| `PATCH` | `/me` | kayıtlı | `{full_name}` | `200 User` | Ad adımı ve Hesap → Ad soyad |
-| `POST` | `/auth/logout` | kayıtlı | — | `204` | Hesap → Çıkış yap |
+| `PATCH` | `/me` | kayıtlı | `{full_name}` | `200 User` | Ad adımı ve Ayarlar → Profili düzenle |
+| `POST` | `/auth/logout` | kayıtlı | — | `204` | Ayarlar → Çıkış yap |
 | `DELETE` | `/me` | kayıtlı | — | `204` | Hesap → Hesabı sil |
+| `GET` | `/me/consents` | misafir/kayıtlı | — | `200 {consents: [Consent]}` | Açılışta "Şartlar güncellendi" denetimi; Gizlilik ve veri |
+| `PUT` | `/me/consents` | misafir/kayıtlı | `{kind, version, accepted}` | `200 Consent` | Ad adımı, "Şartlar güncellendi", pazarlama izni |
 
 `locale` alanı `PATCH /me` ile gönderilmez; dil `Accept-Language` başlığıyla gider.
 
@@ -35,6 +37,35 @@ kaldırıldı.
    (`StoredSession.needsName`, Keychain'de) açılışta ve "Plan"da yine ad istenir.
 4. Ad iki alandan birleştirilir: "Ad Soyad", tek boşluk, kırpılmış. Her alan en az bir harf içerir, toplam en fazla
    80 karakter (`UserAccount.nameLengthRange` = sözleşmedeki 1–80).
+5. Ayarlar → Profili düzenle aynı kuralı kullanır (`PersonName`): kayıtlı `full_name` son kelimesi soyad, öncesi ad
+   olarak iki alana ayrılır; kaydederken yine birleştirilip `PATCH /me {full_name}` gider. Fotoğraf ve ayrı ad/soyad
+   alanları için istek: `backend-eksikler.md` B-23.
+
+## Rızalar (API-7d)
+
+Belgelerin güncel sürümü ve adresi `AppConfig.legal_documents`'tan gelir (`backend-eksikler.md` B-24, sözleşmede
+henüz yok). Alan yoksa rıza ekranları gösterilmez. Domain: `ConsentKind`, `Consent`, `LegalDocument`,
+`ConsentRepository`; servis: `RemoteConsentRepository`, `ConsentDTO`, `ConsentListDTO`, `RecordConsentRequestDTO`,
+`ConsentMapper`; `AppConfigDTO.legalDocuments` (`LegalDocumentDTO`, isteğe bağlı).
+
+1. **Kayıt (ad adımı):** onay kutusu yoktur. "Hesabı oluştur" düğmesinin altında "Hesabı oluşturarak Kullanım
+   Şartları'nı kabul etmiş ve Aydınlatma Metni'ni okumuş olursun." notu (belge bağlantılarıyla) durur; düğmeye dokunmak
+   kabul sayılır. Önce `PUT /me/consents` `terms` ve `privacy` (`accepted: true`), sonra `PATCH /me`. Pazarlama izni
+   kayıtta sorulmaz, yazılmaz; kaydı olmayan `marketing` kapalı sayılır ve yalnızca Ayarlar'dan açılır.
+   Rıza yazılamazsa ad kaydedilmez, hata gösterilir.
+2. **"Şartlar güncellendi":** kayıtlı kullanıcı ana haritaya geldiğinde (açılış, giriş sonrası) `GET /me/consents`
+   okunur. `terms` ya da `privacy` için güncel sürümde `accepted: true` kayıt yoksa (`LegalDocument.pendingAcceptance`)
+   tam ekran onay açılır; kapatılamaz, "Kabul ediyorum" ya da "Çıkış yap". Kayıtlar okunamazsa (bağlantı yok)
+   gösterilmez, sonraki açılışta yeniden denenir. Mevcut ve hiç kaydı olmayan hesaplar da bu ekranı görür.
+3. **Pazarlama izni:** Ayarlar → Gizlilik ve veri → "Kampanya ve duyurular" anahtarı; değişince hemen
+   `PUT /me/consents {kind: marketing}`. Yazılamazsa eski değere döner, "Değişiklik kaydedilemedi" gösterilir.
+4. Misafir için rıza istenmez (misafir yalnızca haritayı görür, K-30).
+
+| Uç nokta | HTTP | iOS (`ConsentRepositoryError`) |
+|---|---|---|
+| `/me/consents` | `401` | `notSignedIn` |
+| `PUT /me/consents` | `422` | `rejected` |
+| `GET /me/consents` | tanınmayan `kind` | atlanır |
 
 ## Hata eşlemesi
 
@@ -70,3 +101,8 @@ ekranına döner. Silme başarısızsa oturum ve seçim kalır, kullanıcıya ha
 - Oturum bellektedir, Keychain'e yazılmaz; uygulama yeniden açılınca yeni misafirle başlar.
 - Karşılama seçimi `onsarj.fixture.onboarding` takımında saklanır. `-onsarjSkipOnboarding YES` seçimi yapılmış sayar;
   `-onsarjResetOnboarding YES` açılışta sıfırlar.
+- Rızalar (`GET`/`PUT /me/consents`): yeni kullanıcı ve misafirin kaydı yoktur; `existingUser` ve `registered`
+  hesapları `terms` ve `privacy`'yi `2026-11` sürümünde kabul etmiştir. `-onsarjConsentScenario outdated` ile
+  `2026-01` sürümünde (açılışta "Şartlar güncellendi"). `PUT` misafirde de kabul edilir; tür ya da 1–32 karakterlik
+  sürüm geçersizse `422 validation_failed`. Fixture `app-config`'i (`FixtureAppConfigBackend`) üç belgeyi `2026-11`
+  sürümüyle `legal_documents`'ta döner (B-24 önerisi).

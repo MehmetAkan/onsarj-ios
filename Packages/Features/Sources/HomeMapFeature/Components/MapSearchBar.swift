@@ -43,7 +43,7 @@ struct MapSearchBar: View {
 
     private var savedPlansButton: some View {
         Button(action: onSavedPlans) {
-            AppIcon.savedPlans
+            AppIcon.saved
                 .foregroundStyle(Theme.textPrimary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.backgroundCard, in: Circle())

@@ -61,7 +61,7 @@ struct StationListCard: View {
                     .font(Typography.button)
                     .foregroundStyle(Theme.textPrimary)
                     .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget)
-                    .background(Theme.backgroundSubtle, in: Circle())
+                    .background(Theme.backgroundSheet, in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -84,7 +84,7 @@ struct StationPhoto: View {
         Color.clear
             .aspectRatio(StationDetailMetrics.photoAspectRatio, contentMode: .fit)
             .frame(maxWidth: .infinity)
-            .background(Theme.backgroundSubtle)
+            .background(Theme.backgroundSheet)
             .overlay {
                 AsyncImage(url: url) { image in
                     image.resizable().scaledToFill()

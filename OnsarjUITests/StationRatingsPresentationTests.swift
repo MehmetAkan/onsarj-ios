@@ -47,7 +47,13 @@ final class StationRatingsPresentationTests: XCTestCase {
         // Oylar sayfası detayın içinde açılır.
         let showReviews = app.buttons["Oyları göster"].firstMatch
         XCTAssertTrue(showReviews.waitForExistence(timeout: 5))
-        scrollUntilHittable(showReviews)
+        // Alt çubuk ("Yol tarifi al") içeriğin üstünde sabit durur; düğme çubuğun üstüne çıkana kadar kaydırılır.
+        let directions = app.buttons["Yol tarifi al"].firstMatch
+        var swipes = 0
+        while (!showReviews.isHittable || showReviews.frame.maxY > directions.frame.minY) && swipes < 6 {
+            app.swipeUp()
+            swipes += 1
+        }
         showReviews.tap()
         XCTAssertTrue(app.staticTexts["Oylar"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Oyunuz"].waitForExistence(timeout: 10))

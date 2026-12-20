@@ -47,16 +47,6 @@ extension RemoteRoutePlanner {
     }
 }
 
-extension APIError {
-    /// Bağlantı sorunu: istek sunucuya ulaşmadı ya da yanıt gelmedi.
-    var isConnectionProblem: Bool {
-        switch self {
-        case .offline, .timedOut, .transport: true
-        case .configurationMissing, .server, .undecodable: false
-        }
-    }
-}
-
 extension APIErrorCode {
     /// Kullanıcının aynı anda çalışan hesap sınırı (3) aşıldı.
     static let tooManyActivePlans = APIErrorCode(rawValue: "too_many_active_plans")

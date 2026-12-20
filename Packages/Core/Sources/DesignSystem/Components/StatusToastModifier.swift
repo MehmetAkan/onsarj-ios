@@ -1,9 +1,11 @@
 import SwiftUI
 
 extension View {
-    /// Varsa bildirimi sayfanın üstünde hap olarak gösterir; yukarıdan kayarak gelir, `visibleDuration` sonra
-    /// `onDismiss` çağrılır ve çağıran bildirimi `nil` yapınca kayarak gider ("Hareketi Azalt" açıkken yalnızca
-    /// solar).
+    /// Varsa bildirimi kart olarak gösterir; yukarıdan kayarak gelir, `visibleDuration` sonra `onDismiss` çağrılır
+    /// ve çağıran bildirimi `nil` yapınca kayarak gider ("Hareketi Azalt" açıkken yalnızca solar).
+    ///
+    /// Ortamda `statusToastCenter` varsa (uygulamada her zaman) bildirim oraya iletilir ve açık sayfalardan bağımsız
+    /// olarak ekranın en üstünde görünür; `placement` yalnızca bildirim noktası olmayan önizlemelerde kullanılır.
     ///
     /// Sayfanın üst çubuğunu kuran değiştiriciden (`safeAreaInset`) **sonra** uygulanır; böylece bildirim üst
     /// çubuğun hizasına oturur.
@@ -19,7 +21,7 @@ extension View {
     ///   - placement: Bildirimin yeri; sayfanın üst çubuğuna göre seçilir.
     ///   - action: Metnin yanındaki eylem.
     ///   - visibleDuration: Kendiliğinden kapanmadan önceki süre (VoiceOver kapalıyken).
-    ///   - closeLabel: VoiceOver açıkken görünen kapatma düğmesinin etiketi.
+    ///   - closeLabel: Kapatma düğmesinin (X) VoiceOver etiketi.
     ///   - onDismiss: Süre doldu veya kapatma düğmesine dokunuldu; çağıran bildirimi kaldırır.
     public func statusToast(
         _ toast: StatusToast?,
@@ -38,6 +40,7 @@ extension View {
 
 private struct StatusToastModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.statusToastCenter) private var center
     let toast: StatusToast?
     let placement: StatusToastPlacement
     let action: StatusToastAction?
@@ -45,23 +48,43 @@ private struct StatusToastModifier: ViewModifier {
     let closeLabel: Text
     let onDismiss: () -> Void
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
-            ZStack {
-                if let toast {
-                    StatusToastView(
-                        toast: toast, action: action, visibleDuration: visibleDuration, closeLabel: closeLabel,
-                        onDismiss: onDismiss
-                    )
-                    .id(toast.id)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                }
+        if let center {
+            content.onChange(of: toast?.id, initial: true) { previous, current in
+                forward(to: center, previous: previous, current: current)
             }
-            .padding(.leading, placement.leading)
-            .padding(.trailing, placement.trailing)
-            .padding(.top, placement.top)
-            .animation(reduceMotion ? .easeInOut : .snappy, value: toast?.id)
+        } else {
+            content.overlay(alignment: .top) { inline }
         }
+    }
+
+    /// Bildirim uygulamanın bildirim noktasına gider; gönderen kaldırdığı bildirimi oradan da geri çeker.
+    private func forward(to center: StatusToastCenter, previous: StatusToast.ID?, current: StatusToast.ID?) {
+        if let previous, previous != current { center.withdraw(previous) }
+        guard let toast, toast.id == current else { return }
+        center.show(
+            StatusToastCenter.Entry(
+                toast: toast, action: action, visibleDuration: visibleDuration, closeLabel: closeLabel,
+                onDismiss: onDismiss))
+    }
+
+    /// Bildirim noktası olmayan yerde (önizlemeler) sayfanın üst çubuğuna göre yerinde çizim.
+    private var inline: some View {
+        ZStack {
+            if let toast {
+                StatusToastView(
+                    toast: toast, action: action, visibleDuration: visibleDuration, closeLabel: closeLabel,
+                    onDismiss: onDismiss
+                )
+                .id(toast.id)
+                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .padding(.leading, placement.leading)
+        .padding(.trailing, placement.trailing)
+        .padding(.top, placement.top)
+        .animation(reduceMotion ? .easeInOut : .snappy, value: toast?.id)
     }
 }
 
@@ -91,7 +114,7 @@ struct StatusToastPreviews: PreviewProvider {
     private static var samples: some View {
         VStack(spacing: Spacing.xl) {
             page(.error("Kod doğru değil. Kontrol edip tekrar dene."), backButton: true)
-            page(.success("Araç eklendi"), backButton: true)
+            page(.success("Plan kaydedildi", detail: "Kaydedilenler'de bulabilirsin."), backButton: true)
             page(.error("Araç bilgisi yüklenemedi."), backButton: false, action: true)
         }
         .background(Theme.backgroundPrimary)

@@ -51,6 +51,7 @@ struct DisplaySettingsPage: View {
             Text("settings.map.type", bundle: .onsarj)
                 .font(Typography.secondary)
                 .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, Spacing.lg)
             SegmentedControl(
                 selection: mapKind,
                 segments: MapStyleKind.allCases.map { .init($0, title: $0.titleKey) },

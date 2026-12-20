@@ -336,3 +336,30 @@ Fixture sunucusu yalnızca planın isteğini ve şarj duraklarını saklar; plan
   `opposite_side`, biri `unknown`).
 
 Release derlemesinde alternatifler gerçek backend'den gelir; fixture Release'e girmez.
+
+# Kayıtlı planlar (API-7b)
+
+Domain: `SavedPlans`, `SavedPlan`, `SavedPlanError`. İstemci: `RemoteSavedPlans`, `SavedPlanRequests`,
+`SavedPlanDTOs`, `SavedPlanMapper` (`Packages/Services/Sources/RoutePlanningService`). Yalnızca hesaplı kullanıcıya
+açıktır; misafir ana sayfadan listeye ulaşamaz (K-30).
+
+| Yöntem | Yol | iOS'ta |
+|---|---|---|
+| `GET` | `/me/saved-plans` | Liste, en yeni başta. Geçersiz kayıt (kimlik, ad, noktalar ya da `created_at` eksik) atlanır |
+| `POST` | `/me/saved-plans` | `{ "name", "plan_id" }`; önerilen plan ya da alternatif. Ad kırpılır, 1–80 karakter dışıysa istek gönderilmez |
+| `PATCH` | `/me/saved-plans/{id}` | `{ "name" }`; yeniden adlandırma |
+| `DELETE` | `/me/saved-plans/{id}` | Silme; kullanıcı onay sorusundan sonra kendisi siler |
+| `POST` | `/me/saved-plans/{id}/plans` | Kayda dokununca plan kendiliğinden hesaplanır: `{ "user_vehicle_id", "start_soc_fraction" }` etkin araç ve kartın yüzdesiyle, `Idempotency-Key` ile; sonrası `POST /plans` gibi izlenir (`RemoteRoutePlanner`, `RoutePlanRequest.savedPlanID`). Başlangıç kayıtta adsızsa ("Benim konumum") bu uç kullanılmaz, plan o anki konumdan `POST /plans` ile istenir. Durak kısıtı eklenince de `POST /plans` |
+
+**Eşleme:** `start_soc_fraction` yüzdeye yuvarlanır; `distance_m` km'ye, `total_duration_s` dakikaya çevrilir; özet
+alanları `null` olabilir (kayıt anında uygun plan yoktu). `user_vehicle_id` boşsa araç yoktur.
+
+**Hata eşlemesi:** `409 saved_plans_full` → `listFull`; kaydederken `404`/`410` → `planExpired`, diğer işlemlerde
+`404` → `notFound`; `422` → `invalidName`; `403 registration_required` → `registrationRequired` (istemcinin genel
+kayıt sinyali modalı açar); bağlantı sorunu → `offline`; diğerleri `unavailable`.
+
+**Fixture (Debug):** `FixtureSavedPlanBackend`, bellekte; kayıtlı plandan hesap plan sunucusunun `start`'ına
+gider (gövdedeki araç ve yüzde öncelikli, tercih ve kısıt gönderilmez); planları `FixtureRoutePlanServer`'dan okur (önerilen ya da
+alternatif `plan_id`, iptal edilmiş plan `404`). Backend gibi doğrular: ad 1–80 karakter (`422`), en çok 50 kayıt
+(`409 saved_plans_full`), bilinmeyen kayıt `404`. Misafirin `403`'ü taklit edilmez. Kaydın özeti planın `summary`
+alanından ve şarj durağı sayısından doldurulur.

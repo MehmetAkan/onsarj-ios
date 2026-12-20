@@ -4,31 +4,6 @@ import Testing
 
 @testable import ProfileFeature
 
-@Suite("Hesap: baş harfler")
-struct AccountInitialsTests {
-    private static let turkish = Locale(identifier: "tr_TR")
-
-    @Test(
-        "İlk ve son kelimenin ilk harfi; tek kelimede tek harf; Türkçe büyük harf",
-        arguments: [
-            ("Mehmet Yılmaz", "MY"),
-            ("ayşe nur kaya", "AK"),
-            ("  Deniz  ", "D"),
-            ("ilker ışık", "İI"),
-            ("ırmak", "I"),
-            ("", ""),
-        ]
-    )
-    func initials(_ name: String, expected: String) {
-        #expect(AccountInitials.initials(of: name, locale: Self.turkish) == expected)
-    }
-
-    @Test("İngilizcede i harfi noktasız büyür")
-    func englishUppercase() {
-        #expect(AccountInitials.initials(of: "ilker", locale: Locale(identifier: "en_US")) == "I")
-    }
-}
-
 @Suite("Hesap: alan düzenleme")
 struct AccountFieldEditorTests {
     @Test("Ad: değişmemiş ad kaydedilemez; 80'i aşan ad hata gösterir; boş ad yalnızca Kaydet'i kapatır")
@@ -143,6 +118,50 @@ struct AccountModelTests {
         #expect(await model.signOut())
         #expect(await model.deleteAccount())
         #expect(model.failure == nil)
+    }
+}
+
+@Suite("Profili düzenle: model")
+@MainActor
+struct EditProfileModelTests {
+    private func loadedAccount() async -> AccountModel {
+        let model = AccountModel(repository: ScriptedAccountRepository())
+        await model.load()
+        return model
+    }
+
+    @Test("Kayıtlı ad iki alana ayrılır; değişmemiş ya da eksik ad kaydedilemez")
+    func fieldsAndCanSave() async {
+        let model = EditProfileModel(account: await loadedAccount())
+        #expect(model.firstName == "Mehmet")
+        #expect(model.lastName == "Yılmaz")
+        #expect(!model.canSave, "Değişmemiş")
+
+        model.updateLastName("")
+        #expect(!model.canSave, "Soyad boş")
+
+        model.updateLastName("Kaya")
+        #expect(model.canSave)
+    }
+
+    @Test("Kaydetme birleşik adı gönderir ve true döner")
+    func save() async {
+        let account = await loadedAccount()
+        let model = EditProfileModel(account: account)
+        model.updateFirstName("Ayşe Nur ")
+        model.updateLastName(" Kaya")
+        #expect(await model.save())
+        #expect(account.account?.fullName == "Ayşe Nur Kaya")
+        #expect(!model.isSaving)
+    }
+
+    @Test("Birleşik ad sınırı aşarsa uyarı ve Kaydet kapalı")
+    func tooLong() async {
+        let model = EditProfileModel(account: await loadedAccount())
+        model.updateFirstName(String(repeating: "a", count: 60))
+        model.updateLastName(String(repeating: "b", count: 30))
+        #expect(model.isTooLong)
+        #expect(!model.canSave)
     }
 }
 

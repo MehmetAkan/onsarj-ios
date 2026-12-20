@@ -6,6 +6,7 @@ import Networking
 import OnsarjDomain
 import PlaceService
 import RoutePlanningService
+import SavedPlacesService
 import StationService
 import VehicleService
 
@@ -20,6 +21,8 @@ import VehicleService
 /// Debug'da `-onsarjBackend fixture` ağa çıkmayan istemciyi seçer (UI testleri); bu kipte adres denetlenmez, oturum
 /// bellekte tutulur, Keychain'e yazılmaz. Fixture argümanları:
 /// - `-onsarjAuthScenario newUser|existingUser|registered` (`FixtureAuthBackend.Scenario`);
+/// - `-onsarjConsentScenario current|outdated`: kayıtlı hesapların şartları güncel ya da eski sürümde kabul etmiş
+///   olması (`FixtureAuthBackend.ConsentScenario`);
 /// - `-onsarjSkipOnboarding YES`: karşılama seçimi yapılmış sayılır (karşılamayı sınamayan UI testleri);
 /// - `-onsarjResetOnboarding YES`: açılışta karşılama seçimi sıfırlanır (karşılamayı sınayan UI testinin ilk açılışı);
 /// - `-onsarjFixtureScenario default|noImage|noVehicles|failure`: garajın hali (`FixtureScenario`);
@@ -42,6 +45,8 @@ struct BackendDependencies: Sendable {
     let phoneSignIn: any PhoneSignIn
     /// Kayıtlı kullanıcının hesabı.
     let accountRepository: any AccountRepository
+    /// Rıza kayıtları (`/me/consents`).
+    let consentRepository: any ConsentRepository
     /// Oturumun garajı (`/me/vehicles`) ve sürüş profilleri.
     let vehicleRepository: any VehicleRepository
     /// Araç kataloğu (`/vehicle-catalog`); yanıtlar bellekte tutulur.
@@ -58,6 +63,8 @@ struct BackendDependencies: Sendable {
     let routePreferencesStore: any RoutePreferencesStoring
     /// Yer araması (`/places`). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
     let placeSearch: any PlaceSearching
+    /// Kayıtlı yerler (`/me/saved-places`).
+    let savedPlaces: any SavedPlaces
     /// `-onsarjBackend fixture` kipi mi (yalnızca Debug'da `true` olabilir).
     private let isFixture: Bool
 
@@ -111,26 +118,33 @@ struct BackendDependencies: Sendable {
         vehicleCatalog = RemoteVehicleCatalog(client: client)
         phoneSignIn = RemotePhoneSignIn(client: client, session: session, onboarding: onboarding)
         accountRepository = RemoteAccountRepository(client: client, session: session, onboarding: onboarding)
+        consentRepository = RemoteConsentRepository(client: client)
         routePreferencesStore = RemoteRoutePreferencesStore(client: client, local: localRoutePreferences)
         placeSearch = RemotePlaceSearch(client: client)
+        savedPlaces = RemoteSavedPlaces(client: client)
     }
 
-    /// Şarj duraklı plan (`/plans`, SSE). Fixture kipinde bellekteki plan sunucusu (`FixtureRoutePlanServer`): araç ve
-    /// etkin profil `vehicles`'tan, gerçek bacaklar `estimator`'dan; senaryo `-onsarjRouteScenario
-    /// default|unreachable|slow|evening|failed|rateLimited` (`FixtureRoutePlanScenario`).
-    func routePlanner(vehicles: any VehicleRepository, estimator: any RouteEstimating) -> any RoutePlanning {
+    /// Şarj duraklı plan (`/plans`, SSE) ve kayıtlı planlar (`/me/saved-plans`). Fixture kipinde bellekteki plan
+    /// sunucusu (`FixtureRoutePlanServer`): araç ve etkin profil `vehicles`'tan, gerçek bacaklar `estimator`'dan;
+    /// senaryo `-onsarjRouteScenario default|unreachable|slow|evening|failed|rateLimited` (`FixtureRoutePlanScenario`).
+    /// Kayıtlı planların fixture sunucusu (`FixtureSavedPlanBackend`) planları aynı sunucudan okur.
+    func planning(vehicles: any VehicleRepository, estimator: any RouteEstimating) -> PlanningServices {
         #if DEBUG
         if isFixture {
             let value = UserDefaults.standard.string(forKey: FixtureRoutePlanScenario.userDefaultsKey)
             let server = FixtureRoutePlanServer(
                 vehicles: vehicles, estimator: estimator, scenario: FixtureRoutePlanScenario(value: value))
+            let saved = FixtureSavedPlanBackend(planServer: server)
             let planClient = APIClient(
-                configuration: FixtureTransport.configuration, transport: FixtureTransport(routes: server.routes),
-                tokens: session, locale: Self.interfaceLocale)
-            return RemoteRoutePlanner(client: planClient)
+                configuration: FixtureTransport.configuration,
+                transport: FixtureTransport(routes: server.routes + saved.routes), tokens: session,
+                locale: Self.interfaceLocale)
+            return PlanningServices(
+                planner: RemoteRoutePlanner(client: planClient), savedPlans: RemoteSavedPlans(client: planClient))
         }
         #endif
-        return RemoteRoutePlanner(client: client)
+        return PlanningServices(
+            planner: RemoteRoutePlanner(client: client), savedPlans: RemoteSavedPlans(client: client))
     }
 
     /// Fixture kipinde logolar yerel dosyadır; favori listesi onları kabul eden istemciyle çözülür.
@@ -149,8 +163,7 @@ struct BackendDependencies: Sendable {
 
     private static func makeFixture(images: [String: URL]) -> BackendDependencies {
         let defaults = UserDefaults.standard
-        let scenario = defaults.string(forKey: FixtureAuthBackend.Scenario.userDefaultsKey)
-        let auth = FixtureAuthBackend(scenario: FixtureAuthBackend.Scenario(value: scenario))
+        let auth = fixtureAuth()
         let vehicles = FixtureVehicleBackend(
             scenario: FixtureScenario(value: defaults.string(forKey: FixtureScenario.userDefaultsKey)),
             imageURL: images[FixtureImageExporter.vehicleImageName])
@@ -160,7 +173,7 @@ struct BackendDependencies: Sendable {
         let (routePreferences, localRoutePreferences) = fixtureRoutePreferences()
         let transport = FixtureTransport(
             routes: auth.routes + FixtureAppConfigBackend.routes + vehicles.routes + stations.routes
-                + routePreferences.routes + FixturePlaceBackend().routes)
+                + routePreferences.routes + FixturePlaceBackend().routes + FixtureSavedPlaceBackend().routes)
         let authClient = APIClient(
             configuration: FixtureTransport.configuration, transport: transport, locale: interfaceLocale)
         let session = SessionManager(store: InMemorySessionStore(auth.initialSession), client: authClient)
@@ -177,6 +190,16 @@ struct BackendDependencies: Sendable {
             stationRepository: RemoteStationRepository(fixtureClient: client),
             chargingNetworkCatalog: RemoteChargingNetworkCatalog(fixtureClient: client),
             localRoutePreferences: localRoutePreferences, isFixture: true)
+    }
+
+    /// Kimlik fixture'ı; senaryo `-onsarjAuthScenario` ve `-onsarjConsentScenario` argümanlarından.
+    private static func fixtureAuth() -> FixtureAuthBackend {
+        let defaults = UserDefaults.standard
+        return FixtureAuthBackend(
+            scenario: FixtureAuthBackend.Scenario(
+                value: defaults.string(forKey: FixtureAuthBackend.Scenario.userDefaultsKey)),
+            consents: FixtureAuthBackend.ConsentScenario(
+                value: defaults.string(forKey: FixtureAuthBackend.ConsentScenario.userDefaultsKey)))
     }
 
     /// Rota tercihlerinin fixture backend'i ve cihazdaki kaydı; `-onsarjResetRoutePreferences` ikisini de siler.
@@ -237,4 +260,10 @@ struct BackendDependencies: Sendable {
     private static var interfaceLocale: Locale {
         Locale(identifier: Bundle.main.preferredLocalizations.first ?? "tr")
     }
+}
+
+/// Plan servisleri: plan ve kayıtlı planlar. Fixture kipinde ikisi aynı bellek sunucusunu paylaşır.
+struct PlanningServices: Sendable {
+    let planner: any RoutePlanning
+    let savedPlans: any SavedPlans
 }

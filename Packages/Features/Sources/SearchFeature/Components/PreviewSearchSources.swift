@@ -7,14 +7,14 @@ import OnsarjDomain
 enum PreviewSearchSources {
     static var sources: SearchSources {
         SearchSources(
-            places: Places(), stations: Stations(), history: History(),
+            places: Places(), stations: Stations(), history: History(), savedPlaces: SavedPlacesStub(),
             locationUpdates: { AsyncStream { $0.finish() } })
     }
 
     /// Yer araması `503` döner: "Arama şu an kullanılamıyor".
     static var unavailableSources: SearchSources {
         SearchSources(
-            places: UnavailablePlaces(), stations: Stations(), history: History(),
+            places: UnavailablePlaces(), stations: Stations(), history: History(), savedPlaces: SavedPlacesStub(),
             locationUpdates: { AsyncStream { $0.finish() } })
     }
 
@@ -74,6 +74,23 @@ enum PreviewSearchSources {
         func record(_ entry: SearchHistoryEntry) async {}
 
         func remove(_ target: SearchHistoryEntry.Target) async {}
+    }
+
+    /// Önizlemede kayıt yapılmaz.
+    private struct SavedPlacesStub: SavedPlaces {
+        func savedPlaces() async throws -> [SavedPlace] { [] }
+
+        func save(
+            _ kind: SavedPlace.Kind, name: String, address: String?, coordinate: GeoCoordinate
+        ) async throws -> SavedPlace {
+            throw SavedPlaceError.unavailable
+        }
+
+        func rename(_ id: SavedPlace.ID, to name: String) async throws -> SavedPlace {
+            throw SavedPlaceError.notFound
+        }
+
+        func delete(_ id: SavedPlace.ID) async throws {}
     }
 }
 #endif

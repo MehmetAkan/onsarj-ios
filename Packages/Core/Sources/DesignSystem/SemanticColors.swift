@@ -25,17 +25,18 @@ public enum Theme {
     /// Ana arka planın üzerinde yükselen yüzey: kartlar, alt sayfalar.
     public static let backgroundElevated = Color(light: .white, dark: Palette.ink1)
 
-    /// Alt sayfanın zemini.
+    /// Alt sayfanın ve sayfa olarak açılan ekranların zemini.
     ///
-    /// Açık temada hafif gri, içindeki kartlar beyaz: kartlar zeminden ayrılır.
-    public static let backgroundSheet = Color(light: Palette.gray100, dark: Palette.ink1)
+    /// Açık temada beyaz, içindeki kartlar açık gri: kartlar gölgeyle değil, tonla zeminden ayrılır.
+    public static let backgroundSheet = Color(light: .white, dark: Palette.ink1)
 
-    /// Alt sayfanın üzerindeki kartlar, arama alanı, çipler ve butonlar.
+    /// Alt sayfanın üzerindeki kartlar, gruplanmış satırlar, arama alanı, çipler ve butonlar.
     ///
-    /// `backgroundSheet`'ten bir basamak öndedir. Koyu temada zeminden bir basamak
-    /// açıktır; aksi halde (`backgroundElevated` gibi) ikisi aynı tona düşer ve
-    /// kartlar görünmez olur.
-    public static let backgroundCard = Color(light: .white, dark: Palette.ink2)
+    /// Açık temada beyaz zeminin üzerinde açık gri durur. Koyu temada zeminden bir
+    /// basamak açıktır; aksi halde (`backgroundElevated` gibi) ikisi aynı tona düşer
+    /// ve kartlar görünmez olur. Kartın içindeki yuvarlak simge zemini
+    /// `backgroundSheet` kullanır.
+    public static let backgroundCard = Color(light: Palette.gray100, dark: Palette.ink2)
 
     /// Hafif vurgulu yüzey: giriş alanları, pasif çipler, gruplanmış liste blokları.
     public static let backgroundSubtle = Color(light: Palette.gray100, dark: Palette.ink1)
@@ -53,6 +54,12 @@ public enum Theme {
     public static let shadowFloating = Color(
         light: .black.opacity(0.16),
         dark: .black.opacity(0.48)
+    )
+
+    /// Sayfanın üstünde açılan menünün arkasındaki karartma; arkadaki içeriğin etkileşime kapalı olduğunu gösterir.
+    public static let scrim = Color(
+        light: .black.opacity(0.24),
+        dark: .black.opacity(0.56)
     )
 
     // MARK: - Metin
@@ -210,16 +217,63 @@ public enum Theme {
 
     // MARK: - Bildirim (StatusToast)
 
-    /// Hata ve uyarı bildiriminin zemini. Beyaz metinle en az 4.5:1 karşıtlık için açık temada 600 basamağı; koyu
-    /// temada bir basamak koyulaşır, gece sürüşünde göz almaz.
-    public static let feedbackError = Color(light: Palette.red600, dark: Palette.red700)
+    /// Bildirim kartı zemininin sağ ucu: yarı saydam koyu; arkasındaki bulanık içerik hafifçe seçilir. Sol uç türün
+    /// tonudur (`toastSuccessTint`, `toastErrorTint`). İki temada da aynı değerdir, böylece beyaz sayfaların ve
+    /// haritanın üstünde aynı netlikte ayrılır.
+    public static let toastBackground = Color(
+        light: Palette.ink1.opacity(0.85),
+        dark: Palette.ink1.opacity(0.85)
+    )
 
-    /// Başarı bildiriminin zemini. Beyaz metinle en az 4.5:1 karşıtlık için 700 basamağı; koyu temada bir basamak
-    /// koyulaşır.
-    public static let feedbackSuccess = Color(light: Palette.green700, dark: Palette.green800)
+    /// Başarı bildirimi kartının sol kenarındaki yeşil ton; zemin soldan sağa bu tondan `toastBackground`'a geçer.
+    public static let toastSuccessTint = Color(
+        light: Palette.green900.opacity(0.92),
+        dark: Palette.green900.opacity(0.92)
+    )
 
-    /// `feedbackError` ve `feedbackSuccess` üzerindeki metin ve simge.
-    public static let onFeedback = Color(light: .white, dark: .white)
+    /// Hata bildirimi kartının sol kenarındaki kırmızı ton; zemin soldan sağa bu tondan `toastBackground`'a geçer.
+    public static let toastErrorTint = Color(
+        light: Palette.red900.opacity(0.92),
+        dark: Palette.red900.opacity(0.92)
+    )
+
+    /// Bildirim kartının ince kenarı; koyu kartı koyu zeminden ayırır.
+    public static let toastBorder = Color(
+        light: .white.opacity(0.12),
+        dark: .white.opacity(0.12)
+    )
+
+    /// Bildirim kartındaki başlık ve kapatma simgesi.
+    public static let onToast = Color(light: .white, dark: .white)
+
+    /// Bildirim kartındaki açıklama satırı.
+    public static let onToastSecondary = Color(light: Palette.ink5, dark: Palette.ink5)
+
+    /// Başarı bildiriminin halkalı onay simgesi; koyu kart üzerinde okunur yeşil.
+    public static let toastSuccess = Color(light: Palette.green400, dark: Palette.green400)
+
+    /// Hata ve uyarı bildiriminin halkalı simgesi; koyu kart üzerinde okunur kırmızı.
+    public static let toastError = Color(light: Palette.red400, dark: Palette.red400)
+
+    /// Renkli simge karosunun (`IconTile`) üzerindeki simge.
+    public static let onIconTile = Color(light: .white, dark: .white)
+
+    // MARK: - Kayıt ve profil başlığı
+
+    /// Sayfa başındaki marka deseni (`BrandPatternBackdrop`); zeminden bir basamak koyu, aşağı doğru solar.
+    public static let backdropPattern = Color(light: Palette.gray200, dark: Palette.ink3)
+
+    /// Ad rozetinin nötr geçişinin üst tonu.
+    public static let avatarGradientStart = Color(light: Palette.gray50, dark: Palette.ink3)
+
+    /// Ad rozetinin nötr geçişinin alt tonu.
+    public static let avatarGradientEnd = Color(light: Palette.gray200, dark: Palette.ink2)
+
+    /// Ad rozetinin üzerindeki baş harfler ve simge.
+    public static let onAvatar = Color(light: Palette.gray700, dark: Palette.gray100)
+
+    /// Ad rozetinin ince kenarı; açık temada beyaz zeminden ayırır.
+    public static let avatarBorder = Color(light: Palette.gray200, dark: Palette.ink4)
 }
 
 extension Color {

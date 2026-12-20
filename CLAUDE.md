@@ -550,15 +550,15 @@ Sistem yazı tipi kullanılır, özel yazı tipi yoktur.
 Simgeler `DesignSystem` içindeki `AppIcon` anlamsal adlarından gelir (`.search`, `.settings`,
 `.savedPlans`), kaynağından değil. Kaynak, `AppIcon`'un içinde gizlidir:
 
-- **Varsayılan kaynak SF Symbols'tur.** Bağımlılık gerektirmez, yazı boyutuyla ve ağırlıkla
-  ölçeklenir.
-- **Marka açısından kritik simgeler ve SF Symbols'ta karşılığı olmayanlar** (yapay zekâ
-  simgesi, cami gibi) tasarımcının verdiği SVG'den gelir. Bunlar `DesignSystem` asset
-  kataloğuna girer; tek renkli olanlar şablon (template) olarak işlenir ve rengi `Theme`
-  token'ından alır.
+- **Varsayılan kaynak Lucide'dır** (proje sahibinin kararı, 2026-12-19; önceki varsayılan SF Symbols'tu). İnce
+  çizgili tek set, `DesignSystem` asset kataloğunda `lucide-<ad>` şablon SVG'leri olarak durur (lucide-static, ISC;
+  lisansı Hakkında > Açık kaynak lisansları'nda). Bağımlılık değildir; simgeler elle kopyalanır. Şablon olarak işlenir,
+  rengini `Theme` token'ından alır ve `AppIcon` içindeki ölçü kutusuyla yazı boyutuyla büyür.
+- **Lucide'da karşılığı olmayan teknik çizimler** (şarj soketleri) SF Symbols'tan gelir; **marka simgeleri** (yapay
+  zekâ simgesi gibi) tasarımcının verdiği SVG'den gelir.
 - Ekranlar `Image(systemName:)` veya doğrudan asset adı **yazmaz**; yalnızca `AppIcon`.
-  Kaynak ileride değişirse (SF Symbols → özel set) tek dosya değişir.
-- **Her SF Symbol'ün iOS 17'de var olduğu doğrulanır.** Daha yeni sürüm gerektiren simge
+  Kaynak ileride değişirse tek dosya değişir.
+- **Kullanılan her SF Symbol'ün iOS 17'de var olduğu doğrulanır.** Daha yeni sürüm gerektiren simge
   kullanılmaz; yerine SVG kullanılır (2.9).
 
 ### 6.8 Platform koruması ve paket doğrulaması

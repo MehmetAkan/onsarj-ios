@@ -36,6 +36,7 @@ public struct SearchView: View {
     ///   - onAddSaved: "Kayıtlı ekle" düğmesine dokunuldu.
     ///   - mode: Sayfanın kipi.
     ///   - onSelectCurrentLocation: Seçim kipinde "Benim konumum" satırına dokunuldu.
+    ///   - onPlaceSaved: Kayıt kipinde seçilen yer kaydedildi.
     public init(
         sources: SearchSources,
         onClose: @escaping () -> Void,
@@ -45,7 +46,8 @@ public struct SearchView: View {
         onSetWork: @escaping () -> Void,
         onAddSaved: @escaping () -> Void,
         mode: SearchMode = .browse,
-        onSelectCurrentLocation: @escaping () -> Void = {}
+        onSelectCurrentLocation: @escaping () -> Void = {},
+        onPlaceSaved: @escaping (SavedPlace) -> Void = { _ in }
     ) {
         self.init(
             model: SearchModel(
@@ -53,7 +55,8 @@ public struct SearchView: View {
                 sources: sources,
                 onSubmit: onSubmit,
                 onSelect: onSelect,
-                onSelectCurrentLocation: onSelectCurrentLocation
+                onSelectCurrentLocation: onSelectCurrentLocation,
+                onPlaceSaved: onPlaceSaved
             ),
             onClose: onClose,
             onSetHome: onSetHome,
@@ -78,8 +81,8 @@ public struct SearchView: View {
 
     public var body: some View {
         VStack(spacing: Spacing.md) {
-            if case .pick(let title, _) = model.mode {
-                pickTitle(title)
+            if let titleKey = Self.titleKey(model.mode) {
+                pickTitle(titleKey)
             }
             SearchTopBar(
                 query: $model.query,
@@ -118,6 +121,12 @@ public struct SearchView: View {
             closeLabel: Text("common.close", bundle: .onsarj),
             onDismiss: model.dismissResolveFailure
         )
+        .statusToast(
+            model.saveFailure.map { StatusToast(.error, message: Self.message(for: $0.error), id: $0.id) },
+            placement: .top,
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissSaveFailure
+        )
     }
 
     // MARK: - Başlangıç
@@ -132,11 +141,13 @@ public struct SearchView: View {
             .listRowSeparatorTint(Theme.borderSubtle)
             .listRowBackground(Color.clear)
         }
-        sectionTitle("search.savedPlaces")
-        SavedPlacesChips(onSetHome: onSetHome, onSetWork: onSetWork, onAddSaved: onAddSaved)
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+        if !model.isSaving {
+            sectionTitle("search.savedPlaces")
+            SavedPlacesChips(onSetHome: onSetHome, onSetWork: onSetWork, onAddSaved: onAddSaved)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+        }
 
         if !model.history.isEmpty {
             sectionTitle("search.history")
@@ -166,8 +177,8 @@ public struct SearchView: View {
 
     // MARK: - Seçim kipi
 
-    private func pickTitle(_ title: SearchPickTitle) -> some View {
-        Text(Self.titleKey(title), bundle: .onsarj)
+    private func pickTitle(_ key: LocalizedStringKey) -> some View {
+        Text(key, bundle: .onsarj)
             .font(Typography.headline)
             .foregroundStyle(Theme.textPrimary)
             .accessibilityAddTraits(.isHeader)
@@ -176,13 +187,28 @@ public struct SearchView: View {
             .padding(.top, Spacing.xl)
     }
 
-    private static func titleKey(_ title: SearchPickTitle) -> LocalizedStringKey {
-        switch title {
-        case .addStop: "routePlanning.addStop"
-        case .chooseStart: "routePlanning.chooseStart"
-        case .chooseStop: "routePlanning.chooseStop"
-        case .chooseDestination: "routePlanning.chooseDestination"
+    /// Seçim ve kayıt kiplerinin başlığı; göz atma kipinde başlık yok.
+    private static func titleKey(_ mode: SearchMode) -> LocalizedStringKey? {
+        switch mode {
+        case .browse: nil
+        case .pick(.addStop, _): "routePlanning.addStop"
+        case .pick(.chooseStart, _): "routePlanning.chooseStart"
+        case .pick(.chooseStop, _): "routePlanning.chooseStop"
+        case .pick(.chooseDestination, _): "routePlanning.chooseDestination"
+        case .save(.home): "search.save.home"
+        case .save(.work): "search.save.work"
+        case .save(.other): "search.save.other"
         }
+    }
+
+    private static func message(for error: SavedPlaceError) -> String {
+        let key: String.LocalizationValue =
+            switch error {
+            case .listFull: "search.save.listFull"
+            case .offline: "search.save.offline"
+            default: "search.save.failed"
+            }
+        return String(localized: key, bundle: .onsarj)
     }
 
     // MARK: - Yazma

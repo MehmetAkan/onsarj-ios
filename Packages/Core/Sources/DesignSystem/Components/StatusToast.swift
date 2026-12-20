@@ -1,7 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Ekranın üstünde kısa süre görünen hap şeklindeki bildirim: hata/uyarı (kırmızı) ya da başarı (yeşil).
+/// Ekranın üstünde kısa süre görünen bildirim kartı: hata/uyarı (kırmızı halkalı simge) ya da başarı (yeşil halkalı
+/// onay). Başlık tek satırlık mesajdır; isteğe bağlı açıklama altında daha soluk yazılır.
 ///
 /// Uygulamadaki tüm gelip geçen hata ve başarı mesajları bununla gösterilir ("Değişiklik kaydedilemedi",
 /// "Araç eklendi"). Karar isteyen onay soruları (silme, çıkış) sistem uyarısı olarak kalır; ekranın içeriği olan
@@ -13,30 +14,39 @@ import Foundation
 public struct StatusToast: Identifiable, Equatable, Sendable {
     /// Bildirimin türü; rengi ve simgeyi belirler.
     public enum Kind: Sendable {
-        /// Hata veya uyarı: kırmızı zemin, uyarı simgesi.
+        /// Hata veya uyarı: kırmızı halkalı uyarı simgesi.
         case error
-        /// Başarı: yeşil zemin, onay simgesi.
+        /// Başarı: yeşil halkalı onay simgesi.
         case success
     }
 
     public let id: UUID
     public let kind: Kind
+    /// Başlık: ne oldu ("Plan kaydedildi").
     public let message: String
+    /// Başlığın altındaki isteğe bağlı açıklama: sonuç nerede, ne yapılabilir ("Kaydedilenler'de bulabilirsin").
+    public let detail: String?
 
-    public init(_ kind: Kind, message: String, id: UUID = UUID()) {
+    public init(_ kind: Kind, message: String, detail: String? = nil, id: UUID = UUID()) {
         self.id = id
         self.kind = kind
         self.message = message
+        self.detail = detail
     }
 
     /// Hata veya uyarı bildirimi.
-    public static func error(_ message: String) -> StatusToast {
-        StatusToast(.error, message: message)
+    public static func error(_ message: String, detail: String? = nil) -> StatusToast {
+        StatusToast(.error, message: message, detail: detail)
     }
 
     /// Başarı bildirimi.
-    public static func success(_ message: String) -> StatusToast {
-        StatusToast(.success, message: message)
+    public static func success(_ message: String, detail: String? = nil) -> StatusToast {
+        StatusToast(.success, message: message, detail: detail)
+    }
+
+    /// VoiceOver'ın duyurduğu metin: başlık ve varsa açıklama.
+    var announcement: String {
+        [message, detail].compactMap(\.self).joined(separator: ". ")
     }
 
     /// Kendiliğinden kapanmadan önceki varsayılan süre (VoiceOver kapalıyken).
@@ -47,11 +57,9 @@ public struct StatusToast: Identifiable, Equatable, Sendable {
     public static let actionDuration = Duration.seconds(6)
 }
 
-/// Bildirimin ekrandaki yeri: sayfanın üst çubuğundaki düğmelerin arasına, başlığın üstüne oturur.
-///
-/// Geri oku (veya soldaki yuvarlak düğme) ve X görünür ve dokunulabilir kalır; bildirim yalnızca başlığı örter.
-/// Üst çubuğu olmayan sayfalarda (`top`) kenar boşluğundan kenar boşluğuna uzanır. Hap en az
-/// `Spacing.minTapTarget` yüksekliğindedir; üst çubuğun düğme satırıyla aynı hizada durur.
+/// Bildirimin önizlemelerdeki yeri (uygulamada bildirim her zaman `StatusToastHost` ile ekranın en üstünde, kenar
+/// boşluğundan kenar boşluğuna çizilir; bkz. `View.statusToast`): sayfanın üst çubuğundaki düğmelerin arasına,
+/// başlığın üstüne oturur. Üst çubuğu olmayan sayfalarda (`top`) kenar boşluğundan kenar boşluğuna uzanır.
 public struct StatusToastPlacement: Equatable, Sendable {
     let leading: CGFloat
     let trailing: CGFloat

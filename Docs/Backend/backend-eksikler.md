@@ -39,6 +39,10 @@ bulunur; token, telefon numarası, konum ve gövde yazılmaz.
 | B-18 | Boş gelen veri alanları (önceki turdan, kısmen kapandı) | P2 | `StationSummary`, `ChargingNetwork`, `VehicleVariant` |
 | B-20 | İstasyon özetinde `amenities` hep boş, detayda dolu | P2 | `GET /stations/map`, `GET /stations/nearby` |
 | B-21 | İstasyon detayında olanaklar her istasyonda aynı | P2 | `GET /stations/{id}` |
+| B-22 | "Son planlar" listesi için uç nokta yok | P1 | önerilen `GET /me/recent-plans` |
+| B-23 | Profil fotoğrafı ile ayrı ad ve soyad alanları | P3 | `User`, önerilen `PUT /me/avatar` |
+| B-24 | Yasal belgelerin güncel sürümü ve adresi | P1 | `AppConfig`, `PUT /me/consents` |
+| B-25 | Push bildiriminde uygulamanın kendi sesi | P2 | APNs yükü (`aps.sound`) |
 
 ### B-18 · Boş gelen veri alanları (P2, önceki turdan)
 
@@ -82,6 +86,71 @@ bulunur; token, telefon numarası, konum ve gövde yazılmaz.
 - **iOS'ta etkilenen ekran:** İstasyon detayı "Olanaklar" (bağlanınca).
 - **Kanıt:** `GET /stations/{id}` → 200 · `d541966d-f72e-4d17-bfcf-abd8efd9a1ce`,
   `32b21913-e587-4db4-bafd-2f47cd14fd71`, `d66c88fe-a0b7-426b-8682-47ac5aef4dd5` (2026-12-16).
+
+### B-22 · "Son planlar" listesi için uç nokta yok (P1)
+
+- **Uç nokta / şema:** önerilen `GET /me/recent-plans?limit=` → `200 { "plans": [RecentPlan] }`, en yeni başta.
+  `RecentPlan`: `plan_id` (uuid), `origin`, `destination`, `via` (`Waypoint`), `user_vehicle_id` (nullable),
+  `start_soc_fraction`, `distance_m`, `total_duration_s`, `charge_stop_count` (üçü de nullable, uygun plan yoksa
+  `null`), `created_at`. Alanlar `SavedPlan` ile aynı adlarda; ad (`name`) yoktur. Liste kullanıcı başına en çok 20
+  kayıt tutar; aynı girdiyle (noktalar aynı) tekrarlanan plan listede tek satırdır, en son haliyle başa çıkar.
+  Seçilince yeniden hesap: `POST /me/recent-plans/{plan_id}/plans` (`POST /me/saved-plans/{id}/plans` ile aynı gövde
+  ve kurallar) ya da iOS aynı girdiyle `POST /plans` atar; backend hangisini tercih ederse sözleşmeye yazsın.
+  Kaydırıp silme için `DELETE /me/recent-plans/{plan_id}` → `204`.
+- **Mevcut durum:** sözleşmede (1.4.0) kullanıcının geçmiş planlarını listeleyen bir uç yok. Planlar `expires_at`
+  sonrasında silindiği için `GET /plans/{id}` ile de sonradan erişilemiyor.
+- **Beklenen:** yukarıdaki uçların sözleşmeye eklenmesi. Yalnızca hesaplı kullanıcı (`403 registration_required`);
+  misafirin listesi boş. Ürün kararı (2026-12-19): liste cihazda değil backend'de tutulur, böylece cihaz ve hesap
+  değişince de aynı kalır.
+- **iOS'ta etkilenen ekran:** "Kaydedilenler" → "Son planlar" sekmesi. Backend gelene kadar `#if DEBUG` fixture ile
+  çalışır (K-23).
+- **Kanıt:** sözleşme incelemesi (`Docs/Backend/onsarj-api.json` 1.4.0, 2026-12-19); istek atılmadı.
+
+---
+
+### B-23 · Profil fotoğrafı ile ayrı ad ve soyad alanları (P3)
+
+- **Uç nokta / şema:**
+  - `User`'a `avatar_url` (string, nullable; imzalı ya da CDN adresi) ve `given_name`, `family_name` (string,
+    nullable) eklenmesi. `full_name` geriye dönük uyum için kalabilir.
+  - Önerilen `PUT /me/avatar`: `multipart/form-data`, tek `image` alanı (JPEG/HEIC/PNG, en çok 5 MB). Sunucu kare
+    kırpar, küçültür ve `200 User` döner. `DELETE /me/avatar` → `200 User` (`avatar_url: null`).
+  - `PATCH /me` gövdesinde `given_name` ve `family_name` kabul edilmesi; doğrulama ve sınırlar (her biri en az bir
+    harf, birleşik en çok 80 karakter) sözleşmeye yazılsın.
+- **Mevcut durum:** sözleşmede (1.4.0) `User` yalnızca `full_name` taşıyor; fotoğraf alanı ve yükleme ucu yok. iOS adı
+  "Ad Soyad" olarak birleştirip gönderiyor, gösterirken son kelimeyi soyad sayarak ayırıyor (`PersonName`); çok
+  kelimeli soyadlarda ("Ayşe Nur Demir Kaya") ayırma tahmindir.
+- **Beklenen:** yukarıdaki alanların ve uçların sözleşmeye eklenmesi. Yalnızca hesaplı kullanıcı
+  (`403 registration_required`).
+- **iOS'ta etkilenen ekran:** Ayarlar → profil kartı ve "Profili düzenle". Fotoğraf gelene kadar rozet baş harfleri
+  gösterir; fotoğraf ekleme düğmesi gösterilmez (proje sahibinin kararı, 2026-12-20).
+- **Kanıt:** sözleşme incelemesi (`Docs/Backend/onsarj-api.json` 1.4.0, 2026-12-20); istek atılmadı.
+
+### B-24 · Yasal belgelerin güncel sürümü ve adresi (P1)
+
+- **Uç nokta / şema:** `AppConfig`'e `legal_documents` dizisi eklenmesi. Her öğe:
+  `{ "kind": "terms" | "privacy" | "marketing", "version": "2026-11", "url": "https://…" }`. `url` metnin dile göre
+  sayfasıdır (`Accept-Language`).
+- **Mevcut durum:** `PUT /me/consents` `version` alanını zorunlu tutuyor (en çok 32 karakter), ama istemcinin güncel
+  sürümü öğrenebileceği bir yer yok. Sürüm uygulamaya gömülürse metin güncellendiğinde eski sürüm onaylanmış olur.
+- **Beklenen:** `legal_documents` alanı. İstemci kayıtta ve şartlar güncellenince, kullanıcının `GET /me/consents`'te
+  kabul ettiği sürüm `legal_documents`'taki sürümden farklıysa onay ister. Alan yoksa iOS onay ekranlarını göstermez
+  (backend gelene kadar Release'te rıza akışı kapalı kalır).
+- **iOS'ta etkilenen ekran:** kayıt akışındaki ad adımı (şartlar ve aydınlatma onayı, pazarlama izni), açılıştaki
+  "Şartlar güncellendi" onayı, Ayarlar → Gizlilik ve veri (pazarlama izni).
+- **Kanıt:** sözleşme incelemesi (`Docs/Backend/onsarj-api.json` 1.4.0, 2026-12-20); istek atılmadı.
+
+---
+
+### B-25 · Push bildiriminde uygulamanın kendi sesi (P2)
+
+- **Uç nokta / şema:** APNs yükünde `aps.sound` = `"yanki.wav"`.
+- **Mevcut durum:** ses dosyası uygulama paketinde (`App/Resources/Sounds/yanki.wav`, 16 bit PCM, 0,84 sn). iOS, yükte
+  ses adı yoksa sessiz, `"default"` ise sistem sesini çalar.
+- **Beklenen:** uygulamanın gönderdiği bütün bildirimlerde `"sound": "yanki.wav"`. Dosya bulunamazsa iOS sistem sesini
+  çalar; ayrıca bir şey gerekmez. Android kendi kanal sesini kullanır (aynı ses dosyası Android ekibine verilecek).
+- **iOS'ta etkilenen ekran:** push bildirimleri (henüz bağlanmadı, K-09).
+- **Kanıt:** proje sahibinin kararı (2026-12-20).
 
 ---
 

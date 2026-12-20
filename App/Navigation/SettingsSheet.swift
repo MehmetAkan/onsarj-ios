@@ -30,6 +30,8 @@ struct SettingsSheet: View {
         SettingsView(
             vehicleRepository: dependencies.vehicleRepository,
             accountRepository: dependencies.accountRepository,
+            appConfig: dependencies.appConfig,
+            consentRepository: dependencies.consentRepository,
             links: SettingsLinks(infoDictionary: Bundle.main.infoDictionary ?? [:]),
             locationAccess: locationAccess,
             formatPhoneNumber: formatPhoneNumber,

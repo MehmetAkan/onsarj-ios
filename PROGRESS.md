@@ -55,7 +55,7 @@ görünüyor ve ~500 ms birleşip backend'e yazılıyor (`GET`/`PUT /me/route-pr
 (`POST /auth/guest`) ve `GET /app-config`. Adım 61 (API-2): telefonla kayıt/giriş (`otp/start`, `otp/verify`), hesap
 (`/me`, çıkış, silme), `403 registration_required` sinyali ve "oturum sona erdi" şeridi bağlı. Adım 62 (API-3):
 araç kataloğu, garaj (`/me/vehicles`) ve sürüş profilleri bağlı. Adım 63 (API-4): istasyonlar (harita, yakındakiler,
-detay) ve şarj ağları bağlı. Adım 65 (API-5): rota tercihleri ve yer araması bağlı. Plan (API-6): SSE okuyucu (6a) sözleşme DTO'ları, eşleme ve fixture (6b), Domain hata türleri ve aşama bildirimi (6c), gerçek istemci `RemoteRoutePlanner` (6d-1) hazır; 6d-2 ile uygulamaya bağlandı (Release planı gerçek backend'den ister, Debug fixture kipi `FixtureRoutePlanServer`). API-6'nın kalanı (6e, 6f) API-7'den sonra. API-7a (favoriler ve oylar) veri katmanı ve ekranlarıyla bitti (Adım 76, 78); sırada 7b kayıtlı planlar. UI testleri `-onsarjBackend fixture`
+detay) ve şarj ağları bağlı. Adım 65 (API-5): rota tercihleri ve yer araması bağlı. Plan (API-6): SSE okuyucu (6a) sözleşme DTO'ları, eşleme ve fixture (6b), Domain hata türleri ve aşama bildirimi (6c), gerçek istemci `RemoteRoutePlanner` (6d-1) hazır; 6d-2 ile uygulamaya bağlandı (Release planı gerçek backend'den ister, Debug fixture kipi `FixtureRoutePlanServer`). API-6'nın kalanı (6e, 6f) API-7'den sonra. API-7a (favoriler ve oylar) veri katmanı ve ekranlarıyla bitti (Adım 76, 78). API-7b (kayıtlı planlar) bitti (Adım 79): ana sayfadaki yer imi "Kaydedilenler"i açar, plan sonucunda kartın yer imi planı kaydeder; Adım 80: Kaydedilenler yeniden tasarlandı (tek sayfa, yer kartları + plan kartları, üç nokta menüsü), simge seti Lucide'a geçti, kayıtlı yerler (7c) bağlandı; sırada aramadaki kayıtlı yer çipleri ve Son planlar (B-22 bekleniyor). UI testleri `-onsarjBackend fixture`
 ile ağa çıkmadan koşar. Sözleşme bulguları: [Docs/Backend/api-inceleme.md](Docs/Backend/api-inceleme.md).
 
 **İstasyon katmanı (Adım 41; backend Adım 63):** Haritada şarj istasyonları pin ve küme olarak görünüyor (GeoJSON
@@ -125,11 +125,578 @@ Ana harita (`HomeMapView`, Adım 25; yüzen butonlar ve alt sayfa Adım 27). Dol
 `PhoneNumbers`, `LocationKit`, `MapEngine`, `AuthFeature`, `HomeMapFeature`, `ProfileFeature`, `App/Navigation`;
 diğerleri boş.
 
-**Bildirimler (Adım 69):** Gelip geçen tüm hata ve başarı mesajları üstte, geri okunun yanında beliren hap bildirimidir (`DesignSystem/Components/StatusToast`): kırmızı (uyarı simgesi) hata, yeşil (onay simgesi) başarı. Eski `NoticeBanner` kaldırıldı. Onay soruları (sil, çıkış, konum izni) sistem uyarısı; "Yüklenemedi · Tekrar dene" içerik durumları `RetryMessage` olarak kalır.
+**Bildirimler (Adım 69, Adım 81):** Gelip geçen tüm hata ve başarı mesajları, açık modallardan bağımsız olarak ekranın en üstünde ortada beliren hap bildirimidir (Adım 81: `StatusToastCenter` + ayrı pencere, başarı/hata titreşimi) (`DesignSystem/Components/StatusToast`): kırmızı (uyarı simgesi) hata, yeşil (onay simgesi) başarı. Eski `NoticeBanner` kaldırıldı. Onay soruları (sil, çıkış, konum izni) sistem uyarısı; "Yüklenemedi · Tekrar dene" içerik durumları `RetryMessage` olarak kalır.
 
 **Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
 `UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
 Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 88 — Ad-soyad sayfası yenilendi (Luma dili), kayıtta onay kutusu kalktı
+
+Tarih: 2026-12-20
+
+**Ne yapıldı**
+- Ad-soyad sayfası proje sahibinin referanslarındaki düzene göre yeniden yapıldı (görseller kopyalanmadı). "Hesap
+  oluştur" üst çubuğu ve gri simge kalktı. Üstte Onsarj simgesinden (halka ve şimşek) açık gri desen var; durum
+  çubuğunun arkasına uzanıyor, aşağı doğru soluyor. Ortada nötr gri geçişli rozet var: ad boşken kişi simgesi, ad
+  yazıldıkça baş harfler (ör. "AK") gösteriyor. Başlık ve açıklama ortalı.
+- "Ad" ve "Soyad" alanları etiketli, hap biçimli, açık gri dolgulu. Yer tutucuları "Adını yaz" ve "Soyadını yaz".
+  Alt düğme "Devam" yerine "Hesabı oluştur".
+- Onay kutusu ve pazarlama anahtarı kayıttan kaldırıldı (proje sahibinin kararı, 2026-12-20). Düğmenin altında tek
+  satır not var: "Hesabı oluşturarak Kullanım Şartları'nı kabul etmiş ve Aydınlatma Metni'ni okumuş olursun." Belge
+  adları bağlantı. Düğmeye dokunmak kabul sayılır ve `terms` / `privacy` yazılır. Pazarlama izni yalnızca Ayarlar →
+  Gizlilik ve veri'de; kaydı olmayan izin kapalı sayılır.
+- Baş harf kuralı (`AccountInitials`) iki özellik kullandığı için `OnsarjCore`'a `NameInitials` olarak taşındı.
+- Desen ortak bileşen oldu (`DesignSystem/Components/BrandPatternBackdrop`); profil sayfalarında da kullanılabilir.
+  Logonun simgesi tek renkli şablon olarak ayrıldı (`brand-mark.imageset`, `BrandAsset.mark`).
+
+**Dosyalar**
+- Eklenen:
+  - `Core/Sources/OnsarjCore/NameInitials.swift`, `Core/Tests/CoreTests/NameInitialsTests.swift`
+  - `DesignSystem/Components/BrandPatternBackdrop.swift`
+  - `DesignSystem/Resources/Media.xcassets/brand-mark.imageset`
+  - `DesignSystem/Resources/Media.xcassets/Icons/lucide-user-round.imageset`
+  - `AuthFeature/Components/SignUpConsentNotice.swift`
+- Değişen:
+  - `AuthFeature/NameEntryView.swift` (yeniden yazıldı), `NameEntryModel.swift`, `ConsentAgreementModel.swift`
+    (yalnızca zorunlu belgeler), `ConsentUpdateView.swift` (`linkKey` buraya taşındı)
+  - `DesignSystem/AppIcon.swift` (`.person`), `BrandAsset.swift` (`mark`), `SemanticColors.swift` (`backdropPattern`, `avatarGradientStart`,
+    `avatarGradientEnd`, `onAvatar`, `avatarBorder`; hepsi nötr gri / ink)
+  - `ProfileFeature/EditProfilePage.swift`, `Components/SettingsProfileCard.swift` (`NameInitials`)
+  - `Localizable.xcstrings`: eklenen `signup.name.action.create`, `signup.name.prompt.first` / `.last`,
+    `consent.signup.notice`; silinen `signup.name.navTitle`, `signup.name.action.continue`, `consent.required.label`,
+    `consent.marketing.label`, `consent.marketing.note`
+  - `Features/Tests/FeaturesTests/ConsentFeatureTests.swift`, `AccountSettingsTests.swift` (baş harf testleri Core'a)
+  - `OnsarjUITests/GuestPromptPresentationTests.swift`
+  - `Docs/Backend/account.md` (kayıtta rıza akışı)
+- Silinen:
+  - `AuthFeature/Components/ConsentAgreementSection.swift`
+  - `ProfileFeature/AccountInitials.swift`
+  - `AuthFeature/Resources/Media.xcassets/user-entry-icon.imageset`
+
+**Kararlar**
+- Kayıtta onay kutusu yok; düğmenin altındaki bağlantılı not kabul sayılır. Kampanya izni kayıtta sorulmaz (açık rıza
+  ayrı ve isteğe bağlı olmalı), Ayarlar'da kalır. Proje sahibinin onayı, 2026-12-20.
+
+**Doğrulama**
+- `verify.sh quick` geçti (son hâl): `lint 0:03 · build 0:18 · tests(Core) 0:05 · toplam 0:26`; Features testleri bir
+  önceki koşuda geçti: `lint 0:03 · build 0:21 · tests(Core) 0:07 · tests(Features) 0:30 · toplam 1:01`.
+- `verify.sh ui GuestPromptPresentationTests` geçti, 3/3: `build 0:06 · ui 1:06 · toplam 1:12`.
+  `ConsentPresentationTests` ve `AccountSettingsPresentationTests` bu görev içinde geçti.
+- `brand-mark` derlenen uygulamanın `Core_DesignSystem.bundle/Assets.car` dosyasında var.
+- Ekran görüntüleri: `/mnt/project-files/ad-soyad/`.
+
+**Bilinen eksikler**
+- Telefon ve SMS kodu sayfaları hâlâ eski düzende (sol hizalı başlık, gri simge); bu sayfayla aynı dile getirilmeli.
+- Ayarlar ve Profili düzenle'deki rozet hâlâ düz koyu (`actionPrimary`); bu sayfadaki nötr rozetle eşitlenmeli.
+- `PrimaryButton` köşeli; referanstaki hap biçimi tüm uygulamayı etkileyeceği için değiştirilmedi.
+
+**Sıradaki adım**
+- Telefon ve kod sayfalarını aynı dile getirmek; API-6 kalanı.
+
+---
+
+## Adım 87 — İstasyon detay modalı yeniden tasarlandı
+
+Tarih: 2026-12-20
+
+**Ne yapıldı**
+- Proje sahibinin geri bildirimiyle (Yandex Go ve Uber örnekleri) pin detayı baştan düzenlendi. Üstte sabit başlık:
+  küçük ağ logosu (`Station.network.logoURL`, gri daire; logo yoksa şimşek), ağ adı `sectionTitle` (eskiden `title`),
+  altında istasyon adı. Sağda gölgesiz, açık gri yuvarlak paylaş ve kapat düğmeleri (eskiden harita düğmesi: beyaz
+  yüzey ve gölge).
+- "Yol tarifi al" kayan içerikten çıkıp altta sabit çubuğa taşındı; yanında favori, aynı yükseklikte gri yuvarlak
+  düğme. Kalp artık nötr (`textPrimary`), yeşil ve büyük değil; detay yüklenirken soluk ve pasif.
+- "Aşağıda içerik var" ipucu: sistem tutamacı, alt çubuğun üstünde solma (içerik altından kayar, orta kademede bir
+  sonraki kart yarım görünür) ve açılışta bir kez kaydırma çubuğu (`scrollIndicatorsFlash`, iOS 17+).
+- Listeden itilen detayda üstte geri + paylaş + kapat, altında başlık. Plan sonucundan itilen detayda alt çubuk yok,
+  favori üstte paylaşın yanında (yönetici onayı). Oylar sayfasının geri/kapat düğmeleri de aynı gri daireye geçti.
+- DesignSystem'e `CircleIconButton` eklendi (sayfa içi gri yuvarlak düğme; `regular` 44 pt, `large` birincil düğme
+  yüksekliği; `ShareLink` için `circleIconButtonSurface()`).
+
+**Dosyalar**
+- Yeni: `Packages/Core/Sources/DesignSystem/Components/CircleIconButton.swift`,
+  `Packages/Features/Sources/StationDetailFeature/Components/NetworkLogo.swift`
+- Değişen: `StationDetailFeature/StationDetailView.swift`, `StationDetailFeature/StationRatingsPage.swift`,
+  `StationDetailFeature/Components/FavoriteButton.swift`, `OnsarjUITests/StationRatingsPresentationTests.swift`
+  ("Oyları göster" sabit alt çubuğun üstüne çıkana kadar kaydırılıyor)
+
+**Kararlar**
+- Sistem `.sheet` (orta/büyük) korunuyor (Adım 42, 2.9); App/ katmanı, Domain ve API değişmedi, yeni metin anahtarı yok.
+- `ModalHeader`'ın X dairesi `CircleIconButton` ile aynı görünüyor ama bu adımda ona dokunulmadı (paralel Luma işi
+  dosyayı değiştiriyordu). İki iş birleşince `ModalHeader` bu bileşeni kullanabilir.
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:05 · tests(Core) 0:06 · tests(Features) 0:28 · toplam 0:44`
+- `verify.sh ui StationDetailPresentationTests StationRatingsPresentationTests`: detay testi ✓; oylar testi ilk koşuda
+  "Oyları göster" alt çubuğun altında kaldığı için başarısız oldu, test düzeltildi ve yeniden koşuldu:
+  `verify.sh ui StationRatingsPresentationTests` ✓ — `build 0:05 · ui 0:44 · toplam 0:49`
+- iOS 27 (iPhone 17) pinden açılan detay ve iOS 18.5 (iPhone 16) listeden açılan detay ekran görüntüsüyle denetlendi.
+
+**Bilinen eksikler**
+- Backend'de ağların çoğunda logo yok (backend-eksikler.md); o istasyonlarda başlıkta şimşek görünür.
+- SE × xxxLarge matrisi yalnızca önizlemelerle (mevcut `StationDetailViewPreviews`) sağlanıyor; simülatörde denenmedi.
+
+**Sıradaki adım**
+- Proje sahibinin görsel onayı; istenirse `ModalHeader`'ın `CircleIconButton`'a geçirilmesi.
+
+---
+
+## Adım 86 — API-7d: rızalar (kayıtta onay, güncel şartlar, pazarlama izni)
+
+Tarih: 2026-12-20
+
+**Ne yapıldı**
+- Domain'e rıza modeli eklendi: `ConsentKind` (şartlar, aydınlatma, pazarlama; ilk ikisi zorunlu), `Consent`,
+  `LegalDocument` ve `ConsentRepository` protokolü. `AppConfig` yasal belgeleri (tür, sürüm, https adresi) taşıyor.
+- Servis: `RemoteConsentRepository` (`GET` / `PUT /me/consents`; 401 → oturum yok, 422 → reddedildi), DTO + eşleme;
+  app-config'te `legal_documents` (B-24). Fixture backend kullanıcı başına rıza tutuyor; `-onsarjConsentScenario
+  outdated` eski sürümle açar.
+- Kayıt akışı: ad ekranında zorunlu onay kutusu ("Kullanım şartlarını ve aydınlatma metnini okudum…"), belge
+  bağlantıları ve isteğe bağlı pazarlama anahtarı. Onaylanmadan "Devam" açılmıyor; kayıt sırasında önce rızalar yazılıyor.
+- Şartlar güncellenince (ya da rızası olmayan eski hesapta) açılışta bir kez tam ekran "Şartlarımız güncellendi"
+  çıkıyor: belgeler, "Kabul ediyorum" ve "Çıkış yap". Kapatılamıyor. Kabul edildikten sonra bir daha çıkmıyor.
+- Ayarlar → Gizlilik ve veri'ye "İletişim izinleri" bölümü ve "Kampanya ve duyurular" anahtarı eklendi; kaydedilemezse
+  `common.saveFailed` bildirimi gösteriliyor ve anahtar eski hâline dönüyor.
+
+**Dosyalar**
+- Eklenen:
+  - `Domain/Sources/OnsarjDomain/Models/Consent.swift`, `Protocols/ConsentRepository.swift`,
+    `Domain/Tests/DomainTests/ConsentTests.swift`
+  - `Services/Sources/AuthService/DTO/ConsentDTOs.swift`, `DTO/ConsentMapper.swift`, `RemoteConsentRepository.swift`
+  - `Services/Tests/ServicesTests/ConsentRepositoryTests.swift`
+  - `AuthFeature/ConsentServices.swift`, `ConsentAgreementModel.swift`, `ConsentUpdateModel.swift`,
+    `ConsentUpdateView.swift`, `Components/ConsentAgreementSection.swift`, `Components/PreviewConsentSources.swift`
+  - `ProfileFeature/MarketingConsentModel.swift`
+  - `Features/Tests/FeaturesTests/ConsentFeatureTests.swift`
+  - `App/Navigation/ConsentUpdate.swift`, `App/Navigation/ConsentUpdatePresenter.swift`
+  - `OnsarjUITests/ConsentPresentationTests.swift`
+- Değişen:
+  - `OnsarjDomain/Models/AppConfig.swift` (`legalDocuments`)
+  - `AuthService/AuthRequests.swift`, `Fixtures/FixtureAuthBackend.swift`
+  - `EntitlementService` app-config DTO, eşleme ve fixture JSON'u (`legal_documents`)
+  - `Services/Tests` `AuthHarness`, `AppConfigProviderTests`
+  - `AuthFeature/NameEntryModel.swift`, `NameEntryView.swift`, `SignInFlow.swift`
+  - `ProfileFeature/PrivacyPage.swift`, `SettingsView.swift`, `SettingsPreviews.swift`
+  - `App/Composition/BackendDependencies.swift`, `AppDependencies.swift`; `App/Navigation/AppRouter.swift`
+    (`consentUpdate`), `RootView.swift`, `SignInSheet.swift`
+  - `Localizable.xcstrings`: `consent.*`, `privacy.section.communication`
+  - `OnsarjUITests/GuestPromptPresentationTests.swift` (kayıtta onay kutusu)
+  - `Docs/Backend/account.md` ("Rızalar (API-7d)"), `Docs/Backend/backend-eksikler.md` (B-24)
+
+**Kararlar** (proje sahibinin onayı, 2026-12-20)
+- Belge sürümleri ve adresleri backend'den app-config ile gelir (B-24).
+- Şartlar güncellenince açılışta bir kez onay istenir. Rızası olmayan mevcut hesaplar da aynı ekranı görür.
+- `AppRouter`'a `consentUpdate` durumu eklendi (onaylanan plan kapsamında). Yeni `Route` yok; ekran tam ekran modal.
+- Misafirden rıza istenmez; hesap oluşturunca istenir.
+
+**Doğrulama**
+- `verify.sh quick` geçti: `lint 0:03 · build 0:14 · tests(Core) 0:05 · tests(Domain) 0:04 · tests(Features) 0:31 ·
+  tests(Services) 0:12 · toplam 1:09` (Domain 80, Features 108, Services 189 test).
+- `verify.sh ui ConsentPresentationTests GuestPromptPresentationTests SettingsPresentationTests
+  AccountSettingsPresentationTests` geçti, 8/8: `build 0:07 · ui 2:57 · toplam 3:05`.
+- Ekran görüntüleri: `/mnt/project-files/rizalar/`.
+
+**Bilinen eksikler**
+- Backend `legal_documents` göndermeden (B-24) Release'de onay kutusu ve güncelleme ekranı görünmez; fixture'da görünür.
+- Başka bir alt sayfa açıkken güncelleme ekranı açılamazsa bir sonraki tetikte ya da açılışta yeniden denenir.
+- Belge bağlantıları fixture'da `example.com` adreslerine gidiyor; gerçek adresler backend'den gelecek.
+
+**Sıradaki adım**
+- API-6 kalanı (6e/6f/6g), aramada kayıtlı yer çipleri, B-22 sonrası "Son planlar".
+
+---
+
+## Adım 85 — Bildirim kartı yenilendi (koyu kart, ses, kayarak giriş)
+
+Tarih: 2026-12-20
+
+**Ne yapıldı**
+- `StatusToast` renkli haptan, proje sahibinin örnek görselindeki karta geçti. Kart kenar boşluğundan kenar
+  boşluğuna uzanıyor; zemin soldan sağa türün tonundan (başarıda koyu yeşil, hatada koyu kırmızı) yarı saydam koyuya
+  geçen doğrusal geçiş (malzeme üstünde), ince açık kenarlı, iki temada aynı.
+  Solda halkalı simge var: başarıda yeşil `circle-check`, hatada kırmızı `circle-alert`. Ortada beyaz başlık,
+  altında isteğe bağlı gri açıklama (`detail`); sağda her zaman X var.
+- Kart 3 sn sonra kendiliğinden kapanıyor (VoiceOver açıkken kapanmıyor); X ile ya da yukarı kaydırınca da kapanıyor.
+  Tam genişlik olduğundan görünür kaldığı sürece üst köşe düğmelerini örtüyor (proje sahibinin onayladığı plan).
+- Kart yukarıdan yaylı hareketle kayarak giriyor; "Hareketi Azalt" açıkken solarak geliyor.
+- Ses eklendi (proje sahibinin isteği, 2026-12-20): tasarımcının sesleri. Başarıda `eklendi.wav`, hatada
+  `eklenemedi.wav` çalıyor (`AudioServicesPlaySystemSound`: sessiz anahtarına uyuyor, ses oturumuna dokunmuyor).
+  Uygulamanın kendi push sesi `yanki.wav` `App/Resources/Sounds/`'ta; backend'den `aps.sound` istendi (B-25).
+- Açıklama satırı şimdilik yalnızca "Plan kaydedildi."de var: "Kaydedilenler'de bulabilirsin."
+
+**Dosyalar**
+- Eklenen:
+  - `DesignSystem/Components/StatusToastSound.swift`
+  - `DesignSystem/Resources/Sounds/eklendi.wav`, `eklenemedi.wav`, `App/Resources/Sounds/yanki.wav`
+  - `DesignSystem/Resources/Media.xcassets/Icons/lucide-circle-alert.imageset`
+  - `Packages/Core/Tests/CoreTests/StatusToastTests.swift`
+- Değişen:
+  - `DesignSystem/Components/StatusToast.swift`: `detail`, `announcement`; `.centered` yer kaldırıldı.
+  - `StatusToastView.swift` (yeniden yazıldı), `StatusToastHost.swift`, `StatusToastModifier.swift`
+  - `DesignSystem/SemanticColors.swift`: `feedbackError` / `feedbackSuccess` / `onFeedback` yerine `toastBackground`,
+    `toastSuccessTint`, `toastErrorTint`, `toastBorder`, `onToast`, `onToastSecondary`, `toastSuccess`, `toastError`.
+  - `DesignSystem/AppIcon.swift`: `.failure` → `circle-alert`.
+  - `RoutePlanningFeature/PlanSaveModel.swift`
+  - `Localizable.xcstrings`: `routePlanning.save.done.detail`.
+  - `OnsarjUITests/StatusToastPresentationTests.swift`, `SavedPlansPresentationTests.swift`
+  - `Docs/Backend/backend-eksikler.md` (B-24, B-25)
+
+**Kararlar**
+- Bildirim sesleri tasarımcıdan geldi (eklendi, eklenemedi, yankı). B-24 (yasal belge sürümü) ve B-25 (push sesi)
+  `Docs/Backend/backend-eksikler.md`'ye yazıldı.
+
+**Doğrulama**
+- `verify.sh quick` geçti: `lint 0:03 · build 0:22 · tests(Core) 0:08 · tests(Features) 0:34 · toplam 1:07`.
+- `verify.sh ui StatusToastPresentationTests SavedPlansPresentationTests` geçti: `build 0:07 · ui 2:22 · toplam 2:29`;
+  renk geçişinden sonra yeniden: `build 0:06 · ui 2:11 · toplam 2:18`.
+- Ekran görüntüleri: `/mnt/project-files/bildirim-yenileme/`.
+
+**Bilinen eksikler**
+- Ses cihazda denenmedi; simülatörde dinlenemiyor.
+- Push bildirimleri bağlı değil; `yanki.wav` backend `aps.sound` gönderince çalacak.
+
+**Sıradaki adım**
+- API-7d: rızalar (B-24, veri katmanı, kayıt akışında onay, güncel şartlar onayı, pazarlama izni).
+
+---
+
+## Adım 84 — Profili düzenle sayfası (Luma örneği)
+
+Tarih: 2026-12-20
+
+**Ne yapıldı**
+- Ayarlar'daki "Profili düzenle" satırı ve Hesap'taki "Ad soyad" satırı artık ayrı bir **Profili düzenle** sayfası
+  açıyor (Ayarlar yığınında, `SettingsPage.editProfile`): üstte baş harf rozeti, altında Luma örneğindeki gibi
+  etiket solda / alan sağda **Ad** ve **Soyad** kartı, sağ üstte onay (Kaydet) dairesi. Değişiklik yokken ya da ad
+  geçersizken onay pasif; kaydedince Hesap'a dönülür, hata olursa global bildirim çıkar.
+- Ad ve soyad kuralı Domain'de ortak tip oldu: `PersonName` (birleştirme, boşluk temizliği, uzunluk sınırı,
+  tam addan ayırma: son kelime soyad). Kayıt ekranındaki ad girişi (`NameEntryModel`) de bu tipi kullanıyor;
+  iki ekran aynı kuralla doğruluyor.
+- Backend tek `full_name` tuttuğu için sayfa iki alanı birleştirip mevcut `PATCH /me` ile gönderiyor; sözleşme değişmedi.
+- Backend'den profil fotoğrafı (`avatar_url`, yükleme/silme) ve ayrı `given_name` / `family_name` istendi (B-23).
+  Fotoğraf gelene kadar rozet baş harfleri gösteriyor.
+- Örnekteki "Bio" ve "Sosyal bağlantılar" bilerek eklenmedi: bir şarj/rota uygulamasında karşılığı yok.
+- `ModalHeader.CircleAction`'a `isEnabled` eklendi (pasif onay dairesi için).
+
+**Dosyalar**
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/PersonName.swift`,
+  `Packages/Domain/Tests/DomainTests/PersonNameTests.swift`,
+  `Packages/Features/Sources/ProfileFeature/EditProfileModel.swift`,
+  `Packages/Features/Sources/ProfileFeature/EditProfilePage.swift`
+- Değişen: `AuthFeature/NameEntryModel.swift`, `ProfileFeature/AccountModel.swift` (`save` sonucu döner),
+  `ProfileFeature/AccountPage.swift`, `ProfileFeature/SettingsView.swift`, `ProfileFeature/SettingsListPage.swift`,
+  `ProfileFeature/SettingsPreviews.swift`, `ProfileFeature/Components/SettingsProfileCard.swift`,
+  `DesignSystem/Components/ModalHeader.swift`, `Localization/Resources/Localizable.xcstrings` (açıklama),
+  `Features/Tests/FeaturesTests/AccountSettingsTests.swift` (`EditProfileModelTests`),
+  `OnsarjUITests/AccountSettingsPresentationTests.swift`, `Docs/Backend/backend-eksikler.md` (B-23),
+  `Docs/Backend/account.md`
+
+**Kararlar**
+- Domain'e `PersonName` eklendi (Domain değişikliği; proje sahibine karar kartıyla soruldu, önerilen seçenekle ilerlendi).
+- Profil fotoğrafı ve ayrı ad/soyad alanları backend'e B-23 olarak yazıldı (P3).
+
+**Doğrulama**
+- `verify.sh ui AccountSettingsPresentationTests SettingsPresentationTests SignInPresentationTests`: 5/5 geçti,
+  `build 0:07 · ui 1:59 · toplam 2:06`.
+- `verify.sh quick` ilk koşuda lint'e takıldı (AccountPage doküman satırı 174 karakter); satır bölündü. Yeniden koşu
+  geçti (Domain 76, Features 99 test): `lint 0:03 · build 0:11 · tests(Core) 0:06 · tests(Domain) 0:03 ·
+  tests(Features) 0:27 · toplam 0:50`.
+
+**Bilinen eksikler**
+- Profil fotoğrafı yok (B-23 bekleniyor). Backend ayrı ad/soyad verene kadar "son kelime soyad" ayrımı çok kelimeli
+  soyadlarda yanlış bölebilir; kullanıcı düzeltip kaydedebilir.
+
+**Sıradaki adım**
+- API yol haritasına dönüş: 7d (onaylar), API-6 kalanı (6e/6f/6g), aramada kayıtlı yer çipleri, B-22 sonrası Son planlar.
+
+---
+
+## Adım 83 — Ayarlar yapısı Luma örneğine göre (profil kartı, bölümler, çıkış)
+2026-12-20
+
+### Ne yapıldı
+- Ayarlar listesinin üstünde **profil kartı** (`SettingsProfileCard`): baş harf rozeti, ad, "Profili görüntüle" (Hesap
+  sayfası) ve "Profili düzenle" (ad soyad değer modalı). Hesap okunamadıysa "Hesap" yazar, düzenle satırı gizlenir.
+- Liste gri başlıklı bölümlere ayrıldı: **Sürüş** (Araç, Şarj, Rotalama), **Tercihler** (Ekran ve görünüm, Gizlilik
+  ve veri), **Kaynaklar** (Destek Merkezi, Hakkında). Ayrı "Hesap" satırı kaldırıldı; profil kartı onun yerini aldı.
+- **"Çıkış yap"** listenin sonuna, kırmızı karolu kendi grubuna taşındı (onay uyarısıyla); Hesap sayfasından kaldırıldı.
+- Hesap sayfası: rozet/ad başlığı kaldırıldı (profil kartında); "Temel bilgiler" bölümü ve kendi grubunda sola
+  hizalı kırmızı **"Hesabı sil"** satırı.
+- `SettingsRow`'a `accessory: .none` ve `isDestructive` eklendi; `AppIcon.signOut` (Lucide `log-out`) eklendi.
+
+### Dosyalar
+- Yeni: `ProfileFeature/Components/SettingsProfileCard.swift`,
+  `DesignSystem/Resources/Media.xcassets/Icons/lucide-log-out.imageset/`
+- Değişen: `ProfileFeature/SettingsListPage.swift`, `SettingsView.swift`, `AccountPage.swift`,
+  `SettingsPreviews.swift`, `Components/SettingsRow.swift`; `DesignSystem/AppIcon.swift`;
+  `Localizable.xcstrings` (`settings.profile.view`, `settings.profile.edit`, `settings.section.driving`,
+  `settings.section.preferences`, `settings.section.resources`; `account.section.personal` → "Temel bilgiler");
+  UI testleri `AccountSettingsPresentationTests`, `SignInPresentationTests`, `GuestPromptPresentationTests`,
+  `VehicleSettingsPresentationTests` (profil kartı `settings.profile` kimliğiyle, çıkış listeden).
+
+### Kararlar
+- Proje sahibinin isteği (Luma ayarlar görüntüsü). Araç karosu maviye geçti (Hesap satırı kalktığı için).
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:09 · tests(Core) 0:05 · tests(Features) 0:26 · toplam 0:44`.
+- `verify.sh ui AccountSettingsPresentationTests SettingsPresentationTests SignInPresentationTests
+  GuestPromptPresentationTests VehicleSettingsPresentationTests` 10/10 ✓ — `build 0:06 · ui 3:45 · toplam 3:52`.
+- Görüntüler: `/mnt/project-files/ayarlar-yapisi/`. iOS 18 denetimi yapılmadı.
+
+### Bilinen eksikler
+- Ekran ve görünüm'deki tema seçimi hâlâ bölümlü seçici (önizlemeli kutucuk önerildi, karar bekliyor).
+
+### Sıradaki adım
+- Proje sahibinin değerlendirmesi.
+
+---
+
+## Adım 82 — Ayarlar ve Hesap ekranları Luma tarzında
+2026-12-20
+
+### Ne yapıldı
+- **Renkli simge karosu** `IconTile` (DesignSystem): yuvarlatılmış kare içinde beyaz simge, yazıyla büyür. Tonlar
+  paletin 500 basamakları (`blue, green, amber, indigo, violet, purple, red, gray`); simge rengi yeni
+  `Theme.onIconTile` token'ı (iki temada beyaz).
+- Ayarlar listesi satırları renkli karolu: Hesap mavi, Araç yeşil, Şarj turuncu, Rotalama çivit, Ekran ve görünüm
+  mor, Gizlilik gri, Destek Merkezi eflatun, Hakkında gri. Liste gövdesi üç gruba (`accountGroup`, `preferencesGroup`,
+  `infoGroup`) bölündü.
+- Bölüm başlıkları (Profil ve Garaj `SettingsSection`) küçük, gri ve satır metniyle aynı hizada.
+- Hesap: ad/telefon/e-posta "Kişisel bilgiler" başlıklı bölümde; "Çıkış yap" ve "Hesabı sil" kapsül yerine kartlarla
+  aynı köşeli grup satırı (`SettingsActionButton`).
+- Ekran ve görünüm: "Harita türü" etiketi başlıkla aynı hizaya alındı.
+
+### Dosyalar
+- Yeni: `Packages/Core/Sources/DesignSystem/Components/IconTile.swift`
+- Değişen: `DesignSystem/SemanticColors.swift` (`onIconTile`), `Localization/Resources/Localizable.xcstrings`
+  (`account.section.personal`), `ProfileFeature/Components/SettingsRow.swift` (`iconTone`),
+  `ProfileFeature/Components/SettingsPageChrome.swift`, `ProfileFeature/Components/SettingsActionButton.swift`,
+  `ProfileFeature/SettingsListPage.swift`, `ProfileFeature/AccountPage.swift`, `ProfileFeature/DisplaySettingsPage.swift`,
+  `GarageFeature/Components/SettingsRow.swift`
+
+### Kararlar
+- `IconTile.Tone` renk adı taşır: ton anlam taşımaz, satırları yalnızca birbirinden ayırır (6.5'in bilinçli istisnası,
+  dosyada gerekçesiyle yazılı).
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:19 · tests(Core) 0:07 · tests(Features) 0:31 · toplam 1:01`.
+- `verify.sh ui SettingsPresentationTests AccountSettingsPresentationTests VehicleSettingsPresentationTests` 5/5 ✓ —
+  `build 0:06 · ui 2:18 · toplam 2:24`.
+- Görüntüler (açık ve koyu) incelendi: `/mnt/project-files/ayarlar-yenileme/`. iOS 18 denetimi yapılmadı.
+
+### Bilinen eksikler
+- Ekran ve görünüm'deki tema seçimi Luma'daki çerçeveli önizleme kutucukları yerine hâlâ bölümlü seçici.
+
+### Sıradaki adım
+- Proje sahibinin görüntüleri değerlendirmesi.
+
+---
+
+## Adım 81 — Luma tarzı yüzeyler, yeni seçenek menüsü ve modaldan bağımsız bildirim
+2026-12-20
+
+### Ne yapıldı
+- **Yüzey token'ları ters çevrildi** (proje sahibinin isteği, Luma örneği): açık temada `Theme.backgroundSheet` beyaz,
+  `Theme.backgroundCard` açık gri (`gray100`). Koyu tema değişmedi. Kartın içindeki yuvarlak simge zeminleri
+  `backgroundSubtle` yerine `backgroundSheet` kullanır (aksi halde gri kartta görünmez kalırdı): istasyon kartı yol
+  tarifi düğmesi ve fotoğraf zemini, "Standart" etiketi, kayıtlı yer kutucuğu ve boş plan simgesi.
+  Plan özeti kartının kenar çizgisi kaldırıldı.
+- **Seçenek menüsü (`ActionMenu`) yeniden yazıldı:** tek beyaz yüzey, tutamak, simge + ad başlığı, açık gri gruplar;
+  gölge ve iç içe kart yok. Aşağı sürüklemek kapatır.
+- **Bildirim modaldan bağımsız:** `StatusToastCenter` (DesignSystem) uygulamanın tek bildirim noktası; `statusToast`
+  değiştiricisi ortamda bu nokta varsa bildirimi oraya iletir. `StatusToastHost` bildirimi ekranın en üstünde,
+  ortada çizer; iki yanda köşe düğmelerinin yeri boş kalır. Host, uygulama penceresinin üstündeki saydam
+  `StatusToastWindow`'da (App/Scenes) kurulur; pencere dokunuşu yalnızca bildirim alanında alır.
+- Bildirim gelince başarı ya da hata titreşimi (`sensoryFeedback`). **Ses yok:** proje sahibi tasarımcının ses dosyası
+  vermesini seçti; gelince eklenecek.
+- Hap artık içeriği kadar geniş (`StatusToastView` metni tam genişliğe yayılmıyor).
+
+### Dosyalar
+- Yeni: `Packages/Core/Sources/DesignSystem/Components/StatusToastCenter.swift`, `StatusToastHost.swift`,
+  `App/Scenes/StatusToastWindow.swift`
+- Değişen: `DesignSystem/SemanticColors.swift`, `Components/ActionMenu.swift`, `StatusToast.swift` (`centered`
+  yerleşimi), `StatusToastModifier.swift`, `StatusToastView.swift`; `App/OnsarjApp.swift`;
+  `StationDetailFeature/Components/StationListCard.swift`, `GarageFeature/DrivingProfilesView.swift`,
+  `SavedPlacesFeature/SavedPlansSection.swift`, `SavedPlacesFeature/Components/SavedPlaceTile.swift`,
+  `RoutePlanningFeature/Components/PlanSummaryCard.swift`, `OnsarjUITests/VehicleSettingsPresentationTests.swift`
+
+### Kararlar
+- Bildirim sesi tasarımcıdan gelecek (proje sahibi, 2026-12-20). Apple Pay'in sesi uygulamalara açık değil.
+- `statusToast`'un `placement` parametresi yalnızca bildirim noktası olmayan önizlemelerde kullanılıyor; çağrı
+  yerleri bu adımda değiştirilmedi.
+
+### Doğrulama
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:10 · tests(Core) 0:08 · tests(Features) 0:31 · toplam 0:52`
+  (Core 75, Features 108 test). Ses kaldırıldıktan sonra yeniden: `lint 0:03 · build 0:10 · tests(Core) 0:07 ·
+  toplam 0:20` ✓.
+- `verify.sh ui` tüm 19 sınıf (iOS 27): 41 testten 36 geçti, 3 atlandı (StationLayer yoğun senaryolar), 2 başarısız —
+  `build 0:07 · ui 21:01 · toplam 21:09`.
+  - Başarısız: `VehicleSettingsPresentationTests` (2 test): eski "Araç ayarları" düğmesini arıyordu. Araç kartındaki
+    düğme Adım 77'den beri plan seçeneklerini ("Seçenekler") açıyor. **Düzeltildi** (yönetici isteği): test araç
+    ayarlarına Menü → Ayarlar → Araç ile giriyor; aracı silince Ayarlar listesine dönüldüğünü doğrulayıp "Kapat" ile
+    kapatıyor. `verify.sh ui VehicleSettingsPresentationTests StatusToastPresentationTests` 4/4 ✓ —
+    `build 0:06 · ui 1:36 · toplam 1:43`.
+- Ana ekranların görüntüleri incelendi, regresyon görülmedi (`/mnt/project-files/luma-yenileme/`, 19 görüntü).
+- iOS 18 denetimi yapılmadı.
+
+### Bilinen eksikler
+- Ses dosyası bekleniyor.
+- Ayarlar/Hesap ekranlarının Luma tarzı (renkli kare simgeler, bölüm başlıkları) yenilenmesi ayrı adım.
+
+### Sıradaki adım
+- Proje sahibinin görüntüleri onaylaması; ardından Ayarlar/Hesap yenilemesi.
+
+---
+
+## Adım 80 — Kaydedilenler yeniden tasarım, Lucide simgeleri ve kayıtlı yerler (API-7c)
+2026-12-19
+
+### Ne yapıldı
+- **Simge seti Lucide'a geçti** (proje sahibinin kararı): 77 şablon SVG `DesignSystem/Resources/Media.xcassets/Icons`
+  altında (`lucide-<ad>`, dolu sürümler `-fill`); `AppIcon` kaynakları ve belgesi güncellendi, `CaseIterable` oldu,
+  önizleme ayrı dosyada. Şarj soketleri SF Symbols'ta kaldı. Eksik olan cami simgesi de böylece geldi. Lisans
+  Hakkında > Açık kaynak lisansları'na eklendi. CLAUDE.md 6.9 karara göre güncellendi.
+- **`ActionMenu`** (DesignSystem): kartların üç noktasıyla açılan, alttan yükselen gruplanmış seçenek menüsü; yıkıcı
+  seçenek kırmızı ve ayrı grupta. `Theme.scrim` token'ı eklendi.
+- **Kaydedilenler yeniden tasarlandı:** sekmesiz tek sayfa; üstte yan yana kayıtlı yer kartları (Ev, İş, diğerleri,
+  "Yer ekle"), altta plan kartları (ad, başlangıç/hedef, simgeli süre/km/durak, tarih). Kaydırarak silme kaldırıldı;
+  plan menüsü: Planı aç, Adı düzenle, Sil; yer menüsü: Rota oluştur, Adı düzenle (diğer) / Konumu değiştir (ev, iş),
+  Sil. Yerler ve planlar ortak `SavedListModel<Item>` ve ortak ad düzenleme modalını kullanır.
+- **Kayıtlı yerler veri katmanı** (`/me/saved-places`): Domain `SavedPlace`, `SavedPlaceError`, `SavedPlaces`;
+  `SavedPlacesService` (DTO, eşleme, istekler, `RemoteSavedPlaces`, `FixtureSavedPlaceBackend`).
+- **Yer ekleme:** aramaya kayıt kipi (`SearchMode.save`) eklendi; "Ev ekle" vb. kart aramayı "Ev konumunu seç"
+  başlığıyla Kaydedilenler'in üstünde açar, seçilen yer kaydedilir, liste yenilenir, yeşil bildirim çıkar. Yer kartı
+  Hedefler'i "Benim konumum → yer" ile açar.
+- Plan sonucundaki kaydet düğmesi yuvarlak içinde yer imi oldu. Bağlantı hatası yardımcısı (`isConnectionProblem`)
+  `Networking`'e public taşındı (uygulamanın açılmamasına yol açan derleme hatası).
+
+### Dosyalar
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/SavedPlace.swift`, `SavedPlaceError.swift`,
+  `Protocols/SavedPlaces.swift`, `Tests/DomainTests/SavedPlaceTests.swift`;
+  `Packages/Services/Sources/SavedPlacesService/` (`DTO/SavedPlaceDTOs.swift`, `DTO/SavedPlaceMapper.swift`,
+  `SavedPlaceRequests.swift`, `RemoteSavedPlaces.swift`, `Fixtures/FixtureSavedPlaceBackend.swift`),
+  `Tests/ServicesTests/SavedPlacesTests.swift`; `DesignSystem/Components/ActionMenu.swift`, `AppIconPreview.swift`,
+  `Resources/Media.xcassets/Icons/` (77 simge); SavedPlacesFeature: `SavedListModel.swift`, `SavedListSources.swift`,
+  `SavedPlacesSection.swift`, `SavedPlansSection.swift`, `SavedItemMenus.swift`, `Components/SavedPlanCard.swift`,
+  `SavedPlaceTile.swift`, `SavedMoreButton.swift`, `SavedRenameSheet.swift`, `SavedSectionTitle.swift`,
+  `PreviewSavedPlaceList.swift`; `Tests/FeaturesTests/SavedPlacesSectionTests.swift`;
+  `ProfileFeature/Resources/license-lucide.txt`; `App/Navigation/SavedItemsSheet.swift`, `PlaceSaveRequest.swift`;
+  `Docs/Backend/saved-places.md`.
+- Değişen: `AppIcon.swift`, `SemanticColors.swift`, `Networking/APIError.swift`,
+  `RoutePlanningService/RemoteRoutePlanner+Errors.swift`, `SavedItemsView.swift`, `SavedItemsSources.swift`,
+  `SavedText.swift`, `SavedItemsPreviews.swift`, `SearchFeature/SearchModel.swift`, `SearchView.swift`,
+  `SearchMode.swift`, `SearchSources.swift`, `PreviewSearchSources.swift`, `PlanSummaryCard.swift`,
+  `OpenSourceLicense.swift`, `Localizable.xcstrings` (+29 anahtar, `saved.tab.plans` silindi),
+  `App/Composition/AppDependencies.swift`, `BackendDependencies.swift`, `App/Navigation/AppRouter.swift`,
+  `App/RootView.swift`, testler (`SavedPlansModelTests`, `SearchModelTests`), UI testi
+  `SavedPlansPresentationTests.swift`, `Docs/Backend/README.md`, `CLAUDE.md` (6.9).
+- Silinen: `SavedPlacesService.swift` (yer tutucu), `SavedPlansModel.swift`, `SavedPlansList.swift`,
+  `Components/SavedPlanRow.swift`, `Components/SavedPlanRenameSheet.swift`.
+
+### Kararlar
+- Simge seti Lucide (proje sahibi, 2026-12-19); bağımlılık değil, SVG kopyası (lucide-static 1.94.0, ISC).
+- Kaydedilenler tek sayfa (yerler üstte kart, planlar altta); kaydırarak silme yok, üç nokta menüsü (proje sahibi).
+- Ev ve iş kartında başlık türün adı, alt satır kayıt adı; ev/işin konumu yeni `POST` ile değişir (tekil tür).
+- Son planlar sekmesi backend uç noktası (B-22) gelince yapılacak.
+- K-29 açığı kayıtlı planlarla aynı: aramadan gelen koordinat backend'de saklanıyor (api-inceleme md. 1).
+
+### Doğrulama
+- `verify.sh quick` ✓: `lint 0:03 · build 0:04 · tests(Features) 0:10 · toplam 0:17` (Features 103 test / 21 grup;
+  aynı turda Core 75, Domain 71, Services 185 test geçmişti). Not: lisans testi ilk koşuda test paketindeki bayat
+  kaynak kopyası yüzünden kaldı; DerivedData'daki `FeaturesTests.xctest` silinip yeniden koşulunca geçti.
+- `verify.sh ui SavedPlansPresentationTests` ✓ (iOS 27, 2 test: kaydet/adı değiştir/aç/sil ve ev ekle/rota):
+  `build 0:07 · ui 1:40 · toplam 1:48`. Ekran görüntüleri incelendi.
+- iOS 18 denetimi yapılmadı.
+
+### Bilinen eksikler
+- Aramadaki "Ev ekle", "İş ekle", "Kayıtlı ekle" çipleri henüz bağlı değil; kayıtlı yerler aramada çip olarak
+  görünmüyor.
+- Son planlar (B-22) yok. Uygulamanın diğer ekranlarının yeni simgelerle görsel denetimi yapılmadı.
+
+### Sıradaki adım
+- Proje sahibinin tasarım geri bildirimi ve hata listesi; ardından aramadaki kayıtlı yer çipleri.
+
+## Adım 79 — API-7b: kayıtlı planlar (veri katmanı, "Kaydedilenler" ekranı, plan sonucunda Kaydet)
+
+**Tarih:** 2026-12-19
+
+### Ne yapıldı
+- Domain: `SavedPlan` (girdi + kayıt anındaki özet, `validName` 1–80 karakter), `SavedPlanError`, `SavedPlans`
+  protokolü (listele, kaydet, yeniden adlandır, sil). Proje sahibinin onayıyla.
+- Servis: `RemoteSavedPlans` (`/me/saved-plans`), DTO'lar ve eşleme; hata eşlemesi `409 saved_plans_full` →
+  `listFull`, kaydederken `404/410` → `planExpired`, `422` → `invalidName`, bağlantı → `offline`. Fixture
+  `FixtureSavedPlanBackend` planları `FixtureRoutePlanServer`'dan okur (önerilen ya da alternatif `plan_id`),
+  backend gibi doğrular (ad, 50 kayıt sınırı, 404).
+- Ekran: `SavedPlacesFeature` içinde "Kaydedilenler" (`SavedItemsView`): başlık, X, sekme denetimi (şimdilik
+  yalnızca Planlar). Satır: ad, güzergâh, süre · mesafe · şarj durağı, kayıt tarihi, kalemle yeniden adlandırma
+  (`ValueEditSheet`), sola kaydırıp onaylı silme (iyimser, hata olursa geri gelir), boş ve hata halleri, aşağı çekip
+  yenileme. Plana dokununca modal kapanır, Hedefler kaydın noktalarıyla açılır ve plan kendiliğinden hesaplanır
+  (`SavedPlanLaunch`): kayıtlı girdiden `POST /me/saved-plans/{id}/plans` ile (`RoutePlanRequest.savedPlanID`);
+  başlangıç "Benim konumum" ise o anki konumdan `POST /plans` ile. Taslak değişir ya da durak kısıtı eklenirse normal
+  plan isteği.
+- Plan sonucu: her özet kartının sağ üstünde yer imi; ad modalı ("Antalya → Gaziantep" önerisiyle) ve kayıt
+  (`PlanSaveModel`). Kaydedilince yer imi dolar, yeşil bildirim; sınır dolu / süre dolmuş / bağlantı yok mesajları
+  modalda kalır.
+- Simge: kalp yerine yer imi (`AppIcon.saved`, `.savedSelected`, `.edit`; `savedPlans` kaldırıldı). Ana sayfa düğmesinin
+  etiketi "Kaydedilenler". Kalp yalnızca favori istasyonlarda.
+- Süre ve mesafe biçimi ortak yere alındı: `OnsarjCore/TravelFormat` (`PlanFormat` ona devreder).
+
+### Dosyalar
+- Eklendi: `Packages/Domain/Sources/OnsarjDomain/Models/SavedPlan.swift`, `Models/SavedPlanError.swift`,
+  `Protocols/SavedPlans.swift`, `Packages/Domain/Tests/DomainTests/SavedPlanTests.swift`
+- Eklendi: `Packages/Services/Sources/RoutePlanningService/RemoteSavedPlans.swift`, `SavedPlanRequests.swift`,
+  `DTO/SavedPlanDTOs.swift`, `DTO/SavedPlanMapper.swift`, `Fixtures/FixtureSavedPlanBackend.swift`,
+  `Packages/Services/Tests/ServicesTests/SavedPlansTests.swift`
+- Eklendi: `Packages/Core/Sources/OnsarjCore/TravelFormat.swift`
+- Eklendi: `Packages/Features/Sources/SavedPlacesFeature/` — `SavedItemsView.swift`, `SavedItemsSources.swift`,
+  `SavedPlansModel.swift`, `SavedPlansList.swift`, `SavedText.swift`, `SavedPlan+RouteDraft.swift`,
+  `SavedItemsPreviews.swift`, `Components/SavedPlanRow.swift`, `Components/SavedPlanRenameSheet.swift`,
+  `Components/PreviewSavedPlanList.swift`
+- Eklendi: `Packages/Features/Sources/RoutePlanningFeature/PlanSaveModel.swift`, `Components/PlanSaveSheet.swift`,
+  `Components/PreviewSavedPlans.swift`; `Packages/Features/Tests/FeaturesTests/SavedPlansModelTests.swift`;
+  `OnsarjUITests/SavedPlansPresentationTests.swift`
+- Silindi: `Packages/Features/Sources/SavedPlacesFeature/SavedPlacesFeature.swift` (yer tutucu)
+- Değişti: `Fixtures/FixtureRoutePlanServer.swift` (`savedPlanSource(of:)`), `RoutePlanningFeature/DestinationsView.swift`,
+  `DestinationsSources.swift` (`savedPlans`), `PlanResultPage.swift`, `Components/PlanSummaryCard.swift`, `PlanFormat.swift`,
+  `DestinationsPreviews.swift`, `PlanResultPreviews.swift`, `DesignSystem/AppIcon.swift`,
+  `DesignSystem/Components/ActionTileButton.swift`, `HomeMapFeature/Components/MapSearchBar.swift` (yalnızca simge adı),
+  `Localizable.xcstrings` (26 yeni anahtar, `home.action.savedPlans` metni), `App/Composition/BackendDependencies.swift`
+  (`planning` → `PlanningServices`), `App/Composition/AppDependencies.swift`, `App/RootView.swift`,
+  `App/Navigation/AppRouter.swift` (`isSavedItemsPresented`, `savedPlanSelected`), `App/Navigation/RouteSheet.swift`,
+  `Docs/Backend/routes.md` ("Kayıtlı planlar (API-7b)"), `Docs/Backend/README.md`, `Docs/Backend/backend-eksikler.md`
+  (B-22), `OnsarjDomain/Models/RoutePlanRequest.swift` (`savedPlanID`), `RemoteRoutePlanner.swift` (`creation(for:)`),
+  `PlanResultModel.swift` (`Input.savedPlanID`), `DestinationsSources.swift` (`SavedPlanLaunch`)
+- Proje dosyası: `SavedPlacesFeature` ürünü uygulama hedefine proje sahibi tarafından Xcode'dan bağlandı.
+
+### Kararlar
+- Ekran `SavedPlacesFeature`'da: "Kaydedilenler" yerleri, planları ve son planları birlikte taşıyacak (proje sahibi).
+- Ana sayfadan yeni geçiş (Kaydedilenler modalı) ve Domain eklemesi yönetici onayıyla.
+- Elle sıralama ("Sırala: Özel") yok: sözleşmede sıra alanı yok; liste en yeniden eskiye.
+- Kayıtlı plana dokununca plan hemen yeniden hesaplanır (proje sahibi, 2026-12-19).
+- "Son planlar" backend'den gelecek (proje sahibi): önerilen uç `Docs/Backend/backend-eksikler.md` B-22.
+- Başlangıç kayıtta adsızsa ("Benim konumum"dan kaydedildi) listede ve açılışta "Benim konumum" (yönetici kararı:
+  ad önerisiyle tutarlı); plan o anki konumdan hesaplanır.
+- Domain: `RoutePlanRequest.savedPlanID` eklendi (7b Domain onayı kapsamında).
+
+### Doğrulama
+- `verify.sh quick` ✓ — swiftlint ve swift-format temiz, uygulama derlemesi (Debug, iPhone 17) geçti.
+  Domain 68 test / 15 grup, Features 55 test / 9 grup, Services 179 test / 26 grup geçti; Core değişmediği için atlandı.
+  Süre: `lint 0:03 · build 0:12 · tests(Domain) 0:03 · tests(Features) 0:26 · tests(Services) 0:09 · toplam 0:53`
+- `verify.sh ui SavedPlansPresentationTests` ✓ (iOS 27): kaydet, adı değiştir, aç → hemen yeniden hesaplama, sil.
+  Süre: `build 0:06 · ui 1:04 · toplam 1:11`
+- `verify.sh ui RoutePlanPresentationTests` ✓ (iOS 27): 4 test, 0 hata. Süre: `build 0:04 · ui 2:38 · toplam 2:42`
+- iOS 18 denetimi bu adımda yapılmadı.
+
+### Bilinen eksikler
+- Yerler ve Son planlar sekmeleri yok (sırada).
+- Kaydedilmiş planı plan sonucundan kayıttan çıkarma yok; silme "Kaydedilenler"den.
+- Arama ekranında yer geçmişi K-29 açığı (Mapbox yazılı izni) nedeniyle yok; yalnızca istasyonlar.
+
+### Sıradaki adım
+API-7c: `/me/saved-places` veri katmanı, "Kaydedilenler"de Yerler sekmesi (Ev, İş, diğer), yer detayında Kaydet.
 
 ---
 

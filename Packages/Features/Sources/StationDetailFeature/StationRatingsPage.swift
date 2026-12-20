@@ -46,12 +46,13 @@ struct StationRatingsPage: View {
 
     private var topButtons: some View {
         HStack(spacing: Spacing.sm) {
-            FloatingMapButton(icon: .back, accessibilityLabel: "common.back", bundle: .onsarj, action: onBack)
+            CircleIconButton(icon: .back, accessibilityLabel: Text("common.back", bundle: .onsarj), action: onBack)
             Spacer()
-            FloatingMapButton(icon: .close, accessibilityLabel: "common.close", bundle: .onsarj, action: onClose)
+            CircleIconButton(icon: .close, accessibilityLabel: Text("common.close", bundle: .onsarj), action: onClose)
         }
         .padding(.horizontal, Spacing.screenMargin)
-        .padding(.vertical, Spacing.sm)
+        .padding(.top, Spacing.xl)
+        .padding(.bottom, Spacing.sm)
     }
 
     @ViewBuilder

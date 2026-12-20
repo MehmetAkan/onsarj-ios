@@ -12,6 +12,9 @@ import OnsarjDomain
 /// "Tekrar dene" olarak görünür (`isSearchUnavailable`). Diğer hatalar (geçersiz sorgu 422, bağlantı yok) sessizdir:
 /// liste boş kalır.
 ///
+/// **Kayıt kipi** (`SearchMode.save`): çözülen nokta seçilmez, kayıtlı yer olarak kaydedilir ve `onPlaceSaved`
+/// çağrılır. Kayıt başarısızsa `saveFailure` (kırmızı bildirim) ve sayfa açık kalır.
+///
 /// **Seçim:** yer önerisi ve geçmiş kaydı çözülür (satırda ilerleme göstergesi), çözülemezse `resolveFailure`
 /// (kırmızı bildirim).
 /// Geçmişteki istasyon `stationDetail` ile yeniden alınır ve kaydı tazelenir (K-29: yerler geçmişe yazılmaz).
@@ -23,6 +26,12 @@ final class SearchModel {
     enum Phase: Equatable {
         case initial
         case typing
+    }
+
+    /// Kayıt kipinde kaydın hatası; her başarısızlıkta yeni kimlik.
+    struct SaveFailure: Equatable {
+        let id = UUID()
+        let error: SavedPlaceError
     }
 
     /// Önerilerin istendiği an: sorgu ya da "Tekrar dene" değişince yeniden istenir.
@@ -46,6 +55,8 @@ final class SearchModel {
     private(set) var resolvingRowID: SearchRow.ID?
     /// Seçilen yer alınamadı bildirimi; her başarısızlıkta yeni kimlik, kapanınca `nil`.
     private(set) var resolveFailure: UUID?
+    /// Yer kaydedilemedi bildirimi (kayıt kipi); kapanınca `nil`.
+    private(set) var saveFailure: SaveFailure?
     /// Yer araması şu an kullanılamıyor (429, 503); listede uyarı ve "Tekrar dene".
     private(set) var isSearchUnavailable = false
     private var attempt = 0
@@ -57,6 +68,7 @@ final class SearchModel {
     @ObservationIgnored private let onSubmit: (String) -> Void
     @ObservationIgnored private let onSelect: (RoutePoint) -> Void
     @ObservationIgnored private let onSelectCurrentLocation: () -> Void
+    @ObservationIgnored private let onPlaceSaved: (SavedPlace) -> Void
 
     init(
         mode: SearchMode = .browse,
@@ -64,7 +76,8 @@ final class SearchModel {
         debounce: Duration = defaultDebounce,
         onSubmit: @escaping (String) -> Void,
         onSelect: @escaping (RoutePoint) -> Void,
-        onSelectCurrentLocation: @escaping () -> Void = {}
+        onSelectCurrentLocation: @escaping () -> Void = {},
+        onPlaceSaved: @escaping (SavedPlace) -> Void = { _ in }
     ) {
         self.mode = mode
         self.sources = sources
@@ -72,6 +85,7 @@ final class SearchModel {
         self.onSubmit = onSubmit
         self.onSelect = onSelect
         self.onSelectCurrentLocation = onSelectCurrentLocation
+        self.onPlaceSaved = onPlaceSaved
     }
 
     var phase: Phase {
@@ -173,18 +187,51 @@ final class SearchModel {
         resolveFailure = nil
     }
 
+    func dismissSaveFailure() {
+        saveFailure = nil
+    }
+
     private func resolve(_ rowID: SearchRow.ID, _ work: @Sendable () async throws -> RoutePoint) async {
         resolvingRowID = rowID
         defer { resolvingRowID = nil }
+        let point: RoutePoint
         do {
-            onSelect(try await work())
+            point = try await work()
         } catch is CancellationError {
             return
         } catch StationRepositoryError.stationNotFound {
             await deleteHistory(rowID)
+            return
         } catch {
             resolveFailure = UUID()
+            return
         }
+        if case .save(let kind) = mode {
+            await save(point, as: kind)
+        } else {
+            onSelect(point)
+        }
+    }
+
+    /// Kayıt kipi: noktayı bu türde kaydeder. Ad noktanın adı, adres alt satırıdır.
+    private func save(_ point: RoutePoint, as kind: SavedPlace.Kind) async {
+        guard let coordinate = point.coordinate, let name = point.displayName else {
+            saveFailure = SaveFailure(error: .unavailable)
+            return
+        }
+        do {
+            let place = try await sources.savedPlaces.save(
+                kind, name: name, address: point.subtitle, coordinate: coordinate)
+            onPlaceSaved(place)
+        } catch {
+            saveFailure = SaveFailure(error: error as? SavedPlaceError ?? .unavailable)
+        }
+    }
+
+    /// Kayıt kipinde mi.
+    var isSaving: Bool {
+        if case .save = mode { return true }
+        return false
     }
 
     /// "Benim konumum" satırı görünür mü: yalnızca seçim kipinde, sunuluyorsa ve başlangıç halinde.

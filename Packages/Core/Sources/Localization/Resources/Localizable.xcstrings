@@ -361,6 +361,24 @@
         }
       }
     },
+    "account.section.personal" : {
+      "comment" : "Hesap sayfası: ad, telefon ve e-posta satırlarının üstündeki bölüm başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basic info"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temel bilgiler"
+          }
+        }
+      }
+    },
     "account.signOut" : {
       "comment" : "Hesap: çıkış düğmesi ve onaydaki eylem.",
       "extractionState" : "manual",
@@ -807,6 +825,203 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ara"
+          }
+        }
+      }
+    },
+    "consent.link.marketing" : {
+      "comment" : "Rıza: pazarlama izni metninin bağlantısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marketing Consent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İletişim izni metni"
+          }
+        }
+      }
+    },
+    "consent.link.privacy" : {
+      "comment" : "Rıza: KVKK aydınlatma metninin bağlantısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Notice"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aydınlatma metni"
+          }
+        }
+      }
+    },
+    "consent.link.terms" : {
+      "comment" : "Rıza: kullanım şartları belgesinin bağlantısı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms of Use"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanım şartları"
+          }
+        }
+      }
+    },
+    "consent.marketing.settingsNote" : {
+      "comment" : "Gizlilik ve veri: pazarlama izni anahtarının açıklaması.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets us contact you about new features and offers."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni özellikler ve kampanyalar hakkında bize ulaşma izni."
+          }
+        }
+      }
+    },
+    "consent.marketing.title" : {
+      "comment" : "Gizlilik ve veri: pazarlama izni anahtarının adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offers and news"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kampanya ve duyurular"
+          }
+        }
+      }
+    },
+    "consent.signup.notice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By creating an account, you agree to our [Terms of Use](onsarj-legal://terms) and acknowledge our [Privacy Notice](onsarj-legal://privacy)."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesabı oluşturarak [Kullanım Şartları](onsarj-legal://terms)'nı kabul etmiş ve [Aydınlatma Metni](onsarj-legal://privacy)'ni okumuş olursun."
+          }
+        }
+      }
+    },
+    "consent.update.accept" : {
+      "comment" : "Şartlar güncellendi: onay düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I accept"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kabul ediyorum"
+          }
+        }
+      }
+    },
+    "consent.update.body" : {
+      "comment" : "Şartlar güncellendi onayının açıklaması.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To keep using the app, please review and accept the updated documents."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamayı kullanmaya devam etmek için güncel metinleri okuyup onayla."
+          }
+        }
+      }
+    },
+    "consent.update.error" : {
+      "comment" : "Şartlar güncellendi: kabul kaydedilemedi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save your consent. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onay kaydedilemedi. Tekrar dene."
+          }
+        }
+      }
+    },
+    "consent.update.signOut" : {
+      "comment" : "Şartlar güncellendi: kabul etmeden hesaptan çıkma düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış yap"
+          }
+        }
+      }
+    },
+    "consent.update.title" : {
+      "comment" : "Şartlar güncellendi onayının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We've updated our terms"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şartlarımız güncellendi"
           }
         }
       }
@@ -1436,13 +1651,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved plans"
+            "value" : "Saved"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kayıtlı planlar"
+            "value" : "Kaydedilenler"
           }
         }
       }
@@ -2289,6 +2504,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizlilik"
+          }
+        }
+      }
+    },
+    "privacy.section.communication" : {
+      "comment" : "Gizlilik ve veri: pazarlama izninin bölüm başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Communication"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İletişim izinleri"
           }
         }
       }
@@ -3805,6 +4038,177 @@
         }
       }
     },
+    "routePlanning.save.action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planı kaydet"
+          }
+        }
+      }
+    },
+    "routePlanning.save.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan saved."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan kaydedildi."
+          }
+        }
+      }
+    },
+    "routePlanning.save.done.detail" : {
+      "comment" : "Plan kaydedildi bildiriminin açıklama satırı: kayıtlı planın nerede bulunacağı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll find it in Saved."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilenler'de bulabilirsin."
+          }
+        }
+      }
+    },
+    "routePlanning.save.expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This plan has expired. Plan again, then save it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planın süresi doldu. Planı yeniden alıp kaydedin."
+          }
+        }
+      }
+    },
+    "routePlanning.save.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the plan. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan kaydedilemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "routePlanning.save.listFull" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You've reached the limit. Delete an old plan in Saved to add a new one."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt sınırı doldu. Yeni plan için Kaydedilenler'den eski bir planı silin."
+          }
+        }
+      }
+    },
+    "routePlanning.save.nameInvalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name must be 1–%lld characters."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad 1–%lld karakter olmalı."
+          }
+        }
+      }
+    },
+    "routePlanning.save.nameTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan adı"
+          }
+        }
+      }
+    },
+    "routePlanning.save.offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Try again when you're back online."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı yok. Bağlantı gelince tekrar deneyin."
+          }
+        }
+      }
+    },
+    "routePlanning.save.saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedildi"
+          }
+        }
+      }
+    },
     "routePlanning.stopMenu.alternatives" : {
       "comment" : "Durak kartındaki ⋮ menüsü ve Haritada plan düğmesi: alternatif istasyonları açar",
       "extractionState" : "manual",
@@ -4201,6 +4605,690 @@
         }
       }
     },
+    "saved.menu.changeLocation" : {
+      "comment" : "Seçenekler menüsü: ev ya da iş konumunu değiştir",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change location"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konumu değiştir"
+          }
+        }
+      }
+    },
+    "saved.menu.more" : {
+      "comment" : "Kartın üç nokta düğmesi (VoiceOver)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçenekler"
+          }
+        }
+      }
+    },
+    "saved.menu.openPlan" : {
+      "comment" : "Seçenekler menüsü: kayıtlı planı aç",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planı aç"
+          }
+        }
+      }
+    },
+    "saved.menu.route" : {
+      "comment" : "Seçenekler menüsü: kayıtlı yere rota",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get directions"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota oluştur"
+          }
+        }
+      }
+    },
+    "saved.places.add" : {
+      "comment" : "Yeni kayıtlı yer kartı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add place"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer ekle"
+          }
+        }
+      }
+    },
+    "saved.places.addHint" : {
+      "comment" : "VoiceOver ipucu: yer ekleme kartı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the place to save in search"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilecek yeri aramada seçersiniz"
+          }
+        }
+      }
+    },
+    "saved.places.addHome" : {
+      "comment" : "Kayıtlı ev yokken ev kartı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add home"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ev ekle"
+          }
+        }
+      }
+    },
+    "saved.places.addWork" : {
+      "comment" : "Kayıtlı iş yokken iş kartı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add work"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İş ekle"
+          }
+        }
+      }
+    },
+    "saved.places.deleteFailed" : {
+      "comment" : "Kayıtlı yer silinemedi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the place. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer silinemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "saved.places.deleteTitle" : {
+      "comment" : "Kayıtlı yer silme onayı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this place?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer silinsin mi?"
+          }
+        }
+      }
+    },
+    "saved.places.deleted" : {
+      "comment" : "Kayıtlı yer silindi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place deleted."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer silindi."
+          }
+        }
+      }
+    },
+    "saved.places.home" : {
+      "comment" : "Kayıtlı yer türü: ev",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ev"
+          }
+        }
+      }
+    },
+    "saved.places.loadFailed" : {
+      "comment" : "Kayıtlı yerler yüklenemedi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load saved places."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı yerler yüklenemedi."
+          }
+        }
+      }
+    },
+    "saved.places.nameInvalid" : {
+      "comment" : "Kayıtlı yer adı geçersiz; %lld en çok uzunluk",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name must be 1–%lld characters."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad 1–%lld karakter olmalı."
+          }
+        }
+      }
+    },
+    "saved.places.notFound" : {
+      "comment" : "Kayıtlı yer bulunamadı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This place no longer exists."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yer artık yok."
+          }
+        }
+      }
+    },
+    "saved.places.openHint" : {
+      "comment" : "VoiceOver ipucu: kayıtlı yer kartı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creates a route to this place"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yere rota oluşturur"
+          }
+        }
+      }
+    },
+    "saved.places.renameFailed" : {
+      "comment" : "Kayıtlı yer yeniden adlandırılamadı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't rename the place. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad değiştirilemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "saved.places.renamed" : {
+      "comment" : "Kayıtlı yer yeniden adlandırıldı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place renamed."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer adı değişti."
+          }
+        }
+      }
+    },
+    "saved.places.saved" : {
+      "comment" : "Kaydedilenler: yeni yer kaydedildi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place saved."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer kaydedildi."
+          }
+        }
+      }
+    },
+    "saved.places.title" : {
+      "comment" : "Kaydedilenler: yerler bölümünün başlığı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved places"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı yerler"
+          }
+        }
+      }
+    },
+    "saved.places.work" : {
+      "comment" : "Kayıtlı yer türü: iş",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İş"
+          }
+        }
+      }
+    },
+    "saved.plans.chargeStops" : {
+      "comment" : "Kayıtlı plan satırı; şarj durağı sayısı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld charging stop"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld charging stops"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld şarj durağı"
+          }
+        }
+      }
+    },
+    "saved.plans.deleteFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the plan. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan silinemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "saved.plans.deleteTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this plan?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan silinsin mi?"
+          }
+        }
+      }
+    },
+    "saved.plans.deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan deleted."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan silindi."
+          }
+        }
+      }
+    },
+    "saved.plans.emptyMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap save on a plan result to add it here."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan sonucundaki kaydet düğmesine dokunarak planı buraya ekleyebilirsiniz."
+          }
+        }
+      }
+    },
+    "saved.plans.emptyTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No saved plans"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı plan yok"
+          }
+        }
+      }
+    },
+    "saved.plans.loadFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load saved plans."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı planlar yüklenemedi."
+          }
+        }
+      }
+    },
+    "saved.plans.nameInvalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name must be 1–%lld characters."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad 1–%lld karakter olmalı."
+          }
+        }
+      }
+    },
+    "saved.plans.notFound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This plan no longer exists."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu plan artık yok."
+          }
+        }
+      }
+    },
+    "saved.plans.openHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planı açar"
+          }
+        }
+      }
+    },
+    "saved.plans.rename" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adı düzenle"
+          }
+        }
+      }
+    },
+    "saved.plans.renameFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't rename the plan. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad değiştirilemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "saved.plans.renamed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan renamed."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan adı değişti."
+          }
+        }
+      }
+    },
+    "saved.plans.savedOn" : {
+      "comment" : "Kayıtlı plan satırı; %@ tarih",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedildi: %@"
+          }
+        }
+      }
+    },
+    "saved.plans.title" : {
+      "comment" : "Kaydedilenler: planlar bölümünün başlığı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved plans"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı planlar"
+          }
+        }
+      }
+    },
+    "saved.plans.unnamedPoint" : {
+      "comment" : "Adı olmayan kayıtlı nokta",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved location"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı konum"
+          }
+        }
+      }
+    },
+    "saved.title" : {
+      "comment" : "Kaydedilenler modalının başlığı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilenler"
+          }
+        }
+      }
+    },
     "search.accessibility.kind.history" : {
       "comment" : "Arama sayfası, VoiceOver: satır türü, geçmiş araması.",
       "extractionState" : "manual",
@@ -4305,6 +5393,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yer alınamadı. Bağlantını kontrol edip tekrar dene."
+          }
+        }
+      }
+    },
+    "search.save.failed" : {
+      "comment" : "Kayıt kipinde kayıt başarısız",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the place. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer kaydedilemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "search.save.home" : {
+      "comment" : "Kayıt kipinde arama başlığı: ev",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your home"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ev konumunu seç"
+          }
+        }
+      }
+    },
+    "search.save.listFull" : {
+      "comment" : "Kayıt kipinde sınır doldu (409)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved places are full. Delete one to add another."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı yer sınırı doldu. Yeni yer için bir kaydı silin."
+          }
+        }
+      }
+    },
+    "search.save.offline" : {
+      "comment" : "Kayıt kipinde bağlantı yok",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Couldn't save the place."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı yok. Yer kaydedilemedi."
+          }
+        }
+      }
+    },
+    "search.save.other" : {
+      "comment" : "Kayıt kipinde arama başlığı: diğer yer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a place to save"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilecek yeri seç"
+          }
+        }
+      }
+    },
+    "search.save.work" : {
+      "comment" : "Kayıt kipinde arama başlığı: iş",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your work"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İş konumunu seç"
           }
         }
       }
@@ -4705,6 +5901,42 @@
         }
       }
     },
+    "settings.profile.edit" : {
+      "comment" : "Ayarlar: profil kartındaki satır; Profili düzenle sayfasını açar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit profile"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profili düzenle"
+          }
+        }
+      }
+    },
+    "settings.profile.view" : {
+      "comment" : "Ayarlar: en üstteki profil kartında adın altındaki satır; dokunmak Hesap sayfasını açar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View profile"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profili görüntüle"
+          }
+        }
+      }
+    },
     "settings.routing" : {
       "comment" : "Ayarlar: plan seçenekleri sayfasını açan satır.",
       "extractionState" : "manual",
@@ -4719,6 +5951,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rotalama"
+          }
+        }
+      }
+    },
+    "settings.section.driving" : {
+      "comment" : "Ayarlar: Araç, Şarj ve Rotalama satırlarının bölüm başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Driving"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürüş"
+          }
+        }
+      }
+    },
+    "settings.section.preferences" : {
+      "comment" : "Ayarlar: Ekran ve görünüm ile Gizlilik ve veri satırlarının bölüm başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferences"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tercihler"
+          }
+        }
+      }
+    },
+    "settings.section.resources" : {
+      "comment" : "Ayarlar: Destek Merkezi ve Hakkında satırlarının bölüm başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resources"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaynaklar"
           }
         }
       }
@@ -5083,20 +6369,19 @@
         }
       }
     },
-    "signup.name.action.continue" : {
-      "comment" : "Ad ve soyad ekranı, alttaki birincil buton.",
+    "signup.name.action.create" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next"
+            "value" : "Create account"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Devam"
+            "value" : "Hesabı oluştur"
           }
         }
       }
@@ -5155,24 +6440,6 @@
         }
       }
     },
-    "signup.name.navTitle" : {
-      "comment" : "Ad ve soyad ekranı, üst çubuk başlığı.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create an account"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hesap oluştur"
-          }
-        }
-      }
-    },
     "signup.name.placeholder.first" : {
       "comment" : "Ad ve soyad ekranı, ad alanının yer tutucusu ve VoiceOver etiketi.",
       "extractionState" : "manual",
@@ -5205,6 +6472,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Soyad"
+          }
+        }
+      }
+    },
+    "signup.name.prompt.first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your first name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adını yaz"
+          }
+        }
+      }
+    },
+    "signup.name.prompt.last" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your last name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soyadını yaz"
           }
         }
       }

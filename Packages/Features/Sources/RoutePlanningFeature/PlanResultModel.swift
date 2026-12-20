@@ -43,6 +43,8 @@ final class PlanResultModel {
     struct Input: Equatable {
         let draft: RouteDraft
         let preferences: RoutePreferences
+        /// Taslak kayıtlı bir plandan geldiyse ve değişmediyse kaydın kimliği (`RoutePlanRequest.savedPlanID`).
+        var savedPlanID: SavedPlan.ID?
     }
 
     private(set) var state = State.loading
@@ -194,7 +196,7 @@ final class PlanResultModel {
         let request = RoutePlanRequest(
             draft: input.draft, currentLocation: currentLocation, vehicleID: vehicle.id,
             drivingProfileID: vehicle.activeProfileID, startBattery: battery, preferences: input.preferences,
-            constraints: constraints, departureTime: now())
+            constraints: constraints, departureTime: now(), savedPlanID: input.savedPlanID)
         do {
             let plans = try await planner.plan(request)
             return plans.isEmpty ? .failure(.other) : .success(Fetched(plans: plans, request: request))

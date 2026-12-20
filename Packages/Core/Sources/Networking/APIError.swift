@@ -97,3 +97,13 @@ public struct APIErrorCode: RawRepresentable, Hashable, Sendable {
     /// SMS gönderilemiyor (`503`).
     public static let smsUnavailable = APIErrorCode(rawValue: "sms_unavailable")
 }
+
+extension APIError {
+    /// Bağlantı sorunu: istek sunucuya ulaşmadı ya da yanıt gelmedi.
+    public var isConnectionProblem: Bool {
+        switch self {
+        case .offline, .timedOut, .transport: true
+        case .configurationMissing, .server, .undecodable: false
+        }
+    }
+}

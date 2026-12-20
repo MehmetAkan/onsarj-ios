@@ -4,10 +4,8 @@ import OnsarjDomain
 
 /// Ad ve soyad ekranının durumu: girilen iki alan, geçerlilikleri ve kaydetme.
 ///
-/// Doğrulama bilerek gevşektir. Karakter süzülmez: isimlerde kesme işareti, tire ve boşluk bulunabilir; katı bir kural
-/// geçerli isimleri reddeder. Kurallar: her alan kırpıldıktan sonra en az bir karakter ve en az bir harf içerir;
-/// backend'e tek `full_name` gider ("Ad Soyad", tek boşlukla birleşik, kırpılmış) ve bu
-/// `UserAccount.nameLengthRange` sınırını (80) aşamaz. Android aynı kuralı uygular (`Docs/Backend/api-inceleme.md`).
+/// Doğrulama ve birleştirme kuralları `PersonName`'dedir (Profili düzenle aynı kuralı kullanır). Doğrulama bilerek
+/// gevşektir: karakter süzülmez, katı bir kural geçerli isimleri reddeder.
 @MainActor
 @Observable
 final class NameEntryModel {
@@ -16,7 +14,7 @@ final class NameEntryModel {
 
     /// Birleşik adın en fazla uzunluğu. Tek alan da bunu aşamaz; fazlası alana girmez.
     static var maxLength: Int {
-        UserAccount.nameLengthRange.upperBound
+        PersonName.maxLength
     }
 
     /// Girilen ad, yazıldığı gibi; en fazla `maxLength` karakter.
@@ -31,11 +29,20 @@ final class NameEntryModel {
     /// Kaydetme başarısız; üstte kırmızı bildirim gösterilir. Her başarısızlıkta yeni kimlik, kapanınca `nil`.
     private(set) var saveFailure: UUID?
 
+    /// Kayıttaki rıza (şartların kabulü); `nil` ise (önizlemeler, rıza kaynağı verilmemiş akış) not görünmez.
+    let agreement: ConsentAgreementModel?
+
     @ObservationIgnored private let onSave: SaveHandler
 
-    init(firstName: String = "", lastName: String = "", onSave: @escaping SaveHandler) {
+    init(
+        firstName: String = "",
+        lastName: String = "",
+        agreement: ConsentAgreementModel? = nil,
+        onSave: @escaping SaveHandler
+    ) {
         self.firstName = Self.limited(firstName)
         self.lastName = Self.limited(lastName)
+        self.agreement = agreement
         self.onSave = onSave
     }
 
@@ -49,26 +56,28 @@ final class NameEntryModel {
 
     /// İki alan da geçerli ve birleşik ad sınır içindeyse backend'e gidecek ad; değilse `nil`.
     var fullName: String? {
-        let first = Self.trimmed(firstName)
-        let last = Self.trimmed(lastName)
-        guard Self.isValid(first), Self.isValid(last), !isTooLong else { return nil }
-        return "\(first) \(last)"
+        name.fullName
     }
 
     /// Birleşik ad sınırı aşıyor; alanın altında uyarı gösterilir.
     var isTooLong: Bool {
-        "\(Self.trimmed(firstName)) \(Self.trimmed(lastName))".count > Self.maxLength
+        name.isTooLong
     }
 
     var canContinue: Bool {
         fullName != nil && !isSaving
     }
 
-    /// Adı kaydeder; başarısızsa hata bildirimi gösterilir.
+    /// Önce şartların kabulünü, sonra adı kaydeder; biri başarısızsa hata bildirimi gösterilir ve ekranda kalınır.
+    /// Rızalar önce yazılır: ad kaydedilince akış biter, rıza kaydı yarım kalmasın.
     func save() async {
         guard canContinue, let fullName else { return }
         isSaving = true
         defer { isSaving = false }
+        if let agreement, await !agreement.record() {
+            saveFailure = UUID()
+            return
+        }
         saveFailure = await onSave(fullName) ? nil : UUID()
     }
 
@@ -80,12 +89,7 @@ final class NameEntryModel {
         String(value.prefix(maxLength))
     }
 
-    private static func trimmed(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Kırpılmış değer en az bir karakterdir ve en az bir harf içerir.
-    private static func isValid(_ trimmed: String) -> Bool {
-        trimmed.contains(where: \.isLetter)
+    private var name: PersonName {
+        PersonName(first: firstName, last: lastName)
     }
 }

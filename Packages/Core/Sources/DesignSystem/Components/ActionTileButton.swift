@@ -77,7 +77,7 @@ private struct ActionTileButtonStyle: ButtonStyle {
 #Preview("ActionTileButton") {
     HStack(spacing: Spacing.sm) {
         ActionTileButton("Options", icon: .options, action: {})
-        ActionTileButton("Saved plans", icon: .savedPlans, action: {})
+        ActionTileButton("Saved plans", icon: .saved, action: {})
     }
     .fixedSize(horizontal: false, vertical: true)
     .padding(Spacing.xl)

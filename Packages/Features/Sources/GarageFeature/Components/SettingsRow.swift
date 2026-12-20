@@ -61,16 +61,17 @@ struct SettingsSection<Content: View, Accessory: View>: View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title, bundle: .onsarj)
-                    .font(Typography.headline)
-                    .foregroundStyle(Theme.textPrimary)
+                    .font(Typography.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Spacing.sm)
                 accessory()
             }
+            .padding(.leading, Spacing.lg)
             VStack(spacing: 0) {
                 content()
             }
-            .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.card))
+            .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         }
     }
 }
