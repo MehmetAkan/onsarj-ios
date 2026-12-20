@@ -440,10 +440,9 @@ Plan ekleri 1–6'nın (`eta`/`etd`, `label`/`comparison`, `ChargeStop.station`,
 
 Bunlar API-6 sırasında iOS'un kendi yapacağı işler. Backend listesine dahil değil.
 
-- **`avoided_station_ids` gönderimi:** `PUT /me/route-preferences` nesnenin tamamını değiştiriyor. iOS şu an
-  `avoided_station_ids` göndermiyor, bu yüzden başka bir istemcinin kaydettiği istasyonları silebilir
-  (`api-inceleme.md` 11.4/2). Kalıcı kaçınılan istasyonlar cihazdan backend'e taşınınca alan her istekte
-  gönderilecek.
+- **`avoided_station_ids` gönderimi:** **Yapıldı (API-6e, 2026-12-20).** Kalıcı kaçınılan istasyonlar hesaba taşındı;
+  `PUT /me/route-preferences` alanı her istekte gönderiyor, `updated_at` ile tek seferlik geçiş yapılıyor
+  (`route-preferences.md`).
 - **Nokta adları:** `POST /plans`'ta başlangıç, ara nokta ve hedef için `Waypoint.name` her zaman gönderilecek
   (B-14'ten bağımsız).
 - **`Idempotency-Key`:** Her plan isteği yeni bir UUID ile gönderilecek, ağ hatasında aynı anahtarla yeniden

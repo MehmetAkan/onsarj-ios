@@ -1,19 +1,19 @@
 // Şema: `RoutePreferences` (`Docs/Backend/onsarj-api.json`, K-10 ek notu).
 import OnsarjDomain
 
-/// `GET`/`PUT /me/route-preferences` gövdesi: kullanıcının hesabındaki rota tercihleri. `PUT` nesnenin tamamını
-/// gönderir; eksik alan varsayılana döner.
+/// `PUT /me/route-preferences` gövdesi ve `GET`/`PUT` yanıtının tercih alanları (`StoredRoutePreferencesDTO`):
+/// kullanıcının hesabındaki rota tercihleri. `PUT` nesnenin tamamını gönderir; eksik alan varsayılana döner, bu yüzden
+/// kalıcı kaçınılan istasyonlar (`avoided_station_ids`) her istekte gönderilir (göndermeyen istek başka cihazın
+/// kaydettiği istasyonları silerdi).
 ///
-/// Plan isteğinin (`PlanCreate.preferences`) `preferences` alanı da bu biçimdir. Kalıcı kaçınılan istasyonlar
-/// (`avoided_station_ids`) yalnızca plan isteğinde gönderilir; hesaptaki kayıt cihazda kalır
-/// (`UserDefaultsRoutePreferencesStore`), cihazdaki kaydın biçimi ayrıdır (`RoutePreferencesDTO`).
+/// Plan isteğinin (`PlanCreate.preferences`) `preferences` alanı da bu biçimdir. Cihazdaki eski kaydın biçimi ayrıdır
+/// (`RoutePreferencesDTO`).
 struct UserRoutePreferencesDTO: Codable, Equatable {
     let chargeStops: String
     let avoid: [String]
     let preferredNetworkIDs: [String]
     let avoidedNetworkIDs: [String]
-    /// Kalıcı kaçınılan istasyonlar; `nil` ise alan gönderilmez.
-    let avoidedStationIDs: [String]?
+    let avoidedStationIDs: [String]
 
     enum CodingKeys: String, CodingKey {
         case chargeStops = "charge_stops"
@@ -28,7 +28,7 @@ struct UserRoutePreferencesDTO: Codable, Equatable {
         avoid: [String],
         preferredNetworkIDs: [String],
         avoidedNetworkIDs: [String],
-        avoidedStationIDs: [String]? = nil
+        avoidedStationIDs: [String] = []
     ) {
         self.chargeStops = chargeStops
         self.avoid = avoid
@@ -37,14 +37,13 @@ struct UserRoutePreferencesDTO: Codable, Equatable {
         self.avoidedStationIDs = avoidedStationIDs
     }
 
-    /// - Parameter includingStations: Kalıcı kaçınılan istasyonlar gönderilsin mi (yalnızca plan isteğinde).
-    init(_ preferences: RoutePreferences, includingStations: Bool = false) {
+    init(_ preferences: RoutePreferences) {
         chargeStops = RoutePreferencesDTO.code(for: preferences.chargeStops)
         // Küme sırasızdır; istek kararlı olsun diye tanım sırasıyla yazılır.
         avoid = RouteAvoidance.allCases.filter(preferences.avoid.contains).map(RoutePreferencesDTO.code(for:))
         preferredNetworkIDs = preferences.preferredNetworks.map(\.rawValue)
         avoidedNetworkIDs = preferences.avoidedNetworks.map(\.rawValue)
-        avoidedStationIDs = includingStations ? preferences.avoidedStationIDs.map(\.rawValue) : nil
+        avoidedStationIDs = preferences.avoidedStationIDs.map(\.rawValue)
     }
 
     init(from decoder: Decoder) throws {
@@ -53,11 +52,11 @@ struct UserRoutePreferencesDTO: Codable, Equatable {
         avoid = try container.decodeIfPresent([String].self, forKey: .avoid) ?? []
         preferredNetworkIDs = try container.decodeIfPresent([String].self, forKey: .preferredNetworkIDs) ?? []
         avoidedNetworkIDs = try container.decodeIfPresent([String].self, forKey: .avoidedNetworkIDs) ?? []
-        avoidedStationIDs = try container.decodeIfPresent([String].self, forKey: .avoidedStationIDs)
+        avoidedStationIDs = try container.decodeIfPresent([String].self, forKey: .avoidedStationIDs) ?? []
     }
 
     /// Tanınmayan durak stratejisi varsayılana (`optimal`) düşer, tanınmayan kaçınma atlanır (sunucu yeni değer
-    /// ekleyebilir). İstasyonlar boştur; depo cihazdakilerle birleştirir.
+    /// ekleyebilir).
     var preferences: RoutePreferences {
         RoutePreferences(
             chargeStops: ChargeStopStrategy.allCases.first { RoutePreferencesDTO.code(for: $0) == chargeStops }
@@ -66,7 +65,8 @@ struct UserRoutePreferencesDTO: Codable, Equatable {
                 avoid.compactMap { code in RouteAvoidance.allCases.first { RoutePreferencesDTO.code(for: $0) == code } }
             ),
             preferredNetworks: preferredNetworkIDs.map(ChargingNetwork.ID.init),
-            avoidedNetworks: avoidedNetworkIDs.map(ChargingNetwork.ID.init)
+            avoidedNetworks: avoidedNetworkIDs.map(ChargingNetwork.ID.init),
+            avoidedStationIDs: avoidedStationIDs.map(Station.ID.init)
         )
     }
 }

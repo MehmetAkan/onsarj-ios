@@ -31,9 +31,6 @@ struct SavedItemsSheet: View {
                 onClose: { router.placeSave = nil },
                 onSubmit: { _ in },
                 onSelect: { _ in },
-                onSetHome: {},
-                onSetWork: {},
-                onAddSaved: {},
                 mode: .save(request.kind),
                 onPlaceSaved: { _ in router.placeSaved() }
             )

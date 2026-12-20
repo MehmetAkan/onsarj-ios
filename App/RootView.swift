@@ -244,17 +244,14 @@ struct RootView: View {
         .onsarjDynamicTypeRange()
     }
 
-    /// Arama sayfası. Bir satır seçilip rota noktasına çözülünce arama kapanır ve Hedefler açılır. Sonuç listesi
-    /// ("Ara") ve kayıtlı yer ekranları henüz yazılmadı; o istekler boş.
+    /// Arama sayfası. Bir satır ya da kayıtlı yer çipi seçilince arama kapanır ve Hedefler açılır. Kayıtlı yer
+    /// eklemeyi arama kendi içinde yapar. Sonuç listesi ("Ara") henüz yazılmadı; o istek boş.
     private var searchSheet: some View {
         SearchView(
             sources: dependencies.searchSources(),
             onClose: { router.isSearchPresented = false },
             onSubmit: { _ in },
-            onSelect: router.searchSelected,
-            onSetHome: {},
-            onSetWork: {},
-            onAddSaved: {}
+            onSelect: router.searchSelected
         )
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()

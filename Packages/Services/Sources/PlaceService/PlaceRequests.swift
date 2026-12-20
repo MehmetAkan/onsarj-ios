@@ -25,6 +25,16 @@ enum PlaceRequests {
             query: [URLQueryItem(name: "session_token", value: sessionToken.uuidString.lowercased())])
     }
 
+    /// `GET /places/reverse?longitude=&latitude=` → `200 Place`: koordinata en yakın adres. Oturum belirteci yok.
+    static func reverse(_ coordinate: GeoCoordinate) -> APIRequest<PlaceDTO> {
+        APIRequest(
+            method: .get, path: "/places/reverse",
+            query: [
+                URLQueryItem(name: "longitude", value: number(coordinate.longitude)),
+                URLQueryItem(name: "latitude", value: number(coordinate.latitude)),
+            ])
+    }
+
     /// Yerelden bağımsız, en çok 6 ondalık (~10 cm).
     static func number(_ value: Double) -> String {
         value.formatted(

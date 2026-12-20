@@ -61,13 +61,14 @@ struct PhoneEntryView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: Spacing.xl) {
+        VStack(spacing: Spacing.xl) {
             IconBadge(image: Image("phone-entry-icon", bundle: .module))
 
-            VStack(alignment: .leading, spacing: Spacing.sm) {
+            VStack(spacing: Spacing.sm) {
                 Text("signup.phone.title", bundle: .onsarj)
                     .font(Typography.title)
                     .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
 
                 Text("signup.phone.body", bundle: .onsarj)
                     .font(Typography.secondary)
@@ -79,6 +80,7 @@ struct PhoneEntryView: View {
                         .foregroundStyle(Theme.textPrimary)
                 }
             }
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -94,13 +96,14 @@ struct PhoneEntryView: View {
                     Text(verbatim: fieldError.message)
                         .font(Typography.caption)
                         .foregroundStyle(Theme.textError)
+                        .padding(.horizontal, Spacing.lg)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, Spacing.screenMargin)
-        .padding(.top, Spacing.lg)
+        .padding(.top, Spacing.xl)
     }
 
     /// Klavyenin üstünde kalır: `safeAreaInset` klavye açıldığında yukarı taşınır.

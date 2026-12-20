@@ -24,6 +24,13 @@ enum PlaceMapper {
                 coordinate: GeoCoordinate(latitude: latitude, longitude: longitude)))
     }
 
+    /// Ters geocoding (`/places/reverse`): ad ve adres yanıttan, koordinat istenen noktadan (kullanıcının iğnesi
+    /// adresin noktasından daha doğrudur). Adsız yanıt adres bulunamamış sayılır.
+    static func address(_ dto: PlaceDTO, at coordinate: GeoCoordinate) throws(PlaceSearchError) -> RoutePoint {
+        guard let name = text(dto.name) else { throw .notFound }
+        return RoutePoint(kind: .place(name: name, subtitle: text(dto.address), coordinate: coordinate))
+    }
+
     /// Baştaki ve sondaki boşluklar atılmış metin; boşsa `nil`.
     private static func text(_ value: String?) -> String? {
         guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {

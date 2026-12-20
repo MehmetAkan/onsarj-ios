@@ -125,4 +125,33 @@ struct RemotePlaceSearchTests {
         await #expect(throws: PlaceSearchError.rateLimited) { try await search.suggestions(for: "İz", near: nil) }
         #expect(recorder.recorded.count == 2)
     }
+
+    @Test("Ters geocoding: konum gider, oturum belirteci gitmez; ad ve adres yanıttan, koordinat iğneden")
+    func reverse() async throws {
+        let recorder = try APIRecorder { _ in URLProtocolStub.Reply(200, json: Self.retrieveJSON) }
+        let search = RemotePlaceSearch(client: recorder.client)
+        let pin = GeoCoordinate(latitude: 38.4231, longitude: 27.1309)
+
+        let point = try await search.address(at: pin)
+
+        let request = try #require(recorder.recorded.first)
+        #expect(request.method == "GET" && request.path == "/places/reverse")
+        #expect(request.query == ["longitude": "27.1309", "latitude": "38.4231"])
+        #expect(point.displayName == "İzmir" && point.subtitle == "İzmir, Türkiye" && point.coordinate == pin)
+    }
+
+    @Test("Ters geocoding: adsız yanıt ve 404 bulunamadı")
+    func reverseNotFound() async throws {
+        let unnamed = try APIRecorder { _ in URLProtocolStub.Reply(200, json: #"{"name":" ","address":"a"}"#) }
+        let pin = GeoCoordinate(latitude: 1, longitude: 1)
+        await #expect(throws: PlaceSearchError.notFound) {
+            try await RemotePlaceSearch(client: unnamed.client).address(at: pin)
+        }
+        let missing = try APIRecorder { _ in
+            URLProtocolStub.Reply(404, json: #"{"error":{"code":"not_found","message":"x","request_id":"r"}}"#)
+        }
+        await #expect(throws: PlaceSearchError.notFound) {
+            try await RemotePlaceSearch(client: missing.client).address(at: pin)
+        }
+    }
 }

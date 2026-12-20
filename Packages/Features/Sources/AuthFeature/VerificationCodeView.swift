@@ -35,19 +35,21 @@ struct VerificationCodeView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: Spacing.xl) {
+        VStack(spacing: Spacing.xl) {
             IconBadge(image: Image("sms-entry-icon", bundle: .module))
 
-            VStack(alignment: .leading, spacing: Spacing.sm) {
+            VStack(spacing: Spacing.sm) {
                 Text("verification.title", bundle: .onsarj)
                     .font(Typography.title)
                     .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
 
                 description
             }
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
 
-            VStack(alignment: .leading, spacing: Spacing.xs) {
+            VStack(spacing: Spacing.xs) {
                 CodeInputField(
                     code: Binding(get: { model.code }, set: { model.updateCode($0) }),
                     length: VerificationCodeModel.codeLength,
@@ -63,13 +65,13 @@ struct VerificationCodeView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, Spacing.screenMargin)
-        .padding(.top, Spacing.lg)
+        .padding(.top, Spacing.xl)
     }
 
     private var description: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
+        VStack(spacing: Spacing.xs) {
             Text("verification.body", bundle: .onsarj)
                 .font(Typography.secondary)
                 .foregroundStyle(Theme.textSecondary)

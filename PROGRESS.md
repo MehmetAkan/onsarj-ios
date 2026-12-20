@@ -127,9 +127,176 @@ diğerleri boş.
 
 **Bildirimler (Adım 69, Adım 81):** Gelip geçen tüm hata ve başarı mesajları, açık modallardan bağımsız olarak ekranın en üstünde ortada beliren hap bildirimidir (Adım 81: `StatusToastCenter` + ayrı pencere, başarı/hata titreşimi) (`DesignSystem/Components/StatusToast`): kırmızı (uyarı simgesi) hata, yeşil (onay simgesi) başarı. Eski `NoticeBanner` kaldırıldı. Onay soruları (sil, çıkış, konum izni) sistem uyarısı; "Yüklenemedi · Tekrar dene" içerik durumları `RetryMessage` olarak kalır.
 
-**Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 5 — **eşikte** —
-`UITypography.swift`, `FormTextField.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift`.
-Bir sonraki tüm dosya koruması `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+**Tüm dosyası `#if canImport(UIKit)` ile korunan dosyalar (CLAUDE.md 6.8, eşik 5):** 4 —
+`UITypography.swift`, `HiddenNavigationBar.swift`, `ValueField.swift`, `ValueEditSheet.swift` (`FormTextField` Adım 89'da
+kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in kendi paketine taşınmasını gerektirir.
+
+---
+
+## Adım 92 — API-6e: kalıcı kaçınılan istasyonlar hesapta
+
+**Tarih:** 2026-12-20
+
+**Ne yapıldı**
+- "Her zaman kaçın" ile eklenen istasyonlar artık cihazda değil, kullanıcının hesabında (`GET`/`PUT /me/route-preferences`, `avoided_station_ids`) saklanıyor. `PUT` istasyonlar dahil nesnenin tamamını gönderir.
+- `RemoteRoutePreferencesStore` yeniden yazıldı: son bilinen değer bellekte tutulur (okuma başarısızsa o döner), aynı değer yeniden gönderilmez, hatalar `offline` / `unavailable` olarak eşlenir.
+- Tek seferlik geçiş: cihazdaki eski kayıt ilk okumada backend'e taşınır. Backend'de kayıt yoksa (`updated_at == null`) cihazdaki tercihler, varsa backend'inkiler geçer; istasyonlar iki tarafta birleşir (önce backend'dekiler, en çok 50). Taşıma başarısız olursa cihazdaki kayıt kalır ve sonraki okumada yeniden denenir.
+- Fixture backend: `updated_at` döner, istasyon listesi en çok 50 ile doğrulanır, tekrarlar atılır.
+- Çevrimdışında değişiklik kaydedilemez; ekran geri döner ve mevcut "Değişiklik kaydedilemedi" bildirimi görünür (özellik kodunda değişiklik gerekmedi).
+- `StopEditPresentationTests`: açılışta rota tercihleri sıfırlanır (yarıda kalan çalıştırmanın kaçındığı istasyon sonraki planı bozuyordu); "Plan seçenekleri"ne dokunmadan önce üstteki bildirimin kapanması beklenir (bildirim düğmenin üzerinde duruyordu).
+
+**Dosyalar**
+- Eklenen: `Packages/Services/Sources/RoutePlanningService/DTO/StoredRoutePreferencesDTO.swift`
+- Değişen: `RoutePlanningService/DTO/UserRoutePreferencesDTO.swift`, `DTO/PlanCreateDTO.swift`, `RoutePreferencesRequests.swift`, `RemoteRoutePreferencesStore.swift`, `UserDefaultsRoutePreferencesStore.swift` (yalnızca belge), `Fixtures/FixtureRoutePreferencesBackend.swift`; `OnsarjDomain/Protocols/RoutePreferencesStoring.swift` (yalnızca belge yorumu); `Services/Tests/ServicesTests/RemoteRoutePreferencesStoreTests.swift`, `RouteServicesFixtureTests.swift`; `OnsarjUITests/StopEditPresentationTests.swift`; `Docs/Backend/route-preferences.md`, `backend-eksikler-2026-12.md`, `api-inceleme.md`
+
+**Kararlar**
+- Geçişte istasyonlar birleşir, toplam en çok 50 (proje sahibinin onayı, 2026-12-20).
+- Çevrimdışı kayıt kuyruğu yok; "Değişiklik kaydedilemedi" gösterilir (proje sahibinin onayı, 2026-12-20).
+
+**Doğrulama**
+- `verify.sh quick` (kod değişikliği sonrası): lint 0:03 · build 0:13 · tests(Domain) 0:03 · tests(Services) 0:10 · toplam 0:29 — geçti.
+- `verify.sh ui PlanOptionsPresentationTests`: 2/2 geçti.
+- `verify.sh ui StopEditPresentationTests/testReplaceUndoAndAvoid` (test düzeltmesi sonrası): build 0:14 · ui 1:36 · toplam 1:50 — geçti.
+- Not: son `quick` koşusunda lint, başka bir görevin üzerinde çalıştığı iki dosyada (`SearchFeature/Components/PreviewSearchSources.swift:46`, `PlaceService/RemotePlaceSearch.swift:19`, satır uzunluğu) kaldı; bu adımın dosyalarında lint hatası yok.
+
+**Bilinen eksikler**
+- Fixture istasyon kimliklerinin varlığını ve biçimini denetlemez (fixture kimlikleri UUID değil).
+- Backend'in 422 yanıtındaki alan adı tutarsızlığı `backend-eksikler-2026-12.md`'de açık.
+
+**Sıradaki adım**
+- API-6f: arayüzde hata ayrımı, plan adım animasyonu, plan uyarıları, alternatif düğmeleri (`plans/api-6-plan.md`).
+
+## Adım 91 — Ev, iş ve kayıtlı yeri haritada iğneyle seçme
+
+Tarih: 2026-12-20
+
+**Ne yapıldı**
+- Kaydetme aramasının ("Ev ekle", "İş ekle", "Kayıtlı ekle", "Konumu değiştir") ilk satırı "Haritada seç". Tam ekran
+  harita açılıyor: ortada türün simgesiyle sabit bir iğne, altta adres kartı ve "Bu konumu kaydet". Kullanıcı haritayı
+  kaydırıyor; harita durunca iğnenin altındaki adres geliyor. Sağ üstte kapat, kartın üstünde "Konumuma dön" var.
+- Harita kullanıcının son konumu çevresinde sokak düzeyinde açılıyor; konum bilinmiyorsa konumu izliyor.
+- Adres `GET /places/reverse` ile geliyor. Domain'e `PlaceSearching.address(at:)` eklendi (proje sahibinin onayı,
+  2026-12-20). Kaydedilen koordinat iğnenin noktası; adres bulunamazsa ya da bağlantı yoksa yer "Seçilen konum"
+  adıyla kaydedilebiliyor.
+- Kayıt, aramadaki kayıtla aynı yoldan gidiyor (`SearchModel.savePicked`): başarılıysa sayfalar kapanıyor ve çip
+  doluyor, başarısızsa kaydetme aramasında kırmızı bildirim çıkıyor.
+- Fixture backend ters geocoding'i yanıtlıyor (25 km içindeki en yakın örnek adres, yoksa `404`).
+
+**Dosyalar**
+- Yeni: `SearchFeature/MapPinPickerModel.swift`, `SearchFeature/Components/MapPinPickerView.swift`,
+  `SearchFeature/SearchViewPreviews.swift` (önizlemeler `SearchView.swift`'ten taşındı, 400 satır sınırı),
+  `FeaturesTests/MapPinPickerModelTests.swift` (4 test), `FeaturesTests/FakeSearch.swift` (`SearchModelTests`'ten
+  taşındı)
+- Değişen: `OnsarjDomain/Protocols/PlaceSearching.swift`; `PlaceService/RemotePlaceSearch.swift`, `PlaceRequests.swift`,
+  `PlaceMapper.swift`, `Fixtures/FixturePlaceBackend.swift`; `SearchFeature/SearchModel.swift`, `SearchView.swift`,
+  `Components/SearchRowView.swift`, `Components/PreviewSearchSources.swift`; `DesignSystem/AppIcon.swift`
+  (`chooseOnMap`); `Localizable.xcstrings` (6 anahtar: `mapPicker.*`); `ServicesTests/RemotePlaceSearchTests.swift`,
+  `RouteServicesFixtureTests.swift`; `Docs/Backend/places.md`
+
+**Kararlar**
+- Ekran arama özelliğinin içinde (`fullScreenCover`); App/ ve `AppRouter` değişmedi.
+- İğnenin noktası görünen bölgenin Mercator ortasından hesaplanıyor (`MapEngine`'e dokunmadan, `onCameraIdle` ile).
+- Adres bulunamayınca kayda izin verilmesi ve "Seçilen konum" adı benim varsayımım; ürün kararı farklıysa değişir.
+- `SearchFeature` `LocationKit`'e bağlı olmadığı için (bağımlılık listesi değişmedi) konum hiç yoksa harita dünya
+  görünümünde açılıyor.
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:04 · tests(Core) 0:05 · tests(Domain) 0:03 · tests(Features) 0:24 ·
+  tests(Services) 0:07 · toplam 0:46`
+- iOS 27 (iPhone 17) ve iOS 18.5 (iPhone 16) simülatöründe fixture backend ile denendi: "Ev ekle" → "Haritada seç" →
+  adres "Yeniköy Mahallesi" geldi → harita kaydırıldı → "Bu konumu kaydet" → "Yer kaydedildi", çip "Ev" oldu.
+- UI testi yazılmadı.
+
+**Bilinen eksikler**
+- Harita ekranı için UI testi yok.
+- Mapbox logosu, ana sayfadaki gibi, alttaki kartın altında kalıyor; bilgi butonu görünür.
+
+**Sıradaki adım**
+- Proje sahibinin incelemesi; istenirse "Haritada seç" için UI testi.
+
+---
+
+## Adım 90 — Aramadaki kayıtlı yer çipleri bağlandı (Ev, İş, Kayıtlı ekle)
+
+Tarih: 2026-12-20
+
+**Ne yapıldı**
+- Arama açılınca kayıtlı yerler yükleniyor (`SearchModel.loadSavedPlaces`). Ev ya da iş kayıtlıysa çip "Ev" / "İş"
+  olarak görünüyor, diğer kayıtlı yerler adlarıyla yanında duruyor. Yüklenemezse çipler "Ev ekle" / "İş ekle" kalıyor.
+- Dolu çipe dokunmak yeri doğrudan seçiyor, konum yeniden aranmıyor. Ana aramada Hedefler "Benim konumum → Ev" ile
+  açılıyor, Hedefler'in seçim aramalarında (durak, başlangıç, hedef) nokta olarak yazılıyor.
+- "Ev ekle", "İş ekle", "Kayıtlı ekle" ve dolu çipe basılı tutunca çıkan "Konumu değiştir", aramanın üstünde aynı
+  kaynaklarla kaydetme aramasını açıyor (`SearchMode.save`). Kaydedilince sayfa kapanıyor, çip doluyor ve "Yer
+  kaydedildi" görünüyor. Basılı tutunca çıkan "Sil" onay soruyor; silinemezse çip geri geliyor ve kırmızı bildirim
+  çıkıyor.
+- `SearchView`'ın kullanılmayan `onSetHome`, `onSetWork`, `onAddSaved` kapanışları kaldırıldı. Kaydetme arama
+  özelliğinin içinde yapıldığı için App/'te yeni geçiş yok. `CategoryChip`'e hazır metinli başlatıcı eklendi.
+
+**Dosyalar**
+- Yeni: `Packages/Features/Tests/FeaturesTests/SearchSavedPlacesTests.swift` (5 test)
+- Değişen: `SearchFeature/SearchModel.swift`, `SearchView.swift`, `Components/SavedPlacesChips.swift`,
+  `Components/PreviewSearchSources.swift` (önizlemede kayıtlı ev); `DesignSystem/Components/CategoryChip.swift`;
+  `App/RootView.swift`, `App/Navigation/RouteSheet.swift`, `App/Navigation/SavedItemsSheet.swift` (kaldırılan
+  kapanışlar); `FeaturesTests/SearchModelTests.swift` (`FakeSearch` artık dosya dışından görülebiliyor)
+
+**Kararlar**
+- Yeni metin anahtarı yok; "Kaydedilenler"in anahtarları kullanılıyor (`saved.places.home/work`,
+  `saved.menu.changeLocation`, `saved.places.deleteTitle`, `saved.places.saved`).
+- Kayıtlı yerin adı ve simgesi `SearchSavedPlaceText`'te, `SavedPlacesFeature/SavedText`'teki eşlemeyle aynı. Özellikler
+  birbirini import edemediği için iki yerde duruyor (birkaç satır). Üçüncü kullanım çıkarsa ortak yere taşınmalı.
+- Evi haritada iğneyle seçmek onaylandı ve Adım 91'de yapıldı.
+
+**Doğrulama**
+- `verify.sh quick` ✓ — `lint 0:03 · build 0:04 · tests(Features) 0:11 · toplam 0:18`
+- iOS 27 simülatörde (fixture backend, kayıtlı kullanıcı) elle denendi: "Ev ekle" → "Gazi" → Gaziantep kaydedildi, çip
+  "Ev" oldu; "Ev"e dokununca Hedefler açıldı; "Durak ekle" aramasında da "Ev" çipi görünüyor. Bu adım için UI testi
+  yazılmadı.
+
+**Bilinen eksikler**
+- iOS 18 denetimi Adım 91 ile birlikte yapıldı.
+
+**Sıradaki adım**
+- Adım 91 (haritada seçme).
+
+---
+
+## Adım 89 — Ortak nötr avatar; telefon ve kod sayfaları ortalı düzene geçti
+
+Tarih: 2026-12-20
+
+**Ne yapıldı**
+- Ortak kişi rozeti `DesignSystem/Components/InitialsAvatar` eklendi. Nötr gri geçişli, ince kenarlı; baş harf yoksa
+  kişi simgesi gösteriyor. Ad sayfası, Ayarlar'daki profil kartı ve Profili düzenle artık bu rozeti kullanıyor. Düz siyah
+  (`actionPrimary`) rozet kalktı.
+- Telefon ve SMS kodu sayfaları ad sayfasıyla aynı dile geçti: simge, başlık ve açıklama ortalı. "Kod gelmedi mi?"
+  satırı ortalı. Numara alanı ve ülke düğmesi hap biçimli.
+- Kullanılmayan `FormTextField` silindi. Tüm dosyası korunan dosya sayısı 4'e indi (6.8 eşiği 5).
+- `IconBadge` çapı sabit sayı yerine `Spacing` token'ından geliyor (56 pt, aynı boyut).
+
+**Dosyalar**
+- Eklenen: `DesignSystem/Components/InitialsAvatar.swift`
+- Değişen:
+  - `AuthFeature/NameEntryView.swift`, `PhoneEntryView.swift`, `VerificationCodeView.swift`
+  - `AuthFeature/Components/PhoneNumberField.swift`, `IconBadge.swift`, `ResendCodeButton.swift`
+  - `ProfileFeature/Components/SettingsProfileCard.swift`, `EditProfilePage.swift`
+  - `PROGRESS.md` "Şu an neredeyiz" (korunan dosya listesi)
+- Silinen: `DesignSystem/Components/FormTextField.swift`
+
+**Kararlar**
+- Avatar her yerde nötr ve tek bileşen (proje sahibinin onayı, 2026-12-20).
+
+**Doğrulama**
+- `verify.sh quick` geçti: `lint 0:02 · build 0:09 · tests(Core) 0:07 · tests(Features) 0:30 · toplam 0:49`.
+- `verify.sh ui GuestPromptPresentationTests SignInPresentationTests AccountSettingsPresentationTests` geçti, 7/7:
+  `build 0:07 · ui 2:29 · toplam 2:36`.
+- Ekran görüntüleri: `/mnt/project-files/kayit-sayfalari/`.
+
+**Bilinen eksikler**
+- Telefon ve kod sayfalarında üst çubuk başlığı ("Giriş yap" / "Hesap oluştur") duruyor; geri ve X için gerekli.
+- `PrimaryButton` köşeli; hap biçimi tüm uygulamayı etkileyeceği için değiştirilmedi.
+
+**Sıradaki adım**
+- Backend: API-6 kalanı.
 
 ---
 

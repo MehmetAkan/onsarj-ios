@@ -3,7 +3,8 @@ import Networking
 import OnsarjCore
 import OnsarjDomain
 
-/// Yer araması, backend üzerinden (`GET /places/suggest`, `GET /places/retrieve/{id}`; K-29 ek notu).
+/// Yer araması, backend üzerinden (`GET /places/suggest`, `GET /places/retrieve/{id}`; K-29 ek notu); haritada
+/// seçilen noktanın adresi `GET /places/reverse` ile.
 ///
 /// **Oturum:** belirteç istemcide üretilir (UUID). Sayfa açılınca (`beginSession()`) yenisi üretilir; o sayfadaki
 /// bütün öneriler ve seçimi bitiren `retrieve` aynı belirteci gönderir; başarılı `retrieve`'den sonra yenilenir. Eş
@@ -15,8 +16,8 @@ import OnsarjDomain
 /// **Saklama:** sonuçlar cihazda kalıcı saklanmaz; önbellek yoktur.
 ///
 /// **Hatalar** (`PlaceSearchError`): bağlantı yok `offline`, zaman aşımı `timedOut`, 401/403 `unauthorized`, 429
-/// `rateLimited`, 400/422 `invalidRequest`, 404 veya koordinatsız `retrieve` `notFound`, 503 ve diğerleri
-/// `unavailable`, çözülemeyen gövde `invalidResponse`. İptal `CancellationError` olarak geçer.
+/// `rateLimited`, 400/422 `invalidRequest`, 404, koordinatsız `retrieve` veya adsız `reverse` `notFound`, 503 ve
+/// diğerleri `unavailable`, çözülemeyen gövde `invalidResponse`. İptal `CancellationError` olarak geçer.
 public actor RemotePlaceSearch: PlaceSearching {
     private let client: APIClient
     private let log = Log(.places)
@@ -41,6 +42,10 @@ public actor RemotePlaceSearch: PlaceSearching {
         let point = try PlaceMapper.routePoint(try await send(PlaceRequests.retrieve(id, sessionToken: sessionToken)))
         sessionToken = UUID()
         return point
+    }
+
+    public func address(at coordinate: GeoCoordinate) async throws -> RoutePoint {
+        try PlaceMapper.address(try await send(PlaceRequests.reverse(coordinate)), at: coordinate)
     }
 
     private func send<Response>(_ request: APIRequest<Response>) async throws -> Response {

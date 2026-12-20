@@ -61,7 +61,7 @@ struct PlanCreateDTO: Codable, Equatable {
             userVehicleID: request.vehicleID.rawValue,
             startSocFraction: Double(request.startBatteryPercent) / 100,
             departureTime: PlanTime.string(from: request.departureTime),
-            preferences: UserRoutePreferencesDTO(request.preferences, includingStations: true),
+            preferences: UserRoutePreferencesDTO(request.preferences),
             constraints: PlanConstraintsDTO(request.constraints))
     }
 

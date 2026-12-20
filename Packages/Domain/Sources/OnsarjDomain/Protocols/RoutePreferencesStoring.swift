@@ -1,7 +1,6 @@
 /// Rota planlama tercihlerinin deposu. Ekranlar yalnızca bu protokolü bilir.
 ///
-/// Durak stratejisi, kaçınmalar ve ağlar kullanıcının hesabındadır (backend); kalıcı kaçınılan istasyonlar şimdilik
-/// cihazdadır. Depo ikisini tek `RoutePreferences` olarak sunar.
+/// Durak stratejisi, kaçınmalar, ağlar ve kalıcı kaçınılan istasyonlar kullanıcının hesabındadır (backend).
 public protocol RoutePreferencesStoring: Sendable {
     /// Güncel tercihler. Okunamazsa `RoutePreferencesError`.
     func load() async throws -> RoutePreferences

@@ -1824,6 +1824,114 @@
         }
       }
     },
+    "mapPicker.accessibility.pin" : {
+      "comment" : "Haritada seçim: haritanın ortasındaki iğne (VoiceOver)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin at the center of the map"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haritanın ortasındaki iğne"
+          }
+        }
+      }
+    },
+    "mapPicker.choose" : {
+      "comment" : "Kayıt kipinde arama: kaydedilecek yeri haritada iğneyle seçme satırı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose on map"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haritada seç"
+          }
+        }
+      }
+    },
+    "mapPicker.confirm" : {
+      "comment" : "Haritada seçim: iğnenin olduğu yeri kaydetme düğmesi",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this location"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu konumu kaydet"
+          }
+        }
+      }
+    },
+    "mapPicker.hint" : {
+      "comment" : "Haritada seçim: iğnenin altındaki adres henüz yokken ve iğneyi yerleştirme ipucu",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move the map to place the pin"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haritayı kaydırıp iğneyi yerine getir"
+          }
+        }
+      }
+    },
+    "mapPicker.pinnedLocation" : {
+      "comment" : "Haritada seçim: adresi bulunamayan noktanın adı (kayıtta da bu ad kullanılır)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned location"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilen konum"
+          }
+        }
+      }
+    },
+    "mapPicker.resolving" : {
+      "comment" : "Haritada seçim: iğnenin adresi alınıyor",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding address…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adres bulunuyor…"
+          }
+        }
+      }
+    },
     "networks.accessibility.remove" : {
       "comment" : "Şarj ağları: VoiceOver: kaldır düğmesi. %@ ağ adı.",
       "extractionState" : "manual",

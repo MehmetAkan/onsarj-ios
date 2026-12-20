@@ -2,72 +2,74 @@ import Networking
 import OnsarjCore
 import OnsarjDomain
 
-/// Rota tercihleri: durak stratejisi, kaçınmalar ve ağlar kullanıcının hesabında (`GET`/`PUT /me/route-preferences`),
-/// kalıcı kaçınılan istasyonlar cihazda (`UserDefaultsRoutePreferencesStore`; alanı sözleşmede yok).
+/// Rota tercihleri kullanıcının hesabında (`GET`/`PUT /me/route-preferences`): durak stratejisi, kaçınmalar, ağlar ve
+/// kalıcı kaçınılan istasyonlar (API-6e).
 ///
+/// - **Nesnenin tamamı:** `PUT` her alanı, istasyonlar dahil, gönderir; eksik alan backend'deki kaydı silerdi.
 /// - **Son bilinen değer:** backend'den okunan ya da saklanan son hal bellekte tutulur (uygulama açık kaldıkça).
 ///   Okuma başarısız olursa o döner; hiç yoksa hata fırlatılır. Varsayılanlar gösterilmez: kullanıcının değişikliği
 ///   nesnenin tamamını gönderdiği için backend'deki kaydı ezerdi.
-/// - **Yalnızca istasyonlar değiştiyse** istek atılmaz; cihazdaki kayıt güncellenir.
-/// - **Tek seferlik geçiş:** backend'den önce tercihler cihazda saklanıyordu. Okumada cihazdaki kaydın backend alanları
-///   varsayılan değilse: backend varsayılanları döndürdüyse kayıt yok sayılır ve cihazdaki değerler `PUT` ile taşınır;
-///   backend'de varsayılandan farklı bir kayıt varsa backend kazanır. İki durumda da cihazdaki kaydın backend alanları
-///   silinir, istasyonlar kalır. Backend "kayıt yok" ile "varsayılanlar saklanmış"ı ayırt ettirmez; varsayılan yanıtın
-///   kayıt yok sayılması bu yüzdendir (`Docs/Backend/api-inceleme.md`). Taşıma başarısız olursa cihazdaki kayıt
-///   kalır, okuma cihazdaki hali döner ve sonraki okumada yeniden denenir.
+/// - **Çevrimdışı kayıt yok:** bağlantı yoksa kayıt `offline` hatasıyla biter; ekran değişikliği geri alır ve
+///   "Değişiklik kaydedilemedi" gösterir (proje sahibinin kararı, 2026-12-20).
+/// - **Tek seferlik geçiş:** backend'den önce tercihler, sonra yalnızca istasyonlar cihazda saklanıyordu
+///   (`UserDefaultsRoutePreferencesStore`). Okumada cihazda kayıt varsa backend'e taşınır ve cihazdaki kayıt silinir:
+///   backend'de kayıt yoksa (`updated_at == null`) cihazdaki tercihler geçer; varsa backend'in tercihleri kalır. İki
+///   durumda da istasyonlar birleşir (önce backend'dekiler, en çok `maximumStations`); kimsenin seçimi kaybolmaz
+///   (proje sahibinin kararı, 2026-12-20). Taşıma başarısız olursa cihazdaki kayıt kalır, okuma birleşmiş hali döner
+///   ve sonraki okumada yeniden denenir.
 ///
 /// Tek örnek uygulama boyunca paylaşılır (`App/Composition`); actor olduğu için okuma ve yazma sırayla işlenir.
 public actor RemoteRoutePreferencesStore: RoutePreferencesStoring {
+    /// Sözleşmedeki üst sınır (`RoutePreferences.avoided_station_ids`, `maxItems`).
+    static let maximumStations = 50
+
     private let client: APIClient
-    private let local: UserDefaultsRoutePreferencesStore
+    private let legacy: UserDefaultsRoutePreferencesStore
     private let log = Log(.routePreferences)
-    /// Backend'den okunan ya da saklanan son hal; istasyonlar boş.
+    /// Backend'den okunan ya da saklanan son hal.
     private var lastKnown: RoutePreferences?
 
     /// - Parameters:
     ///   - client: Oturumun token'ını gönderen istemci.
-    ///   - local: Kalıcı kaçınılan istasyonlar ve geçişi bekleyen eski kayıt.
+    ///   - local: Geçişi bekleyen eski cihaz kaydı.
     public init(client: APIClient, local: UserDefaultsRoutePreferencesStore) {
         self.client = client
-        self.local = local
+        self.legacy = local
     }
 
     public func load() async throws -> RoutePreferences {
-        let stored = await local.load()
-        let remote: RoutePreferences
+        let pending = await legacy.load()
+        let stored: StoredRoutePreferencesDTO
         do {
-            remote = try await client.send(RoutePreferencesRequests.get()).preferences
+            stored = try await client.send(RoutePreferencesRequests.get())
         } catch {
             log.error("Rota tercihleri okunamadı: \(Self.summary(error))")
             guard let lastKnown else { throw Self.mapped(error) }
-            return Self.merged(lastKnown, stations: stored.avoidedStationIDs)
+            return lastKnown
         }
-        let pending = Self.serverFields(stored)
-        guard pending != .default else {
-            lastKnown = remote
-            return Self.merged(remote, stations: stored.avoidedStationIDs)
-        }
-        guard remote == .default else {
-            log.info("Cihazdaki eski tercihler atıldı; backend'deki kayıt geçerli.")
-            return await adopt(remote, stations: stored.avoidedStationIDs)
+        lastKnown = stored.preferences
+        guard pending != .default else { return stored.preferences }
+        let migrated = Self.migrated(pending, into: stored.preferences, remoteIsStored: stored.isStored)
+        guard migrated != stored.preferences else {
+            legacy.reset()
+            log.info("Cihazdaki eski tercihler backend'dekiyle aynı; cihazdaki kayıt silindi.")
+            return migrated
         }
         do {
-            let migrated = try await put(pending)
+            let saved = try await put(migrated)
+            legacy.reset()
             log.info("Cihazdaki tercihler backend'e taşındı.")
-            return await adopt(migrated, stations: stored.avoidedStationIDs)
+            return saved
         } catch {
             log.error("Cihazdaki tercihler taşınamadı: \(Self.summary(error))")
-            return stored
+            return migrated
         }
     }
 
     public func save(_ preferences: RoutePreferences) async throws -> RoutePreferences {
-        let fields = Self.serverFields(preferences)
-        guard fields != lastKnown else {
-            return await adopt(fields, stations: preferences.avoidedStationIDs)
-        }
+        guard preferences != lastKnown else { return preferences }
         do {
-            return await adopt(try await put(fields), stations: preferences.avoidedStationIDs)
+            return try await put(preferences)
         } catch {
             log.error("Rota tercihleri saklanamadı: \(Self.summary(error))")
             throw Self.mapped(error)
@@ -76,29 +78,29 @@ public actor RemoteRoutePreferencesStore: RoutePreferencesStoring {
 
     // MARK: - Yardımcılar
 
+    /// Saklar ve sunucunun düzelttiği hali son bilinen değer yapar.
     private func put(_ preferences: RoutePreferences) async throws -> RoutePreferences {
         let request = try RoutePreferencesRequests.put(UserRoutePreferencesDTO(preferences))
-        return try await client.send(request).preferences
+        let saved = try await client.send(request).preferences
+        lastKnown = saved
+        return saved
     }
 
-    /// Backend'in halini son bilinen değer yapar; cihazda yalnızca istasyonlar kalır.
-    private func adopt(_ remote: RoutePreferences, stations: [Station.ID]) async -> RoutePreferences {
-        lastKnown = remote
-        await local.save(RoutePreferences(avoidedStationIDs: stations))
-        return Self.merged(remote, stations: stations)
-    }
-
-    /// Backend'de saklanan alanlar; istasyonlar boş.
-    static func serverFields(_ preferences: RoutePreferences) -> RoutePreferences {
-        RoutePreferences(
-            chargeStops: preferences.chargeStops, avoid: preferences.avoid,
-            preferredNetworks: preferences.preferredNetworks, avoidedNetworks: preferences.avoidedNetworks)
-    }
-
-    static func merged(_ remote: RoutePreferences, stations: [Station.ID]) -> RoutePreferences {
-        RoutePreferences(
-            chargeStops: remote.chargeStops, avoid: remote.avoid, preferredNetworks: remote.preferredNetworks,
-            avoidedNetworks: remote.avoidedNetworks, avoidedStationIDs: stations)
+    /// Cihazdaki eski kaydın backend'e geçmiş hali: kayıt yoksa cihazdaki tercihler, varsa backend'inkiler; istasyonlar
+    /// birleşir, önce backend'dekiler, en çok `maximumStations`.
+    static func migrated(
+        _ local: RoutePreferences,
+        into remote: RoutePreferences,
+        remoteIsStored: Bool
+    ) -> RoutePreferences {
+        let base = remoteIsStored ? remote : local
+        var stations: [Station.ID] = []
+        for station in remote.avoidedStationIDs + local.avoidedStationIDs where !stations.contains(station) {
+            stations.append(station)
+        }
+        return RoutePreferences(
+            chargeStops: base.chargeStops, avoid: base.avoid, preferredNetworks: base.preferredNetworks,
+            avoidedNetworks: base.avoidedNetworks, avoidedStationIDs: Array(stations.prefix(maximumStations)))
     }
 
     /// Bağlantı yok ve zaman aşımı `offline`, diğer her şey `unavailable`.

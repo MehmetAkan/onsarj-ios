@@ -41,33 +41,40 @@ kaydedilemedi" şeridi görünür.
 **Düzeltme (sunucu):** tekrar eden kimlikler atılır; iki listede birden geçen ağ tercih edilende kalır. İstemci aynı
 kuralı kendisi de uygular (`RoutePreferences`) ve yanıtı esas alır.
 
-## Cihazda kalanlar
+## Kalıcı kaçınılan istasyonlar ve son bilinen değer (API-6e)
 
-- **Kalıcı kaçınılan istasyonlar** (plandaki "Durağı düzenle" → "Her zaman"): sözleşmede alanı yok; cihazda
-  (`UserDefaultsRoutePreferencesStore`, anahtar `onsarj.routePreferences`, alan `avoidedStationIds`) kalır. Yalnızca
-  istasyon listesi değiştiyse istek atılmaz. Backend'e taşınması API-6'da konuşulacak (`api-inceleme.md` 10.2).
+- **Kalıcı kaçınılan istasyonlar** (plandaki "Durağı düzenle" → "Her zaman", Şarj ağları sayfası): hesapta,
+  `avoided_station_ids` (en çok 50). `PUT` nesnenin tamamını değiştirdiği için alan **her istekte** gönderilir;
+  göndermeyen istek başka cihazın kaydettiği istasyonları silerdi (`api-inceleme.md` 11.4/2).
+- **Çevrimdışı:** kayıt yapılamaz; ekran değişikliği geri alır ve "Değişiklik kaydedilemedi" gösterir (istasyon
+  eklemek ve çıkarmak dahil).
 - **Son bilinen değer:** backend'den okunan ya da saklanan son hal uygulama açık kaldıkça bellekte tutulur. Okuma
   başarısızsa o kullanılır; hiç yoksa plan seçenekleri "Tercihler yüklenemedi" ve "Tekrar dene" gösterir, düzenleme
   kapalıdır (varsayılanları göstermek, nesnenin tamamını gönderen bir sonraki kayıtla backend'deki kaydı ezerdi). Plan
-  sonucu da aynı durumda "Tekrar dene" ile hata gösterir.
+  sonucu da aynı durumda "Tekrar dene" ile hata gösterir. Değişmemiş hal için istek atılmaz.
 
 Okuma zamanları: açılışta oturum hazır olunca bir kez ve plan seçenekleri (ya da Ayarlar'daki tercih sayfaları) her
 açıldığında.
 
 ## Tek seferlik geçiş (cihazdaki eski kayıt)
 
-API-5'ten önce tercihler cihazda saklanıyordu (aynı anahtar, `camelCase` biçim: `chargeStops`, `avoid`,
-`preferredNetworks`, `avoidedNetworks`). Okumada cihazdaki kaydın backend alanları varsayılan değilse:
+API-5'ten önce tercihler, API-6e'ye kadar da kalıcı kaçınılan istasyonlar cihazda saklanıyordu
+(`UserDefaultsRoutePreferencesStore`, anahtar `onsarj.routePreferences`, `camelCase` biçim: `chargeStops`, `avoid`,
+`preferredNetworks`, `avoidedNetworks`, `avoidedStationIds`). Okumada cihazda kayıt varsa:
 
-| Backend yanıtı | Yapılan |
+| Backend yanıtı (`GET`) | Yapılan |
 |---|---|
-| Varsayılanlar | Kayıt yok sayılır; cihazdaki değerler `PUT` ile taşınır |
-| Varsayılandan farklı | Backend kazanır; cihazdaki değerler atılır |
+| `updated_at: null` (kayıt yok) | Cihazdaki tercihler ve istasyonlar `PUT` ile taşınır |
+| `updated_at` dolu | Backend'in tercihleri kalır; istasyonlar birleşir (önce backend'dekiler, en çok 50) ve `PUT` ile saklanır |
 
-İki durumda da cihazdaki kaydın backend alanları silinir, istasyonlar kalır. Taşıma başarısızsa cihazdaki kayıt kalır
-ve sonraki okumada yeniden denenir. **Sınır:** backend "kayıt yok" ile "varsayılanlar saklanmış"ı ayırt ettirmez;
-kullanıcı başka bir cihazda tercihlerini bilerek varsayılana döndürdüyse bu cihazdaki eski kayıt onları bir kez ezer
-(`api-inceleme.md` 10.3). UUID olmayan eski ağ kimlikleri (`net_*`) okunurken zaten atılır (API-4).
+Birleşen hal backend'dekiyle aynıysa istek atılmaz. Başarılı taşımadan sonra cihazdaki kayıt silinir; cihaza bir daha
+yazılmaz. Taşıma başarısızsa cihazdaki kayıt kalır, okuma birleşmiş hali döner ve sonraki okumada yeniden denenir.
+`updated_at` sayesinde "kayıt yok" ile "varsayılanlar saklanmış" ayrılır (`api-inceleme.md` 10.3 çözüldü). UUID
+olmayan eski ağ kimlikleri (`net_*`) okunurken atılır (API-4).
+
+**Fixture** (`FixtureRoutePreferencesBackend`): `GET` kayıt yokken varsayılanları ve `updated_at: null` döner; `PUT`
+en çok 50 istasyonu kabul eder, tekrarları atar ve `updated_at` ile döner. Fixture istasyon kimlikleri UUID olmadığı
+için (`st_001`) istasyon kimliğinin biçimi ve varlığı denetlenmez; gerçek backend bilinmeyen istasyonda `422` döner.
 
 ## Kaldırılan alan: güçlü tercih
 

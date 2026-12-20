@@ -64,18 +64,11 @@ struct SettingsProfileCard: View {
         }
     }
 
-    @ViewBuilder private var badge: some View {
-        let initials = NameInitials.initials(of: account?.fullName ?? "", locale: locale)
-        Group {
-            if initials.isEmpty {
-                AppIcon.settingsAccount.font(Typography.headline)
-            } else {
-                Text(verbatim: initials).font(Typography.headline)
-            }
-        }
-        .foregroundStyle(Theme.onActionPrimary)
+    private var badge: some View {
+        InitialsAvatar(
+            initials: NameInitials.initials(of: account?.fullName ?? "", locale: locale),
+            font: Typography.headline
+        )
         .frame(width: badgeSize, height: badgeSize)
-        .background(Theme.actionPrimary, in: Circle())
-        .accessibilityHidden(true)
     }
 }

@@ -92,9 +92,6 @@ struct RouteSheet: View {
             onClose: { router.routePick = nil },
             onSubmit: { _ in },
             onSelect: router.pickSelected,
-            onSetHome: {},
-            onSetWork: {},
-            onAddSaved: {},
             mode: .pick(
                 title: Self.pickTitle(target.purpose(in: draft)),
                 offersCurrentLocation: target.offersCurrentLocation(in: draft)

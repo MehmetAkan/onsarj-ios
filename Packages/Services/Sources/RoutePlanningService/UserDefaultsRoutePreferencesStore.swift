@@ -1,9 +1,9 @@
 import Foundation
 import OnsarjDomain
 
-/// Rota tercihlerinin cihazdaki kısmı: `UserDefaults`'ta tek anahtarda JSON. Tercihlerin deposu
-/// `RemoteRoutePreferencesStore`'dur; bu kayıt yalnızca kalıcı kaçınılan istasyonları (sözleşmede alanı yok) ve
-/// backend'den önce cihazda saklanmış, geçişi bekleyen eski tercihleri tutar.
+/// Rota tercihlerinin cihazdaki eski kaydı: `UserDefaults`'ta tek anahtarda JSON. Tercihlerin deposu
+/// `RemoteRoutePreferencesStore`'dur; bu kayıt yalnızca backend'den önce cihazda saklanmış tercihleri ve kalıcı
+/// kaçınılan istasyonları tutar. Depo onları bir kez backend'e taşır ve kaydı siler (API-6e); yeni kayıt yazılmaz.
 ///
 /// Kayıt yoksa veya çözülemiyorsa `RoutePreferences.default` döner. Kayıt biçimi `RoutePreferencesDTO`'dur
 /// (`Docs/Backend/route-preferences.md`); enum'ları dizge olarak tutar; okunurken

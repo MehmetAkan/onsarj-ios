@@ -58,14 +58,13 @@ struct EditProfilePage: View {
     }
 
     private var badge: some View {
-        Text(verbatim: NameInitials.initials(of: model.displayName, locale: locale))
-            .font(Typography.display)
-            .foregroundStyle(Theme.onActionPrimary)
-            .frame(width: badgeSize, height: badgeSize)
-            .background(Theme.actionPrimary, in: Circle())
-            .accessibilityHidden(true)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Spacing.sm)
+        InitialsAvatar(
+            initials: NameInitials.initials(of: model.displayName, locale: locale),
+            font: Typography.display
+        )
+        .frame(width: badgeSize, height: badgeSize)
+        .frame(maxWidth: .infinity)
+        .padding(.top, Spacing.sm)
     }
 
     private var nameCard: some View {

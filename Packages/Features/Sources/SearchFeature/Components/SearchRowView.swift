@@ -50,6 +50,17 @@ struct CurrentLocationRowView: View {
     }
 }
 
+/// Kayıt kipinin ilk satırı: "Haritada seç".
+struct ChooseOnMapRowView: View {
+    var body: some View {
+        SearchRowLayout(title: Text("mapPicker.choose", bundle: .onsarj), accessibilityValue: nil, isBusy: false) {
+            AppIcon.chooseOnMap
+                .font(Typography.body)
+                .foregroundStyle(Theme.textSecondary)
+        }
+    }
+}
+
 /// Arama satırlarının ortak yerleşimi: yazı boyutuyla büyüyen simge sütunu ve başlık.
 private struct SearchRowLayout<Icon: View>: View {
     let title: Text

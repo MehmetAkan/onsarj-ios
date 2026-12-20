@@ -91,29 +91,14 @@ struct NameEntryView: View {
 
     /// Ad yazıldıkça baş harfler belirir; ad boşken kişi simgesi durur.
     private var badge: some View {
-        let initials = NameInitials.initials(of: model.firstName + " " + model.lastName, locale: locale)
-        return ZStack {
-            Circle().fill(Self.badgeGradient)
-            if initials.isEmpty {
-                AppIcon.person.font(Typography.display)
-            } else {
-                Text(verbatim: initials).font(Typography.display)
-            }
-        }
-        .foregroundStyle(Theme.onAvatar)
+        InitialsAvatar(
+            initials: NameInitials.initials(of: model.firstName + " " + model.lastName, locale: locale),
+            font: Typography.display
+        )
         .frame(width: badgeSize, height: badgeSize)
-        .overlay(Circle().strokeBorder(Theme.avatarBorder))
         .padding(Spacing.xs)
         .background(Theme.backgroundPrimary, in: Circle())
-        .animation(.snappy, value: initials.isEmpty)
-        .accessibilityHidden(true)
     }
-
-    private static let badgeGradient = LinearGradient(
-        colors: [Theme.avatarGradientStart, Theme.avatarGradientEnd],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {

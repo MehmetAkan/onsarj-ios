@@ -3,14 +3,16 @@ import Foundation
 import Networking
 import OnsarjDomain
 
-/// `-onsarjBackend fixture` için `GET /places/suggest` ve `GET /places/retrieve/{id}` (K-23, K-26): bir backend gibi
+/// `-onsarjBackend fixture` için `GET /places/suggest`, `GET /places/retrieve/{id}` ve `GET /places/reverse` (K-23,
+/// K-26): bir backend gibi
 /// davranır, yanıtlar sözleşmedeki `Place` şemasındadır. Gerçek depo (`RemotePlaceSearch`) ve eşleme kodu böylece UI
 /// testlerinde de çalışır; internete çıkılmaz.
 ///
 /// Doğrulama sözleşmedeki gibidir (`422 validation_failed`): `q` 2–200 karakter, `session_token` UUID. Öneriler adı
 /// veya adresi sorguyu içeren yerlerdir (büyük-küçük harf ve aksan duyarsız); koordinat taşımaz, konum verildiyse kuş
-/// uçuşu `distance_m` taşır. Bilinmeyen kimlik `404`. Adlar ve koordinatlar ÖRNEKTİR (şehir merkezlerinin yaklaşık
-/// konumu).
+/// uçuşu `distance_m` taşır. Bilinmeyen kimlik `404`. Ters geocoding, `reverseRadiusKm` içindeki en yakın adresi
+/// (örnek mahalleler ve yerler) döner; yakında adres yoksa `404`, koordinat sınır dışıysa `422`. Adlar ve
+/// koordinatlar ÖRNEKTİR (şehir merkezlerinin ve mahallelerin yaklaşık konumu).
 public struct FixturePlaceBackend: Sendable {
     struct Entry: Sendable {
         let id: String
@@ -40,12 +42,29 @@ public struct FixturePlaceBackend: Sendable {
             category: "cafe", coordinate: GeoCoordinate(latitude: 36.8735, longitude: 30.6390)),
     ]
 
+    /// Ters geocoding için yalnızca adres olan örnek mahalleler; aramada önerilmezler.
+    static let addresses = [
+        Entry(
+            id: "fixture-address-yenikoy", name: "Yeniköy Mahallesi", address: "Döşemealtı, Antalya, Türkiye",
+            category: "address", coordinate: GeoCoordinate(latitude: 37.0345, longitude: 30.6104)),
+        Entry(
+            id: "fixture-address-meltem", name: "Meltem Mahallesi", address: "Muratpaşa, Antalya, Türkiye",
+            category: "address", coordinate: GeoCoordinate(latitude: 36.8890, longitude: 30.6620)),
+        Entry(
+            id: "fixture-address-altinova", name: "Altınova Mahallesi", address: "Kepez, Antalya, Türkiye",
+            category: "address", coordinate: GeoCoordinate(latitude: 36.9330, longitude: 30.8300)),
+    ]
+
+    /// Ters geocoding'in adres aradığı en büyük uzaklık.
+    static let reverseRadiusKm = 25.0
+
     public init() {}
 
     public var routes: [FixtureTransport.Route] {
         [
             .init(.get, "/places/suggest") { self.suggest($0) },
             .init(.get, "/places/retrieve/{id}") { self.retrieve($0) },
+            .init(.get, "/places/reverse") { self.reverse($0) },
         ]
     }
 
@@ -70,6 +89,21 @@ public struct FixturePlaceBackend: Sendable {
         guard Self.hasSessionToken(Self.query(of: request)) else { return .error(422, code: "validation_failed") }
         let id = FixtureTransport.pathSegments(of: request).last?.removingPercentEncoding
         guard let entry = Self.entries.first(where: { $0.id == id }) else { return .error(404, code: "not_found") }
+        let place = PlaceDTO(
+            id: entry.id, name: entry.name, address: entry.address, category: entry.category,
+            longitude: entry.coordinate.longitude, latitude: entry.coordinate.latitude, distanceMeters: nil)
+        return Self.encoded(place)
+    }
+
+    private func reverse(_ request: URLRequest) -> FixtureTransport.Response {
+        guard let point = Self.coordinate(Self.query(of: request)),
+            (-90...90).contains(point.latitude), (-180...180).contains(point.longitude)
+        else { return .error(422, code: "validation_failed") }
+        let nearest = (Self.addresses + Self.entries)
+            .map { (entry: $0, km: GeoDistance.kilometers(from: point, to: $0.coordinate)) }
+            .filter { $0.km <= Self.reverseRadiusKm }
+            .min { $0.km < $1.km }
+        guard let entry = nearest?.entry else { return .error(404, code: "not_found") }
         let place = PlaceDTO(
             id: entry.id, name: entry.name, address: entry.address, category: entry.category,
             longitude: entry.coordinate.longitude, latitude: entry.coordinate.latitude, distanceMeters: nil)

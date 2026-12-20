@@ -228,6 +228,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case planMap
     /// Durağı haritada yakından incele. Lucide `zoom-in`
     case inspectStop
+    /// Kaydedilecek yeri haritada iğneyle seçme. Lucide `map`
+    case chooseOnMap
 
     fileprivate enum Source {
         case symbol(String)
@@ -334,6 +336,7 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .detour: .lucide("corner-up-right")
         case .roadSide: .lucide("signpost")
         case .planMap: .lucide("map")
+        case .chooseOnMap: .lucide("map")
         case .inspectStop: .lucide("zoom-in")
         }
     }

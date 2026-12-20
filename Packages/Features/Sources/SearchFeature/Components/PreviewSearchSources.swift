@@ -40,6 +40,12 @@ enum PreviewSearchSources {
         func resolve(_ id: PlaceSuggestion.ID) async throws -> RoutePoint {
             throw PlaceSearchError.notFound
         }
+
+        func address(at coordinate: GeoCoordinate) async throws -> RoutePoint {
+            RoutePoint(
+                kind: .place(
+                    name: "Yeniköy Mahallesi", subtitle: "Döşemealtı, Antalya, Türkiye", coordinate: coordinate))
+        }
     }
 
     private struct UnavailablePlaces: PlaceSearching {
@@ -50,6 +56,10 @@ enum PreviewSearchSources {
         }
 
         func resolve(_ id: PlaceSuggestion.ID) async throws -> RoutePoint {
+            throw PlaceSearchError.unavailable
+        }
+
+        func address(at coordinate: GeoCoordinate) async throws -> RoutePoint {
             throw PlaceSearchError.unavailable
         }
     }
@@ -78,7 +88,14 @@ enum PreviewSearchSources {
 
     /// Önizlemede kayıt yapılmaz.
     private struct SavedPlacesStub: SavedPlaces {
-        func savedPlaces() async throws -> [SavedPlace] { [] }
+        /// Ev kayıtlı, iş kayıtlı değil: çiplerde "Ev" ve "İş ekle" birlikte görünür.
+        func savedPlaces() async throws -> [SavedPlace] {
+            [
+                SavedPlace(
+                    id: SavedPlace.ID("preview-home"), kind: .home, name: "Konyaaltı", address: "Antalya",
+                    coordinate: GeoCoordinate(latitude: 36.88, longitude: 30.66), createdAt: .now)
+            ]
+        }
 
         func save(
             _ kind: SavedPlace.Kind, name: String, address: String?, coordinate: GeoCoordinate

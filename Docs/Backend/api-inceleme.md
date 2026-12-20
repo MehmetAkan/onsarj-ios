@@ -558,10 +558,10 @@ bilinmeyen anahtar olarak atlanıyor. Gerçek ortam turunda (11.7) bağlı ekran
 |---|---|---|
 | `StationSummary.amenities` | Yakındaki istasyonlar kartındaki olanak simgeleri | Yalnızca DTO ve eşleme; `StationListItem.amenities` hazır |
 | `StationDetail.amenities` | Detaydaki "Olanaklar" bölümü | Yalnızca DTO ve eşleme; `StationDetail.amenities` hazır |
-| `StoredRoutePreferences.updated_at` | Rota tercihlerinin tek seferlik geçişi | Yalnızca `RemoteRoutePreferencesStore`; "varsayılan = kayıt yok" yerine `updated_at == null` (10.3 belirsizliği kalkar) |
+| `StoredRoutePreferences.updated_at` | Rota tercihlerinin tek seferlik geçişi | **Bağlandı (API-6e, 2026-12-20)** |
 | `StationSummary.available_evse_count` | Liste kartında "2/4", pinde "kısmen dolu" | Domain'de sayı alanı yok (`Station`, `StationListItem`); Domain değişikliği |
 | `amenities` süzgeci (`/stations/nearby`) | Yakındaki istasyonlar ek filtreleri | `StationQuery`'de alan yok; Domain değişikliği |
-| `RoutePreferences.avoided_station_ids` | Şarj ağları sayfasındaki kalıcı kaçınılan istasyonlar | Cihazdan backend'e taşıma; API-6 ile |
+| `RoutePreferences.avoided_station_ids` | Şarj ağları sayfasındaki kalıcı kaçınılan istasyonlar | **Bağlandı (API-6e, 2026-12-20)**: her `PUT`'ta gönderiliyor, cihazdaki liste bir kez taşındı |
 | Plan alanları (`eta`/`etd`, `alternatives`, `label`, `comparison`, `ChargeStop.station`, `constraints`, durak alternatifleri) | Plan sonucu, durak listesi, Durağı düzenle | API-6 |
 
 Test ortamında `amenities` hep boş, `available_evse_count` ve `rating` hep `null`. Bağlansa da ekranda şimdilik bir şey

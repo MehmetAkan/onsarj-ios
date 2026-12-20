@@ -11,4 +11,8 @@ public protocol PlaceSearching: Sendable {
 
     /// Önerinin koordinatlı yeri; oturumu bitirir. Bulunamazsa `PlaceSearchError.notFound`.
     func resolve(_ id: PlaceSuggestion.ID) async throws -> RoutePoint
+
+    /// Koordinata en yakın adres (haritada iğneyle seçilen yer). Dönen noktanın koordinatı verilen koordinattır;
+    /// adres yalnızca ad ve alt satırı verir. Oturuma bağlı değildir. Adres yoksa `PlaceSearchError.notFound`.
+    func address(at coordinate: GeoCoordinate) async throws -> RoutePoint
 }

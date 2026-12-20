@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// Gri daire içinde bir simge. Ekran başlığının üzerindeki görsel işaret.
+/// Gri daire içinde bir simge. Ortalanmış ekran başlığının üzerindeki görsel işaret.
 ///
 /// Simge dışarıdan `Image` olarak verilir: asset kataloğundaki özel bir görsel ya da bir
 /// SF Symbol. Özel görseller kendi renkleri ve doğal boyutlarıyla gösterilir; SF Symbol
@@ -12,7 +12,7 @@ struct IconBadge: View {
     let image: Image
 
     /// Dairenin çapı. Yazı boyutuyla ölçeklenir.
-    @ScaledMetric(relativeTo: .title2) private var diameter: CGFloat = 56
+    @ScaledMetric(relativeTo: .title2) private var diameter = Spacing.xxxl + Spacing.lg
 
     var body: some View {
         image

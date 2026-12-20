@@ -33,6 +33,8 @@ final class StopEditPresentationTests: XCTestCase {
             ] + Self.batteryArguments(percent: 80)
         // Karşılama seçimi yapılmış sayılır (K-30); Plan ve Hesap kayıtlı oturum ister.
         app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
+        // Kaçınılan istasyon hesapta kalır; yarıda kalan çalıştırmanın kaydı sonraki planı değiştirmesin.
+        app.launchArguments += ["-onsarjResetRoutePreferences", "YES"]
     }
 
     /// Fixture garajının ilk aracı (`FixtureVehicleBackend`, varsayılan araç).
@@ -85,6 +87,9 @@ final class StopEditPresentationTests: XCTestCase {
         always.tap()
         XCTAssertTrue(undo.waitForExistence(timeout: 10))
         XCTAssertNotEqual(firstChargeStop.label, original, "Kaçınılan istasyonda durulmaz")
+        // Bildirim sayfanın üstünde, "Plan seçenekleri" düğmesinin üzerinde durur; kendiliğinden kapanması beklenir.
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 15))
+        pause(1)
 
         app.buttons["Plan seçenekleri"].firstMatch.tap()
         let edit = app.buttons["Düzenle"]

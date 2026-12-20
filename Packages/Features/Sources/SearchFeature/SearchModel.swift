@@ -13,7 +13,8 @@ import OnsarjDomain
 /// liste boş kalır.
 ///
 /// **Kayıt kipi** (`SearchMode.save`): çözülen nokta seçilmez, kayıtlı yer olarak kaydedilir ve `onPlaceSaved`
-/// çağrılır. Kayıt başarısızsa `saveFailure` (kırmızı bildirim) ve sayfa açık kalır.
+/// çağrılır. Kayıt başarısızsa `saveFailure` (kırmızı bildirim) ve sayfa açık kalır. Başlangıç halinde ilk satır
+/// "Haritada seç"tir; iğneyle seçilen nokta `savePicked(_:)` ile aynı yoldan kaydedilir.
 ///
 /// **Seçim:** yer önerisi ve geçmiş kaydı çözülür (satırda ilerleme göstergesi), çözülemezse `resolveFailure`
 /// (kırmızı bildirim).
@@ -57,13 +58,18 @@ final class SearchModel {
     private(set) var resolveFailure: UUID?
     /// Yer kaydedilemedi bildirimi (kayıt kipi); kapanınca `nil`.
     private(set) var saveFailure: SaveFailure?
+    /// Kayıtlı yerler (çipler); yüklenemezse boş kalır ve çipler "Ev ekle", "İş ekle" olarak görünür.
+    private(set) var savedPlaces: [SavedPlace] = []
+    /// Yer kaydedildi bildirimi (çiplerden açılan kaydetmeden sonra); her kayıtta yeni kimlik.
+    private(set) var savedNotice: UUID?
     /// Yer araması şu an kullanılamıyor (429, 503); listede uyarı ve "Tekrar dene".
     private(set) var isSearchUnavailable = false
     private var attempt = 0
     /// Kullanıcının son konumu; bilinmiyorsa `nil`.
     @ObservationIgnored private(set) var near: GeoCoordinate?
 
-    @ObservationIgnored private let sources: SearchSources
+    /// Kaynaklar; çiplerden açılan kaydetme araması da bunları kullanır.
+    @ObservationIgnored let sources: SearchSources
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private let onSubmit: (String) -> Void
     @ObservationIgnored private let onSelect: (RoutePoint) -> Void
@@ -109,6 +115,51 @@ final class SearchModel {
     func start() async {
         await sources.places.beginSession()
         history = await sources.history.entries().map(SearchResults.item)
+        if !isSaving {
+            await loadSavedPlaces()
+        }
+    }
+
+    // MARK: - Kayıtlı yerler
+
+    /// Kayıtlı yerleri yükler. Hata sessizdir: çipler boş halde ("Ev ekle") kalır.
+    func loadSavedPlaces() async {
+        do {
+            savedPlaces = try await sources.savedPlaces.savedPlaces()
+        } catch {
+            return
+        }
+    }
+
+    /// Kayıtlı yer çipi: yer doğrudan seçilir (çözülmesi gerekmez). Ev ve işte ad türün adıdır.
+    func select(_ place: SavedPlace) {
+        guard resolvingRowID == nil else { return }
+        onSelect(place.routePoint(named: SearchSavedPlaceText.name(of: place)))
+    }
+
+    /// Çiplerden açılan kaydetme bitti: liste yenilenir ve "Kaydedildi" gösterilir. Ev ya da işin yenisi eskisinin
+    /// yerini alır.
+    func placeSaved(_ place: SavedPlace) async {
+        savedPlaces.removeAll { $0.id == place.id || (place.kind != .other && $0.kind == place.kind) }
+        savedPlaces.append(place)
+        savedNotice = UUID()
+        await loadSavedPlaces()
+    }
+
+    /// Kayıtlı yer silinir: çip hemen kalkar; silinemezse geri gelir ve kırmızı bildirim çıkar.
+    func deleteSaved(_ place: SavedPlace) async {
+        let previous = savedPlaces
+        savedPlaces.removeAll { $0.id == place.id }
+        do {
+            try await sources.savedPlaces.delete(place.id)
+        } catch {
+            savedPlaces = previous
+            saveFailure = SaveFailure(error: error as? SavedPlaceError ?? .unavailable)
+        }
+    }
+
+    func dismissSavedNotice() {
+        savedNotice = nil
     }
 
     /// Konum akışını dinler; son konum yer önerilerinde kullanılır. Sayfa kapanınca görevle biter.
@@ -211,6 +262,17 @@ final class SearchModel {
         } else {
             onSelect(point)
         }
+    }
+
+    /// Kayıt kipi: haritada iğneyle seçilen nokta kaydedilir. Başarısızsa `saveFailure`.
+    func savePicked(_ point: RoutePoint) async {
+        guard case .save(let kind) = mode else { return }
+        await save(point, as: kind)
+    }
+
+    /// "Haritada seç" satırı: yalnızca kayıt kipinde ve başlangıç halinde.
+    var showsChooseOnMap: Bool {
+        isSaving && phase == .initial
     }
 
     /// Kayıt kipi: noktayı bu türde kaydeder. Ad noktanın adı, adres alt satırıdır.

@@ -7,7 +7,10 @@ import SwiftUI
 /// modal olarak sunar.
 ///
 /// - **Başlangıç (alan boş):** kayıtlı yer çipleri ve geçmiş listesi. Geçmiş satırı sola kaydırılınca
-///   silinir.
+///   silinir. Kayıtlı ev, iş ve diğer yerlerin çipine dokunmak yeri doğrudan seçer; "Ev ekle", "İş ekle", "Kayıtlı
+///   ekle" ve basılı tutunca çıkan "Konumu değiştir" bu sayfanın üstünde kaydetme aramasını açar (`SearchMode.save`);
+///   kaydedilince çip dolar. "Sil" onay sorar. Kaydetme aramasının ilk satırı "Haritada seç"tir: tam ekran haritada
+///   iğneyle seçilen nokta kaydedilir (`MapPinPickerView`).
 /// - **Yazma:** çipler ve geçmiş gizlenir; sorguya göre önce eşleşen istasyonlar, sonra yer önerileri gösterilir.
 ///   Seçilen yerin konumu alınırken satırda ilerleme göstergesi döner; alınamazsa kısa bir uyarı çıkar.
 ///
@@ -18,22 +21,27 @@ import SwiftUI
 /// kapanır. Ekran kendi geçişini yapmaz (CLAUDE.md 5.3 kural 1); kullanıcının isteklerini kapanışlarla
 /// dışarı bildirir. Kaynakların somut uygulamasını bilmez; protokolleri `SearchSources` ile gelir.
 public struct SearchView: View {
+    /// Çiplerden açılan kaydetme araması.
+    private struct SaveRequest: Identifiable {
+        let kind: SavedPlace.Kind
+        var id: SavedPlace.Kind { kind }
+    }
+
     @State private var model: SearchModel
     @FocusState private var isFieldFocused: Bool
+    @State private var saveRequest: SaveRequest?
+    /// Silinmesi onay bekleyen kayıtlı yer.
+    @State private var pendingDelete: SavedPlace?
+    /// Kayıt kipinde haritada iğneyle seçim açık.
+    @State private var isPickingOnMap = false
 
     private let onClose: () -> Void
-    private let onSetHome: () -> Void
-    private let onSetWork: () -> Void
-    private let onAddSaved: () -> Void
 
     /// - Parameters:
     ///   - sources: Yer araması, istasyonlar ve geçmiş.
     ///   - onClose: Kapat düğmesine dokunuldu.
     ///   - onSubmit: "Ara" düğmesi veya klavyenin arama tuşu; kırpılmış, boş olmayan sorguyla çağrılır.
     ///   - onSelect: Bir satır seçildi ve rota noktasına çözüldü.
-    ///   - onSetHome: "Ev ekle" çipine dokunuldu.
-    ///   - onSetWork: "İş ekle" çipine dokunuldu.
-    ///   - onAddSaved: "Kayıtlı ekle" düğmesine dokunuldu.
     ///   - mode: Sayfanın kipi.
     ///   - onSelectCurrentLocation: Seçim kipinde "Benim konumum" satırına dokunuldu.
     ///   - onPlaceSaved: Kayıt kipinde seçilen yer kaydedildi.
@@ -42,9 +50,6 @@ public struct SearchView: View {
         onClose: @escaping () -> Void,
         onSubmit: @escaping (String) -> Void,
         onSelect: @escaping (RoutePoint) -> Void,
-        onSetHome: @escaping () -> Void,
-        onSetWork: @escaping () -> Void,
-        onAddSaved: @escaping () -> Void,
         mode: SearchMode = .browse,
         onSelectCurrentLocation: @escaping () -> Void = {},
         onPlaceSaved: @escaping (SavedPlace) -> Void = { _ in }
@@ -58,25 +63,13 @@ public struct SearchView: View {
                 onSelectCurrentLocation: onSelectCurrentLocation,
                 onPlaceSaved: onPlaceSaved
             ),
-            onClose: onClose,
-            onSetHome: onSetHome,
-            onSetWork: onSetWork,
-            onAddSaved: onAddSaved
+            onClose: onClose
         )
     }
 
-    init(
-        model: SearchModel,
-        onClose: @escaping () -> Void = {},
-        onSetHome: @escaping () -> Void = {},
-        onSetWork: @escaping () -> Void = {},
-        onAddSaved: @escaping () -> Void = {}
-    ) {
+    init(model: SearchModel, onClose: @escaping () -> Void = {}) {
         _model = State(initialValue: model)
         self.onClose = onClose
-        self.onSetHome = onSetHome
-        self.onSetWork = onSetWork
-        self.onAddSaved = onAddSaved
     }
 
     public var body: some View {
@@ -127,11 +120,93 @@ public struct SearchView: View {
             closeLabel: Text("common.close", bundle: .onsarj),
             onDismiss: model.dismissSaveFailure
         )
+        .statusToast(
+            model.savedNotice.map {
+                StatusToast(.success, message: String(localized: "saved.places.saved", bundle: .onsarj), id: $0)
+            },
+            placement: .top,
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissSavedNotice
+        )
+        .sheet(item: $saveRequest) { request in
+            saveSheet(request.kind)
+        }
+        .fullScreenCover(isPresented: $isPickingOnMap) {
+            mapPicker
+        }
+        .confirmationDialog(
+            Text("saved.places.deleteTitle", bundle: .onsarj), isPresented: isConfirmingDelete,
+            titleVisibility: .visible, presenting: pendingDelete
+        ) { place in
+            Button(role: .destructive) {
+                Task { await model.deleteSaved(place) }
+            } label: {
+                Text("common.delete", bundle: .onsarj)
+            }
+            Button(role: .cancel) {
+            } label: {
+                Text("common.cancel", bundle: .onsarj)
+            }
+        } message: { place in
+            Text(verbatim: SearchSavedPlaceText.name(of: place))
+        }
+    }
+
+    // MARK: - Kayıtlı yerler
+
+    /// Kaydetme araması: bu sayfanın üstünde, aynı kaynaklarla kayıt kipinde açılır. Kaydedilince kapanır ve çip
+    /// dolar.
+    private func saveSheet(_ kind: SavedPlace.Kind) -> some View {
+        SearchView(
+            model: SearchModel(
+                mode: .save(kind), sources: model.sources, onSubmit: { _ in }, onSelect: { _ in },
+                onPlaceSaved: { place in
+                    saveRequest = nil
+                    Task { await model.placeSaved(place) }
+                }),
+            onClose: { saveRequest = nil }
+        )
+        .presentationDragIndicator(.visible)
+        .onsarjDynamicTypeRange()
+    }
+
+    /// Haritada seçim: seçilen nokta kaydedilir. Ekran hemen kapanır; kayıt başarısızsa bildirim bu sayfada çıkar,
+    /// başarılıysa kaydetme sayfası da kapanır (`onPlaceSaved`).
+    @ViewBuilder private var mapPicker: some View {
+        if case .save(let kind) = model.mode {
+            MapPinPickerView(
+                model: MapPinPickerModel(
+                    kind: kind, start: model.near, places: model.sources.places,
+                    locationUpdates: model.sources.locationUpdates),
+                onClose: { isPickingOnMap = false },
+                onConfirm: { point in
+                    isPickingOnMap = false
+                    Task { await model.savePicked(point) }
+                }
+            )
+            .onsarjDynamicTypeRange()
+        }
+    }
+
+    private var isConfirmingDelete: Binding<Bool> {
+        Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
     }
 
     // MARK: - Başlangıç
 
     @ViewBuilder private var initialSections: some View {
+        if model.showsChooseOnMap {
+            Button {
+                isFieldFocused = false
+                isPickingOnMap = true
+            } label: {
+                ChooseOnMapRowView()
+            }
+            .buttonStyle(.plain)
+            .listRowInsets(rowInsets)
+            .listRowSeparatorTint(Theme.borderSubtle)
+            .listRowBackground(Color.clear)
+        }
         if model.showsCurrentLocation {
             Button(action: model.selectCurrentLocation) {
                 CurrentLocationRowView()
@@ -143,10 +218,13 @@ public struct SearchView: View {
         }
         if !model.isSaving {
             sectionTitle("search.savedPlaces")
-            SavedPlacesChips(onSetHome: onSetHome, onSetWork: onSetWork, onAddSaved: onAddSaved)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+            SavedPlacesChips(
+                places: model.savedPlaces, onUse: model.select,
+                onSave: { saveRequest = SaveRequest(kind: $0) }, onDelete: { pendingDelete = $0 }
+            )
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
         }
 
         if !model.history.isEmpty {
@@ -249,78 +327,3 @@ public struct SearchView: View {
         EdgeInsets(top: 0, leading: Spacing.screenMargin, bottom: 0, trailing: Spacing.screenMargin)
     }
 }
-
-#if DEBUG
-/// CLAUDE.md 6.7 test matrisi: başlangıç, yazma ve "arama kullanılamıyor" halleri, iPhone SE ve Pro Max × `Large` ve
-/// `xxxLarge` × açık ve koyu. Ayrıca seçim kipi ("Durak ekle", "Benim konumum" satırıyla) aynı matriste.
-/// Kaynaklar önizleme verisidir (`PreviewSearchSources`).
-struct SearchViewPreviews: PreviewProvider {
-    private static let devices = ["iPhone SE (3rd generation)", "iPhone 17 Pro Max"]
-    private static let typeSizes: [DynamicTypeSize] = [.large, .xxxLarge]
-    private static let schemes: [ColorScheme] = [.light, .dark]
-    private enum Variant: String, CaseIterable {
-        case initial = "Başlangıç"
-        case typing = "Yazma"
-        case unavailable = "Kullanılamıyor"
-
-        var query: String { self == .initial ? "" : "Gazi" }
-        var sources: SearchSources {
-            self == .unavailable ? PreviewSearchSources.unavailableSources : PreviewSearchSources.sources
-        }
-    }
-
-    static var previews: some View {
-        Group {
-            browsePreviews
-            pickPreviews
-        }
-    }
-
-    private static var browsePreviews: some View {
-        ForEach(Variant.allCases, id: \.self) { variant in
-            ForEach(devices, id: \.self) { device in
-                ForEach(typeSizes, id: \.self) { typeSize in
-                    ForEach(schemes, id: \.self) { scheme in
-                        SearchPreviewHost(query: variant.query, sources: variant.sources)
-                            .environment(\.dynamicTypeSize, typeSize)
-                            .preferredColorScheme(scheme)
-                            .previewDevice(PreviewDevice(rawValue: device))
-                            .previewDisplayName(
-                                "\(variant.rawValue) · \(device) · \(typeSize) · "
-                                    + (scheme == .dark ? "koyu" : "açık")
-                            )
-                    }
-                }
-            }
-        }
-    }
-
-    private static var pickPreviews: some View {
-        ForEach(devices, id: \.self) { device in
-            ForEach(typeSizes, id: \.self) { typeSize in
-                ForEach(schemes, id: \.self) { scheme in
-                    SearchPreviewHost(query: "", mode: .pick(title: .addStop, offersCurrentLocation: true))
-                        .environment(\.dynamicTypeSize, typeSize)
-                        .preferredColorScheme(scheme)
-                        .previewDevice(PreviewDevice(rawValue: device))
-                        .previewDisplayName(
-                            "Seçim · \(device) · \(typeSize) · " + (scheme == .dark ? "koyu" : "açık"))
-                }
-            }
-        }
-    }
-}
-
-/// Önizlemede sorguyu hazır yazılmış gösterir.
-private struct SearchPreviewHost: View {
-    let query: String
-    var sources = PreviewSearchSources.sources
-    var mode: SearchMode = .browse
-
-    var body: some View {
-        let model = SearchModel(mode: mode, sources: sources, onSubmit: { _ in }, onSelect: { _ in })
-        model.query = query
-        return SearchView(model: model)
-    }
-}
-#endif
