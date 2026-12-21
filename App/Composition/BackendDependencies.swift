@@ -3,11 +3,14 @@ import AuthService
 import EntitlementService
 import Foundation
 import Networking
+import OnsarjCore
 import OnsarjDomain
 import PlaceService
 import RoutePlanningService
 import SavedPlacesService
 import StationService
+import Storage
+import TripService
 import VehicleService
 
 /// Backend bağlantısı: oturum, telefonla giriş, hesap, açılış yapılandırması, araç kataloğu, garaj, şarj istasyonları,
@@ -127,7 +130,8 @@ struct BackendDependencies: Sendable {
     /// Şarj duraklı plan (`/plans`, SSE) ve kayıtlı planlar (`/me/saved-plans`). Fixture kipinde bellekteki plan
     /// sunucusu (`FixtureRoutePlanServer`): araç ve etkin profil `vehicles`'tan, gerçek bacaklar `estimator`'dan;
     /// senaryo `-onsarjRouteScenario default|unreachable|slow|evening|failed|rateLimited` (`FixtureRoutePlanScenario`).
-    /// Kayıtlı planların fixture sunucusu (`FixtureSavedPlanBackend`) planları aynı sunucudan okur.
+    /// Kayıtlı planların fixture sunucusu (`FixtureSavedPlanBackend`) ve yolculukların fixture sunucusu
+    /// (`FixtureJourneyBackend`) planları aynı sunucudan okur; fixture kipinde yolculuk kaydı bellekteki veritabanında.
     func planning(vehicles: any VehicleRepository, estimator: any RouteEstimating) -> PlanningServices {
         #if DEBUG
         if isFixture {
@@ -135,16 +139,35 @@ struct BackendDependencies: Sendable {
             let server = FixtureRoutePlanServer(
                 vehicles: vehicles, estimator: estimator, scenario: FixtureRoutePlanScenario(value: value))
             let saved = FixtureSavedPlanBackend(planServer: server)
+            let journeys = FixtureJourneyBackend { planID in
+                await server.journeySummary(of: planID).map { FixtureJourneyPlan(summary: $0) }
+            }
             let planClient = APIClient(
                 configuration: FixtureTransport.configuration,
-                transport: FixtureTransport(routes: server.routes + saved.routes), tokens: session,
+                transport: FixtureTransport(routes: server.routes + saved.routes + journeys.routes), tokens: session,
                 locale: Self.interfaceLocale)
-            return PlanningServices(
-                planner: RemoteRoutePlanner(client: planClient), savedPlans: RemoteSavedPlans(client: planClient))
+            return PlanningServices(client: planClient, database: Self.localDatabase(inMemory: true))
         }
         #endif
-        return PlanningServices(
-            planner: RemoteRoutePlanner(client: client), savedPlans: RemoteSavedPlans(client: client))
+        return PlanningServices(client: client, database: Self.localDatabase(inMemory: false))
+    }
+
+    /// Cihazdaki veritabanı (K-06). Dosya açılamazsa (disk dolu, bozuk dosya) yolculuk kaydı bu açılışta bellekte
+    /// tutulur: navigasyon çalışır, yalnızca uygulama kapanınca yarım kalan yolculuk cihazdan okunamaz.
+    private static func localDatabase(inMemory: Bool) -> LocalDatabase {
+        if !inMemory {
+            do {
+                return try LocalDatabase.standard()
+            } catch {
+                Log(.journeys).error("Yerel veritabanı açılamadı: \(error.summary)")
+            }
+        }
+        do {
+            return try LocalDatabase.inMemory()
+        } catch {
+            // Bellekteki SQLite ancak süreç belleği tükendiğinde açılamaz; uygulama o noktada sürdürülemez.
+            fatalError("Bellekteki veritabanı açılamadı: \(error.summary)")
+        }
     }
 
     /// Fixture kipinde logolar yerel dosyadır; favori listesi onları kabul eden istemciyle çözülür.
@@ -262,8 +285,30 @@ struct BackendDependencies: Sendable {
     }
 }
 
-/// Plan servisleri: plan ve kayıtlı planlar. Fixture kipinde ikisi aynı bellek sunucusunu paylaşır.
+/// Plan servisleri: plan, kayıtlı planlar, yolculuklar ve navigasyon planının cihazdaki kopyası. Fixture kipinde
+/// hepsi aynı bellek sunucusunu paylaşır; yolculuk kaydı ve plan kopyası aynı yerel veritabanındadır.
 struct PlanningServices: Sendable {
     let planner: any RoutePlanning
     let savedPlans: any SavedPlans
+    let journeys: any JourneyRepository
+    let navigationPlans: any NavigationPlanStore
+
+    init(client: APIClient, database: LocalDatabase) {
+        planner = RemoteRoutePlanner(client: client)
+        savedPlans = RemoteSavedPlans(client: client)
+        journeys = RemoteJourneyRepository(client: client, database: database)
+        navigationPlans = RemoteNavigationPlanStore(client: client, database: database)
+    }
 }
+
+#if DEBUG
+extension FixtureJourneyPlan {
+    /// Plan sunucusunun özeti yolculuk fixture'ının biçimine; iki servis birbirini import etmez.
+    nonisolated fileprivate init(summary: FixturePlanJourneySummary) {
+        self.init(
+            isFeasible: summary.isFeasible, originName: summary.originName, destinationName: summary.destinationName,
+            distanceM: summary.distanceM, totalDurationS: summary.totalDurationS,
+            chargeStopCount: summary.chargeStopCount)
+    }
+}
+#endif

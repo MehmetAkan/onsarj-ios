@@ -23,6 +23,8 @@ struct RootView: View {
     let dependencies: AppDependencies
 
     @State private var router: AppRouter
+    /// "Sürüş" ile açılan navigasyon ekranı.
+    @State private var drive = DriveCoordinator()
     /// İstasyon sayfasının kademesi; sayfanın üst kenarı yalnızca orta kademedeyken haritaya bildirilir.
     @State private var stationSheetDetent: PresentationDetent = .medium
     /// Görünüm tercihi (Ayarlar → Ekran ve görünüm); pencereye uygulanır, açık modallar dahil tüm uygulamayı etkiler.
@@ -101,9 +103,12 @@ struct RootView: View {
             },
             content: { stationSheet }
         )
-        .sheet(isPresented: isRouteSheetPresented, onDismiss: router.presentPendingGarage) {
-            RouteSheet(dependencies: dependencies, router: router)
+        .sheet(isPresented: isRouteSheetPresented, onDismiss: routeSheetDismissed) {
+            RouteSheet(dependencies: dependencies, router: router, onStartDriving: startDriving)
         }
+        .driving(
+            drive, dependencies: dependencies,
+            canResume: router.flow == .home && dependencies.authGate.access == .registered)
     }
 
     /// Ana harita. Butonların açacağı ekranlardan yazılmamış olanın (kategoriler) isteği boştur. Arama sayfası büyük
@@ -267,6 +272,22 @@ struct RootView: View {
                 if !isPresented { router.closeRoute() }
             }
         )
+    }
+
+    /// "Sürüş": plan bırakılır ve Hedefler kapanır; navigasyon Hedefler kapandıktan sonra açılır.
+    private func startDriving(_ plan: RoutePlan) {
+        drive.request(plan)
+        router.closeRoute()
+    }
+
+    /// Hedefler kapandı: bekleyen garaj ya da navigasyon açılır.
+    private func routeSheetDismissed() {
+        router.presentPendingGarage()
+        Task {
+            await drive.presentPending(dependencies: dependencies) { message in
+                router.homeToast = .error(message)
+            }
+        }
     }
 
     /// Plan seçenekleri; arama sayfasıyla aynı sunum. Değişiklikler anında kaydedildiği için aşağı

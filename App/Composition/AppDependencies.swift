@@ -3,6 +3,7 @@ import AuthService
 import Foundation
 import LocationKit
 import MapEngine
+import NavigationEngine
 import OnsarjDomain
 import PhoneNumbers
 import PlaceService
@@ -133,6 +134,31 @@ final class AppDependencies {
 
     var savedPlans: any SavedPlans {
         planning.savedPlans
+    }
+
+    /// Yolculuk kaydı (`/journeys`); plan servisleriyle aynı backend kipinde.
+    var journeys: any JourneyRepository {
+        planning.journeys
+    }
+
+    /// Navigasyondaki planın cihazdaki kopyası; yarım kalan yolculuk açılışta bununla sürer (CLAUDE.md 5.5).
+    var navigationPlans: any NavigationPlanStore {
+        planning.navigationPlans
+    }
+
+    /// Uygulamanın tek navigasyon oturumu (CLAUDE.md 5.3 kural 5); telefon ekranı ve ileride CarPlay bunu dinler.
+    /// Debug'da `-onsarjNavigation simulated` konumu rota boyunca kendisi ilerletir (UI testleri ve masa başı deneme).
+    private(set) lazy var navigationSession = NavigationSession(mode: Self.navigationMode)
+
+    /// `-onsarjNavigation` argümanının `UserDefaults` anahtarı ve simülasyon değeri.
+    private static let navigationKey = "onsarjNavigation"
+    private static let simulatedNavigationValue = "simulated"
+
+    private static var navigationMode: NavigationSession.LocationMode {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: navigationKey) == simulatedNavigationValue { return .simulated }
+        #endif
+        return .live
     }
 
     /// Şarj ağı kataloğu (`/charging-networks`); backend kipi `vehicleRepository` ile aynıdır.

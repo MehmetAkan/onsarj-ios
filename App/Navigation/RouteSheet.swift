@@ -11,11 +11,14 @@ import SwiftUI
 /// olması `DestinationsView`'dadır). Sayfanın üst kenarı haritaya bildirilir; rota onun üstüne sığdırılır.
 /// Nokta seçimi için arama, bu sayfanın üstünde seçim kipinde açılır. Plan sonucu aynı modalın yığınındadır;
 /// şarj durağının istasyon detayı da oraya itilir ("Yol tarifi al" yok, solda geri). Araç yoksa "Araç ekle"
-/// Hedefler'i kapatır ve garajı açar. "Sürüş" navigasyon yazıldığında bağlanacak; istek boş. "Plan" yalnızca kayıtlı
+/// Hedefler'i kapatır ve garajı açar. "Sürüş" seçili planı bırakır ve Hedefler'i kapatır; navigasyon ardından açılır
+/// (`DriveCoordinator`). "Plan" yalnızca kayıtlı
 /// kullanıcıya açıktır (K-30): misafirde kayıt/giriş modalı bu sayfanın üstünde açılır.
 struct RouteSheet: View {
     let dependencies: AppDependencies
     @Bindable var router: AppRouter
+    /// "Sürüş"e dokunuldu; seçili plan verilir.
+    let onStartDriving: (RoutePlan) -> Void
 
     var body: some View {
         if let current = router.routeDraft {
@@ -38,7 +41,7 @@ struct RouteSheet: View {
                     onBack: router.closeRoute,
                     onPick: { router.routePick = $0 },
                     onAddVehicle: router.addVehicleFromRoute,
-                    onStartDriving: { _ in },
+                    onStartDriving: onStartDriving,
                     onPreviewChange: { router.routePreview = $0 },
                     authorizePlan: authorizePlan
                 ),

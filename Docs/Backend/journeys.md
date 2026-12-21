@@ -1,0 +1,115 @@
+# Yolculuklar (`/journeys`)
+
+**Durum:** İstemci ve navigasyon ekranı yazıldı (API-8 A, B), uygulamaya henüz bağlanmadı. İstemci `RemoteJourneyRepository`
+(`Packages/Services/Sources/TripService`); Debug'da `FixtureJourneyBackend`. Şema: sözleşmede `Journey`,
+`JourneyListItem`, `JourneyState`, `Checkpoint` ([onsarj-api.json](onsarj-api.json)). Yalnızca hesaplı kullanıcıya
+açıktır (K-30; misafir `403 registration_required`).
+
+## Uç noktalar
+
+| Yöntem | Yol | Gövde | Yanıt | İstemcide |
+|---|---|---|---|---|
+| `POST` | `/journeys` | `{ plan_id }` | `201 Journey` (`created`); aynı plan için aynı yolculuk | Plan sonucunda "Sürüş" (B partisi) |
+| `GET` | `/journeys/{id}` | — | `200 Journey` | Uygulama açılınca, bağlantı gelince eşitleme |
+| `GET` | `/journeys?status=active` | — | `200 { journeys: [JourneyListItem] }`, en yeni başta | Açılışta yarım kalan navigasyonu bulmak |
+| `POST` | `/journeys/{id}/actions` | `{ action, expected_version?, station_id? }` | `200 Journey` | Navigasyon ve durak akışı |
+| `POST` | `/journeys/{id}/checkpoints` | `Checkpoint` | `204` | Navigasyonda 12 sn'de bir; konum değişmediyse gönderilmez, batarya gönderilmez (`PositionReporter`) |
+| `POST` | `/journeys/{id}/applied-plan` | `{ plan_id }` | `200 Journey` | Yeniden plan navigasyona uygulanınca (C partisi) |
+| `POST` | `/journeys/{id}/replans` | `{ longitude, latitude, soc_fraction, via? }` | `202 Plan` | C partisi; henüz yazılmadı |
+
+```json
+{
+  "id": "journey_1",
+  "state": "navigating",
+  "active_plan_id": "plan_ok",
+  "pending_plan_id": null,
+  "version": 2,
+  "last_checkpoint": {
+    "sequence": 1797830000123,
+    "recorded_at": "2026-12-21T12:00:00Z",
+    "longitude": 30.7,
+    "latitude": 36.9,
+    "horizontal_accuracy_m": 8,
+    "soc_fraction": 0.6
+  },
+  "created_at": "2026-12-21T11:58:00Z",
+  "updated_at": "2026-12-21T12:00:00Z",
+  "ended_at": null
+}
+```
+
+Liste satırı (`JourneyListItem`) bu alanlara `origin_name`, `destination_name`, `distance_m`, `total_duration_s`,
+`charge_stop_count` ekler (hepsi `null` olabilir).
+
+**Eylemler ve geçişler** (`JourneyState.applying`, sözleşmedeki tabloyla aynı): `start` created → navigating;
+`arrive_at_charger` navigating → at_charger; `start_charging` at_charger → charging; `finish_charging` charging →
+navigating; `skip_charger` at_charger → navigating; `pause` navigating/at_charger/charging → paused; `resume` paused →
+navigating; `complete` bitmemiş her durum (created hariç) → completed; `cancel` bitmemiş her durum → cancelled.
+`station_id` yalnızca `finish_charging` ile gönderilir.
+
+**Konum sıra numarası:** `sequence`, cihazda artan sayaçtır. İstemci her bildirimde
+`max(son verilen + 1, şimdiki Unix milisaniyesi)` verir; böylece uygulama silinip yeniden kurulsa da sıra geriye
+gitmez ve sunucu yeni kaydı eski sayıp atmaz. Backend'in sayıyı `int64` olarak saklaması gerekir.
+
+## Hata eşlemesi (`JourneyError`)
+
+| Yanıt | Hata |
+|---|---|
+| `404` | `notFound` |
+| `410` | `planExpired` |
+| `409 plan_not_feasible` | `planNotFeasible` |
+| `409 stale_plan` | `stalePlan` |
+| `409 invalid_transition` | `invalidTransition` |
+| `409 version_conflict` | `versionConflict` |
+| `403 registration_required` | `registrationRequired` |
+| Bağlantı yok / zaman aşımı | `offline` |
+| Diğerleri (`422` dahil) | `unavailable` |
+
+Geçersiz kayıt (kimlik, bilinen durum, etkin plan, sürüm ya da tarihler eksik) listede atlanır, tek kayıt yanıtında
+`unavailable` olur. Kullanıcıya gösterilen metinler navigasyon ekranıyla (B partisi) eklenecek.
+
+## Cihazdaki kayıt (CLAUDE.md 5.5, K-06)
+
+`JourneyLocalStore`, yerel veritabanında (`Storage/LocalDatabase`, GRDB) şunları tutar:
+- **Bitmemiş son yolculuk**, sunucu yanıtı biçiminde (`JourneyDTO`). Bağlantı yokken uygulama yeniden açılsa da
+  navigasyon buna dayanır. Yolculuk bitince (tamamlanma, iptal) yolculuğun bütün kayıtları silinir.
+- **Gönderilemeyen son konum.** Bağlantı yokken konum bildirimi hata vermez. Sunucu yalnızca son konumu tuttuğu için
+  biriken kayıtlar değil, yalnızca en son konum saklanır ve bağlantı gelince gönderilir.
+- **Konum sıra sayacı.**
+
+**Navigasyon planının kopyası** (`RoutePlanningService/RemoteNavigationPlanStore`). Navigasyon başlarken yolculuğun
+planı `GET /plans/{id}?geometry=simplified` ile alınır ve yanıt olduğu gibi (`PlanDTO`) aynı veritabanına yazılır.
+Yalnızca son plan tutulur. İstek navigasyonu bekletmez.
+
+Açılışta yarım kalan yolculuk varsa:
+1. Plan önce bu kopyadan çözülür; böylece bağlantı yokken de sürer.
+2. Bağlantı varsa plan arka planda yeniden alınır ve kopya tazelenir.
+3. Kopya yoksa plan backend'den istenir.
+4. Plan hiçbir yerden alınamazsa sürdürme sorulmaz.
+
+Etkin yolculuk yoksa kopya silinir.
+
+- **Kimlik:** plan kimliği önerilen planın ya da bir alternatifin `plan_id`'si olabilir (B-03). İstemci yanıtta
+  kimliği tutan sonucu seçer: `id` eşitse `result`, değilse `alternatives[].plan_id`.
+- **Noktalar:** yanıtın `waypoints`'inden kurulur (şarj durakları dışındakiler; ad ve konum). İstekteki yer bilgisi
+  (alt başlık, istasyon) cihazda tutulmaz.
+- **Hata eşlemesi:** `404` ve `410` → plan süresi dolmuş (`expired`); bağlantı hatası → `offline`.
+
+## Fixture (`FixtureJourneyBackend`, `#if DEBUG`)
+
+Bellekte, uygulama açık kaldıkça yaşar. Planın varlığı ve uygulanabilirliği dışarıdan verilir (`FixtureJourneyPlan`).
+Backend gibi doğrular: bilinmeyen plan ya da yolculuk `404`; uygulanamaz plan `409 plan_not_feasible`; geçersiz geçiş
+`409 invalid_transition`; tutmayan `expected_version` `409 version_conflict`; `finish_charging` dışında `station_id`
+ya da bilinmeyen eylem `422`; bekleyen olmayan planın uygulanması `409 stale_plan`. Her değişiklikte `version` bir
+artar, bitişte `ended_at` yazılır. Konumda yalnızca en büyük sıra numaralı kayıt tutulur; bitmiş yolculukta konum
+etkisizdir.
+
+## Açık noktalar
+
+- **Canlı güncelleme akışı yok** (K-11: SSE, kopunca yoklama). Önerilen `GET /journeys/{id}/events` ve olayları
+  [backend-eksikler.md](backend-eksikler.md) B-26'da; backend yanıt verene kadar iOS'ta `LiveUpdateService` yazılmaz.
+- **Checkpoint'te batarya:** araçtan canlı batarya alınmadığı için `soc_fraction` gönderilmiyor; tahmin backend'de
+  konumdan ve plandan yapılmalı.
+- **Navigasyon geometrisi:** istemci rotayı planın durak sırasıyla Mapbox Navigation SDK'ya hesaplatır
+  (`result.geometry` yalnızca önizleme; `NavigationEngine/NavigationRequest`). SDK yoldan çıkınca durakları koruyarak
+  rotayı kendisi yeniler; şarj planının yenilenmesi (`/replans`) henüz yazılmadı.

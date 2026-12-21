@@ -77,6 +77,7 @@ let package = Package(
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "Telemetry", package: "Core"),
                 .product(name: "Networking", package: "Core"),
+                .product(name: "Storage", package: "Core"),
             ]
         ),
         .target(

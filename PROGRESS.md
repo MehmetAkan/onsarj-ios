@@ -133,6 +133,168 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 98 — API-8: yarım kalan navigasyonu sürdürme
+
+**Tarih:** 2026-12-21
+
+**Ne yapıldı**
+- Domain'e `NavigationPlanStore` protokolü eklendi. Navigasyondaki planın cihazdaki kopyasını yönetir: `storedPlan`, `refreshPlan` (`GET /plans/{id}`) ve `discardPlans`.
+- `RoutePlanningService/RemoteNavigationPlanStore` yazıldı:
+  - Plan yanıtı (`PlanDTO`) yerel veritabanına olduğu gibi yazılır ve yalnızca son plan tutulur.
+  - Okurken `RoutePlanMapper.storedPlan` önerileni ya da kimliği tutan alternatifi seçer. Noktaları planın `waypoints`'inden kurar.
+- Navigasyon başlarken plan arka planda cihaza yazılıyor. Açılışta (kayıtlı kullanıcı, ana harita) yarım kalan yolculuk aranıyor:
+  - Önce cihazdaki kayda, kayıt yoksa sunucudaki etkin listeye bakılır. Bağlantı varsa sunucudaki hali esas alınır.
+  - Plan önce cihazdaki kopyadan gelir, ardından backend'den tazelenir. Kopya yoksa backend'den istenir.
+- Açılışta "Yarım kalan navigasyon" sorusu çıkıyor:
+  - "Devam et" navigasyonu sıradaki duraktan sürdürür.
+  - "Bitir" yolculuğu iptal eder (`cancel`) ve kopyayı siler.
+- Fixture plan sunucusu artık alternatif kimliğiyle `GET /plans/{id}` isteğine de planı dönüyor (B-03 ile aynı davranış).
+
+**Dosyalar**
+- Yeni:
+  - `Packages/Domain/Sources/OnsarjDomain/Protocols/NavigationPlanStore.swift`
+  - `Packages/Services/Sources/RoutePlanningService/RemoteNavigationPlanStore.swift`, `DTO/RoutePlanMapper+Stored.swift`
+  - `App/Navigation/DriveCoordinator+Resume.swift`
+  - `Packages/Services/Tests/ServicesTests/NavigationPlanStoreTests.swift`
+- Değişen:
+  - `Packages/Services/Package.swift`: `RoutePlanningService`'e `Storage` bağımlılığı. Mehmet'in kararıyla ("İkisi birden").
+  - `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanServer.swift`
+  - `App/Composition/BackendDependencies.swift` (`PlanningServices` tek veritabanını paylaşır), `App/Composition/AppDependencies.swift`, `App/Navigation/DriveCoordinator.swift`, `App/Navigation/DrivePresenter.swift`, `App/RootView.swift`
+  - `Localizable.xcstrings`: 5 `navigation.resume.*` metni (tr/en)
+  - `Docs/Backend/journeys.md`: "Navigasyon planının kopyası"
+
+**Kararlar**
+- Yarım kalan yolculukta planın kaynağı (Mehmet, 2026-12-21): önce cihazdaki kopya, bağlantı varsa backend'den tazeleme.
+- Varsayım: soru yalnızca kayıtlı kullanıcıya ve ana haritada sorulur. Plan hiçbir yerden alınamazsa soru çıkmaz, sonraki açılışta yeniden denenir.
+- "Bitir" bağlantı yokken gönderilemezse yolculuk sunucuda yarım kalır ve sonraki açılışta yeniden sorulur.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:31 · tests(Core) 0:05 · tests(Domain) 0:05 · tests(Services) 0:13 · toplam 0:57. Geçti: Core 81, Domain 83, Services 204.
+- `verify.sh ui NavigationPresentationTests` (iOS 27): build 0:11 · ui 0:40 · toplam 0:51. 1/1 geçti.
+
+**Bilinen eksikler**
+- Sürdürme sorusunun UI testi yok. Fixture kipinde yolculuk ve veritabanı bellekte tutuluyor, uygulama yeniden açılınca kayboluyor. Test, fixture'ın cihazda kalıcı bir kipini gerektirir.
+- Sürdürülen planın noktaları yalnızca ad ve konum taşır. İstekteki alt başlık ve istasyon bilgisi cihazda tutulmuyor.
+
+**Sıradaki adım**
+- C partisi: yeniden plan (`/replans`, `/applied-plan`). Canlı güncelleme kanalı B-26'ya backend yanıtı bekliyor.
+
+## Adım 97 — API-8b: navigasyon motoru ve ekranı, "Sürüş" bağlantısı, konum bildirimi
+
+**Tarih:** 2026-12-21
+
+**Ne yapıldı**
+- Mapbox Navigation SDK 3.33.1 eklendi (`MapboxNavigationCore`, `MapboxDirections`; yalnızca `NavigationEngine`). SDK Maps 11.33.1'i sabitliyor, harita sürümü değişmedi. Swift 6 ile uyumlu; yalnızca SDK'nın kendi kullanımdan kalkma uyarıları var.
+- `NavigationEngine` yazıldı:
+  - `NavigationSession`: uygulamanın tek oturumu (`@Observable`). `.live` ya da `.simulated` kipte açılır. Rotayı planın durak sırasıyla SDK'ya hesaplatır ve `status` ile `events` yayınlar.
+  - Diğer tipler: `NavigationRequest` (plandan durak listesi), `NavigationStatus` (aşama, manevra, kalan mesafe ve süre, konum), `NavigationEvent` (durağa varış, hedefe varış, yeniden rota), `ManeuverMapper`, `NavigationTracker` ve `NavigationMap` (SDK haritası, SwiftUI köprüsü).
+- `NavigationFeature` yazıldı:
+  - Ekran parçaları: `NavigationScreen`, `ManeuverBanner`, `TripSummaryBar` (varış saati, kalan mesafe, sıradaki durak ve varıştaki batarya), `StopActionCard` (şarja başla, şarj bitti, durağı atla, bitir).
+  - Durak akışı yolculuk eylemlerine bağlandı. `JourneySync` eylemleri yerelde hemen uygular, sunucuya sırayla gönderir; bağlantı yokken bekletir ve `versionConflict`'te bir kez yeniden dener.
+  - Yarıda kalan yolculuk, son konumun düştüğü bacaktan sürdürülür (`ResumePoint`).
+- C partisinden konum bildirimi: `PositionReporter` 12 sn'de bir `POST /journeys/{id}/checkpoints` gönderir; konum değişmediyse göndermez. Her turda bekleyen eylemleri de yeniden dener, bağlantı geri gelince sıra en geç bir turda boşalır.
+- `Info.plist`'e arka plan modları eklendi (`location`, `audio`). `AppIcon`'a 8 manevra simgesi (Lucide SVG), String Catalog'a 22 `navigation.*` metni (tr/en) eklendi.
+- Canlı güncelleme uç noktası sözleşmede yok. `backend-eksikler.md`'ye B-26 olarak yazıldı.
+- Uygulamaya bağlandı:
+  - Plan sonucunda "Sürüş" seçili planı bırakır ve Hedefler'i kapatır. Ardından `DriveCoordinator` plandan yolculuk oluşturur (`POST /journeys`) ve navigasyonu tam ekran açar.
+  - Yolculuk oluşturulamazsa ana haritada kırmızı bildirim çıkar: "Navigasyon başlatılamadı…".
+  - Tek `NavigationSession` `AppDependencies`'te tutulur. Debug'da `-onsarjNavigation simulated` ile konum rota boyunca kendiliğinden ilerler.
+  - Yolculuk deposu plan servisleriyle aynı backend kipindedir. Fixture kipinde `FixtureJourneyBackend` planları plan sunucusundan okur (`journeySummary(of:)`) ve kayıtları bellekteki veritabanında tutar.
+- Doğrulama sırasında bulunan iki hata düzeltildi:
+  - Navigasyon haritası çizilmiyordu, çünkü SDK sağlayıcısı gözlenmiyordu.
+  - Mapbox süsleri (pusula, logo, kaynak gösterimi) üst ve alt şeritlerin altında kalıyordu; artık şeritlerin dışında duruyor.
+
+**Dosyalar**
+- Yeni:
+  - `Packages/MapboxKit/Sources/NavigationEngine/`: `NavigationSession.swift`, `NavigationRequest.swift`, `NavigationStatus.swift`, `NavigationEvent.swift`, `ManeuverMapper.swift`, `NavigationTracker.swift`, `NavigationMap.swift`
+  - `App/Navigation/DriveCoordinator.swift`, `App/Navigation/DrivePresenter.swift`, `OnsarjUITests/NavigationPresentationTests.swift`
+  - `Packages/Services/Sources/RoutePlanningService/Fixtures/FixturePlanJourneySummary.swift`
+  - `Packages/Features/Sources/NavigationFeature/`: `NavigationScreen.swift`, `NavigationScreenModel.swift`, `NavigationSummary.swift`, `NavigationText.swift`, `JourneySync.swift`, `PositionReporter.swift`, `ResumePoint.swift`, `Components/ManeuverBanner.swift`, `Components/TripSummaryBar.swift`, `Components/StopActionCard.swift`
+  - `Packages/Core/Sources/DesignSystem/` asset kataloğu: `lucide-arrow-up`, `lucide-arrow-up-left`, `lucide-arrow-up-right`, `lucide-corner-up-left`, `lucide-rotate-ccw`, `lucide-merge`
+  - Testler: `Packages/MapboxKit/Tests/MapboxKitTests/NavigationRequestTests.swift`, `Packages/Features/Tests/FeaturesTests/NavigationFeatureTests.swift`
+- Değişen:
+  - `Packages/MapboxKit/Package.swift`: Navigation SDK bağımlılığı. Mehmet'in onayıyla.
+  - `Packages/Core/Sources/DesignSystem/` içinde `AppIcon`, `Localizable.xcstrings`, `App/Support/Info.plist`
+  - `Docs/Backend/journeys.md`, `Docs/Backend/backend-eksikler.md` (B-26)
+  - `App/Composition/AppDependencies.swift` (yolculuk deposu, navigasyon oturumu), `App/Composition/BackendDependencies.swift` (`PlanningServices.journeys`, yerel veritabanı), `App/Navigation/RouteSheet.swift`, `App/RootView.swift`
+  - `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanServer.swift` (`journeySummary(of:)`)
+  - `Onsarj.xcodeproj`: `Storage`, `TripService`, `NavigationFeature` ürünleri Onsarj hedefine bağlandı (Mehmet, Xcode'dan)
+  - `Package.resolved` dosyaları (uygulama, Core, MapboxKit, Services): SwiftPM çözümlemesi
+- Silinen: `NavigationEngine/NavigationEngine.swift` ve `NavigationFeature` yer tutucuları.
+
+**Kararlar**
+- Plandan sapma (yönetici onaylı): SDK'nın yeniden rotalaması açık kalır. Yoldan çıkınca duraklar korunur ve çevrimdışı da çalışır. Şarj planını yenilemek için `rerouted` olayı yayınlanır. Daha hızlı rota ve alternatif arama kapalı.
+- Varsayım (yönetici onaylı): hedefe varmadan "Bitir" `cancel` gönderir. Hedefe varınca kendiliğinden `complete` gider.
+- Checkpoint'te batarya gönderilmiyor (araçtan canlı veri yok) ve konum doğruluğu gönderilmiyor.
+- Varsayım: yolculuk "Sürüş"e basıldıktan sonra Hedefler kapanınca oluşturulur; bu kısa sürede ekranda bekleme göstergesi yok.
+- Cihazdaki veritabanı açılamazsa yolculuk kaydı o açılışta bellekte tutulur. Bellekteki veritabanı da açılamazsa uygulama durur (`fatalError`); bu yalnızca süreç belleği tükenince olur.
+
+**Doğrulama**
+- `verify.sh quick` (motor ve ekran): lint 0:03 · build 0:18 · tests(Features) 0:32 · toplam 0:55. Geçti: Features 3, MapboxKit 24, Core 81.
+- Uygulama bağlantısından sonra `verify.sh quick`: lint 0:03 · build 0:19 · tests(Features) 0:26 · tests(MapboxKit) 0:22 · toplam 1:10. Geçti: Features 4, MapboxKit 3 (Core, Domain, Services aynı içerikle daha önce geçti: Core 81, Services 202).
+- `verify.sh ui NavigationPresentationTests` (iOS 27): build 0:11 · ui 0:36 · toplam 0:46. 1/1 geçti: "Sürüş" navigasyonu açıyor, rota ve harita çiziliyor, Mapbox süsleri şeritlerin dışında, "Bitir" ana haritaya dönüyor.
+
+**Bilinen eksikler**
+- (Adım 98'de yapıldı.) Açılışta yarım kalan yolculuğu sürdürmek için yolculuğun planı gerekiyor. Planı kimliğiyle almak (`GET /plans/{id}`, Domain'de `RoutePlanning`'e yeni yöntem) ya da planı cihazda saklamak karar istiyor.
+- Navigasyon haritasındaki yer adları İngilizce görünüyor (`localizeLabels`); ayrıca bakılacak.
+- Bekleyen eylem sırası yalnızca bellekte. Uygulama kapanırsa sunucudaki son durumdan sürülür.
+- Navigasyon haritası SDK'nın varsayılan Standard stilini kullanıyor; kendi stilimiz ayrı bir iş.
+- `/journeys/{id}/replans` ve `/applied-plan` yazılmadı: yeni planın hesaplanıp kullanıcıya önerilmesi plan akışına ve uygulama katmanına bağlı.
+- `LiveUpdateService` yazılmadı: B-26'ya backend yanıtı bekleniyor.
+
+**Sıradaki adım**
+- Yarım kalan yolculuğu sürdürme (karar sonrası); ardından yeniden plan (C).
+
+## Adım 96 — API-8a: yolculuk veri katmanı ve yerel veritabanı (GRDB)
+
+**Tarih:** 2026-12-21
+
+**Ne yapıldı**
+- K-06 (GRDB) uygulandı. `Storage` hedefine GRDB 7.12.1 eklendi (`.upToNextMinor`). `LocalDatabase` genel bir belge deposudur: kayıtlar tür ve kimliğe göre ham veri olarak tutulur, şema göçleri vardır. Dosya `Application Support/Onsarj/local.sqlite`'tadır ve yedeğe girmez. GRDB yalnızca `Storage`'da import edilir.
+- Domain'e eklenenler:
+  - Modeller: `Journey`, `JourneyState` (geçiş tablosu `applying`), `JourneyAction`, `JourneyPosition`, `JourneyCheckpoint`, `JourneySummary`, `JourneyError`.
+  - Protokol: `JourneyRepository`.
+  - `JourneyAction` bir struct'tır (`kind` + `finishCharging` için istasyon). Bu yapı, geçiş tablosunun sözlükle tutulmasını sağlar.
+- `TripService` içine şunlar yazıldı:
+  - `RemoteJourneyRepository`, DTO'lar, `JourneyMapper` ve `JourneyRequests`.
+  - `JourneyLocalStore`. Bitmemiş son yolculuğu ve gönderilemeyen son konumu saklar. Sıra numarası `max(son + 1, şimdiki ms)` ile verilir.
+- Fixture `FixtureJourneyBackend` backend gibi doğrular: `404`, `plan_not_feasible`, `invalid_transition`, `version_conflict`, `stale_plan` ve `422`. Her değişiklikte sürüm artar.
+- Belgeler: `Docs/Backend/journeys.md` (yeni) ve `README.md` tablosu.
+
+**Dosyalar**
+- Yeni:
+  - `Packages/Core/Sources/Storage/LocalDatabase.swift`, `LocalDatabaseError.swift`
+  - `Packages/Domain/Sources/OnsarjDomain/Models/Journey.swift`, `JourneyState.swift`, `JourneyAction.swift`, `JourneyCheckpoint.swift`, `JourneySummary.swift`, `JourneyError.swift`
+  - `Packages/Domain/Sources/OnsarjDomain/Protocols/JourneyRepository.swift`
+  - `Packages/Services/Sources/TripService/RemoteJourneyRepository.swift`, `JourneyRequests.swift`, `JourneyLocalStore.swift`, `DTO/JourneyDTOs.swift`, `DTO/JourneyMapper.swift`, `Fixtures/FixtureJourneyBackend.swift`, `Fixtures/FixtureJourneyBackend+Support.swift`
+  - Testler: `Packages/Core/Tests/CoreTests/LocalDatabaseTests.swift`, `Packages/Domain/Tests/DomainTests/JourneyStateTests.swift`, `Packages/Services/Tests/ServicesTests/JourneyRepositoryTests.swift`, `JourneyCheckpointTests.swift`
+  - `Docs/Backend/journeys.md`
+- Değişen:
+  - `Packages/Core/Package.swift`: GRDB bağımlılığı. Mehmet'in onayıyla.
+  - `Packages/Core/Sources/OnsarjCore/Log.swift`: `.journeys` kategorisi.
+  - `Docs/Backend/README.md`
+  - `Onsarj.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`: SwiftPM grdb 7.12.1'i ekledi.
+- Silinen: `Packages/Services/Sources/TripService/TripService.swift` (yer tutucu).
+
+**Kararlar**
+- K-06: GRDB (Mehmet, 2026-12-21).
+- K-11: SSE, kopunca yoklama (Mehmet, 2026-12-21). Bu adımda kod yok, C partisinde uygulanacak.
+- Mapbox Navigation SDK 3.33.1'in eklenmesi onaylandı (Mehmet, 2026-12-21). B partisinde eklenecek; Maps 11.33.1 değişmiyor.
+- Plandan sapma: kalıcı kayıt `Storage`'da `JourneyStore` olarak değil, genel belge deposu (`LocalDatabase`) olarak kuruldu. Yolculuğa özgü kısım `TripService/JourneyLocalStore` içinde. Sebebi: `Core` Domain'i bilmez ve GRDB tek hedefte kalmalı.
+- Bağlantı yokken biriken konumlar sıraya alınmıyor, yalnızca son konum saklanıyor. Sebebi: sunucu da yalnızca son konumu tutuyor.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:22 · tests(Core) 0:05 · tests(Domain) 0:03 · tests(Services) 0:11 · toplam 0:44. Geçti: Core 81, Domain 83, Services 202 test.
+
+**Bilinen eksikler**
+- Uygulamaya henüz bağlanmadı. `App/Composition` ve "Sürüş" akışı B partisinde yapılacak.
+- `Storage` ve `TripService` ürünleri Onsarj hedefine bağlı değil. Bağlama Xcode'dan yapılıyor (pbxproj).
+- Planın çevrimdışı kaydı (navigasyon için plan anlık görüntüsü) B partisinde yapılacak. `RoutePlanningService`'e `Storage` bağımlılığı gerekebilir (Package.swift).
+- `/journeys/{id}/replans`, konum bildirimi döngüsü ve canlı güncelleme C partisinde yapılacak.
+
+**Sıradaki adım**
+- API-8 B: Navigation SDK, `NavigationEngine`, `NavigationFeature`, "Sürüş" → `POST /journeys` ve yarım kalan yolculuğu sürdürme.
+
 ## Adım 95 — Haritada balonlar istasyon pinlerinin üstünde
 
 **Tarih:** 2026-12-21

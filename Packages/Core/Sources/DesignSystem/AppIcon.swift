@@ -230,6 +230,22 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case inspectStop
     /// Kaydedilecek yeri haritada iğneyle seçme. Lucide `map`
     case chooseOnMap
+    /// Navigasyon manevrası: düz devam. Lucide `arrow-up`
+    case maneuverStraight
+    /// Navigasyon manevrası: hafif sola, sol çıkış. Lucide `arrow-up-left`
+    case maneuverSlightLeft
+    /// Navigasyon manevrası: hafif sağa, sağ çıkış. Lucide `arrow-up-right`
+    case maneuverSlightRight
+    /// Navigasyon manevrası: sola dön. Lucide `corner-up-left`
+    case maneuverLeft
+    /// Navigasyon manevrası: sağa dön. Lucide `corner-up-right`
+    case maneuverRight
+    /// Navigasyon manevrası: U dönüşü. Lucide `undo-2`
+    case maneuverUTurn
+    /// Navigasyon manevrası: döner kavşak. Lucide `rotate-ccw`
+    case maneuverRoundabout
+    /// Navigasyon manevrası: şerit birleşmesi. Lucide `merge`
+    case maneuverMerge
 
     fileprivate enum Source {
         case symbol(String)
@@ -338,6 +354,14 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .planMap: .lucide("map")
         case .chooseOnMap: .lucide("map")
         case .inspectStop: .lucide("zoom-in")
+        case .maneuverStraight: .lucide("arrow-up")
+        case .maneuverSlightLeft: .lucide("arrow-up-left")
+        case .maneuverSlightRight: .lucide("arrow-up-right")
+        case .maneuverLeft: .lucide("corner-up-left")
+        case .maneuverRight: .lucide("corner-up-right")
+        case .maneuverUTurn: .lucide("undo-2")
+        case .maneuverRoundabout: .lucide("rotate-ccw")
+        case .maneuverMerge: .lucide("merge")
         }
     }
 }

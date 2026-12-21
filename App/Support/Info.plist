@@ -12,5 +12,10 @@
 	<string>$(ONSARJ_SUPPORT_URL)</string>
 	<key>ONSARJ_TERMS_URL</key>
 	<string>$(ONSARJ_TERMS_URL)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>location</string>
+	</array>
 </dict>
 </plist>

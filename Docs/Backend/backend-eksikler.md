@@ -43,6 +43,7 @@ bulunur; token, telefon numarası, konum ve gövde yazılmaz.
 | B-23 | Profil fotoğrafı ile ayrı ad ve soyad alanları | P3 | `User`, önerilen `PUT /me/avatar` |
 | B-24 | Yasal belgelerin güncel sürümü ve adresi | P1 | `AppConfig`, `PUT /me/consents` |
 | B-25 | Push bildiriminde uygulamanın kendi sesi | P2 | APNs yükü (`aps.sound`) |
+| B-26 | Navigasyon sırasında canlı güncelleme kanalı yok | P1 | önerilen `GET /journeys/{id}/events` (SSE) |
 
 ### B-18 · Boş gelen veri alanları (P2, önceki turdan)
 
@@ -151,6 +152,25 @@ bulunur; token, telefon numarası, konum ve gövde yazılmaz.
   çalar; ayrıca bir şey gerekmez. Android kendi kanal sesini kullanır (aynı ses dosyası Android ekibine verilecek).
 - **iOS'ta etkilenen ekran:** push bildirimleri (henüz bağlanmadı, K-09).
 - **Kanıt:** proje sahibinin kararı (2026-12-20).
+
+### B-26 · Navigasyon sırasında canlı güncelleme kanalı yok (P1)
+
+- **Uç nokta / şema:** önerilen `GET /journeys/{id}/events` (`text/event-stream`), plan akışıyla
+  (`GET /plans/{id}/events`) aynı kurallar: `id:` alanı, `Last-Event-ID` ile devam, belirli aralıkla `: keep-alive`.
+- **Mevcut durum:** sözleşmede (1.4.0) yolculuk için yalnızca istek-yanıt uçları var (`/journeys`, `/actions`,
+  `/checkpoints`, `/replans`, `/applied-plan`). Sıradaki şarj istasyonunun doluluğu ya da arızası, batarya tahmini ve
+  yeni plan önerisi navigasyon sırasında istemciye ulaşamıyor. K-11 kararı: SSE, kopunca yoklama.
+- **Beklenen:** akışta en az şu olaylar (adlar öneridir, backend belirler):
+  - `journey` — yolculuğun güncel hali (`Journey`; ör. `pending_plan_id` dolunca istemci yeni planı önerir).
+  - `station_status` — planın kalan şarj duraklarından birinin durumu değişti (`station_id`, uygun konnektör sayısı,
+    arıza).
+  - `forecast` — kalan duraklara ve hedefe varıştaki tahmini batarya (son checkpoint'e göre).
+  - Yolculuk bitince (`completed`, `cancelled`) son olay ve akışın kapanması.
+  Yoklama yedeği için: `GET /journeys/{id}` yanıtına aynı bilgilerin (durak durumları, tahmin) eklenmesi ya da
+  önerilen yoklama aralığının belirtilmesi.
+- **iOS'ta etkilenen ekran:** navigasyon ekranı (durak kartı, alt şeritteki varış bataryası), CarPlay. Bağlantı
+  yokken iOS verinin güncel olmadığını gösterir (CLAUDE.md 5.5); bu madde yalnızca bağlantı varken akan veriyle ilgili.
+- **Kanıt:** `onsarj-api.json` 1.4.0 yol listesi (2026-12-21); istek yazılmadı.
 
 ---
 

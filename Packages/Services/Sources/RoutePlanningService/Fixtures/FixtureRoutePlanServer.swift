@@ -98,7 +98,10 @@ public actor FixtureRoutePlanServer {
 
     private func plan(_ request: URLRequest) -> FixtureTransport.Response {
         let id = Self.segment(1, of: request)
-        guard let job = jobs[id] else { return .error(404, code: "not_found") }
+        // Alternatifin kimliği de planı döner (B-03); istemci kimliği tutan sonucu seçer.
+        guard let job = jobs[id] ?? jobs.values.first(where: { $0.stations[id] != nil }) else {
+            return .error(404, code: "not_found")
+        }
         if job.cancelled { return Self.status(id, PlanDTO.cancelled) }
         if scenario == .failed {
             return .json(
@@ -160,6 +163,22 @@ public actor FixtureRoutePlanServer {
         let result = plan.id == planID ? plan.result : plan.alternatives?.first { $0.planID == planID }
         return FixtureSavedPlanSource(
             body: body, distanceM: result?.summary?.distanceM, totalDurationS: result?.summary?.totalDurationS,
+            chargeStopCount: result.map { ($0.chargeStops ?? []).count })
+    }
+
+    // MARK: - Yolculuklar
+
+    /// Yolculuk fixture'ı için planın özeti; plan önerilen ya da bir alternatif olabilir. Plan yoksa ya da iptal
+    /// edildiyse `nil`.
+    public func journeySummary(of planID: String) -> FixturePlanJourneySummary? {
+        guard let job = jobs.values.first(where: { $0.stations[planID] != nil }), !job.cancelled,
+            let plan = try? JSONDecoder().decode(PlanDTO.self, from: job.response)
+        else { return nil }
+        let result = plan.id == planID ? plan.result : plan.alternatives?.first { $0.planID == planID }
+        return FixturePlanJourneySummary(
+            isFeasible: plan.feasibility == PlanDTO.feasible && result != nil,
+            originName: result?.waypoints?.first?.name, destinationName: result?.waypoints?.last?.name,
+            distanceM: result?.summary?.distanceM, totalDurationS: result?.summary?.totalDurationS,
             chargeStopCount: result.map { ($0.chargeStops ?? []).count })
     }
 

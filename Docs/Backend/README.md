@@ -24,6 +24,7 @@ sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-i
 | [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu (`/charging-networks`): arama ve kimlikle getirme | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
 | [stations.md](stations.md) | Şarj istasyonları: harita (`/stations/map`, backend kümeleri), yakındakiler (`/stations/nearby`, süzgeç ve sıralama), detay (`/stations/{id}`, üniteler), favoriler (`/me/favorites`) ve oylar (`/stations/{id}/rating`) | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
 | [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota, K-28: Mapbox Directions) ve şarj duraklı plan: `POST /plans`, `GET /plans/{id}`, durak alternatifleri (sözleşme 1.4.0); kayıtlı planlar (`/me/saved-plans`) | Ön rota Mapbox Directions (K-28); plan `RemoteRoutePlanner` ile backend'den (API-6 bulguları: [api-inceleme.md](api-inceleme.md) bölüm 12), Debug fixture kipinde `FixtureRoutePlanServer`'dan; kayıtlı planlar `RemoteSavedPlans`, fixture `FixtureSavedPlanBackend` |
+| [journeys.md](journeys.md) | Yolculuklar (`/journeys`): oluşturma, durum eylemleri, konum bildirimi, uygulanan plan; cihazdaki kayıt | İstemci yazıldı (API-8 A), uygulamaya bağlanmadı; Debug'da `FixtureJourneyBackend` |
 
 ## K-26 özeti
 
