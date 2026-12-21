@@ -34,6 +34,8 @@ final class StationLayer {
 
     /// İstasyon katmanlarının en alttakinin kimliği; rota katmanları bunun altına eklenir (`RouteLayer`).
     static let lowestLayerID = ID.pins
+    /// İstasyon katmanlarının en üsttekinin kimliği; rota balonları bunun üstüne eklenir (`RouteLayerSupport`).
+    static let highestLayerID = ID.selectedPin
 
     private enum Property {
         static let stationID = "stationID"

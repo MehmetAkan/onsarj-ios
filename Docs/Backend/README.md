@@ -11,19 +11,19 @@ sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-i
 
 | Belge | Kapsam | İstemcideki durum |
 |---|---|---|
-| [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: oturum ve `GET /app-config` (API-1), giriş ve hesap (API-2), katalog, garaj ve profiller (API-3), istasyonlar ve şarj ağları (API-4), rota tercihleri ve yer araması (API-5); diğerleri fixture |
+| [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: oturum ve `GET /app-config` (API-1), giriş ve hesap (API-2), katalog, garaj ve profiller (API-3), istasyonlar ve şarj ağları (API-4), rota tercihleri ve yer araması (API-5), şarj duraklı plan (API-6); diğerleri fixture |
 | [api-inceleme.md](api-inceleme.md) | Sözleşmenin iOS incelemesi: belge hataları, eksikler, sorular | — |
 | [backend-eksikler.md](backend-eksikler.md) | Backend'de açık eksikler: sürekli liste, yeni bulunan eksik buraya eklenir (B-20'den devam) | — |
 | [backend-eksikler-2026-12.md](backend-eksikler-2026-12.md) | 2026-12-14 turu (B-01–B-19); kapananlar ve kalanlar `backend-eksikler.md`'de | — |
 | [account.md](account.md) | Telefonla giriş (`otp/start`, `otp/verify`), hesap (`GET`/`PATCH`/`DELETE /me`), çıkış (`/auth/logout`) | Bağlı (Adım 61); Debug'da `-onsarjBackend fixture` ile `FixtureAuthBackend` |
 | [vehicles.md](vehicles.md) | Garaj (`/me/vehicles`): liste, ekleme, güncelleme, silme, varsayılan araç; sürüş profilleri | Bağlı (Adım 62); Debug'da `-onsarjBackend fixture` ile `FixtureVehicleBackend` |
 | [vehicle-catalog.md](vehicle-catalog.md) | Araç kataloğu: marka → model → varyant, kaynak atfı | Bağlı (Adım 62); Debug'da `-onsarjBackend fixture` ile `FixtureVehicleBackend` |
-| [route-preferences.md](route-preferences.md) | Rota planlama tercihleri (`/me/route-preferences`), cihazdaki eski kaydın geçişi | Bağlı (Adım 65); kalıcı kaçınılan istasyonlar cihazda; Debug'da `-onsarjBackend fixture` ile `FixtureRoutePreferencesBackend` |
+| [route-preferences.md](route-preferences.md) | Rota planlama tercihleri (`/me/route-preferences`), cihazdaki eski kaydın geçişi | Bağlı (Adım 65); kalıcı kaçınılan istasyonlar hesapta (Adım 92); Debug'da `-onsarjBackend fixture` ile `FixtureRoutePreferencesBackend` |
 | [places.md](places.md) | Yer araması (`/places/suggest`, `/places/retrieve/{id}`), oturum belirteci | Bağlı (Adım 65); Debug'da `-onsarjBackend fixture` ile `FixturePlaceBackend` |
 | [saved-places.md](saved-places.md) | Kayıtlı yerler (`/me/saved-places`): ev, iş ve diğer yerler | Bağlı (API-7c); Debug'da `-onsarjBackend fixture` ile `FixtureSavedPlaceBackend` |
 | [charging-networks.md](charging-networks.md) | Şarj ağı kataloğu (`/charging-networks`): arama ve kimlikle getirme | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
 | [stations.md](stations.md) | Şarj istasyonları: harita (`/stations/map`, backend kümeleri), yakındakiler (`/stations/nearby`, süzgeç ve sıralama), detay (`/stations/{id}`, üniteler), favoriler (`/me/favorites`) ve oylar (`/stations/{id}/rating`) | Bağlı (Adım 63); Debug'da `-onsarjBackend fixture` ile `FixtureStationBackend` |
-| [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota, K-28: Mapbox Directions) ve şarj duraklı plan: `POST /plans`, `GET /plans/{id}`, durak alternatifleri (sözleşme 1.4.0); kayıtlı planlar (`/me/saved-plans`) | Ön rota Mapbox Directions (K-28); plan `RemoteRoutePlanner` ile backend'den, Debug fixture kipinde `FixtureRoutePlanServer`'dan; kayıtlı planlar `RemoteSavedPlans`, fixture `FixtureSavedPlanBackend` |
+| [routes.md](routes.md) | Ön rota (Hedefler'deki tahmini rota, K-28: Mapbox Directions) ve şarj duraklı plan: `POST /plans`, `GET /plans/{id}`, durak alternatifleri (sözleşme 1.4.0); kayıtlı planlar (`/me/saved-plans`) | Ön rota Mapbox Directions (K-28); plan `RemoteRoutePlanner` ile backend'den (API-6 bulguları: [api-inceleme.md](api-inceleme.md) bölüm 12), Debug fixture kipinde `FixtureRoutePlanServer`'dan; kayıtlı planlar `RemoteSavedPlans`, fixture `FixtureSavedPlanBackend` |
 
 ## K-26 özeti
 

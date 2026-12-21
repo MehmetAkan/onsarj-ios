@@ -1,7 +1,8 @@
 import AudioToolbox
 import Foundation
 
-/// Bildirim gelince çalan kısa ses: başarıda "eklendi", hatada "eklenemedi" (tasarımcının sesleri).
+/// Bildirim gelince çalan kısa ses: başarıda "eklendi", hatada "eklenemedi" (tasarımcının sesleri). Uyarıda ses
+/// çalmaz; hafif titreşim yeterlidir (`StatusToastHost`).
 ///
 /// Sistem sesi olarak çalınır (`AudioServicesPlaySystemSound`): sessiz anahtarı açıkken ve sistem ses efektleri
 /// kapalıyken çalmaz, uygulamanın ses oturumuna dokunmaz; navigasyonun sesli yönlendirmesini kesmez. Ses dosyaları
@@ -27,15 +28,16 @@ enum StatusToastSound {
     }
 
     static func url(for kind: StatusToast.Kind) -> URL? {
-        let name = fileName(for: kind)
+        guard let name = fileName(for: kind) else { return nil }
         return Bundle.module.url(forResource: name, withExtension: "wav")
             ?? Bundle.module.url(forResource: name, withExtension: "wav", subdirectory: "Sounds")
     }
 
-    private static func fileName(for kind: StatusToast.Kind) -> String {
+    private static func fileName(for kind: StatusToast.Kind) -> String? {
         switch kind {
         case .success: "eklendi"
         case .error: "eklenemedi"
+        case .warning: nil
         }
     }
 }

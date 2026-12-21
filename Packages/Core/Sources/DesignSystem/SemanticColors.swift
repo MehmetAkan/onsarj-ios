@@ -218,8 +218,8 @@ public enum Theme {
     // MARK: - Bildirim (StatusToast)
 
     /// Bildirim kartı zemininin sağ ucu: yarı saydam koyu; arkasındaki bulanık içerik hafifçe seçilir. Sol uç türün
-    /// tonudur (`toastSuccessTint`, `toastErrorTint`). İki temada da aynı değerdir, böylece beyaz sayfaların ve
-    /// haritanın üstünde aynı netlikte ayrılır.
+    /// tonudur (`toastSuccessTint`, `toastWarningTint`, `toastErrorTint`). İki temada da aynı değerdir, böylece beyaz
+    /// sayfaların ve haritanın üstünde aynı netlikte ayrılır.
     public static let toastBackground = Color(
         light: Palette.ink1.opacity(0.85),
         dark: Palette.ink1.opacity(0.85)
@@ -237,6 +237,12 @@ public enum Theme {
         dark: Palette.red900.opacity(0.92)
     )
 
+    /// Uyarı bildirimi kartının sol kenarındaki turuncu ton; zemin soldan sağa bu tondan `toastBackground`'a geçer.
+    public static let toastWarningTint = Color(
+        light: Palette.amber900.opacity(0.92),
+        dark: Palette.amber900.opacity(0.92)
+    )
+
     /// Bildirim kartının ince kenarı; koyu kartı koyu zeminden ayırır.
     public static let toastBorder = Color(
         light: .white.opacity(0.12),
@@ -252,7 +258,10 @@ public enum Theme {
     /// Başarı bildiriminin halkalı onay simgesi; koyu kart üzerinde okunur yeşil.
     public static let toastSuccess = Color(light: Palette.green400, dark: Palette.green400)
 
-    /// Hata ve uyarı bildiriminin halkalı simgesi; koyu kart üzerinde okunur kırmızı.
+    /// Uyarı bildiriminin üçgen simgesi; koyu kart üzerinde okunur turuncu.
+    public static let toastWarning = Color(light: Palette.amber400, dark: Palette.amber400)
+
+    /// Hata bildiriminin halkalı simgesi; koyu kart üzerinde okunur kırmızı.
     public static let toastError = Color(light: Palette.red400, dark: Palette.red400)
 
     /// Renkli simge karosunun (`IconTile`) üzerindeki simge.

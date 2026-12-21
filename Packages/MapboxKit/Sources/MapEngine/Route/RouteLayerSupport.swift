@@ -17,6 +17,13 @@ enum RouteLayerSupport {
         return map.layerExists(withId: puckLayerID) ? .below(puckLayerID) : nil
     }
 
+    /// Rota balonlarının yeri: istasyon pinlerinin üstü (pin balonun yazısını kapatmasın), konum noktasının altı;
+    /// pinler yoksa `topPosition`.
+    static func balloonPosition(in map: MapboxMap) -> LayerPosition? {
+        if map.layerExists(withId: StationLayer.highestLayerID) { return .above(StationLayer.highestLayerID) }
+        return topPosition(in: map)
+    }
+
     /// Boş GeoJSON kaynakları; veri sonradan verilir.
     static func addEmptySources(_ ids: [String], to map: MapboxMap) {
         for id in ids {

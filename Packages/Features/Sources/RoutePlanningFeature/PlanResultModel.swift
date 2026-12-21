@@ -13,6 +13,15 @@ import OnsarjDomain
 /// **Araç:** etkin araç ve etkin sürüş profili depodan, başlangıç yüzdesi ana sayfadaki araç kartının kaydından
 /// (yoksa kartın varsayılanı) okunur. Araç yoksa plan istenmez, ekran "Araç ekle" gösterir.
 ///
+/// **Bekleme:** hesap sürerken backend'in bildirdiği aşama (`stage`) ekranda adım adım görünür; plan gelince hemen
+/// gösterilir, yapay bekleme yoktur.
+///
+/// **Hatalar:** karayolu yok, bağlantı yok ve istek sınırı ayrı durumlardır (`Failure`). Planın sunucudaki süresi
+/// dolduysa (`expired`) kullanıcıya hata göstermeden bir kez yeniden istenir.
+///
+/// **Uyarılar:** seçili planda sorun anlatan bir uyarı varsa (`PlanWarningNotice`) bir kez bildirilir; başka plana
+/// geçilince o planınki de bir kez.
+///
 /// **Seçim:** ilk alternatif seçili gelir. Kartı kaydırmak da haritadaki çizgiye dokunmak da aynı `selectedID`'yi
 /// değiştirir; harita ve kartlar ondan çizilir.
 ///
@@ -30,15 +39,6 @@ final class PlanResultModel {
         case failed(Failure)
     }
 
-    enum Failure: Error, Equatable {
-        /// Mevcut şarj durumuyla hedefe ulaşılamıyor; plan seçenekleri önerilir.
-        case unreachable
-        /// Etkin araç yok; "Araç ekle" önerilir.
-        case noVehicle
-        /// Diğer hatalar; tekrar denenir.
-        case other
-    }
-
     /// Planı belirleyen girdiler; değişmedikçe istek tekrarlanmaz.
     struct Input: Equatable {
         let draft: RouteDraft
@@ -54,6 +54,10 @@ final class PlanResultModel {
     private(set) var constraints = RoutePlanConstraints.none
     /// Son düzenlemenin şeritteki özeti; şerit kapanınca `nil`.
     private(set) var change: PlanChange?
+    /// Süren hesabın son bildirilen aşaması; hesap başlarken `nil`.
+    private(set) var stage: RoutePlanStage?
+    /// Gösterilecek plan uyarısı; bildirim kapanınca `nil`.
+    private(set) var warning: PlanWarningNotice?
 
     @ObservationIgnored private let planner: any RoutePlanning
     @ObservationIgnored private let vehicleRepository: any VehicleRepository
@@ -70,6 +74,8 @@ final class PlanResultModel {
     @ObservationIgnored private var undoSnapshot: Snapshot?
     /// Girdiler alınamadığında (`inputsUnavailable`) "Tekrar dene"nin yaptığı.
     @ObservationIgnored private var retryInputs: (() -> Void)?
+    /// Uyarısı bildirilmiş planlar; her planın uyarısı bir kez gösterilir.
+    @ObservationIgnored private var warnedPlans: Set<RoutePlan.ID> = []
 
     init(
         planner: any RoutePlanning,
@@ -151,6 +157,7 @@ final class PlanResultModel {
         retryInputs = nil
         requested = input
         state = .loading
+        stage = nil
         selectedID = nil
         let location = lastLocation
         let constraints = constraints
@@ -171,6 +178,7 @@ final class PlanResultModel {
             state = .loaded(fetched.plans)
             selectedID = edit.flatMap { fetched.plans.first(where: $0.selects)?.id } ?? fetched.plans.first?.id
             if let edit { finish(edit) }
+            noticeWarning()
         case .failure(let failure):
             if let edit {
                 revert(to: edit.snapshot)
@@ -197,14 +205,28 @@ final class PlanResultModel {
             draft: input.draft, currentLocation: currentLocation, vehicleID: vehicle.id,
             drivingProfileID: vehicle.activeProfileID, startBattery: battery, preferences: input.preferences,
             constraints: constraints, departureTime: now(), savedPlanID: input.savedPlanID)
+        let onStage: @Sendable (RoutePlanStage) async -> Void = { [weak self] stage in
+            guard !Task.isCancelled else { return }
+            await self?.advance(to: stage)
+        }
         do {
-            let plans = try await planner.plan(request)
+            let plans: [RoutePlan]
+            do {
+                plans = try await planner.plan(request, onStage: onStage)
+            } catch RoutePlanError.expired {
+                plans = try await planner.plan(request, onStage: onStage)
+            }
             return plans.isEmpty ? .failure(.other) : .success(Fetched(plans: plans, request: request))
-        } catch RoutePlanError.unreachable {
-            return .failure(.unreachable)
+        } catch let error as RoutePlanError {
+            return .failure(Failure(error))
         } catch {
             return .failure(.other)
         }
+    }
+
+    private func advance(to stage: RoutePlanStage) {
+        guard state == .loading else { return }
+        self.stage = stage
     }
 
     // MARK: - Durağı düzenle
@@ -304,6 +326,24 @@ final class PlanResultModel {
         lastRequest = snapshot.request
         state = .loaded(snapshot.plans)
         selectedID = snapshot.selectedID
+    }
+}
+
+// MARK: - Uyarılar
+
+extension PlanResultModel {
+    /// Seçili planın uyarısı daha önce bildirilmediyse bildirir. Plan gelince ve seçim değişince çağrılır.
+    func noticeWarning() {
+        guard let plan = selectedPlan, !warnedPlans.contains(plan.id),
+            let notice = PlanWarningNotice(plan.warnings)
+        else { return }
+        warnedPlans.insert(plan.id)
+        warning = notice
+    }
+
+    /// Uyarı bildirimi kapandı.
+    func dismissWarning() {
+        warning = nil
     }
 }
 

@@ -124,10 +124,19 @@ final class RoutePlanPresentationTests: XCTestCase {
         openDestinations(withStop: false)
 
         app.buttons["Plan"].tap()
-        XCTAssertTrue(app.staticTexts["Rota planlanıyor…"].waitForExistence(timeout: 5))
-        pause(1)
-        attachScreenshot("1-yukleniyor")
+        // Fixture "slow" senaryosunda aşamalar 1,5 sn arayla gelir; adımlar sırayla "Sürüyor" olur.
+        XCTAssertTrue(stage("Rota hesaplanıyor", value: "Sürüyor").waitForExistence(timeout: 5))
+        attachScreenshot("1-rota-hesaplaniyor")
+        XCTAssertTrue(stage("Duraklar seçiliyor", value: "Sürüyor").waitForExistence(timeout: 5))
+        XCTAssertTrue(stage("Rota hesaplanıyor", value: "Tamamlandı").exists)
+        attachScreenshot("2-duraklar-seciliyor")
         XCTAssertTrue(app.staticTexts["Önerilen"].waitForExistence(timeout: 10))
+    }
+
+    /// Plan bekleme adımı; etiket adımın adı, değer durumu ("Sürüyor", "Tamamlandı").
+    private func stage(_ title: String, value: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ AND value == %@", title, value)).firstMatch
     }
 
     @MainActor
@@ -236,5 +245,72 @@ final class RoutePlanPresentationTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+// MARK: - Plan alınamadığında ve uyarılar (API-6f)
+
+extension RoutePlanPresentationTests {
+    /// Plan isteği sınıra takılınca kendi mesajı ve "Tekrar dene" görünür.
+    @MainActor
+    func testRateLimited() {
+        app.launchArguments += ["-onsarjRouteScenario", "rateLimited"]
+        launch()
+        openDestinations(withStop: false)
+
+        app.buttons["Plan"].tap()
+        let message = app.staticTexts["Çok fazla istek gönderildi. Biraz sonra tekrar deneyin."]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Tekrar dene"].exists)
+        pause(1)
+        attachScreenshot("istek-siniri")
+    }
+
+    /// Karayolu yoksa kendi mesajı; "Hedefleri düzenle" Hedefler'e döner.
+    @MainActor
+    func testNoRoute() {
+        app.launchArguments += ["-onsarjRouteScenario", "noRoute"]
+        launch()
+        openDestinations(withStop: false)
+
+        app.buttons["Plan"].tap()
+        XCTAssertTrue(app.staticTexts["Bu rota için plan bulunamadı"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Sürüş"].exists)
+        pause(1)
+        attachScreenshot("karayolu-yok")
+        app.buttons["Hedefleri düzenle"].tap()
+        XCTAssertTrue(app.staticTexts["Hedefler"].waitForExistence(timeout: 5))
+    }
+
+    /// Bağlantı yoksa kendi mesajı ve "Tekrar dene" görünür.
+    @MainActor
+    func testOffline() {
+        app.launchArguments += ["-onsarjRouteScenario", "offline"]
+        launch()
+        openDestinations(withStop: false)
+
+        app.buttons["Plan"].tap()
+        let message = app.staticTexts["İnternet bağlantısı yok. Bağlanınca tekrar deneyin."]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Tekrar dene"].exists)
+        pause(1)
+        attachScreenshot("baglanti-yok")
+    }
+
+    /// Önerilen planda yavaş şarj cihazı varsa turuncu uyarı bildirimi bir kez görünür; hava durumu uyarısı
+    /// gösterilmez.
+    @MainActor
+    func testPlanWarning() {
+        app.launchArguments += ["-onsarjRouteScenario", "warnings"]
+        launch()
+        openDestinations(withStop: false)
+
+        app.buttons["Plan"].tap()
+        XCTAssertTrue(app.staticTexts["Rotada yavaş şarj cihazı var"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Şarj molaları daha uzun sürebilir."].exists)
+        attachScreenshot("plan-uyarisi")
+        app.buttons["statusToast.close"].tap()
+        XCTAssertTrue(app.staticTexts["Rotada yavaş şarj cihazı var"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Önerilen"].exists)
     }
 }

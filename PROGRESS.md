@@ -133,6 +133,99 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 95 — Haritada balonlar istasyon pinlerinin üstünde
+
+**Tarih:** 2026-12-21
+
+**Ne yapıldı**
+- Tahmini rota ve plan balonları (süre farkı, şarj süresi, varış yüzdesi) artık istasyon pin katmanlarının **üstüne** eklenir; pin balonun başını kapatmaz (Adım 94 bilinen eksiği).
+- `RouteLayerSupport.balloonPosition(in:)`: istasyon katmanı varsa `.above(StationLayer.highestLayerID)`, yoksa eskisi gibi `topPosition`.
+- `StationLayer.highestLayerID` (= seçili pin katmanı) eklendi; balon konumu katman adını tek yerden alır.
+- Plan katmanında şarj durağı simgeleri eski yerinde (`topPosition`, pinlerin altında) kaldı; balonlar varış balonu en üstte kalacak sırayla eklenir.
+- Bilerek: balonlar artık altındaki pinleri ve şarj simgelerini kısmen kapatabilir (okunabilirlik önceliği).
+
+**Dosyalar**
+- Değişen: `Packages/MapboxKit/Sources/MapEngine/Route/RouteLayerSupport.swift`, `Packages/MapboxKit/Sources/MapEngine/Route/RouteAlternativesLayer.swift`, `Packages/MapboxKit/Sources/MapEngine/Route/RoutePlanLayer.swift`, `Packages/MapboxKit/Sources/MapEngine/Stations/StationLayer.swift`
+
+**Kararlar**
+- Yok (yönetici onaylı düzeltme).
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:13 · tests(MapboxKit) 0:19 · toplam 0:35 — geçti (20 test).
+- iOS 27 (iPhone 17): `RoutePlanPresentationTests/testLoadingState` (build 0:06 · ui 0:29 · toplam 0:36), `testPlanAlternativesAndBack` (build 0:04 · ui 0:45 · toplam 0:50) geçti.
+- Ekran görüntüleri: `/mnt/project-files/api-6g/balon-bekleme.png`, `balon-plan.png`.
+
+**Bilinen eksikler**
+- Yok.
+
+**Sıradaki adım**
+- API-8 (`/journeys` ve navigasyon); öncesinde K-06 ve K-11 kararları.
+
+## Adım 94 — API-6g: plan akışının doğrulaması ve belgeleri
+
+**Tarih:** 2026-12-21
+
+**Ne yapıldı**
+- Fixture plan sunucusuna üç senaryo eklendi (`-onsarjRouteScenario`): `noRoute` (karayolu yok: `no_feasible_plan_found` + `no_road_route`), `offline` (istek `URLError.notConnectedToInternet` ile düşer; `FixtureTransport.Response.notConnected`), `warnings` (önerilen planda `slow_chargers_used` ve gösterilmeyen `weather_not_modeled`).
+- UI testleri: `testNoRoute` ("Hedefleri düzenle" Hedefler'e döner), `testOffline`, `testPlanWarning` (turuncu bildirim görünür, kapatılır); API-6f'deki `testRateLimited` ile birlikte `RoutePlanPresentationTests` uzantısında.
+- Birim testleri: fixture `noRoute` ve `offline` senaryoları istemcide `RoutePlanError.noRoute` / `.offline`'a, `warnings` senaryosu planın uyarılarına düşer.
+- Belgeler: `api-inceleme.md` bölüm 12 (API-6 bulguları: durum → iOS davranışı tablosu, sınanamayanlar, fixture senaryoları), `Docs/Backend/README.md` tablosu (plan bağlı, kaçınılan istasyonlar hesapta).
+- API-6'nın bütün plan ekranları iOS 27'de, API-6f ekranları iOS 18'de tek seferde doğrulandı.
+
+**Dosyalar**
+- Değişen: `Packages/Core/Sources/Networking/Fixtures/FixtureTransport.swift`; `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanScenario.swift`, `FixtureRoutePlanServer.swift`, `FixtureRoutePlanBackend.swift`, `FixtureRoutePlanBackend+Response.swift`; `Packages/Services/Tests/ServicesTests/RoutePlanFixtureTests.swift`; `OnsarjUITests/RoutePlanPresentationTests.swift`; `Docs/Backend/api-inceleme.md`, `Docs/Backend/README.md`
+
+**Kararlar**
+- Gerçek ortamda uçtan uca plan turu yapılmadı: K-30 planı kayıtlı kullanıcıya açar, test ortamında SMS çalışmıyor (B-07). B-07 düzelince tur yapılacak (`api-inceleme.md` 12.2).
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:13 · tests(Core) 0:04 · tests(Services) 0:06 · toplam 0:27 — geçti (Core 79, Services 195; Features 60/60 aynı içerikle bir önceki koşuda geçti).
+- iOS 27 (iPhone 17): `RoutePlanPresentationTests` 8/8 (build 0:06 · ui 4:04 · toplam 4:11), `StopEditPresentationTests` 3/3 (build 0:05 · ui 3:27 · toplam 3:32), `RouteDestinationsPresentationTests` 3/3 (build 0:03 · ui 1:52 · toplam 1:56), `PlanOptionsPresentationTests` 2/2 (build 0:04 · ui 1:22 · toplam 1:26).
+- iOS 18.5 (iPhone 16): `testPlanWarning` ve `testLoadingState` 2/2 (58 sn).
+- Ekran görüntüleri: `/mnt/project-files/api-6g/` (proje dosyaları).
+
+**Bilinen eksikler**
+- Gerçek ortam turu (B-07).
+- Haritada istasyon pini, tahmini rota balonunun başını kapatabiliyor (iOS 18 ve 27; bu adımdan önce de vardı). Adım 95'te düzeltildi.
+
+**Sıradaki adım**
+- API-6 tamamlandı. Sıradaki büyük iş API-8 (`/journeys` ve navigasyon); öncesinde K-06 ve K-11 kararları gerekir.
+
+## Adım 93 — API-6f: plan sonucunda hata ayrımı, adım adım bekleme ve plan uyarıları
+
+**Tarih:** 2026-12-20
+
+**Ne yapıldı**
+- Plan sonucu hataları ayrıldı: karayolu yok → "Bu rota için plan bulunamadı" + "Hedefleri düzenle" (geri döner); bağlantı yok ve istek sınırı kendi mesajlarıyla + "Tekrar dene". Diğer hatalar ve ulaşılamıyor / araç yok önceki gibi. Planın sunucudaki süresi dolduysa (`expired`) bir kez sessizce yeniden istenir.
+- Bekleme ekranında "Rota hesaplanıyor → Duraklar seçiliyor → Doğrulanıyor" adımları (`PlanStageProgress`): biten adımda onay, sürende dönen gösterge, sıradakiler soluk; bilgi backend'in SSE aşamalarından (`RoutePlanning.plan(onStage:)`) gelir, yapay bekleme yok. Eski "Rota planlanıyor…" metni kaldırıldı.
+- Plan uyarıları (`PlanWarningNotice`): seçili planda başlangıç bataryası rezervin altında, araç verisi eksik ya da yavaş şarj cihazı varsa bildirim bir kez görünür; başka plana geçilince o planınki de bir kez. Bilgi uyarıları (hava, tahmini araç verisi, canlı müsaitlik, yükselti, arama süresi) gösterilmez.
+- `StatusToast`'a turuncu gradyanlı **uyarı** türü eklendi (`.warning`): üçgen simge, ses çalmaz, hafif titreşim (proje sahibinin onayı, 2026-12-20).
+- Fixture: `FixtureTransport` akışta olayları aralıklı verebilir (`eventStream(_:interval:)`); `slow` senaryosunda aşamalar 1,5 sn arayla gelir (önceki toplu 4 sn gecikmenin yerine).
+- App bağlantısı ve alternatif planın kendi kimliğiyle çalışması zaten yapılmıştı; değişiklik gerekmedi.
+
+**Dosyalar**
+- Eklenen: `Packages/Features/Sources/RoutePlanningFeature/PlanResultModel+Failure.swift`, `PlanWarningNotice.swift`, `Components/PlanStageProgress.swift`; `Packages/Features/Tests/FeaturesTests/PlanResultFeedbackTests.swift`
+- Değişen: `RoutePlanningFeature/PlanResultModel.swift`, `PlanResultPage.swift`; `Core/Sources/DesignSystem/Components/StatusToast.swift`, `StatusToastView.swift`, `StatusToastHost.swift`, `StatusToastSound.swift`, `StatusToastModifier.swift` (önizleme), `SemanticColors.swift` (`toastWarningTint`, `toastWarning`); `Core/Sources/Networking/Fixtures/FixtureTransport.swift`; `Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanServer.swift`, `FixtureRoutePlanScenario.swift`; `Core/Tests/CoreTests/StatusToastTests.swift`; `OnsarjUITests/RoutePlanPresentationTests.swift` (`testLoadingState` güncellendi, `testRateLimited` eklendi); `Localization/Resources/Localizable.xcstrings` (14 anahtar eklendi, `routePlanning.planning` silindi)
+
+**Kararlar**
+- Uyarı bildirimi turuncu, sessiz, hafif titreşimli (proje sahibinin onayı, 2026-12-20).
+- Kısıt uyarıları (`constraint_*`) yalnızca plan alınamadığında geldiği için başarılı planda bildirilmez.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:12 · tests(Core) 0:07 · tests(Features) 0:26 · tests(Services) 0:08 · toplam 0:56 — geçti.
+- `verify.sh ui RoutePlanPresentationTests/testLoadingState`: build 0:06 · ui 0:37 · toplam 0:44 — geçti.
+- `verify.sh ui RoutePlanPresentationTests/testRateLimited`: build 0:04 · ui 0:25 · toplam 0:30 — geçti.
+- `verify.sh ui RoutePlanPresentationTests/testUnreachable`: build 0:04 · ui 0:29 · toplam 0:33 — geçti.
+- Ekran görüntüleri: `/mnt/project-files/plan-asamalari/` (proje dosyaları).
+
+**Bilinen eksikler**
+- "Karayolu yok" ve "bağlantı yok" hallerinin fixture senaryosu yok; birim testiyle sınandı, UI testi yok.
+- Uyarı bildirimi için UI testi yok (fixture planları uyarı taşımıyor); birim testiyle sınandı.
+- iOS 18 ekran denetimi yapılmadı.
+
+**Sıradaki adım**
+- API-6g: doğrulama ve belgeler (`plans/api-6-plan.md`).
+
 ## Adım 92 — API-6e: kalıcı kaçınılan istasyonlar hesapta
 
 **Tarih:** 2026-12-20

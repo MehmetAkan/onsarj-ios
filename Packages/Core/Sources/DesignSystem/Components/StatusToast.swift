@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Ekranın üstünde kısa süre görünen bildirim kartı: hata/uyarı (kırmızı halkalı simge) ya da başarı (yeşil halkalı
-/// onay). Başlık tek satırlık mesajdır; isteğe bağlı açıklama altında daha soluk yazılır.
+/// Ekranın üstünde kısa süre görünen bildirim kartı: hata (kırmızı halkalı simge), uyarı (turuncu üçgen) ya da başarı
+/// (yeşil halkalı onay). Başlık tek satırlık mesajdır; isteğe bağlı açıklama altında daha soluk yazılır.
 ///
 /// Uygulamadaki tüm gelip geçen hata ve başarı mesajları bununla gösterilir ("Değişiklik kaydedilemedi",
 /// "Araç eklendi"). Karar isteyen onay soruları (silme, çıkış) sistem uyarısı olarak kalır; ekranın içeriği olan
@@ -14,8 +14,11 @@ import Foundation
 public struct StatusToast: Identifiable, Equatable, Sendable {
     /// Bildirimin türü; rengi ve simgeyi belirler.
     public enum Kind: Sendable {
-        /// Hata veya uyarı: kırmızı halkalı uyarı simgesi.
+        /// Hata: kırmızı halkalı simge, olumsuz ses ve hata titreşimi.
         case error
+        /// Uyarı: işlem oldu ama dikkat edilecek bir durum var (ör. planda yavaş şarj cihazı). Turuncu üçgen simge;
+        /// ses çalmaz, yalnızca hafif titreşim verir (hatayla karışmasın diye).
+        case warning
         /// Başarı: yeşil halkalı onay simgesi.
         case success
     }
@@ -34,9 +37,14 @@ public struct StatusToast: Identifiable, Equatable, Sendable {
         self.detail = detail
     }
 
-    /// Hata veya uyarı bildirimi.
+    /// Hata bildirimi.
     public static func error(_ message: String, detail: String? = nil) -> StatusToast {
         StatusToast(.error, message: message, detail: detail)
+    }
+
+    /// Uyarı bildirimi.
+    public static func warning(_ message: String, detail: String? = nil) -> StatusToast {
+        StatusToast(.warning, message: message, detail: detail)
     }
 
     /// Başarı bildirimi.

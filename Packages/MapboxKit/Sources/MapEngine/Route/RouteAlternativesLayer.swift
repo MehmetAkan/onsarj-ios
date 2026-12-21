@@ -95,7 +95,7 @@ final class RouteAlternativesLayer {
         try? map.addLayer(hit, layerPosition: linePosition)
         try? map.addLayer(
             RouteLayerSupport.balloonLayer(id: ID.balloons, source: ID.balloonSource, overlaps: false),
-            layerPosition: RouteLayerSupport.topPosition(in: map))
+            layerPosition: RouteLayerSupport.balloonPosition(in: map))
         applyColors()
         pushData()
     }

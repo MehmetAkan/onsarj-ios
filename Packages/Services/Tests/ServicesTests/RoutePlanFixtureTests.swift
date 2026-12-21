@@ -199,6 +199,16 @@ struct RoutePlanFixtureTests {
         await #expect(throws: RoutePlanError.rateLimited(retryAfter: .seconds(30))) {
             try await plans(request, scenario: .rateLimited)
         }
+        await #expect(throws: RoutePlanError.noRoute) { try await plans(request, scenario: .noRoute) }
+        await #expect(throws: RoutePlanError.offline) { try await plans(request, scenario: .offline) }
+    }
+
+    @Test("'warnings' senaryosunda önerilen planda yavaş şarj ve hava durumu uyarıları var, alternatiflerde yok")
+    func warningsScenario() async throws {
+        let request = try await request([Self.antalya, Self.gaziantep])
+        let result = try await plans(request, scenario: .warnings)
+        #expect(result.first?.warnings == [.slowChargersUsed, .weatherNotModeled])
+        #expect(result.dropFirst().allSatisfy { $0.warnings.isEmpty })
     }
 
     @Test("Profilin tüketimi enerjiyi ve varış yüzdesini değiştirir")

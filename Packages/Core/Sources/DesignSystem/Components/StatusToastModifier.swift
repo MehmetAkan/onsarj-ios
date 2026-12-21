@@ -115,6 +115,7 @@ struct StatusToastPreviews: PreviewProvider {
         VStack(spacing: Spacing.xl) {
             page(.error("Kod doğru değil. Kontrol edip tekrar dene."), backButton: true)
             page(.success("Plan kaydedildi", detail: "Kaydedilenler'de bulabilirsin."), backButton: true)
+            page(.warning("Rotada yavaş şarj cihazı var", detail: "Şarj daha uzun sürebilir."), backButton: true)
             page(.error("Araç bilgisi yüklenemedi."), backButton: false, action: true)
         }
         .background(Theme.backgroundPrimary)

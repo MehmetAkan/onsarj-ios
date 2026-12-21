@@ -3138,6 +3138,23 @@
         }
       }
     },
+    "routePlanning.editDestinations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit destinations"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedefleri düzenle"
+          }
+        }
+      }
+    },
     "routePlanning.editStop.alternativeNumber" : {
       "comment" : "Durağı düzenle: alternatif kartının etiketi; numara haritadaki işaretle aynı",
       "extractionState" : "manual",
@@ -3822,6 +3839,23 @@
         }
       }
     },
+    "routePlanning.error.noRoute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plan found for this route"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu rota için plan bulunamadı"
+          }
+        }
+      }
+    },
     "routePlanning.error.noVehicle" : {
       "comment" : "Plan sonucu: etkin araç yokken.",
       "extractionState" : "manual",
@@ -3836,6 +3870,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rota planlamak için bir araç ekleyin"
+          }
+        }
+      }
+    },
+    "routePlanning.error.offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection. Try again once you're connected."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnternet bağlantısı yok. Bağlanınca tekrar deneyin."
+          }
+        }
+      }
+    },
+    "routePlanning.error.rateLimited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many requests. Please try again shortly."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çok fazla istek gönderildi. Biraz sonra tekrar deneyin."
           }
         }
       }
@@ -4110,24 +4178,6 @@
         }
       }
     },
-    "routePlanning.planning" : {
-      "comment" : "Plan sonucu: plan beklenirken iskelet kartın altındaki metin.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planning route…"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rota planlanıyor…"
-          }
-        }
-      }
-    },
     "routePlanning.reverse" : {
       "comment" : "Hedefler: noktaların sırasını ters çeviren düğme.",
       "extractionState" : "manual",
@@ -4313,6 +4363,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaydedildi"
+          }
+        }
+      }
+    },
+    "routePlanning.stage.current" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In progress"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürüyor"
+          }
+        }
+      }
+    },
+    "routePlanning.stage.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamamlandı"
+          }
+        }
+      }
+    },
+    "routePlanning.stage.optimizing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choosing charging stops"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklar seçiliyor"
+          }
+        }
+      }
+    },
+    "routePlanning.stage.routing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculating route"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota hesaplanıyor"
+          }
+        }
+      }
+    },
+    "routePlanning.stage.verifying" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doğrulanıyor"
           }
         }
       }
@@ -4691,6 +4826,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hedefler"
+          }
+        }
+      }
+    },
+    "routePlanning.warning.slowChargers.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging stops may take longer."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj molaları daha uzun sürebilir."
+          }
+        }
+      }
+    },
+    "routePlanning.warning.slowChargers.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This route uses slow chargers"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotada yavaş şarj cihazı var"
+          }
+        }
+      }
+    },
+    "routePlanning.warning.startBelowReserve.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You may reach the first stop with low charge."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İlk durağa düşük şarjla varabilirsin."
+          }
+        }
+      }
+    },
+    "routePlanning.warning.startBelowReserve.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting charge is below your reserve"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç bataryası rezervin altında"
+          }
+        }
+      }
+    },
+    "routePlanning.warning.vehicleDataIncomplete.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time and charge estimates may be less accurate."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Süre ve şarj tahminleri daha az kesin olabilir."
+          }
+        }
+      }
+    },
+    "routePlanning.warning.vehicleDataIncomplete.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vehicle data is incomplete"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aracın verisi eksik"
           }
         }
       }

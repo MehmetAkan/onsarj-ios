@@ -4,11 +4,12 @@ import Testing
 
 @Suite("StatusToast")
 struct StatusToastTests {
-    @Test("Her bildirim türünün ses dosyası pakette")
+    @Test("Başarı ve hatanın ses dosyası pakette; uyarıda ses yok")
     @MainActor
     func soundFilesExist() {
         #expect(StatusToastSound.url(for: .success) != nil)
         #expect(StatusToastSound.url(for: .error) != nil)
+        #expect(StatusToastSound.url(for: .warning) == nil)
     }
 
     @Test("VoiceOver duyurusu başlık ve açıklamayı birlikte okur")

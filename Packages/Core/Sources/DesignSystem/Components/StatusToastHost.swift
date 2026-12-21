@@ -7,7 +7,8 @@ import SwiftUI
 /// kapatma düğmesi her zaman vardır. Yukarı kaydırınca da kapanır.
 ///
 /// Bildirim yukarıdan kayarak gelir; gelince kısa bir ses (`StatusToastSound`) ve dokunsal geri bildirim verir
-/// (başarı ya da hata titreşimi). Dokunuşlar yalnızca bildirimin kendisine gider (`containsToast(at:)`).
+/// (başarı ya da hata titreşimi; uyarıda ses yok, hafif titreşim). Dokunuşlar yalnızca bildirimin kendisine gider
+/// (`containsToast(at:)`).
 public struct StatusToastHost: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let center: StatusToastCenter
@@ -53,6 +54,7 @@ public struct StatusToastHost: View {
             switch arrival?.kind {
             case .success: .success
             case .error: .error
+            case .warning: .impact(weight: .light)
             case nil: nil
             }
         }

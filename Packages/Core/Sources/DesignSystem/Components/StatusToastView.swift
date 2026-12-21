@@ -3,10 +3,10 @@ import SwiftUI
 /// `StatusToast`'un kart görünümü: solda halkalı simge, ortada başlık ve isteğe bağlı açıklama, sağda isteğe bağlı
 /// eylem ("Geri al", "Tekrar dene") ve kapatma düğmesi.
 ///
-/// Kartın zemini soldan sağa türün tonundan (yeşil ya da kırmızı) yarı saydam koyuya geçer; iki temada aynı görünür.
-/// Metni VoiceOver'a duyurur ve `visibleDuration` sonra `onDismiss` ile kapanır; X'e dokunmak ya da kartı yukarı
-/// kaydırmak da kapatır. **VoiceOver açıkken kendiliğinden kapanmaz:** kullanıcı bildirimi ve eylemini bulabilsin diye
-/// X ile kapanır. Eyleme dokununca eylem çalışır; bildirimi kapatmak çağıranın işidir.
+/// Kartın zemini soldan sağa türün tonundan (yeşil, turuncu ya da kırmızı) yarı saydam koyuya geçer; iki temada aynı
+/// görünür. Metni VoiceOver'a duyurur ve `visibleDuration` sonra `onDismiss` ile kapanır; X'e dokunmak ya da kartı
+/// yukarı kaydırmak da kapatır. **VoiceOver açıkken kendiliğinden kapanmaz:** kullanıcı bildirimi ve eylemini
+/// bulabilsin diye X ile kapanır. Eyleme dokununca eylem çalışır; bildirimi kapatmak çağıranın işidir.
 struct StatusToastView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     let toast: StatusToast
@@ -101,6 +101,7 @@ struct StatusToastView: View {
         let tint =
             switch toast.kind {
             case .error: Theme.toastErrorTint
+            case .warning: Theme.toastWarningTint
             case .success: Theme.toastSuccessTint
             }
         return LinearGradient(colors: [tint, Theme.toastBackground], startPoint: .leading, endPoint: .trailing)
@@ -109,6 +110,7 @@ struct StatusToastView: View {
     private var icon: AppIcon {
         switch toast.kind {
         case .error: .failure
+        case .warning: .warning
         case .success: .success
         }
     }
@@ -116,6 +118,7 @@ struct StatusToastView: View {
     private var iconColor: Color {
         switch toast.kind {
         case .error: Theme.toastError
+        case .warning: Theme.toastWarning
         case .success: Theme.toastSuccess
         }
     }

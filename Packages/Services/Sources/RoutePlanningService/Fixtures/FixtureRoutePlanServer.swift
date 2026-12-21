@@ -11,7 +11,8 @@ import OnsarjDomain
 /// - `POST /plans`: gövdeyi çözer, planı hemen hesaplar (`FixtureRoutePlanBackend`) ve saklar; `202 queued` döner.
 ///   Durakları belli olan planların bacakları tahmini rota kaynağından (Debug'da Mapbox Directions) istenir ve plan
 ///   bu gerçek bacaklarla yeniden hesaplanır (`FixtureRoutePlanReplay`); kaynak hata verirse fixture çizgisi kalır.
-/// - `GET /plans/{id}/events`: `queued`, üç `stage` ve `completed` olayları bir seferde.
+/// - `GET /plans/{id}/events`: `queued`, üç `stage` ve `completed` olayları bir seferde; `slow` senaryosunda
+///   olaylar `slowStageInterval` aralıklarla.
 /// - `GET /plans/{id}`: saklanan bitmiş plan; `geometry` sorgusu yok sayılır.
 /// - `POST /plans/{id}/cancel`: işi iptal edilmiş sayar.
 /// - Alternatifler: planın saklanan isteğinden ve şarj duraklarından hesaplanır (`+Alternatives`).
@@ -78,6 +79,7 @@ public actor FixtureRoutePlanServer {
         if scenario == .rateLimited {
             return .error(429, code: "rate_limited", headers: ["Retry-After": "\(Self.retryAfterSeconds)"])
         }
+        if scenario == .offline { return .notConnected }
         guard let body = try? JSONEncoder().encode(departing(dto)) else {
             return .error(422, code: "validation_failed")
         }
@@ -109,7 +111,6 @@ public actor FixtureRoutePlanServer {
     private func events(_ request: URLRequest) async -> FixtureTransport.Response {
         let id = Self.segment(1, of: request)
         guard jobs[id] != nil else { return .error(404, code: "not_found") }
-        if scenario == .slow { try? await Task.sleep(for: FixtureRoutePlanScenario.slowResponseDelay) }
         if jobs[id]?.cancelled == true { return .eventStream([Self.event(1, "cancelled", "cancelled")]) }
         var events = [Self.event(1, "queued", "queued")]
         let stages = scenario == .failed ? ["routing"] : ["routing", "optimizing", "verifying"]
@@ -121,7 +122,7 @@ public actor FixtureRoutePlanServer {
         }
         let end = scenario == .failed ? ("failed", "failed") : ("completed", "succeeded")
         events.append(Self.event(events.count + 1, end.0, end.1))
-        return .eventStream(events)
+        return .eventStream(events, interval: scenario == .slow ? FixtureRoutePlanScenario.slowStageInterval : nil)
     }
 
     private func cancel(_ request: URLRequest) -> FixtureTransport.Response {

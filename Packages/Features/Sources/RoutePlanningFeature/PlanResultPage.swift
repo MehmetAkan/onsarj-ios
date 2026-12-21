@@ -22,7 +22,13 @@ import SwiftUI
 ///
 /// **Bildirim:** durak düzenlendikten sonra sayfanın üstünde, geri okunun yanında değişikliğin özeti ve "Geri al"
 /// yeşil bildirimle görünür (`StatusToast`); birkaç saniye sonra kendiliğinden kapanır, VoiceOver açıkken kullanıcı
-/// kapatır.
+/// kapatır. Seçili planda sorun anlatan bir uyarı varsa (`PlanWarningNotice`) turuncu uyarı bildirimiyle bir kez
+/// görünür.
+///
+/// **Bekleme:** iskelet kartın altında hesabın adımları (`PlanStageProgress`).
+///
+/// **Hatalar:** ulaşılamıyor → plan seçenekleri, araç yok → araç ekle, karayolu yok → geri (hedefleri düzenle),
+/// bağlantı yok / istek sınırı / diğer → tekrar dene.
 struct PlanResultPage: View {
     let title: String
     @Bindable var model: PlanResultModel
@@ -65,6 +71,7 @@ struct PlanResultPage: View {
             closeLabel: Text("common.close", bundle: .onsarj),
             onDismiss: dismissToast
         )
+        .onChange(of: model.selectedID) { model.noticeWarning() }
         .sheet(item: $naming) { plan in
             PlanSaveSheet(
                 defaultName: defaultSaveName,
@@ -75,12 +82,16 @@ struct PlanResultPage: View {
         }
     }
 
-    /// Durak düzenlemesinin bildirimi; yoksa kaydın bildirimi.
+    /// Durak düzenlemesinin bildirimi; yoksa planın uyarısı, o da yoksa kaydın bildirimi.
     private var toast: StatusToast? {
         if let change = model.change {
             return StatusToast(
                 change.kind == .failed ? .error : .success, message: StopEditText.banner(change, locale: locale),
                 id: change.id)
+        }
+        if let warning = model.warning {
+            return StatusToast(
+                .warning, message: warning.kind.message(locale), detail: warning.kind.detail(locale), id: warning.id)
         }
         return saveModel.toast
     }
@@ -88,6 +99,8 @@ struct PlanResultPage: View {
     private func dismissToast() {
         if model.change != nil {
             model.dismissChange()
+        } else if model.warning != nil {
+            model.dismissWarning()
         } else {
             saveModel.toast = nil
         }
@@ -153,6 +166,12 @@ struct PlanResultPage: View {
             message("routePlanning.error.unreachable", action: "plan.title", perform: onPlanOptions)
         case .failed(.noVehicle):
             message("routePlanning.error.noVehicle", action: "routePlanning.addVehicle", perform: onAddVehicle)
+        case .failed(.noRoute):
+            message("routePlanning.error.noRoute", action: "routePlanning.editDestinations", perform: onBack)
+        case .failed(.offline):
+            message("routePlanning.error.offline", action: "common.retry", perform: model.retry)
+        case .failed(.rateLimited):
+            message("routePlanning.error.rateLimited", action: "common.retry", perform: model.retry)
         case .failed(.other):
             message("routePlanning.error.failed", action: "common.retry", perform: model.retry)
         }
@@ -185,19 +204,13 @@ struct PlanResultPage: View {
         )
     }
 
-    /// İskelet kart ve "Rota planlanıyor…". Haritada tahmini rota kalır.
+    /// İskelet kart ve hesabın adımları. Haritada tahmini rota kalır.
     private var loading: some View {
         VStack(spacing: Spacing.md) {
             PlanSummaryCard(plan: PlanResultPlaceholder.plan)
                 .redacted(reason: .placeholder)
                 .accessibilityHidden(true)
-            HStack(spacing: Spacing.sm) {
-                ProgressView()
-                Text("routePlanning.planning", bundle: .onsarj)
-                    .font(Typography.secondary)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
+            PlanStageProgress(stage: model.stage)
         }
         .padding(.horizontal, Spacing.screenMargin)
     }

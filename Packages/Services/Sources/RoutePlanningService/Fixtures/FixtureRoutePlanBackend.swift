@@ -63,7 +63,9 @@ enum FixtureRoutePlanBackend {
                     label: label(for: candidate, among: others, recommended: recommended),
                     comparedTo: recommended, request: request)
             }
-        let result = resultDTO(recommended, planID: nil, label: "recommended", comparedTo: nil, request: request)
+        let result = resultDTO(
+            recommended, planID: nil, label: "recommended", comparedTo: nil, request: request,
+            warnings: scenario == .warnings ? [.slowChargersUsed, .weatherNotModeled] : [])
         return try JSONEncoder().encode(planDTO(id: jobID, recommended: result, alternatives: alternatives))
     }
 
@@ -85,6 +87,7 @@ enum FixtureRoutePlanBackend {
         -> (candidates: [Candidate], count: Int)
     {
         if scenario == .unreachable { throw RoutePlanError.unreachable }
+        if scenario == .noRoute { throw RoutePlanError.noRoute }
         let routes = try routes(for: request.coordinates).map { $0.constrained(by: request.constraints) }
         let targets = targets(for: request.chargeStops)
         // Alternatif rotası olan istekte her rota bir kez (önerilen hedefle) denenir; yoksa hedefler denenir.

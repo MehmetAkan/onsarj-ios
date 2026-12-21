@@ -654,3 +654,37 @@ isteğin hepsi `200`. v2'deki yeni zorunlu alanlar hiçbir ekranı bozmadı (11.
   şey yok.
 - Bilinen yük: arama önerisinde ad tekrarı sürüyor ("Izmirli Ali Efendi Sokak, Selçuk, Izmirli Ali Efendi Sokak…";
   11.6, 10.5).
+
+## 12. API-6 bulguları (2026-12-20): şarj duraklı plan
+
+API-6 boyunca plan uçları (sözleşme 1.4.0) iOS'a bağlandı: `POST /plans`, `GET /plans/{id}/events` (SSE),
+`GET /plans/{id}`, `POST /plans/{id}/cancel`, durak alternatifleri ve `GET`/`PUT /me/route-preferences`'taki
+`avoided_station_ids`. Adımlar `PROGRESS.md`'de: Adım 71 (SSE okuyucu), 72 (DTO ve eşleme), 73 (Domain: hata ve
+aşama), 74–75 (`RemoteRoutePlanner`, fixture taşıma katmanında), 92 (kaçınılan istasyonlar hesapta), 93 (ekranda hata
+ayrımı, aşamalar, uyarılar).
+
+### 12.1 İstemcinin davranışı
+
+| Durum | Backend'den gelen | iOS'ta |
+|---|---|---|
+| Hesap sürüyor | SSE `stage`: `routing`, `optimizing`, `verifying` | "Rota hesaplanıyor → Duraklar seçiliyor → Doğrulanıyor" adımları |
+| Karayolu yok | `no_feasible_plan_found` + `no_road_route` | "Bu rota için plan bulunamadı" + "Hedefleri düzenle" |
+| Menzil yetmiyor | `no_feasible_plan_found` + `no_reachable_charger` | "Bu hedefe mevcut şarj durumuyla ulaşılamıyor" + plan seçenekleri |
+| İstek sınırı | `429 rate_limited` (+ `Retry-After`) | "Çok fazla istek gönderildi…" + "Tekrar dene" |
+| Planlayıcı dolu | `429 too_many_active_plans` | Bir kez `Retry-After` kadar (en çok sınır kadar) bekleyip yeniden dener |
+| Bağlantı yok | — | Bir kez yeniden dener; olmazsa "İnternet bağlantısı yok…" + "Tekrar dene" |
+| Plan sunucuda yok | `404` (süresi dolmuş plan) | Kullanıcıya göstermeden bir kez yeniden ister |
+| Başarılı plandaki uyarılar | `PlanResult.warnings` | `start_below_reserve`, `vehicle_data_incomplete`, `slow_chargers_used` turuncu bildirimle bir kez; varsayım uyarıları gösterilmez |
+
+### 12.2 Sınanamayanlar
+
+- **Gerçek ortamda uçtan uca plan:** K-30 gereği plan yalnızca kayıtlı kullanıcıya açık, kayıt ise SMS ister ve test
+  ortamında SMS çalışmıyor (B-07). Bu yüzden gerçek ortam turu yapılmadı; plan akışı fixture backend'iyle
+  (`-onsarjBackend fixture`, `FixtureRoutePlanServer`) ve birim testleriyle sınandı. B-07 düzelince tur yapılmalı.
+- **Kısıt uyarıları** (`constraints_unsatisfiable`, `constraint_station_unavailable`) yalnızca plan çıkmayan işte
+  geliyor (B-02 turu); başarılı planda iOS bunları bildirmez. Backend başarılı planda da gönderirse ayrıca ele alınır.
+
+### 12.3 Fixture senaryoları
+
+UI testleri `-onsarjRouteScenario` ile: `default`, `slow` (aşamalar 1,5 sn arayla), `evening`, `unreachable`, `noRoute`,
+`offline`, `rateLimited`, `failed`, `warnings` (önerilen planda `slow_chargers_used` ve `weather_not_modeled`).

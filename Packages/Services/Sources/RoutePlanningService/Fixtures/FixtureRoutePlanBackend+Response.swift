@@ -30,12 +30,14 @@ extension FixtureRoutePlanBackend {
     }
 
     /// Hesaplanmış seçeneğin sonucu; alternatifte `plan_id`, `label` ve önerilene göre `comparison` doludur.
+    /// `warnings` sonucun uyarılarıdır (`warnings` senaryosu).
     static func resultDTO(
         _ candidate: Candidate,
         planID: String?,
         label: String?,
         comparedTo recommended: Candidate?,
-        request: ValidRequest
+        request: ValidRequest,
+        warnings: [RoutePlanWarning] = []
     ) -> PlanResultDTO {
         let route = candidate.stops
         let fixtureLine = { (try? Self.line(for: candidate.routeID, coordinates: request.coordinates)) ?? [] }
@@ -58,7 +60,7 @@ extension FixtureRoutePlanBackend {
                 .map { index, pair in legDTO(from: pair.0, to: pair.1, index: index) },
             chargeStops: route.enumerated().compactMap { chargeStopDTO($1, index: $0) },
             geometry: LineStringDTO(type: LineStringDTO.type, coordinates: line.map { [$0.longitude, $0.latitude] }),
-            warnings: [])
+            warnings: warnings.map { PlanWarningDTO(code: $0.rawValue) })
     }
 
     private static func waypointDTO(_ stop: FixtureRoutePlanCalculator.Stop, request: ValidRequest) -> RoutePointDTO {

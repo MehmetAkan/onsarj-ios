@@ -115,12 +115,14 @@ final class RoutePlanLayer {
         ] {
             try? map.addLayer(layer, layerPosition: linePosition)
         }
+        try? map.addLayer(chargeStopLayer(), layerPosition: RouteLayerSupport.topPosition(in: map))
+        // Balonlar istasyon pinlerinin üstünde. Her katman pinlerin hemen üstüne eklendiği için hedef balonu önce
+        // eklenir; böylece diğer balonların üstünde kalır.
         for layer in [
-            chargeStopLayer(),
-            RouteLayerSupport.balloonLayer(id: ID.balloons, source: ID.balloonsSource, overlaps: false),
             RouteLayerSupport.balloonLayer(id: ID.destination, source: ID.destinationSource, overlaps: true),
+            RouteLayerSupport.balloonLayer(id: ID.balloons, source: ID.balloonsSource, overlaps: false),
         ] {
-            try? map.addLayer(layer, layerPosition: RouteLayerSupport.topPosition(in: map))
+            try? map.addLayer(layer, layerPosition: RouteLayerSupport.balloonPosition(in: map))
         }
         applyColors()
         pushData()
