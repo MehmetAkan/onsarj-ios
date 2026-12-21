@@ -15,7 +15,7 @@ import OnsarjDomain
 ///
 /// **Tekrar:** `POST` bağlantı hatasında aynı anahtarla bir kez; `429 too_many_active_plans` sonrası `Retry-After`
 /// kadar (en çok `Timing.busyRetryCap`) bekleyip bir kez yeniden denenir. Hata eşlemesi `mapped(_:missingPlan:)`.
-public struct RemoteRoutePlanner: RoutePlanning {
+public struct RemoteRoutePlanner: RoutePlanning, JourneyReplanning {
     /// Bekleme süreleri ve akış kuralı; testler kısaltır.
     struct Timing: Sendable {
         /// Akış koparsa durum yoklamasının aralığı.
@@ -72,6 +72,24 @@ public struct RemoteRoutePlanner: RoutePlanning {
                 planID: plan.id.rawValue, waypointIndex: stopIndex, limit: Self.alternativeLimit),
             missingPlan: .expired)
         return try StopAlternativeMapper.alternatives(from: dto)
+    }
+
+    // MARK: - Yolda yeniden plan
+
+    /// `POST /journeys/{id}/replans` ile başlar, plan hesabıyla aynı yoldan biter (akış, yoklama, süre sınırı).
+    /// Noktalar yanıttaki planın kendisinden kurulur (`RoutePlanMapper.storedPlan`).
+    public func replan(_ request: JourneyReplanRequest) async throws -> RoutePlan {
+        let created = try await create(
+            try PlanRequests.replan(JourneyReplanDTO(request), journeyID: request.journeyID.rawValue))
+        guard let id = RoutePlanMapper.nonEmpty(created.id) else { throw RoutePlanError.unavailable }
+        try await withTaskCancellationHandler {
+            try await finish(id, startedAs: created, reporter: StageReporter { _ in })
+        } onCancel: {
+            cancelRemotely(id)
+        }
+        let final = try await send(PlanRequests.plan(id, geometry: .simplified), missingPlan: .expired)
+        guard final.feasibility == PlanDTO.feasible else { throw RoutePlanMapper.infeasibility(of: final) }
+        return try RoutePlanMapper.storedPlan(from: final, id: id)
     }
 
     // MARK: - Hesabı başlatma

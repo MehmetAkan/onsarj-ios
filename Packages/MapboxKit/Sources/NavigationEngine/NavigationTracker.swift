@@ -14,6 +14,8 @@ struct NavigationTracker {
         let stepDistanceRemaining: Double
         let distanceRemaining: Double
         let durationRemaining: TimeInterval
+        /// Rotanın toplam uzunluğu; yeniden rota alındığında değişir ve yeni rotanın ilk ilerlemesini ayırt eder.
+        let routeDistance: Double
 
         init(_ progress: RouteProgress) {
             legIndex = progress.legIndex
@@ -22,6 +24,7 @@ struct NavigationTracker {
             stepDistanceRemaining = progress.currentLegProgress.currentStepProgress.distanceRemaining
             distanceRemaining = progress.distanceRemaining
             durationRemaining = progress.durationRemaining
+            routeDistance = progress.route.distance
         }
     }
 

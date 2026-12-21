@@ -1933,6 +1933,7 @@
       }
     },
     "navigation.arrival" : {
+      "comment" : "Navigasyon alt şeridinde rakamın VoiceOver etiketi (ekranda başlık yazmaz).",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2001,18 +2002,19 @@
       }
     },
     "navigation.end" : {
+      "comment" : "Navigasyon alt şeridindeki × düğmesinin VoiceOver etiketi. Onay sorusunu açar.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "End"
+            "value" : "End navigation"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bitir"
+            "value" : "Navigasyonu bitir"
           }
         }
       }
@@ -2136,6 +2138,60 @@
         }
       }
     },
+    "navigation.map.recenter" : {
+      "comment" : "Navigasyon haritasında sağ alttaki düğmenin VoiceOver etiketi. Kamerayı aracın konumuna ve gidiş yönüne döndürür.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to my position"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konumuma dön"
+          }
+        }
+      }
+    },
+    "navigation.map.zoomIn" : {
+      "comment" : "Navigasyon haritasındaki + düğmesinin VoiceOver etiketi. Takipteki yakınlığı artırır.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom in"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakınlaştır"
+          }
+        }
+      }
+    },
+    "navigation.map.zoomOut" : {
+      "comment" : "Navigasyon haritasındaki − düğmesinin VoiceOver etiketi. Takipteki yakınlığı azaltır.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom out"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uzaklaştır"
+          }
+        }
+      }
+    },
     "navigation.nextStop.battery" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2154,6 +2210,7 @@
       }
     },
     "navigation.remaining" : {
+      "comment" : "Navigasyon alt şeridinde rakamın VoiceOver etiketi (ekranda başlık yazmaz).",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2166,6 +2223,159 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kalan"
+          }
+        }
+      }
+    },
+    "navigation.replan.apply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygula"
+          }
+        }
+      }
+    },
+    "navigation.replan.delta.earlier" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%@"
+          }
+        }
+      }
+    },
+    "navigation.replan.delta.later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%@"
+          }
+        }
+      }
+    },
+    "navigation.replan.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep current plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdiki planla devam"
+          }
+        }
+      }
+    },
+    "navigation.replan.proposal.arrival" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival %1$@ · %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varış %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "navigation.replan.proposal.arrivalDelta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival %1$@ (%2$@) · %3$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varış %1$@ (%2$@) · %3$@"
+          }
+        }
+      }
+    },
+    "navigation.replan.proposal.stops" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging stops: %lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj durağı: %lld"
+          }
+        }
+      }
+    },
+    "navigation.replan.proposal.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New plan ready"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni plan hazır"
+          }
+        }
+      }
+    },
+    "navigation.replan.updated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan updated"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan güncellendi"
           }
         }
       }
@@ -2319,6 +2529,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ şarj durağına vardınız"
+          }
+        }
+      }
+    },
+    "navigation.stop.battery" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current battery"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şu anki batarya"
+          }
+        }
+      }
+    },
+    "navigation.stop.battery.decrease" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decrease battery"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bataryayı azalt"
+          }
+        }
+      }
+    },
+    "navigation.stop.battery.increase" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Increase battery"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bataryayı artır"
+          }
+        }
+      }
+    },
+    "navigation.stop.battery.value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%%"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%%%lld"
           }
         }
       }

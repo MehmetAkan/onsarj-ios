@@ -9,7 +9,9 @@ import OnsarjDomain
 /// alınamazsa sorulmaz, bir sonraki açılışta yeniden denenir.
 extension DriveCoordinator {
     /// Yarım kalan yolculuk varsa `resumable`'ı doldurur; ekran açıkken ya da soru zaten sorulurken bir şey yapmaz.
+    /// Oturum hazırlanmadan aranmaz (`startBackend`).
     func findResumable(dependencies: AppDependencies) async {
+        await dependencies.startBackend()
         guard screen == nil, resumable == nil else { return }
         let store = dependencies.navigationPlans
         guard let journey = await Self.activeJourney(in: dependencies.journeys) else {
@@ -30,16 +32,20 @@ extension DriveCoordinator {
     }
 
     /// "Devam et": navigasyon sıradaki duraktan sürer.
-    func resume(dependencies: AppDependencies) {
-        guard let resumable else { return }
+    func resume(_ resumable: ResumableJourney, dependencies: AppDependencies) {
         self.resumable = nil
         open(resumable.journey, plan: resumable.plan, dependencies: dependencies)
     }
 
+    /// "Vazgeç" (sistemin eklediği düğme): yolculuk olduğu gibi kalır; soru bir sonraki açılışta yeniden sorulur.
+    /// Soru hangi düğmeyle kapanırsa kapansın çağrılır; diğer düğmeler sorulan yolculuğu parametre olarak alır.
+    func postponeResumable() {
+        resumable = nil
+    }
+
     /// "Bitir": yolculuk iptal edilir ve plan kopyası silinir. Bağlantı yoksa yolculuk sunucuda yarım kalır; bir
     /// sonraki açılışta yeniden sorulur.
-    func endResumable(dependencies: AppDependencies) async {
-        guard let resumable else { return }
+    func end(_ resumable: ResumableJourney, dependencies: AppDependencies) async {
         self.resumable = nil
         let journey = resumable.journey
         do {

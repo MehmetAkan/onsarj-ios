@@ -33,6 +33,12 @@ final class JourneySync {
         await flush()
     }
 
+    /// Başka bir işlemle değişen yolculuğu (ör. yeni planın uygulanması) son bilinen hal yapar.
+    func adopt(_ journey: Journey) {
+        guard journey.version >= self.journey.version else { return }
+        self.journey = journey
+    }
+
     /// Bekleyen eylemleri yeniden dener (ör. bağlantı geri geldiğinde); sıra boşsa bir şey yapmaz.
     func resend() async {
         await flush()

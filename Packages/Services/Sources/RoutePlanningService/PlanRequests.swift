@@ -18,6 +18,13 @@ enum PlanRequests {
             body: try APIJSON.encoder().encode(body), idempotencyKey: key)
     }
 
+    /// `POST /journeys/{id}/replans?geometry=none` → `202 Plan` (yolculuğun bekleyen planı).
+    static func replan(_ body: JourneyReplanDTO, journeyID: String) throws -> APIRequest<PlanDTO> {
+        APIRequest(
+            method: .post, path: JourneyReplanDTO.path, pathParameters: ["id": journeyID],
+            query: [geometry(.omitted)], body: try APIJSON.encoder().encode(body))
+    }
+
     /// `GET /plans/{id}?geometry=` → `200 Plan`.
     static func plan(_ id: String, geometry: Geometry) -> APIRequest<PlanDTO> {
         APIRequest(method: .get, path: "/plans/{id}", pathParameters: ["id": id], query: [Self.geometry(geometry)])

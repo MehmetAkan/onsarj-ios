@@ -6,6 +6,7 @@
 //
 
 import DesignSystem
+import MapEngine
 import SwiftUI
 
 @main
@@ -14,6 +15,10 @@ struct OnsarjApp: App {
     /// Uygulamanın tek bildirim noktası; bildirimler açık sayfaların üstündeki pencerede çizilir.
     @State private var toastCenter = StatusToastCenter()
     @State private var toastWindow: StatusToastWindow?
+
+    init() {
+        MapLanguage.useAppLanguage()
+    }
 
     var body: some Scene {
         WindowGroup {

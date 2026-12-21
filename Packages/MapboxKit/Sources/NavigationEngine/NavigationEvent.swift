@@ -5,6 +5,8 @@ public enum NavigationEvent: Sendable, Equatable {
     case arrivedAtStop(stopIndex: Int)
     /// Hedefe varıldı.
     case arrivedAtDestination
-    /// Sürücü rotadan saptı; SDK kalan duraklarla yeni rota aldı. Şarj planı yeniden hesaplanmalı (`replans`).
-    case rerouted
+    /// Sürücü rotadan saptı; SDK kalan duraklarla yeni rota aldı. `addedMeters` yeni rotanın kalan mesafesinden
+    /// eskisininki çıkarılarak bulunur (kısalan rotada negatif); şarj planının yeniden hesaplanıp hesaplanmayacağına
+    /// dinleyici bununla karar verir (`replans`).
+    case rerouted(addedMeters: Double)
 }

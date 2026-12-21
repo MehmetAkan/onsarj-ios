@@ -134,7 +134,14 @@ actor RecordingJourneys: JourneyRepository {
     func journey(_ id: Journey.ID) async throws -> Journey { current }
     func create(from planID: RoutePlan.ID) async throws -> Journey { current }
     func journeys(activeOnly: Bool) async throws -> [JourneySummary] { [] }
-    func applyPlan(_ planID: RoutePlan.ID, to id: Journey.ID) async throws -> Journey { current }
+    func applyPlan(_ planID: RoutePlan.ID, to id: Journey.ID) async throws -> Journey {
+        guard isOnline else { throw JourneyError.offline }
+        current = Journey(
+            id: current.id, state: current.state, activePlanID: planID, pendingPlanID: nil,
+            version: current.version + 1, lastCheckpoint: nil, createdAt: .distantPast, updatedAt: .distantPast,
+            endedAt: nil)
+        return current
+    }
     func report(_ position: JourneyPosition, for id: Journey.ID) async throws {
         reported.append(position.coordinate)
     }

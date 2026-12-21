@@ -133,6 +133,117 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 101 — Navigasyon haritası: yakınlık düğmeleri, konuma dönüş, küçük alt şerit
+
+**Tarih:** 2026-12-22
+
+**Ne yapıldı**
+- Navigasyon haritasına "+", "−" ve konuma dönüş düğmeleri eklendi (`NavigationMapControls`). Haritaya dokununca görünür, 5 sn dokunulmazsa kaybolur (`MapControlsVisibility`). Kamera takipte değilse konuma dönüş sürekli görünür; VoiceOver açıksa tüm düğmeler hep görünür. Konuma dönüş, Mapbox kaynak gösteriminin (i) üstünde durur.
+- Kamera kararları `NavigationEngine/NavigationCameraControl`'de (Mapbox tipi açılmaz). "+"/"−" ve takipteyken iki parmakla yakınlaştırma takibi bozmaz: seçilen yakınlık sabitlenir (SDK'nın otomatik yakınlığı kapanır), araç hareket ederken de aynı kalır ve navigasyon bitene kadar geçerlidir. Kaydırma takibi bırakır; gezinirken yakınlaştırma takibi başlatmaz ve seçilen yakınlığı değiştirmez. Konuma dönüş aracın konumuna, gidiş yönüne ve eğim açısına seçilen yakınlıkla (seçilmediyse otomatik yakınlıkla) döner.
+- Önceden: SDK her harita hareketinde (yakınlaştırma dahil) kamerayı takipten çıkarıyordu ve geri getiren düğme yoktu; araç ekrandan çıkıyordu. Yeni rota gelince kamera kendiliğinden takibe zıplıyordu; artık yalnızca takipteyse izler.
+- Hareket ayrımı (`NavigationMapContainer`): dokunuş dizisinin kararı tüm hareketler bitince verilir; dizide yakınlaştırma (iki parmak, çift dokunuş, dokun-sürükle) ya da iki parmakla eğme varsa yakınlaştırmadır, yoksa serbest gezinmedir. Yakınlaştırma sırasında kaydırma kapalı (`pinchPanEnabled = false`); döndürme yalnızca serbest gezinmede açık. Seçilen yakınlıkta SDK'nın manevraya yaklaşırken merkezi kaydırıp eğimi sıfırlaması kapalı (`pitchNearManeuver`), yoksa sabit yakınlıkta araç ekrandan çıkıyordu.
+- Alt şerit tek satıra indi: varış saati, kalan mesafe ve "Bitir" yerine "×" (VoiceOver "Navigasyonu bitir"; basınca onay sorusu aynen). "Varış"/"Kalan" başlıkları ekranda yazmıyor, VoiceOver okuyor. Sıradaki durak satırı küçük yazıyla kaldı.
+
+**Dosyalar**
+- Yeni: `Packages/MapboxKit/Sources/NavigationEngine/NavigationCameraControl.swift`, `Packages/Features/Sources/NavigationFeature/MapControlsVisibility.swift`, `Packages/Features/Sources/NavigationFeature/Components/NavigationMapControls.swift`, `Packages/MapboxKit/Tests/MapboxKitTests/NavigationCameraControlTests.swift`, `Packages/Features/Tests/FeaturesTests/MapControlsVisibilityTests.swift`
+- Değişen: `Packages/MapboxKit/Sources/NavigationEngine/NavigationMap.swift`, `Packages/Features/Sources/NavigationFeature/NavigationScreen.swift`, `NavigationScreenModel.swift`, `Components/TripSummaryBar.swift`, `Packages/Core/Sources/DesignSystem/Typography.swift` (`numericStrong`, `numericSmall`), `Localizable.xcstrings` (`navigation.map.zoomIn/zoomOut/recenter`; `navigation.end` artık "Navigasyonu bitir"), `OnsarjUITests/NavigationPresentationTests.swift` (`testMapControls`)
+
+**Kararlar**
+- Yönetici onayıyla: takipteyken parmakla yakınlaştırma da seçilen yakınlıktır; takipten yalnızca kaydırma (ve gezinmedeki döndürme) çıkarır; seçilen yakınlık konuma dönüşte korunur.
+- Varsayım: gezinirken (takip dışında) "+"/"−" ya da parmakla yakınlaştırma yalnızca ekrandaki haritayı değiştirir, takip yakınlığını değiştirmez. Konuma dönüş en son takipte seçilen yakınlıkla döner. Yanlışsa söyleyin.
+- Takipteyken haritayı iki parmakla döndürmek kapalı: yön zaten gidiş yönü ve parmaklar hafifçe dönünce yakınlaştırma yerine döndürme başlıyordu. İki parmakla eğme takipte geçicidir, bırakınca navigasyon açısına döner.
+- Seçilebilir yakınlık aralığı 10–18 (Mapbox düzeyi), bir dokunuş 1 düzey.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:08 · tests(Features) 0:19 · tests(MapboxKit) 0:15 · toplam 0:47 (yeni "Navigasyon kamerası" 6 test ve "Harita düğmelerinin görünürlüğü" 2 test geçti).
+- `verify.sh ui NavigationPresentationTests` (iOS 27): build 0:09 · ui 1:24 · toplam 1:33. 2/2 geçti (`testMapControls`: başta gizli, dokununca görünür, 5 sn sonra kaybolur, iki parmakla yakınlaştırmadan sonra takip sürer, kaydırınca konuma dönüş kalır, konuma dönüş takibe döndürür).
+- iOS 18.5 (iPhone 16): `testMapControls` geçti (48 sn), düğmeler ve alt şerit ekran görüntüsünde doğru.
+
+**Bilinen eksikler**
+- Araçta gerçek sürüşle denenmedi; simülatörde konum simülasyonuyla denendi.
+- CarPlay haritası bu işin dışında (CarPlay ayrı iş).
+
+**Sıradaki adım**
+- Mehmet'in araç içi denemesi; ardından canlı güncelleme (B-26) ya da CarPlay.
+
+## Adım 100 — API-8: haritada uygulama dilinde yer adları, yarım kalan navigasyonun UI testi
+
+**Tarih:** 2026-12-21
+
+**Ne yapıldı**
+- Harita etiketleri uygulamanın dilinde. `MapEngine/MapLanguage.useAppLanguage()` açılışta uygulama dilini Mapbox'ın ortak dil ayarına (`MapboxCommonSettings.language`) yazıyor. Önceden Standard stil cihaz dilini kullanıyordu; navigasyon haritasındaki `localizeLabels` çağrısı Standard'da etkisizdi ve kaldırıldı. Ana harita, navigasyon ve CarPlay aynı ayarı kullanır; çevirisi olmayan yer yerel adıyla görünür.
+- Yarım kalan yolculuk, oturum hazırlanmadan aranmıyor. `AppDependencies.startBackend()` artık hazırlığı tek bir görevde yürütüyor ve sonraki çağrılar onun bitmesini bekliyor. `findResumable` önce bunu bekliyor.
+- Sürdürme sorusunun sistemin eklediği "Vazgeç" düğmesi (iOS 27'de görüldü) artık soruyu bir sonraki açılışa erteliyor (`postponeResumable`). Önceden soru kapanıyor ama durum temizlenmiyordu. "Devam et" ve "Bitir" sorulan yolculuğu parametre olarak alıyor (`resume(_:dependencies:)`, `end(_:dependencies:)`), böylece kapanış sırasından etkilenmiyor.
+- UI testi: `NavigationResumePresentationTests` (Devam et, Bitir, Vazgeç). Yolculuk açılışta fixture'la hazırlanıyor: `-onsarjJourneyScenario unfinished` (`App/Composition/FixtureJourneySeed.swift`, yalnızca `#if DEBUG`).
+
+**Dosyalar**
+- Yeni: `Packages/MapboxKit/Sources/MapEngine/MapLanguage.swift`, `App/Composition/FixtureJourneySeed.swift`, `OnsarjUITests/NavigationResumePresentationTests.swift`
+- Değişen: `App/OnsarjApp.swift`, `App/Composition/AppDependencies.swift`, `App/Composition/BackendDependencies.swift` (argüman listesi), `App/Navigation/DriveCoordinator+Resume.swift`, `App/Navigation/DrivePresenter.swift`, `Packages/MapboxKit/Sources/NavigationEngine/NavigationMap.swift`
+
+**Kararlar**
+- Varsayım: "Vazgeç" yolculuğu bitirmez, yalnızca soruyu bir sonraki açılışa bırakır.
+- Haritanın dili cihazın değil uygulamanın dilidir (uygulama başına dil seçimi iOS'ta mümkün).
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:04 · build 0:23 · tests(MapboxKit) 0:27 · toplam 0:54 (23 test geçti). "Vazgeç" düzeltmesinden sonra: lint 0:04 · build 0:20 · toplam 0:25 (paket testleri aynı içerikle geçmişti).
+- `verify.sh ui NavigationResumePresentationTests` (iOS 27): build 0:11 · ui 0:44 · toplam 0:55. 3/3 geçti.
+- `verify.sh ui NavigationPresentationTests` (iOS 27): build 0:08 · ui 0:37 · toplam 0:45. 1/1 geçti. Ekran görüntüsünde yer adları Türkçe (Hıdırlık Kulesi, Kurtuluş Sokak); bazı işletme adları verideki özgün haliyle İngilizce (Dog Park, Sunset Viewpoint).
+
+**Bilinen eksikler**
+- iOS 18 simülatöründe ekran görüntüsü alınmadı; değişiklik yeni ekran eklemiyor, yalnızca sistem uyarısı ve harita dili.
+
+**Sıradaki adım**
+- Backend'e bağlı olmayan navigasyon işleri bitti. Kalanlar: canlı güncelleme (B-26, backend yanıtı bekleniyor), CarPlay ve Live Activity (MVP kapsamında, ayrı iş).
+
+## Adım 99 — API-8c: yolda yeniden plan (`/replans`, `/applied-plan`)
+
+**Tarih:** 2026-12-21
+
+**Ne yapıldı**
+- Domain'e `JourneyReplanning` protokolü ve `JourneyReplanRequest` eklendi (konum, batarya, geçilmemiş ara noktalar). `RemoteRoutePlanner` bunu da karşılıyor: `POST /journeys/{id}/replans` ile hesabı başlatır, ilk planlamadaki gibi izler ve planı `GET /plans/{id}` ile alır. Fixture plan sunucusu `replanRoutes` ile bu ucu karşılıyor ve yeni planı yolculuğun bekleyen planı yapıyor.
+- `NavigationEngine`: `rerouted` olayı artık kalan yola eklenen mesafeyi taşıyor (`addedMeters`). Yeni rotanın ilk ilerlemesi eskisiyle karşılaştırılarak bulunuyor.
+- `NavigationFeature`:
+  - Tetikleyiciler: "Durağı atla", "Şarj bitti" ve kalan yolu en az 5 km uzatan sapma.
+  - Plan sürücü onaylamadan değişmez. Yeni plan alt şeritte öneri kartıyla gösterilir (`ReplanProposalCard`): yeni varış saati, mevcut tahmine göre farkı ve şarj durağı sayısı; "Uygula" ve "Şimdiki planla devam".
+  - "Uygula": plan `applied-plan` ile etkin yapılır, navigasyon yeni planla yeniden başlar, cihazdaki plan kopyası yenilenir ve "Plan güncellendi" bildirimi (`StatusToast`) çıkar.
+  - Şarj kartında batarya gösteriliyor. Planın çıkış bataryasıyla gelir, sürücü −/+ ile 5'er düzeltir; "Şarj bitti" planı bu değerle ister.
+  - Hesap `PlanUpdater`'da: yeni istek süreni iptal eder, hata (bağlantı yok, uygulanamaz plan, `stale_plan`) sessizdir ve navigasyon mevcut planla sürer.
+- Batarya tahmini (`ReplanInput`): araçtan canlı veri olmadığı için bulunulan bacakta, önceki durağın çıkış bataryasından sıradaki durağın varış bataryasına gidilen yolla doğru orantılı ara değer. Durak atlamada o durağın planlanan varış bataryası.
+
+**Dosyalar**
+- Yeni:
+  - `Packages/Domain/Sources/OnsarjDomain/Protocols/JourneyReplanning.swift`
+  - `Packages/Services/Sources/RoutePlanningService/DTO/JourneyReplanDTO.swift`
+  - `Packages/Features/Sources/NavigationFeature/PlanUpdater.swift`, `ReplanInput.swift`, `Components/ReplanProposalCard.swift`
+  - `Packages/Core/Sources/DesignSystem/Resources/Media.xcassets/Icons/lucide-minus.imageset` (`AppIcon.decrease`)
+  - Testler: `Packages/Services/Tests/ServicesTests/JourneyReplanTests.swift`, `Packages/Features/Tests/FeaturesTests/NavigationReplanTests.swift`
+- Değişen:
+  - `Packages/Services/Sources/RoutePlanningService/RemoteRoutePlanner.swift`, `PlanRequests.swift`, `Fixtures/FixtureRoutePlanServer.swift`
+  - `Packages/Services/Sources/TripService/Fixtures/FixtureJourneyBackend.swift` (`activePlanID`, `setPendingPlan` açıldı)
+  - `Packages/MapboxKit/Sources/NavigationEngine/NavigationEvent.swift`, `NavigationSession.swift`, `NavigationTracker.swift`
+  - `Packages/Features/Sources/NavigationFeature/NavigationScreenModel.swift`, `NavigationScreen.swift`, `JourneySync.swift` (`adopt`), `Components/StopActionCard.swift`
+  - `Packages/Features/Tests/FeaturesTests/NavigationFeatureTests.swift` (sahte depo `applyPlan`)
+  - `App/Composition/AppDependencies.swift`, `BackendDependencies.swift` (`replanner`, fixture `replans` ucu), `App/Navigation/DriveCoordinator.swift`
+  - `Packages/Core/Sources/DesignSystem/AppIcon.swift`
+  - `Localizable.xcstrings`: 13 metin (`navigation.stop.battery*`, `navigation.replan.*`, tr/en)
+  - `Docs/Backend/journeys.md`: "Yolda yeniden plan" bölümü, fixture ve açık noktalar
+
+**Kararlar**
+- Yeni plan her durumda sürücüye sorulur (Mehmet, 2026-12-21: "Sorulmadan, planda değişiklik yanlış olur").
+- Sapma eşiği 5 km (`NavigationScreenModel.detourThresholdMeters`). Batarya düzeltme adımı %5.
+- Varsayım: durakta (kart açıkken) gelen öneri gösterilmez; durak kartı kapanınca yeni tetikleyici beklenir.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:17 · tests(Core) 0:07 · tests(Domain) 0:04 · tests(Features) 0:45 · tests(MapboxKit) 0:27 · tests(Services) 0:13 · toplam 1:56. Geçti: Core 81, Domain 83, Features 9, MapboxKit 3, Services 206.
+- `verify.sh ui NavigationPresentationTests` (iOS 27): build 0:11 · ui 0:40 · toplam 0:52. 1/1 geçti.
+
+**Bilinen eksikler**
+- Öneri kartı ve şarj bataryası için UI testi yok; simülasyonda sapma ve durağa varış elde edilemiyor. Mantık birim testleriyle korunuyor.
+- Batarya tahmini kaba; backend son checkpoint'lerden daha iyi tahmin yapabilirse `soc_fraction` isteğe bağlı olabilir (journeys.md açık noktalar).
+
+**Sıradaki adım**
+- Navigasyonda backend'e bağlı olmayan kalanlar: haritada Türkçe yer adları, sürdürme sorusunun UI testi. (Adım 100'de yapıldı.)
+
 ## Adım 98 — API-8: yarım kalan navigasyonu sürdürme
 
 **Tarih:** 2026-12-21
@@ -173,7 +284,7 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 - `verify.sh ui NavigationPresentationTests` (iOS 27): build 0:11 · ui 0:40 · toplam 0:51. 1/1 geçti.
 
 **Bilinen eksikler**
-- Sürdürme sorusunun UI testi yok. Fixture kipinde yolculuk ve veritabanı bellekte tutuluyor, uygulama yeniden açılınca kayboluyor. Test, fixture'ın cihazda kalıcı bir kipini gerektirir.
+- Sürdürme sorusunun UI testi yok. Fixture kipinde yolculuk ve veritabanı bellekte tutuluyor, uygulama yeniden açılınca kayboluyor. Test, fixture'ın cihazda kalıcı bir kipini gerektirir. (Adım 100'de yapıldı.)
 - Sürdürülen planın noktaları yalnızca ad ve konum taşır. İstekteki alt başlık ve istasyon bilgisi cihazda tutulmuyor.
 
 **Sıradaki adım**

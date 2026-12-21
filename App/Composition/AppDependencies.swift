@@ -20,15 +20,22 @@ import VehicleService
 final class AppDependencies {
     /// Backend bağlantısı: oturum, açılış yapılandırması ve garaj. Açılışta `startBackend()` ile bir kez başlar.
     private(set) lazy var backend = makeBackend()
-    private var didStartBackend = false
+    private var backendStart: Task<Void, Never>?
 
-    /// Oturumu (saklı ya da yeni misafir) ve açılış yapılandırmasını hazırlar. Yalnızca ilk çağrı çalışır; misafir
-    /// oturumu açılamazsa bu açılışta yeniden denenmez.
+    /// Oturumu (saklı ya da yeni misafir) ve açılış yapılandırmasını hazırlar. Yalnızca ilk çağrı başlatır; sonraki
+    /// çağrılar hazırlığın bitmesini bekler (ör. açılışta yarım kalan yolculuk aranmadan önce). Misafir oturumu
+    /// açılamazsa bu açılışta yeniden denenmez.
     func startBackend() async {
-        guard !didStartBackend else { return }
-        didStartBackend = true
-        await backend.start()
-        await authGate.refresh()
+        if backendStart == nil {
+            backendStart = Task { [self] in
+                await backend.start()
+                await authGate.refresh()
+                #if DEBUG
+                await FixtureJourneySeed.runIfRequested(dependencies: self)
+                #endif
+            }
+        }
+        await backendStart?.value
     }
 
     /// Telefon numarası kuralları. Metadata yüklemesi pahalıdır; tek örnek paylaşılır ve
@@ -144,6 +151,11 @@ final class AppDependencies {
     /// Navigasyondaki planın cihazdaki kopyası; yarım kalan yolculuk açılışta bununla sürer (CLAUDE.md 5.5).
     var navigationPlans: any NavigationPlanStore {
         planning.navigationPlans
+    }
+
+    /// Yolda yeniden plan (`/journeys/{id}/replans`); plan servisleriyle aynı backend kipinde.
+    var replanner: any JourneyReplanning {
+        planning.replanner
     }
 
     /// Uygulamanın tek navigasyon oturumu (CLAUDE.md 5.3 kural 5); telefon ekranı ve ileride CarPlay bunu dinler.

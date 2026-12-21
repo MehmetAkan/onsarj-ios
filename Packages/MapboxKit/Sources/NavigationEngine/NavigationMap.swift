@@ -1,4 +1,5 @@
 import Combine
+import MapboxMaps
 import MapboxNavigationCore
 import SwiftUI
 import UIKit
@@ -7,15 +8,27 @@ import UIKit
 /// çizer. Dışarıya Mapbox tipi açılmaz (CLAUDE.md 5.3 kural 3). Mapbox kaynak gösterimi haritada kalır (7).
 ///
 /// Oturum henüz kurulmadıysa (rota hesaplanmadan önce) boş görünüm durur; kurulunca harita eklenir.
+///
+/// Kamera kararlarını `NavigationCameraControl` verir. Haritaya her dokunuş (dokunma, kaydırma, yakınlaştırma)
+/// `onInteraction` ile bildirilir; ekran harita düğmelerini bununla gösterir.
 public struct NavigationMap: UIViewRepresentable {
     private let session: NavigationSession
+    private let camera: NavigationCameraControl
+    private let onInteraction: () -> Void
     /// Haritanın üstünü ve altını kapatan şeritler; kamera konumu ve haritanın süsleri (pusula, Mapbox logosu ve
     /// kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
-    private let obscuredInsets: EdgeInsets
+    private let obscuredInsets: SwiftUI.EdgeInsets
 
-    public init(session: NavigationSession, obscuredInsets: EdgeInsets = EdgeInsets()) {
+    public init(
+        session: NavigationSession,
+        camera: NavigationCameraControl,
+        obscuredInsets: SwiftUI.EdgeInsets = EdgeInsets(),
+        onInteraction: @escaping () -> Void = {}
+    ) {
         self.session = session
+        self.camera = camera
         self.obscuredInsets = obscuredInsets
+        self.onInteraction = onInteraction
     }
 
     /// UI testlerinin haritayı bulduğu kimlik.
@@ -28,6 +41,11 @@ public struct NavigationMap: UIViewRepresentable {
     }
 
     public func updateUIView(_ container: NavigationMapContainer, context: Context) {
+        container.onInteraction = onInteraction
+        if container.camera !== camera {
+            container.camera = camera
+            camera.target = container
+        }
         if let core = session.core { container.attach(core) }
         container.viewportPadding = UIEdgeInsets(
             top: obscuredInsets.top, left: obscuredInsets.leading, bottom: obscuredInsets.bottom,
@@ -35,10 +53,20 @@ public struct NavigationMap: UIViewRepresentable {
     }
 }
 
-/// `NavigationMap`'in barındırdığı görünüm; SDK haritasını bir kez kurar ve oturumun rotasını izler.
+/// `NavigationMap`'in barındırdığı görünüm; SDK haritasını bir kez kurar, oturumun rotasını izler ve
+/// `NavigationCameraControl`'ün komutlarını uygular.
 public final class NavigationMapContainer: UIView {
+    /// Serbest gezinmede "+" / "−" yakınlık geçişinin süresi.
+    private static let zoomAnimationDuration: TimeInterval = 0.3
+
     private var mapView: NavigationMapView?
     private var subscriptions = Set<AnyCancellable>()
+    weak var camera: NavigationCameraControl?
+    var onInteraction: () -> Void = {}
+    /// Süren harita hareketleri ve bu dokunuş dizisinde görülen türler (`gestureChanged`).
+    private var activeGestures = Set<ObjectIdentifier>()
+    private var sequenceHadZoom = false
+    private var sequenceHadBrowse = false
 
     var viewportPadding: UIEdgeInsets = .zero {
         didSet {
@@ -75,25 +103,147 @@ public final class NavigationMapContainer: UIView {
             mapView.topAnchor.constraint(equalTo: topAnchor),
             mapView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        mapView.localizeLabels(locale: .current)
         self.mapView = mapView
         placeOrnaments()
+        observeGestures(on: mapView.mapView)
         observeRoutes(of: core, on: mapView)
     }
 
     /// Oturumun rotası değişince haritada gösterilir (yoksa kaldırılır) ve kamera takibe döner.
     private func observeRoutes(of core: MapboxNavigation, on mapView: NavigationMapView) {
         core.tripSession().navigationRoutes
-            .sink { [weak mapView] routes in
+            .sink { [weak self, weak mapView] routes in
                 MainActor.assumeIsolated {
                     if let routes {
                         mapView?.show(routes, routeAnnotationKinds: [])
                     } else {
                         mapView?.removeRoutes()
                     }
-                    mapView?.update(navigationCameraState: .following)
+                    self?.camera?.routeDidChange()
                 }
             }
             .store(in: &subscriptions)
+    }
+}
+
+// MARK: - Hareketler
+
+extension NavigationMapContainer: UIGestureRecognizerDelegate {
+    /// SDK her harita hareketinde kamerayı takipten çıkarır. Burada hareketler ikiye ayrılır: kaydırma ve döndürme
+    /// serbest gezinmedir. Yakınlaştırma hareketleri (iki parmak, çift dokunuş, dokun-sürükle) ve iki parmakla eğme
+    /// bitince takipteyse takip seçilen yakınlıkla sürer; eğim takipte navigasyonun açısına döner. Eğme bu gruptadır,
+    /// çünkü yatay tutulan iki parmakla yakınlaştırma eğme hareketini de başlatır. İki parmakla yakınlaştırmanın
+    /// kaydırma sayılmaması için yakınlaştırma sırasında kaydırma kapatılır (tek parmakla kaydırma açık kalır).
+    /// Döndürme yalnızca serbest gezinmede açıktır: takipte yön zaten gidiş yönüdür ve iki parmak hafifçe dönünce
+    /// yakınlaştırma yerine döndürme başlıyordu.
+    private func observeGestures(on map: MapView) {
+        guard let gestures = map.gestures else { return }
+        var options = gestures.options
+        options.pinchPanEnabled = false
+        options.rotateEnabled = false
+        gestures.options = options
+
+        for recognizer in [
+            gestures.panGestureRecognizer, gestures.rotateGestureRecognizer,
+        ] {
+            recognizer.addTarget(self, action: #selector(browseGestureChanged(_:)))
+        }
+        for recognizer in [
+            gestures.pinchGestureRecognizer, gestures.quickZoomGestureRecognizer,
+            gestures.doubleTapToZoomInGestureRecognizer, gestures.doubleTouchToZoomOutGestureRecognizer,
+            gestures.pitchGestureRecognizer,
+        ] {
+            recognizer.addTarget(self, action: #selector(zoomGestureChanged(_:)))
+        }
+        let tap = UITapGestureRecognizer(target: self, action: #selector(mapTapped))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        map.addGestureRecognizer(tap)
+    }
+
+    @objc private func browseGestureChanged(_ recognizer: UIGestureRecognizer) {
+        gestureChanged(recognizer, isZoom: false)
+    }
+
+    @objc private func zoomGestureChanged(_ recognizer: UIGestureRecognizer) {
+        gestureChanged(recognizer, isZoom: true)
+    }
+
+    /// Karar, dokunuş dizisindeki tüm hareketler bitince verilir: dizide yakınlaştırma varsa yakınlaştırmadır (iki
+    /// parmaktan biri önce değince tek parmakla kaydırma da başlar), yoksa serbest gezinmedir. Takibe dönüş SDK'nın
+    /// aynı harekette kamerayı boşa almasının ardından yapılır (hedeflerin çağrılma sırası UIKit'te garanti değildir).
+    private func gestureChanged(_ recognizer: UIGestureRecognizer, isZoom: Bool) {
+        let id = ObjectIdentifier(recognizer)
+        switch recognizer.state {
+        case .began:
+            activeGestures.insert(id)
+        case .ended, .cancelled, .failed:
+            activeGestures.remove(id)
+        default:
+            return
+        }
+        if recognizer.state != .failed {
+            if isZoom { sequenceHadZoom = true } else { sequenceHadBrowse = true }
+            onInteraction()
+        }
+        guard activeGestures.isEmpty, sequenceHadZoom || sequenceHadBrowse else { return }
+        let wasZoom = sequenceHadZoom
+        sequenceHadZoom = false
+        sequenceHadBrowse = false
+        Task { @MainActor [weak self] in
+            guard let self, let camera else { return }
+            if wasZoom {
+                camera.userDidZoom()
+            } else {
+                camera.userDidBrowse()
+                setRotationEnabled(true)
+            }
+        }
+    }
+
+    @objc private func mapTapped() {
+        onInteraction()
+    }
+
+    public func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+}
+
+// MARK: - Kamera komutları
+
+extension NavigationMapContainer: NavigationCameraTarget {
+    var currentZoom: Double? {
+        mapView.map { Double($0.mapView.mapboxMap.cameraState.zoom) }
+    }
+
+    func follow(zoom: Double?) {
+        guard let mapView else { return }
+        setRotationEnabled(false)
+        let navigationCamera = mapView.navigationCamera
+        if let source = navigationCamera.viewportDataSource as? MobileViewportDataSource {
+            // SDK manevraya yaklaşırken merkezi manevraya kaydırıp eğimi sıfırlar ve bunu yakınlığı ayarlayarak
+            // sığdırır. Yakınlık sabitken bu kaydırma aracı ekrandan çıkarır; seçilen yakınlıkta merkez araçtır,
+            // eğim navigasyonun açısında kalır.
+            source.options.followingCameraOptions.zoomUpdatesAllowed = zoom == nil
+            source.options.followingCameraOptions.pitchNearManeuver.enabled = zoom == nil
+            if let zoom {
+                source.currentNavigationCameraOptions.followingCamera.zoom = CGFloat(zoom)
+            }
+        }
+        mapView.update(navigationCameraState: .following)
+    }
+
+    fileprivate func setRotationEnabled(_ isEnabled: Bool) {
+        mapView?.mapView.gestures?.options.rotateEnabled = isEnabled
+    }
+
+    func show(zoom: Double) {
+        mapView?.mapView.camera
+            .ease(
+                to: CameraOptions(zoom: CGFloat(zoom)), duration: Self.zoomAnimationDuration)
     }
 }

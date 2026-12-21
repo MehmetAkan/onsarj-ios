@@ -4,7 +4,8 @@ import NavigationEngine
 import SwiftUI
 
 /// Tam ekran navigasyon: haritanın üstünde manevra bandı, altta varış saati ve kalan yol; durakta ve hedefte eylem
-/// kartı. Rota hesaplanırken bekleme, alınamazsa sebebi ve "Tekrar dene".
+/// kartı. Rota hesaplanırken bekleme, alınamazsa sebebi ve "Tekrar dene". Yönlendirme sürerken haritaya dokununca
+/// yakınlık ve konuma dönüş düğmeleri görünür (`NavigationMapControls`).
 public struct NavigationScreen: View {
     @Bindable private var model: NavigationScreenModel
     /// Üst bandın ve alt şeridin yüksekliği; harita kamerası ve süsleri bunların arasında kalır.
@@ -16,30 +17,51 @@ public struct NavigationScreen: View {
     }
 
     public var body: some View {
-        NavigationMap(session: model.session, obscuredInsets: obscuredInsets)
+        ZStack {
+            NavigationMap(
+                session: model.session, camera: model.camera, obscuredInsets: obscuredInsets,
+                onInteraction: model.mapControls.reveal
+            )
             .ignoresSafeArea()
-            .safeAreaInset(edge: .top, spacing: 0) {
-                topContent
-                    .padding(.horizontal, Spacing.screenMargin)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { topHeight = $0 }
+            if showsMapControls {
+                NavigationMapControls(camera: model.camera, visibility: model.mapControls)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                bottomContent
-                    .padding(.horizontal, Spacing.screenMargin)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { bottomHeight = $0 }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            topContent
+                .padding(.horizontal, Spacing.screenMargin)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { topHeight = $0 }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            bottomContent
+                .padding(.horizontal, Spacing.screenMargin)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { bottomHeight = $0 }
+        }
+        .task { await model.start() }
+        .statusToast(
+            model.toast, placement: .top, closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissToast
+        )
+        .alert(Text("navigation.end.title", bundle: .onsarj), isPresented: $model.confirmingEnd) {
+            Button(role: .destructive) {
+                Task { await model.end() }
+            } label: {
+                Text("navigation.end.confirm", bundle: .onsarj)
             }
-            .task { await model.start() }
-            .alert(Text("navigation.end.title", bundle: .onsarj), isPresented: $model.confirmingEnd) {
-                Button(role: .destructive) {
-                    Task { await model.end() }
-                } label: {
-                    Text("navigation.end.confirm", bundle: .onsarj)
-                }
-                Button(role: .cancel) {
-                } label: {
-                    Text("navigation.end.keep", bundle: .onsarj)
-                }
+            Button(role: .cancel) {
+            } label: {
+                Text("navigation.end.keep", bundle: .onsarj)
             }
+        }
+    }
+
+    /// Harita düğmeleri yalnızca rota varken; rota hesaplanırken ya da hata kartında anlamsızdır.
+    private var showsMapControls: Bool {
+        guard model.failure == nil else { return false }
+        switch model.session.status.phase {
+        case .guiding, .arrivedAtStop, .arrived: return true
+        case .idle, .routing, .failed: return false
+        }
     }
 
     /// Şeritlerin kapattığı alan ve aralarında bir boşluk.
@@ -61,12 +83,22 @@ public struct NavigationScreen: View {
         if let failure = model.failure {
             failureCard(failure)
         } else if let card = model.stopCard {
-            StopActionCard(content: card, onPrimary: primaryAction, onSkip: { Task { await model.skipStop() } })
+            StopActionCard(
+                content: card, onPrimary: primaryAction, onSkip: { Task { await model.skipStop() } },
+                onAdjustBattery: model.adjustBattery)
+        } else if let proposal = model.proposal {
+            ReplanProposalCard(
+                plan: proposal, currentArrival: summary.arrival,
+                onApply: { Task { await model.applyProposal() } }, onKeep: model.dismissProposal)
         } else {
             TripSummaryBar(
-                summary: NavigationSummary(status: model.session.status, stops: model.stops, now: .now),
+                summary: summary,
                 onEnd: { model.confirmingEnd = true })
         }
+    }
+
+    private var summary: NavigationSummary {
+        NavigationSummary(status: model.session.status, stops: model.stops, now: .now)
     }
 
     private var routingBanner: some View {

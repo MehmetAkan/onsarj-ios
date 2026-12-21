@@ -19,14 +19,14 @@ private struct DrivePresenter: ViewModifier {
             .alert(
                 Text("navigation.resume.title", bundle: .onsarj), isPresented: isResumePromptPresented,
                 presenting: coordinator.resumable
-            ) { _ in
+            ) { resumable in
                 Button {
-                    coordinator.resume(dependencies: dependencies)
+                    coordinator.resume(resumable, dependencies: dependencies)
                 } label: {
                     Text("navigation.resume.continue", bundle: .onsarj)
                 }
                 Button(role: .destructive) {
-                    Task { await coordinator.endResumable(dependencies: dependencies) }
+                    Task { await coordinator.end(resumable, dependencies: dependencies) }
                 } label: {
                     Text("navigation.resume.end", bundle: .onsarj)
                 }
@@ -49,11 +49,13 @@ private struct DrivePresenter: ViewModifier {
         }
     }
 
-    /// Soru yalnızca düğmeleriyle kapanır.
+    /// Sistem soruya bir "Vazgeç" düğmesi ekler; o seçilirse karar ertelenir (`postponeResumable`).
     private var isResumePromptPresented: Binding<Bool> {
         Binding(
             get: { coordinator.resumable != nil && coordinator.screen == nil },
-            set: { _ in }
+            set: { isPresented in
+                if !isPresented { coordinator.postponeResumable() }
+            }
         )
     }
 

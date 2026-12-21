@@ -55,6 +55,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case work
     /// Ekleme. Lucide `plus`
     case add
+    /// Azaltma. Lucide `minus`
+    case decrease
     /// Geçmiş. Lucide `history`
     case history
     /// Yer, konum önerisi. Lucide `map-pin`
@@ -273,6 +275,7 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .home: .lucide("house")
         case .work: .lucide("briefcase")
         case .add: .lucide("plus")
+        case .decrease: .lucide("minus")
         case .history: .lucide("history")
         case .place: .lucide("map-pin")
         case .charger: .lucide("zap")

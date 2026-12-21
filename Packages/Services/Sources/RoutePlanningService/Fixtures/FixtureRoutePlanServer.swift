@@ -168,6 +168,49 @@ public actor FixtureRoutePlanServer {
 
     // MARK: - Yolculuklar
 
+    /// `POST /journeys/{id}/replans`: yolculuğun etkin planının isteği (araç, hedef, tercihler) güncel konum, batarya
+    /// ve kalan ara noktalarla yeniden hesaplanır; plan yolculuğun bekleyen planı olur. Yolculuk fixture'ı ayrı
+    /// olduğu için etkin plan ve bekleyen planın yazılması dışarıdan verilir.
+    /// - Parameters:
+    ///   - activePlan: Yolculuğun etkin planının kimliği; yolculuk yoksa `nil`.
+    ///   - onPending: Yeni hesap başladı: (plan, yolculuk).
+    public nonisolated func replanRoutes(
+        activePlan: @escaping @Sendable (String) async -> String?,
+        onPending: @escaping @Sendable (_ planID: String, _ journeyID: String) async -> Void
+    ) -> [FixtureTransport.Route] {
+        [
+            FixtureTransport.Route(.post, JourneyReplanDTO.path) { request in
+                await self.replan(request, activePlan: activePlan, onPending: onPending)
+            }
+        ]
+    }
+
+    private func replan(
+        _ request: URLRequest,
+        activePlan: @Sendable (String) async -> String?,
+        onPending: @Sendable (String, String) async -> Void
+    ) async -> FixtureTransport.Response {
+        let journeyID = Self.segment(1, of: request)
+        guard let data = request.httpBody, let body = try? JSONDecoder().decode(JourneyReplanDTO.self, from: data),
+            (0...1).contains(body.socFraction), (body.via ?? []).count <= JourneyReplanDTO.maximumViaCount
+        else { return .error(422, code: "validation_failed") }
+        guard let planID = await activePlan(journeyID),
+            let job = jobs.values.first(where: { $0.stations[planID] != nil }),
+            let base = try? JSONDecoder().decode(PlanCreateDTO.self, from: job.body)
+        else { return .error(404, code: "not_found") }
+        let origin = WaypointDTO(longitude: body.longitude, latitude: body.latitude, name: nil)
+        let response = await start(
+            PlanCreateDTO(
+                origin: origin, destination: base.destination, via: body.via ?? [],
+                userVehicleID: base.userVehicleID, startSocFraction: body.socFraction,
+                departureTime: PlanTime.string(from: .now), preferences: base.preferences,
+                constraints: base.constraints))
+        if response.status == 202, let id = try? JSONDecoder().decode(PlanDTO.self, from: response.body).id {
+            await onPending(id, journeyID)
+        }
+        return response
+    }
+
     /// Yolculuk fixture'ı için planın özeti; plan önerilen ya da bir alternatif olabilir. Plan yoksa ya da iptal
     /// edildiyse `nil`.
     public func journeySummary(of planID: String) -> FixturePlanJourneySummary? {

@@ -40,6 +40,8 @@ public final class NavigationSession {
     @ObservationIgnored private var voice: RouteVoiceController?
     @ObservationIgnored private var subscriptions = Set<AnyCancellable>()
     @ObservationIgnored private var tracker = NavigationTracker()
+    /// Yeniden rota alındığında eski rotanın ilerlemesi; yeni rotanın ilk ilerlemesiyle karşılaştırılır.
+    @ObservationIgnored private var progressBeforeReroute: NavigationTracker.Progress?
     @ObservationIgnored private let log = Log(.navigation)
 
     public init(mode: LocationMode) {
@@ -57,6 +59,7 @@ public final class NavigationSession {
         let core = prepared(for: request).mapboxNavigation
         self.request = request
         tracker = NavigationTracker(stopOffset: min(max(stopIndex, 0), request.stops.count - 1))
+        progressBeforeReroute = nil
         refresh(phase: .routing)
         do {
             let routes = try await core.routingProvider().calculateRoutes(options: options(for: request)).value
@@ -77,6 +80,7 @@ public final class NavigationSession {
         core?.tripSession().setToIdle()
         request = nil
         tracker = NavigationTracker()
+        progressBeforeReroute = nil
         status = .idle
     }
 
@@ -151,6 +155,12 @@ public final class NavigationSession {
     private func update(progress: RouteProgress?) {
         guard request != nil else { return }
         tracker.progress = progress.map(NavigationTracker.Progress.init)
+        if let before = progressBeforeReroute, let after = tracker.progress,
+            after.routeDistance != before.routeDistance
+        {
+            progressBeforeReroute = nil
+            eventSink.yield(.rerouted(addedMeters: after.distanceRemaining - before.distanceRemaining))
+        }
         refresh(phase: status.phase)
     }
 
@@ -181,7 +191,8 @@ public final class NavigationSession {
 
     private func handle(rerouting event: any ReroutingEvent) {
         guard request != nil, event is ReroutingStatus.Events.Fetched else { return }
-        eventSink.yield(.rerouted)
+        progressBeforeReroute = tracker.progress
+        if progressBeforeReroute == nil { eventSink.yield(.rerouted(addedMeters: 0)) }
     }
 
     private func refresh(phase: NavigationStatus.Phase) {

@@ -34,7 +34,8 @@ import VehicleService
 /// - `-onsarjResetRoutePreferences YES`: açılışta rota tercihleri sıfırlanır, fixture backend'deki kayıt ve cihazdaki
 ///   kayıt (kalıcılığı sınayan UI testinin ilk açılışı; simülatörün verisine elle dokunulmaz);
 /// - `-onsarjRouteScenario default|unreachable|slow|evening|failed|rateLimited`: plan sunucusunun hali
-///   (`FixtureRoutePlanScenario`).
+///   (`FixtureRoutePlanScenario`);
+/// - `-onsarjJourneyScenario unfinished`: açılışta yarım kalmış bir yolculuk hazırlanır (`FixtureJourneySeed`).
 struct BackendDependencies: Sendable {
     /// Tek oturum yöneticisi. İstem dışı biten oturum `session.endings` ile bildirilir.
     let session: SessionManager
@@ -142,9 +143,13 @@ struct BackendDependencies: Sendable {
             let journeys = FixtureJourneyBackend { planID in
                 await server.journeySummary(of: planID).map { FixtureJourneyPlan(summary: $0) }
             }
+            let replans = server.replanRoutes(
+                activePlan: { await journeys.activePlanID(of: $0) },
+                onPending: { await journeys.setPendingPlan($0, for: $1) })
             let planClient = APIClient(
                 configuration: FixtureTransport.configuration,
-                transport: FixtureTransport(routes: server.routes + saved.routes + journeys.routes), tokens: session,
+                transport: FixtureTransport(routes: server.routes + saved.routes + journeys.routes + replans),
+                tokens: session,
                 locale: Self.interfaceLocale)
             return PlanningServices(client: planClient, database: Self.localDatabase(inMemory: true))
         }
@@ -292,12 +297,14 @@ struct PlanningServices: Sendable {
     let savedPlans: any SavedPlans
     let journeys: any JourneyRepository
     let navigationPlans: any NavigationPlanStore
+    let replanner: any JourneyReplanning
 
     init(client: APIClient, database: LocalDatabase) {
         planner = RemoteRoutePlanner(client: client)
         savedPlans = RemoteSavedPlans(client: client)
         journeys = RemoteJourneyRepository(client: client, database: database)
         navigationPlans = RemoteNavigationPlanStore(client: client, database: database)
+        replanner = RemoteRoutePlanner(client: client)
     }
 }
 

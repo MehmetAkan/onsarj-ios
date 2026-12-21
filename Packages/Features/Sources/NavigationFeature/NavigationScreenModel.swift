@@ -1,3 +1,4 @@
+import DesignSystem
 import Foundation
 import NavigationEngine
 import Observation
@@ -11,6 +12,11 @@ import OnsarjDomain
 /// "Şarj bitti" `finishCharging` (istasyonla), "Durağı atla" `skipCharger`. Kullanıcı durağına varış yolculuğu
 /// değiştirmez. Hedefe varınca `complete`, hedeften önce bitirmek `cancel`.
 ///
+/// **Yeniden plan** (`PlanUpdater`): "Durağı atla", "Şarj bitti" ve kalan yolu `detourThresholdMeters` kadar uzatan
+/// sapmadan sonra yeni plan hesaplanır ve **her zaman** öneri olarak sunulur: sürücü onaylamadan plan değişmez.
+/// "Uygula" ile navigasyon yeni planla sürer ve "Plan güncellendi" bildirimi çıkar; "Şimdiki planla devam" ile öneri
+/// kapanır. Hesap alınamazsa sessizce mevcut planla devam edilir.
+///
 /// **Bağlantı:** Eylemler sıraya alınır ve sırayla gönderilir (`JourneySync`); bağlantı yoksa navigasyon sürer.
 /// Navigasyon boyunca konum ~12 sn'de bir bildirilir ve bekleyen eylemler yeniden denenir (`PositionReporter`).
 @MainActor
@@ -23,16 +29,33 @@ public final class NavigationScreenModel {
         case charging(stopIndex: Int)
     }
 
-    let plan: RoutePlan
+    /// Sapma bu kadar yol eklerse yeni plan önerilir.
+    static let detourThresholdMeters = 5_000.0
+    /// Şarj durağında bataryanın bir dokunuşta değiştiği yüzde.
+    static let batteryStep = 5
+
+    private(set) var plan: RoutePlan
     let session: NavigationSession
+    /// Navigasyon haritasının kamerası: takip, seçilen yakınlık, konuma dönüş.
+    let camera = NavigationCameraControl()
+    /// Harita düğmelerinin dokununca görünüp kaybolması.
+    let mapControls = MapControlsVisibility()
     private(set) var stopState: StopState = .none
     private(set) var failure: NavigationFailure?
+    /// Önerilen yeni plan; sürücü uygulayana ya da reddedene kadar durur.
+    private(set) var proposal: RoutePlan?
+    /// Önerilen plan uygulandı bildirimi ("Plan güncellendi"); süresi dolunca `dismissToast`.
+    private(set) var toast: StatusToast?
+    /// Sürücünün şarj durağında düzelttiği batarya; `nil` ise planın çıkış bataryası.
+    private(set) var batteryOverride: Int?
     /// Navigasyonu bitirme onayı açık mı.
     var confirmingEnd = false
 
-    @ObservationIgnored private let request: NavigationRequest?
+    @ObservationIgnored private var request: NavigationRequest?
     @ObservationIgnored private let sync: JourneySync
     @ObservationIgnored private let reporter: PositionReporter
+    @ObservationIgnored private let updater: PlanUpdater
+    @ObservationIgnored private let onPlanApplied: (RoutePlan) -> Void
     @ObservationIgnored private let onClose: () -> Void
     @ObservationIgnored private var listening: Task<Void, Never>?
 
@@ -41,12 +64,16 @@ public final class NavigationScreenModel {
     ///   - plan: Yolculuğun etkin planı.
     ///   - journey: Plandan oluşturulmuş (ya da yarıda kalmış) yolculuk.
     ///   - journeys: Yolculuk kaydı.
+    ///   - replanner: Yolda yeniden plan.
+    ///   - onPlanApplied: Yolculuğun etkin planı değişti (cihazdaki kopya yenilenmeli).
     ///   - onClose: Ekran kapanmalı (navigasyon bitti ya da başlatılamadı).
     public init(
         session: NavigationSession,
         plan: RoutePlan,
         journey: Journey,
         journeys: any JourneyRepository,
+        replanner: any JourneyReplanning,
+        onPlanApplied: @escaping (RoutePlan) -> Void,
         onClose: @escaping () -> Void
     ) {
         self.session = session
@@ -55,6 +82,8 @@ public final class NavigationScreenModel {
         let sync = JourneySync(journey: journey, repository: journeys)
         self.sync = sync
         reporter = PositionReporter(journeyID: journey.id, repository: journeys, sync: sync)
+        updater = PlanUpdater(replanner: replanner, journeys: journeys, sync: sync)
+        self.onPlanApplied = onPlanApplied
         self.onClose = onClose
         stopState = Self.initialStopState(journey: journey, plan: plan, location: journey.lastCheckpoint)
     }
@@ -77,8 +106,15 @@ public final class NavigationScreenModel {
             return .arrivedAtCharger(
                 name: stop.flatMap(NavigationSummary.name(of:)) ?? "", chargeMinutes: stop?.charging?.chargeMinutes)
         case .charging(let index):
-            return .charging(name: stops[safe: index].flatMap(NavigationSummary.name(of:)) ?? "")
+            return .charging(
+                name: stops[safe: index].flatMap(NavigationSummary.name(of:)) ?? "", batteryPercent: chargedBattery)
         }
+    }
+
+    /// Şarj durağında onaylanacak batarya: sürücünün düzelttiği ya da planın çıkış bataryası.
+    var chargedBattery: Int? {
+        guard case .charging(let index) = stopState, let stop = stops[safe: index] else { return nil }
+        return batteryOverride ?? stop.departureBatteryPercent ?? stop.arrivalBatteryPercent
     }
 
     // MARK: - Yaşam döngüsü
@@ -125,16 +161,26 @@ public final class NavigationScreenModel {
         await sync.send(.startCharging, when: { $0 == .atCharger })
     }
 
+    /// Şarj durağında bataryayı `batteryStep` kadar değiştirir (`direction`: +1 ya da -1).
+    func adjustBattery(_ direction: Int) {
+        guard let current = chargedBattery else { return }
+        batteryOverride = BatteryLevel(percent: current + direction * Self.batteryStep).percent
+    }
+
     func finishCharging() async {
         guard case .charging(let index) = stopState else { return }
+        let battery = chargedBattery.map { BatteryLevel(percent: $0) }
         stopState = .none
+        batteryOverride = nil
         await sync.send(.finishCharging(stationID: stops[safe: index]?.station?.id), when: { $0 == .charging })
+        await replan(at: index, battery: battery)
     }
 
     func skipStop() async {
-        guard case .arrivedAtCharger = stopState else { return }
+        guard case .arrivedAtCharger(let index) = stopState else { return }
         stopState = .none
         await sync.send(.skipCharger, when: { $0 == .atCharger })
+        await replan(at: index, battery: stops[safe: index]?.arrivalBatteryPercent.map { BatteryLevel(percent: $0) })
     }
 
     // MARK: - Olaylar
@@ -159,6 +205,7 @@ public final class NavigationScreenModel {
         session.stop()
         listening?.cancel()
         reporter.stop()
+        updater.cancel()
     }
 
     private func handle(_ event: NavigationEvent) async {
@@ -171,8 +218,9 @@ public final class NavigationScreenModel {
             stopState = .none
             reporter.stop()
             await sync.send(.complete, when: { !$0.isFinished && $0 != .created })
-        case .rerouted:
-            break
+        case .rerouted(let addedMeters):
+            guard addedMeters >= Self.detourThresholdMeters, stopState == .none else { return }
+            await replanAfterDetour()
         }
     }
 
@@ -191,6 +239,64 @@ public final class NavigationScreenModel {
         else { return .none }
         let index = ResumePoint.nextStopIndex(points: plan.stops.map(\.coordinate), location: coordinate)
         return journey.state == .charging ? .charging(stopIndex: index) : .arrivedAtCharger(stopIndex: index)
+    }
+}
+
+// MARK: - Yeniden plan
+
+extension NavigationScreenModel {
+    /// Önerilen plan uygulanır; navigasyon yeni planla yeniden başlar.
+    func applyProposal() async {
+        guard let proposal else { return }
+        self.proposal = nil
+        await adopt(proposal)
+    }
+
+    /// Öneri reddedildi; navigasyon mevcut planla sürer.
+    func dismissProposal() {
+        proposal = nil
+    }
+
+    /// Durakta ("Durağı atla", "Şarj bitti") yeni plan önerisi: sürücü o duraktadır, geçilmemiş duraklar sonrakilerdir.
+    private func replan(at stopIndex: Int, battery: BatteryLevel?) async {
+        guard let battery, let position = currentPosition else { return }
+        let via = ReplanInput.remainingWaypoints(stops: plan.stops, fromStop: stopIndex + 1)
+        let request = JourneyReplanRequest(journeyID: sync.journey.id, position: position, battery: battery, via: via)
+        guard let newPlan = await updater.replan(request), stopState == .none else { return }
+        proposal = newPlan
+    }
+
+    /// Sapma sonrası yeni plan önerisi: batarya bulunulan bacaktaki tahmindir.
+    private func replanAfterDetour() async {
+        let status = session.status
+        guard let position = currentPosition,
+            let battery = ReplanInput.estimatedBattery(
+                stops: plan.stops, nextStopIndex: status.nextStopIndex,
+                distanceToNextStopMeters: status.distanceToNextStopMeters)
+        else { return }
+        let via = ReplanInput.remainingWaypoints(stops: plan.stops, fromStop: status.nextStopIndex)
+        let request = JourneyReplanRequest(journeyID: sync.journey.id, position: position, battery: battery, via: via)
+        guard let newPlan = await updater.replan(request), stopState == .none else { return }
+        proposal = newPlan
+    }
+
+    private var currentPosition: GeoCoordinate? {
+        session.status.location ?? sync.journey.lastCheckpoint?.position.coordinate
+    }
+
+    /// Plan yolculuğa uygulanırsa navigasyon yeni planın başından (güncel konumdan) yeniden başlar.
+    private func adopt(_ newPlan: RoutePlan) async {
+        guard let newRequest = NavigationRequest(plan: newPlan), await updater.apply(newPlan) else { return }
+        plan = newPlan
+        request = newRequest
+        proposal = nil
+        failure = await session.start(newRequest)
+        onPlanApplied(newPlan)
+        toast = .success(NavigationText.localized("navigation.replan.updated"))
+    }
+
+    func dismissToast() {
+        toast = nil
     }
 }
 

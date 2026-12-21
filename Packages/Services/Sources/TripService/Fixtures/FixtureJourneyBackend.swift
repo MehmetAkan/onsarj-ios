@@ -63,8 +63,13 @@ public actor FixtureJourneyBackend {
         ]
     }
 
+    /// Yolculuğun etkin planı; yolculuk yoksa `nil` (yeniden planlama sunucusu için).
+    public func activePlanID(of journeyID: String) -> String? {
+        journeys.first { $0.id == journeyID }?.activePlanID
+    }
+
     /// Bekleyen yeniden plan (yeniden planlama sunucusu ve testler için).
-    func setPendingPlan(_ planID: String?, for journeyID: String) {
+    public func setPendingPlan(_ planID: String?, for journeyID: String) {
         guard let index = journeys.firstIndex(where: { $0.id == journeyID }) else { return }
         journeys[index] = Self.changed(journeys[index], at: now(), pendingPlanID: .some(planID))
     }

@@ -41,10 +41,13 @@ final class DriveCoordinator {
         }
     }
 
-    /// Navigasyon ekranını açar.
+    /// Navigasyon ekranını açar. Yolda yeni plan uygulanınca cihazdaki kopya da yenilenir.
     func open(_ journey: Journey, plan: RoutePlan, dependencies: AppDependencies) {
+        let plans = dependencies.navigationPlans
         screen = NavigationScreenModel(
             session: dependencies.navigationSession, plan: plan, journey: journey, journeys: dependencies.journeys,
+            replanner: dependencies.replanner,
+            onPlanApplied: { [weak self] applied in self?.keepPlan(applied.id, in: plans) },
             onClose: { [weak self] in self?.screen = nil })
     }
 
