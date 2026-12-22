@@ -1,5 +1,9 @@
 # Backend eksikleri (iOS → backend, sürekli liste)
 
+> **2026-12-22:** Backend ekibine giden güncel liste [backend-talepleri-2026-12-22.md](backend-talepleri-2026-12-22.md)
+> (B-27–B-40 yeni maddeler, ileride gerekecekler). Bu belgedeki açık maddeler oraya taşındı; kapananlar tablosu burada
+> kalır.
+
 Bu belge, iOS'un backend'de bulduğu ve henüz kapanmamış eksikleri tutar. Yeni bir eksik bulununca bu belgeye eklenir;
 backend kapattığında madde canlı ortamda doğrulanır ve "Kapananlar" tablosuna taşınır. Önceki tur
 [backend-eksikler-2026-12.md](backend-eksikler-2026-12.md)'de (2026-12-14, B-01–B-19); o belge değişmez, numaralar

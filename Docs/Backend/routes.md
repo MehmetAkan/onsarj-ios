@@ -244,9 +244,13 @@ eşlenemiyor, alternatifin `plan_id`'si boş.
 
 | `feasibility` | Uyarı | İstemcide |
 |---|---|---|
-| `no_feasible_plan_found`, `search_budget_exhausted` | `no_road_route` var | `noRoute`: "Rota planlanamadı" + "Tekrar dene" |
-| `no_feasible_plan_found`, `search_budget_exhausted` | diğer | `unreachable`: "Bu hedefe mevcut şarj durumuyla ulaşılamıyor" + "Plan seçenekleri" |
-| diğer | | `unavailable` |
+| `no_feasible_plan_found` | `no_road_route` var | `noRoute`: "Bu rota için plan bulunamadı" + "Hedefleri düzenle" |
+| `no_feasible_plan_found` | diğer | `unreachable`: "Bu hedefe mevcut şarj durumuyla ulaşılamıyor" + "Plan seçenekleri" |
+| `search_budget_exhausted` | | `failed(retryable: true)`: "Rota planlanamadı" + "Tekrar dene" (sözleşmeye göre yeniden denenebilir) |
+| diğer | | `unavailable`: "Rota planlanamadı" + "Tekrar dene" |
+
+Plan çıkmayan her iş günlüğe `routePlanning` kategorisinde tek satırla yazılır: planın kimliği, `feasibility` ve
+uyarı kodları (`Plan çıkmadı: <id> · <feasibility> · uyarılar: <kodlar>`). Konum, nokta adı ve uyarı metni yazılmaz.
 
 `status: failed` ve HTTP hataları yukarıdaki tabloya göre eşlenir. Etkin araç yoksa istek atılmaz; ekran "Rota planlamak için bir
 araç ekleyin" + "Araç ekle" gösterir.

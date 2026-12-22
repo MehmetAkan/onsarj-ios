@@ -133,6 +133,415 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 115 — "Konumuma dön" simgesi takip durumunu gösteriyor; commit ayrımı
+
+Tarih: 2026-12-22
+
+**Ne yapıldı**
+- "Konumuma dön" düğmesinin simgesi Lucide `locate-fixed` (artı işareti) yerine `navigation-2` (üçgen ok) oldu.
+  Çizgi simge; dolu hali kullanılmadı (proje sahibi istemeden doldurulmaz).
+- Kamera konumu izlerken sivri uç yukarı (0°) bakar. Kullanıcı haritayı kaydırıp izlemeyi bozunca simge 45° dönerek
+  sağ üste bakar. Düğmeye basılınca yeniden yukarı döner. Geçiş dönme hareketiyledir; "Hareketi azalt" açıkken anında.
+- `FloatingMapButton`'a `iconRotation` ve `recenterRotation(isFollowing:)` eklendi. Aynı kural üç yerde kullanılıyor:
+  - ana harita: `MapCamera.isFollowingUser`;
+  - navigasyon: `NavigationCameraControl.isFollowing`;
+  - haritadan yer seçme: `MapCamera.isFollowingUser`.
+- Commit ayrımı (proje sahibinin onayıyla, `api` dalı): Adım 101–114 ve bu adım commit'e girdi. Google yer kartı
+  bilerek dışarıda kaldı ve çalışma alanında duruyor. Dışarıda kalanlar:
+  - Adım 109–110'un Google kısmı ve ana haritadaki yer kartı bağlantısı: `Packages/GooglePlacesKit/`,
+    `App/Composition/PlaceDetailsDependencies.swift`, `App/Navigation/MapSheetContent.swift`,
+    `App/Navigation/AppRouter.swift`, `App/RootView.swift`, `HomeMapView`'daki `onPlaceTapped`.
+  - Anahtar ve yapılandırma: `App/Composition/AppDependencies.swift`, `BackendDependencies.swift`
+    (`isFixtureRequested`), `App/Support/Info.plist`, `Config/Secrets.xcconfig.template`,
+    `ci_scripts/ci_post_clone.sh`.
+  - Proje ve araçlar: `Onsarj.xcodeproj` (paket bağlantısı), `Package.resolved`, `.swiftlint.yml`,
+    `Tooling/Scripts/verify.sh`, `Docs/Decisions/ADR-0001-google-places-ui-kit.md`.
+  - Adım 108'in Google'sız kısmı commit'te: yere dokunma (`PlaceTapLayer`), navigasyondaki yer kartı ve
+    `PlaceDetailView`. Ana harita yer simgesine dokunmaya bu commit'te kapalıdır.
+
+**Dosyalar**
+- Eklenen: `DesignSystem/Resources/Media.xcassets/Icons/lucide-navigation-2.imageset/`,
+  `Packages/Core/Tests/CoreTests/RecenterRotationTests.swift`
+- Değişen: `DesignSystem/AppIcon.swift`, `DesignSystem/Components/FloatingMapButton.swift`,
+  `HomeMapFeature/Components/RecenterButton.swift`, `HomeMapFeature/HomeMapView.swift`,
+  `NavigationFeature/Components/NavigationMapControls.swift`, `SearchFeature/Components/MapPinPickerView.swift`
+
+**Doğrulama**
+- Commit'e giren hal tek başına doğrulandı; Google dosyaları bu sırada geçici olarak kenara alındı.
+  - `verify.sh quick`: lint ✓, derleme ✓, Core 83 test ✓, Features 79 test ✓. MapboxKit ve Services aynı içerikle
+    daha önce geçtiği için atlandı. Süre: `lint 0:03 · build 0:11 · tests(Core) 0:08 · tests(Features) 0:44 · toplam 1:08`.
+  - `verify.sh ui NavigationPresentationTests` (iPhone 17, iOS 27): geçti. Süre: `build 0:11 · ui 5:07 · toplam 5:19`.
+- Bulgu: `.gitignore`'daki `Icon?` kalıbı (macOS'un `Icon\r` dosyası için) `Icons` klasörüne de uyuyor. Bu yüzden
+  `DesignSystem/Resources/Media.xcassets/Icons` altındaki Lucide simgelerinin hiçbiri depoda değildi; temiz bir
+  kopyada simgeler boş çizilirdi. Klasör bu commit'e `git add -f` ile eklendi. `.gitignore` değiştirilmedi; kalıbın
+  düzeltilmesi proje sahibine bırakıldı.
+
+**Bilinen eksikler**
+- iOS 18 denetimi yapılmadı (tek simülatör kuralı).
+
+**Sıradaki adım**
+- Google yer kartı için proje sahibinin kararı (ADR-0001, K-02).
+
+---
+
+## Adım 114 — Navigasyonda şarj durakları: kaydırmalı kart şeridi
+
+**Tarih:** 2026-12-22
+
+**Ne yapıldı**
+- Alt menüdeki "Şarj" artık sayfa açmıyor; alt şeritte (yer kartının yerinde) kalan şarj duraklarının yana kaydırılan kartları açılıyor. Kaydırma davranışı "Haritada plan" şeridiyle aynı (sonraki kartın kenarı görünür, kart hizalı durur). Proje sahibinin onayı (2026-12-22).
+- Kartta yalnızca istasyon adı, tahmini varış (sıradaki durağa canlı kalan süreye göre kaydırılmış), varıştaki batarya ve birden çok durakta sıra ("2 / 5"). Şarj süresi, güç ve "Sıradaki" etiketi sürüşte dikkat dağıtmasın diye kaldırıldı. Tek durakta kaydırma ve sıra yok.
+- Açılışta sıradaki durak seçili, harita ona odaklanıyor; her kaydırmada harita o durağa odaklanıyor. Şerit planı değiştirmiyor.
+- Şerit X ile, 8 sn dokunulmayınca (kaydırma ve haritaya dokunuş süreyi baştan başlatır) ya da bir kart karar beklemeye başlayınca (durağa varış, öneri, yer kartı) kapanıyor; kamera sürücüyü izlemeye dönüyor. Şerit açıkken alt menü gizli.
+- Menü sayfaları ayrı bir tip oldu (`NavigationMenuPage`: Ara, Kaydedilenler, Ayarlar); "Şarj"ın sayfası yok (`NavigationMenuItem.page == nil`).
+
+**Dosyalar**
+- Yeni: `Packages/Features/Sources/NavigationFeature/ChargeStopsBrowser.swift`, `Components/ChargeStopsStrip.swift`
+- Silinen: `Packages/Features/Sources/NavigationFeature/Components/ChargeStopsPage.swift`
+- Değişen:
+  - `NavigationFeature/NavigationScreenModel+Charging.swift` (şerit açma, seçme, kapama; `ChargeStopItem` sadeleşti), `NavigationScreenModel.swift` (`chargeStops`, `allowsMenu`), `NavigationScreenModel+Place.swift` (yer kartı şeridi kapatır), `NavigationScreen.swift`, `NavigationMenuItem.swift` (`page`, `NavigationMenuPage`; bağlamdan `chargeStopsPage` kalktı), `NavigationText.swift` (kullanılmayan `power` silindi)
+  - `App/Navigation/DrivePresenter.swift` (menü sayfaları `NavigationMenuPage` ile)
+  - `Localizable.xcstrings`: `navigation.charging.position` eklendi; `navigation.charging.duration`, `.next`, `.focusHint` silindi
+  - `Packages/Features/Tests/FeaturesTests/NavigationChargingTests.swift`, `OnsarjUITests/NavigationPresentationTests.swift` (`testChargingStopsFocus` şeride göre)
+
+**Kararlar**
+- Plan ekranının kartı (`ChargeStopCard`) kullanılmadı: `RoutePlanningFeature`'da ve özellik modülleri birbirini import etmez (5.3); içeriği de farklı (sürüşte daha az bilgi). Görünüm ve kaydırma aynı ölçülerle yazıldı.
+- Dokunulmadan kapanma süresi 8 sn (harita düğmelerinin 5 sn'sinden uzun: kartı okumaya zaman kalsın).
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:05 · build 0:14 · tests(Core) 0:05 · tests(Features) 0:37 · tests(MapboxKit) 0:25 · tests(Services) 0:05 · toplam 1:32. Geçti. Son çalıştırma: lint 0:03 · build 0:08 · toplam 0:11.
+- `verify.sh ui NavigationPresentationTests/testChargingStopsFocus` (iOS 27, iPhone 17; proje sahibinin izniyle): build 0:13 · ui 0:55 · toplam 1:09. Geçti (Antalya → Gaziantep, 4 şarj durağı: "1 / 4" → kaydırınca "2 / 4", harita durağa odaklandı; X şeridi kapattı, kamera takibe döndü). iOS 18 denetimi yapılmadı (ikinci simülatör açılmıyor).
+
+**Bilinen eksikler**
+- Kartlar açılış anındaki duraklarla kalır; şerit açıkken varış saatleri yenilenmez (8 sn içinde kapanır).
+
+**Sıradaki adım**
+- Proje sahibinin cihazda incelemesi; commit onayı.
+
+## Adım 113 — "Plan bulunamadı" teşhisi ve sürüş haritasının açılışı
+
+Tarih: 2026-12-22
+
+**Ne yapıldı**
+- Teşhis: "Bu rota için plan bulunamadı" yalnızca backend planı `no_feasible_plan_found` + `no_road_route` ile
+  bitirdiğinde çıkıyor; zaman aşımı, 429, bağlantı, menzil ve araç yokluğunun kendi mesajları var. Backend bu uyarıyı
+  nokta yola 5 km'den uzaksa, karayolu yoksa ya da nokta hizmet bölgesi dışındaysa veriyor. En olası neden (ölçülmedi):
+  planın başlangıcı cihaz konumu, simülatör konumu Türkiye dışında ya da yoldan uzakken plan istenmesi.
+- Plan çıkmayan her iş artık `routePlanning` günlüğüne tek satırla yazılıyor: planın kimliği, `feasibility`, uyarı
+  kodları (`RoutePlanMapper.infeasibilitySummary`); konum, nokta adı ve uyarı metni yazılmıyor (6.1). Yolda yeniden
+  planda da aynı satır yazılıyor.
+- `search_budget_exhausted` (sözleşmeye göre yeniden denenebilir) artık `failed(retryable: true)`: ekranda "Rota
+  planlanamadı" + "Tekrar dene". Önceden uyarıya göre "plan bulunamadı" ya da "ulaşılamıyor" gösteriyordu.
+- Navigasyon haritası artık dünya görünümünden açılmıyor: SDK haritası kurulurken kamera SDK'nın son eşlediği
+  konuma, yoksa navigasyonun başlangıcına 15 yakınlıkla hemen yerleşiyor (`NavigationSession.initialMapCenter`).
+  Takip kamerası oradan kısa bir geçişle devreye giriyor; zoom 0'dan 16'ya "uçuş" ve o sırada her düzeyin karolarının
+  istenmesi (takılmanın kaynağı) ortadan kalkıyor. Ayrı bir yükleniyor ekranı gerekmedi; rota hesaplanırken üstteki
+  "rota hesaplanıyor" şeridi zaten var.
+- Backend talepleri belgesine B-41 eklendi: `no_road_route` uyarısında sorunlu noktanın sırası (`waypoint_index`) ve
+  nedeni (`reason`).
+
+**Dosyalar**
+- Değişen: `Packages/Services/Sources/RoutePlanningService/DTO/RoutePlanMapper.swift`,
+  `Packages/Services/Sources/RoutePlanningService/RemoteRoutePlanner.swift`,
+  `Packages/Services/Tests/ServicesTests/RoutePlanTests.swift`,
+  `Packages/MapboxKit/Sources/NavigationEngine/NavigationMap.swift`,
+  `Packages/MapboxKit/Sources/NavigationEngine/NavigationSession.swift`, `Docs/Backend/routes.md` (plan çıkmayan
+  iş tablosu koda göre düzeltildi), `Docs/Backend/backend-talepleri-2026-12-22.md` (B-41)
+
+**Kararlar ve açık noktalar**
+- "Plan bulunamadı"nın hangi rota ve konumda çıktığı proje sahibine soruldu; cevap gelince tahmin kesinleşecek.
+- B-41 gelince mesaj sorunlu noktayı ve nedeni söyleyecek şekilde genişletilebilir (yeni metin ve `RoutePlanError`
+  değişikliği gerekir; Domain değişikliği olduğu için ayrıca sorulacak).
+
+**Doğrulama** (proje sahibi iPhone 17'yi kullandığı için betiğin simülatör adı geçici bir kopyada iPhone 17e, iOS 27
+yapılarak koşuldu; depodaki `verify.sh` değişmedi)
+- `verify.sh quick`: derleme ✓ (`build 0:13`); lint ✗ yalnızca
+  `Packages/Features/Sources/NavigationFeature/NavigationScreen.swift:13` satır uzunluğu yüzünden. Bu satır bu
+  görevin değil, aynı klasörde süren başka bir işin commit edilmemiş değişikliği; dokunulmadı. Lint hatası quick'in
+  test adımını durdurduğu için testler `tests` kipiyle koşuldu.
+- `verify.sh tests Services` ✓ 209 test — `tests(Services) 0:06`
+- `verify.sh tests MapboxKit NavigationEngine` ✓ 14 test — `tests(MapboxKit) 1:04`
+
+**Bilinen eksikler**
+- Haritanın yeni açılışı simülatörde ya da cihazda gözle denenmedi (plan için kayıtlı hesap ve gerçek backend
+  gerekiyor). Takılmanın simülatöre düşen payı gerçek cihazda bakılmadan kesinleşmez.
+- CarPlay haritasının açılışına bakılmadı.
+
+**Sıradaki adım:** Proje sahibinin cihazda sürüş başlatıp haritanın konumda açıldığını görmesi; "plan bulunamadı"
+için rota ve konum bilgisi.
+
+---
+
+## Adım 112 — Araç yokken "Araç ekle" kartı (örtülü araç görseli)
+
+Tarih: 2026-12-22
+
+**Ne yapıldı**
+- Ana sayfa alt sayfasındaki araç kartının "araç yok" hali yenilendi: düz `ActionTileButton` yerine kart zemininde
+  örtülü araç görseli ve altında birincil "Araç ekle" düğmesi (`PrimaryButton`, `+` simgesi). Metin mevcut
+  `vehicleCard.addVehicle` anahtarı; yeni metin eklenmedi.
+- Görsel proje sahibinin verdiği PNG'den (1774 × 887, saydam) hazırlandı: gövdeye bağlı olmayan silik lekeler ve
+  alfa < 6 kırıntılar silindi, saydam pay kırpıldı (8 px pay), 280 / 560 / 840 px genişlikte 1x/2x/3x üretildi
+  (toplam ~470 KB; 256 renge indirme kumaşta bantlanma yaptığı için tam renk bırakıldı). Zemindeki yumuşak gölge
+  korundu: açık temada aracı yere oturtuyor, koyu temada görünmüyor.
+- Görsel `DesignSystem`'e `Illustration.addVehiclePrompt` olarak girdi; doğal genişliği (280 pt) aşmaz. Yazı boyutu
+  `xxxLarge` ve üstünde görsel çizilmez, kartta yalnızca düğme kalır (dolu kartın görsel kuralıyla aynı).
+- Garaj listesi ve Ayarlar'daki araç satırı araç yokken boş ekran göstermediği için (Ayarlar doğrudan markalara
+  gider) kart yalnızca ana sayfaya kondu.
+
+**Dosyalar**
+- Eklenen: `Packages/Core/Sources/DesignSystem/Resources/Media.xcassets/vehicle-add-prompt.imageset/` (Contents.json
+  ve üç PNG)
+- Değişen: `Packages/Core/Sources/DesignSystem/Illustration.swift`,
+  `Packages/Features/Sources/HomeMapFeature/Components/VehicleCard.swift`
+
+**Kararlar ve açık noktalar**
+- `DesignSystem/Components/ActionTileButton.swift` artık hiçbir yerde kullanılmıyor (tek kullanıcısı bu kart
+  idi). Silinmedi; proje sahibi karar verecek.
+- Eski `vehicle-empty-state` görseli fixture aracının görseli olarak kullanılmaya devam ediyor; dokunulmadı.
+
+**Doğrulama** (proje sahibi iPhone 17'de deneme yaptığı için betiğin simülatör adı geçici bir kopyada iPhone 17e,
+iOS 27 yapılarak koşuldu; depodaki `verify.sh` değişmedi)
+- `verify.sh quick`: lint ✓, derleme ✓, Core ve Features testleri ✓ —
+  `lint 0:04 · build 0:27 · tests(Core) 0:06 · tests(Features) 1:27 · toplam 2:05`
+- `verify.sh ui GaragePresentationTests/testEmptyGarageOpensBrandsDirectly` ✓ — `build 0:54 · ui 1:18 · toplam 2:17`
+- Koyu tema (iPhone 17e) ve iOS 18 (iPhone 16, 18.5) ekran görüntüleriyle elle bakıldı; görsel iki zeminde de temiz.
+
+**Bilinen eksikler**
+- Plan sonucundaki "araç yok" hatası (`routePlanning.error.noVehicle`) hâlâ metin ve düğme; aynı görsel orada da
+  kullanılabilir, istenmedi.
+
+**Sıradaki adım:** Proje sahibinin onayı; istenirse `ActionTileButton`'ın kaldırılması.
+
+---
+
+## Adım 111 — Backend'e güncel talep listesi
+
+Tarih: 2026-12-22 · Uygulama kodu yazılmadı; çıktı yalnızca belge.
+
+**Ne yapıldı**
+- Açık backend maddeleri tek belgede toplandı: `Docs/Backend/backend-talepleri-2026-12-22.md`. Kaynaklar şunlar:
+  - `backend-eksikler.md` ve `backend-eksikler-2026-12.md`;
+  - `journeys.md` ve `routes.md`;
+  - sözleşme 1.4.0;
+  - PROGRESS Adım 68–110.
+
+  Kapanan maddeler (B-02–B-17, B-19) yalnızca özet tabloda.
+- Yeni maddeler:
+  - "Buraya"dan kalanlar:
+    - B-27: iki bitmemiş yolculuk;
+    - B-28: `/replans`'ta yeni hedef;
+    - B-29: planda sürüş profili;
+    - B-30: açık kalan eski yolculuk.
+  - B-31: batarya tahmini sunucuda.
+  - B-32: haritada yer ayrıntısı backend'den, sağlayıcıdan bağımsız.
+  - B-33: kaydedilen yerlerde sağlayıcı şartları.
+  - B-34: istasyon fotoğrafı.
+  - "İleride" bölümü (B-35–B-40): push türleri, yolculuk paylaşma, toprak yoldan kaçınma, seçilen tahmini yolun plana
+    aktarılması, Türkiye dışı arama, abonelik.
+- B-32'ye Google şartları uyarısı yazıldı. Kaynak: Service Specific Terms, son değişiklik 2026-12-16, B 15.2, 15.3 ve
+  16.1; Terms of Service 3.2.3. Places verisi Google dışı haritayla kullanılamıyor ve saklanamıyor; izinli yol uygulama
+  içindeki UI Kit kartı. Sağlayıcı seçimi ve lisans backend'e soru olarak bırakıldı. Google kartının koduna
+  dokunulmadı.
+- Test ortamında misafir oturumuyla 11 okuma isteği atıldı (2026-12-22): B-18, B-20, B-21, B-24 ve B-23 yeniden
+  sınandı, hepsi hâlâ açık.
+
+**Dosyalar**
+- Eklenen: `Docs/Backend/backend-talepleri-2026-12-22.md`
+- Değişen:
+  - `Docs/Backend/backend-eksikler.md` (başa yönlendirme notu);
+  - `Docs/Backend/README.md` (belge listesi).
+
+**Kararlar ve açık noktalar**
+- Yer ayrıntısı backend'den istenecek (proje sahibi, 2026-12-22). Uç gelince uygulamadaki Google Places UI Kit
+  bağlantısı (ADR-0001) kaldırılacak; bu ayrı bir iş. ADR-0001 ve K-02 metni o zaman güncellenmeli.
+
+**Doğrulama**
+- Simülatör, derleme ve testler çalıştırılmadı: proje sahibi o sırada simülatörde deneme yapıyordu. `verify.sh quick`
+  de koşulmadı. Yalnızca belge değişti.
+
+**Bilinen eksikler**
+- Bugün yeniden sınanmayan maddeler belgede eski tarihli kanıtla işaretli: B-07, B-22, B-25–B-31 ve bölüm 6.
+
+**Sıradaki adım:** Proje sahibi listeyi backend ekibine iletir; yanıtlar gelince maddeler sınanıp kapananlara
+taşınır.
+
+---
+
+## Adım 110 — Yer kartı: kısa açılış, yükleniyor göstergesi ve zaman aşımı
+
+Tarih: 2026-12-22
+
+**Ne yapıldı**
+- Sorun (proje sahibi): yere dokununca kart orta boyda açılıyordu. Ad ve "Yol tarifi al" ortada beyaz bir şeritte
+  kalıyor, üstü ve altı bulanık görünüyordu; bekleme hata gibi duruyordu. Neden: boş ayrıntı bölümü (`EmptyView`) alan
+  kaplamadığı için kart içerik boyuna iniyor, arka plan sayfayı doldurmuyordu.
+- Kartın iki boyu var:
+  - Kısa: içerik boyunda; yalnızca ad, kapat ve "Yol tarifi al".
+  - Uzun: Google bölümü gelince orta kademe açılır, büyük kademeye de çekilebilir.
+  - Kısa kartın yüksekliği ölçülür ve sayfa `.height(...)` kademesinde açılır. Arka plan güvenli alanı da kaplar.
+- Eşleşme aranırken adın yanında küçük bir yükleniyor göstergesi döner. Erişilebilirlik etiketi
+  `placeDetail.loading` ("Yer bilgileri yükleniyor").
+- `GooglePlaceSection` artık durumunu bildiriyor (`searching` / `shown` / `hidden`). Uygulama bunu
+  `AppRouter.placeDetailsPhase`'e yazar.
+- Arama 8 saniyede bitmezse (`PlaceMatch.searchTimeout`) bölüm gizlenir ve kart kısa kalır; geç gelen sonuç yok sayılır.
+  Bu davranışın 2 testi var.
+- Kısa kartta arkadaki harita kararmıyor ve dokunmaya açık kalıyor. Bunun için arka plan etkileşimi kartın kendi
+  kademesine kadar açılır.
+- Navigasyondaki yer kartı (`PlaceActionCard`) değişmedi: orada Google bölümü yok (ADR-0001, sürüşte gösterilmez).
+
+**Dosyalar**
+- Değişen: `PlaceDetailFeature/PlaceDetailView.swift`, `PlaceDetailsKit/GooglePlaceSection.swift`,
+  `PlaceDetailsKit/GooglePlaceSectionModel.swift`, `PlaceDetailsKit/PlaceMatch.swift`,
+  `PlaceDetailsKitTests/GooglePlaceSectionModelTests.swift`, `App/RootView.swift`, `App/Navigation/AppRouter.swift`,
+  `App/Navigation/MapSheetContent.swift`, `App/Composition/PlaceDetailsDependencies.swift`,
+  `Localization/Resources/Localizable.xcstrings`
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core ✓, GooglePlacesKit 11 test ✓ —
+  `lint 0:04 · build 0:10 · tests(Core) 0:07 · tests(GooglePlacesKit) 0:12 · toplam 0:33`. Son düzeltmeden sonra yeniden
+  koşuldu: `lint 0:04 · build 0:11 · toplam 0:15`.
+- Simülatörde (iPhone 17, iOS 27), dokunuş başına tek arama:
+  - "pastane" (doğrulanmadı): kart kısa açıldı ve kısa kaldı.
+  - Anıtkabir: kart önce kısa açıldı ve gösterge döndü, sonra Google bölümüyle orta kademeye büyüdü.
+
+**Bilinen eksikler**
+- Kısa kartın yükseklik ölçümü ilk karede yapılır; ölçülene kadar sayfa orta kademededir (gözle fark edilmedi).
+- iOS 18 denetimi yapılmadı. UI testi Adım 109'daki gerekçeyle yok.
+
+**Sıradaki adım**
+- Proje sahibinin commit onayı ve K-02 metni.
+
+---
+
+## Adım 109 — Haritada yer detayı (2/2): Google Places UI Kit ve ana haritada yer kartı
+
+Tarih: 2026-12-22
+
+**Ne yapıldı**
+- Yeni paket `Packages/GooglePlacesKit`, ürünü `PlaceDetailsKit`. Bağımlılık `ios-places-sdk` 11.4.1 (tam sürüm),
+  proje sahibinin onayıyla eklendi. SDK yalnızca bu hedefte import edilir; SwiftLint kuralı
+  `no_googleplaces_outside_adapter` bunu denetler.
+- `GooglePlaceSection` nasıl çalışır:
+  - Arama Mapbox yer adıyla yapılır. Bunun için gizli bir `PlaceSearchView` kullanılır ve en çok 3 aday istenir.
+  - `PlaceMatch` adayları süzer: dokunulan noktaya 100 m içinde **tek** aday varsa Google'ın `PlaceDetailsView`
+    kartı gösterilir. Aksi halde Google içeriği de düğmesi de görünmez.
+  - Kota, ağ ya da başka bir Google hatasında bölüm sessizce gizlenir.
+  - İstek `@State`'te tutulur ve arama bileşeni ilk sonuçta ağaçtan kalkar. Böylece dokunuş başına tek arama yapılır.
+- Ana harita bağlandı:
+  - `HomeMapView`'a `onPlaceTapped` eklendi.
+  - `AppRouter.placeTapped` ile `StationSheet.place(RoutePoint)` açılır ve istasyon sayfasıyla aynı sistem sayfasını
+    kullanır. Sayfa orta kademede açılır ve arkadaki harita dokunmaya açıktır.
+  - "Yol tarifi al" düğmesi kartı kapatır ve Hedefler'i "Benim konumum → yer" ile açar.
+  - Misafir, istasyonda olduğu gibi kayıt modalını görür.
+- Sayfa içeriği `RootView`'dan yeni `MapSheetContent`'e taşındı, çünkü `RootView` tip uzunluğu sınırını aşıyordu.
+- Anahtar akışı:
+  - Info.plist'e `GOOGLE_PLACES_API_KEY` eklendi; değeri `Secrets.xcconfig`'ten gelir.
+  - `Secrets.xcconfig.template` dosyasına anahtarın bölümü eklendi.
+  - `ci_post_clone.sh` anahtarı isteğe bağlı olarak yazar.
+  - `PlaceDetailsDependencies` anahtar boşsa ya da `-onsarjBackend fixture` kipindeyse Google'ı hiç kurmaz. UI testleri
+    bu yüzden ücretli sorgu harcamaz.
+- Karar belgesi: `Docs/Decisions/ADR-0001-google-places-ui-kit.md` (şartlar, deneme sonuçları, maliyet, açık noktalar).
+
+**Dosyalar**
+- Eklenen:
+  - `Packages/GooglePlacesKit/` (`Package.swift`, `Package.resolved`; `PlaceMatch`, `GooglePlaces`,
+    `GooglePlaceSectionModel` ve `GooglePlaceSection` kaynakları; 2 test dosyası)
+  - `App/Composition/PlaceDetailsDependencies.swift`
+  - `App/Navigation/MapSheetContent.swift`
+  - `Docs/Decisions/ADR-0001-google-places-ui-kit.md`
+- Değişen:
+  - `App/RootView.swift`, `App/Navigation/AppRouter.swift`
+  - `App/Composition/AppDependencies.swift`, `App/Composition/BackendDependencies.swift` (`isFixtureRequested`)
+  - `App/Support/Info.plist`, `Config/Secrets.xcconfig.template`, `ci_scripts/ci_post_clone.sh`
+  - `HomeMapFeature/HomeMapView.swift`, `PlaceDetailFeature/PlaceDetailView.swift` (dış kaydırma kaldırıldı:
+    Google kartı kendi içinde kayar)
+  - `.swiftlint.yml`, `Tooling/Scripts/verify.sh` (`GooglePlacesKit` testleri; tek ürünlü pakette şema adı)
+  - `Onsarj.xcodeproj` (proje sahibi Xcode'dan ekledi: yerel paket `GooglePlacesKit`; `PlaceDetailsKit` ve
+    `PlaceDetailFeature` Onsarj hedefinde)
+
+**Kararlar ve açık noktalar**
+- K-02 proje sahibinin onayıyla değişiyor ama karar defterine yazılmadı (bölüm 9'u proje sahibi yazar). Önerilen metin:
+  "Yer/işletme verisi Mapbox'tan gelir. Haritada dokunulan yerin fotoğraf, puan ve yorumları Google Places UI Kit ile
+  gösterilir; yalnızca eşleşmesi doğrulanan yerde (100 m içinde tek aday). SDK yalnızca `PlaceDetailsKit`'te durur
+  (ADR-0001)." Bu, K-26'ya üçüncü istisnadır: istemci Google'a doğrudan bağlanır.
+- Google kotasında günlük "Places UI Kit Query" sınırı proje sahibince konuyor. Denemedeki yeniden yükleme döngüsü
+  (yaklaşık 2.700 sorgu) uygulama kodunda `@State` istekle önlendi.
+- Açık noktalar: sürüşte gösterim ve POI adının Google'a gönderilmesi için Google'dan ve Mapbox'tan yazılı teyit;
+  100 m eşiğinin ayarı; deneme klasörünün silinmesi ve anahtardaki `com.onsarj.PlacesSpike` kısıtının kaldırılması.
+
+**Doğrulama**
+- `Tooling/Scripts/verify.sh quick`: lint ✓, derleme ✓, Features 26 test ✓ —
+  `lint 0:06 · build 0:18 · tests(Features) 1:55 · toplam 2:19`.
+- `verify.sh tests GooglePlacesKit`: 9 test, 2 küme ✓ (tek arama, doğrulanmayan, hata sonrası gizleme).
+- Simülatörde (iPhone 17, iOS 27) gerçek uygulama ve tek gerçek sorguyla denendi:
+  - Anıtkabir simgesine dokununca kart açıldı: Google bölümü Türkçe, 4.9 puan, 147.289 yorum ve 10 fotoğraf gösterdi.
+  - "Yol tarifi al" Hedefler'i "Benim konumum → Anıtkabir" ile açtı.
+
+**Bilinen eksikler**
+- UI testi yazılmadı. Mapbox yer simgelerinin ekrandaki yeri harita karolarına ve yakınlığa bağlı. Ayrıca fixture
+  kipinde Google kapalıdır, bu yüzden kararlı bir dokunma testi kurulamadı. Akış simülatörde elle doğrulandı.
+- iOS 18 simülatörü denetimi yapılmadı.
+- Yer kartı CarPlay'de yoktur (bilerek).
+
+**Sıradaki adım**
+- Proje sahibinin K-02 metnini karar defterine yazması ve commit onayı.
+
+---
+
+## Adım 108 — Haritada yer detayı (1/2): yere dokunma ve Google'sız yer kartı
+
+Tarih: 2026-12-22
+
+**Ne yapıldı**
+- `MapEngine`: Mapbox Standard stilindeki yer simgelerine (hastane, müze, AVM…) dokunma eklendi (`PlaceTapLayer`,
+  `TapInteraction(.standardPoi)`). Dokunulan yer `RoutePoint.place(name, nil, koordinat)` olarak
+  `MapStations.onPlaceTapped` ile bildirilir. `nil` ise yerler dokunmaya kapalıdır (ana harita henüz bağlanmadı,
+  davranışı değişmedi). Adı olmayan simge yok sayılır. İstasyon pinleri ve kümeleri, çizim sırası sayesinde önceliklidir.
+- `NavigationEngine`: `NavigationMap`'e `onPlaceTapped` eklendi. Navigasyon ekranı bunu Adım 104–107'deki yer kartına
+  (`model.showPlace`, `PlaceActionCard`: Uğra / Buraya / Vazgeç) bağlar.
+- `PlaceDetailFeature`: ilk gerçek tip `PlaceDetailView` (adı, kapat, "Yol tarifi al" ve uygulama katmanından verilecek
+  ayrıntı bölümü). Yer tutucu dosya silindi. Görünüm uygulamaya henüz bağlı değildir (aşağıya bakın).
+- Yeni metin anahtarı: `placeDetail.directions` (tr/en).
+- Uygulama dışı deneme (`~/Desktop/MobileApplication/onsarj-places-spike`, depoda değil): Google Places UI Kit,
+  Türkiye'den 26 noktada denendi. Yalnızca koordinatla eşleştirme zayıf çıktı (7 noktada 1 doğru). Ad ve konumla arama
+  (UI Kit `PlaceSearchView`) yaklaşık 20/26 doğru buldu. UI Kit arama sonucu geri çağrıya yalnızca yer kimliği ve konum
+  verir (ad ve tür vermez); arama alanı sınırı uygulanmıyor.
+
+**Dosyalar**
+- Eklenen: `Packages/MapboxKit/Sources/MapEngine/Places/PlaceTapLayer.swift`,
+  `Packages/MapboxKit/Tests/MapboxKitTests/PlaceTapLayerTests.swift`,
+  `Packages/Features/Sources/PlaceDetailFeature/PlaceDetailView.swift`
+- Değişen: `MapEngine/MapStations.swift`, `MapEngine/MapView.swift`, `MapEngine/MapView+Stations.swift`,
+  `NavigationEngine/NavigationMap.swift`, `NavigationFeature/NavigationScreen.swift`,
+  `Localization/Resources/Localizable.xcstrings`
+- Silinen: `Packages/Features/Sources/PlaceDetailFeature/PlaceDetailFeature.swift` (yer tutucu)
+
+**Kararlar ve açık noktalar**
+- Proje sahibinin isteği: eşleşmesi doğrulanan yerde Google içeriği gösterilir; doğrulanmayan yerde Google içeriği de
+  düğmesi de görünmez, yalnızca ad ve eylemler kalır. Önerilen kural: arama Mapbox yer adıyla yapılır, en çok 3 aday
+  istenir, dokunulan noktaya 100 m içinde tek aday varsa kart gösterilir (eşik gerçek Mapbox koordinatlarıyla
+  ayarlanacak).
+- Onay bekleyenler: `Packages/GooglePlacesKit` paketi ve bağımlılığı, `Secrets.xcconfig.template`, `ci_post_clone.sh`,
+  K-02 güncellemesi. `PlaceDetailFeature` (ve Google paketi) uygulama hedefine Xcode'dan eklenmeli; pbxproj'a dokunulmadı.
+- Ana haritada yer kartı için RootView/AppRouter'a istasyon sayfası benzeri bir sayfa eklenecek ("Yol tarifi al" →
+  `searchSelected` ile aynı yol).
+
+**Doğrulama**
+- `Tooling/Scripts/verify.sh quick`: lint ✓, derleme ✓, Core/Features/MapboxKit testleri ✓ —
+  `lint 0:03 · build 0:09 · tests(Core) 0:05 · tests(Features) 0:40 · tests(MapboxKit) 0:24 · toplam 1:21`.
+- UI testi koşulmadı: yeni ekran uygulamaya bağlanmadı; navigasyonda Mapbox yer simgesine dokunuş, simgelerin yeri
+  sabit olmadığı için UI testine uygun değil. Simülatörde elle denenmedi.
+
+**Bilinen eksikler**
+- Kartta yerin türü yok: Mapbox `class`/`maki` değerlerinin Türkçe karşılığı için tablo gerekir; Google kartı türü
+  zaten gösterir.
+- Ad kırpma kuralı `PlaceTapLayer` ve `NavigationMap`'te ayrı yazıldı; `NavigationEngine`, `MapEngine`'e bağımlı değil.
+
+**Sıradaki adım**
+- Onaylar gelince: `GooglePlacesKit` (doğrulamalı arama + detay kartı), ana harita sayfası, Xcode'da ürün bağlama,
+  UI testi, ADR ve K-02.
+
 ## Adım 107 — Navigasyon alt menüsü (5/5): "Buraya" (yolda hedef değiştirme)
 
 **Tarih:** 2026-12-22

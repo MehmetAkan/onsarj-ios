@@ -22,6 +22,9 @@ public struct MapStations {
     public var onStationTapped: (Station.ID) -> Void
     /// Pin veya küme dışında, haritanın boş bir yerine dokunulduğunda.
     public var onMapTapped: () -> Void
+    /// Haritadaki bir yer simgesine (hastane, müze, AVM…) dokunulduğunda; yer adı ve simgenin koordinatıyla.
+    /// `nil` ise yer simgeleri dokunmaya kapalıdır ve dokunuş `onMapTapped`'e gider.
+    public var onPlaceTapped: ((RoutePoint) -> Void)?
     /// Kamera durduğunda, ekranda görünen bölge ve yakınlaşma düzeyiyle (0–22). Kamera kullanıcının konumunu
     /// izlerken hiç durmaz; o sırada en sık saniyede bir çağrılır.
     public var onCameraIdle: (GeoBoundingBox, Double) -> Void
@@ -34,6 +37,7 @@ public struct MapStations {
         obscuredBottom: CGFloat = 0,
         onStationTapped: @escaping (Station.ID) -> Void = { _ in },
         onMapTapped: @escaping () -> Void = {},
+        onPlaceTapped: ((RoutePoint) -> Void)? = nil,
         onCameraIdle: @escaping (GeoBoundingBox, Double) -> Void = { _, _ in }
     ) {
         self.stations = stations
@@ -43,6 +47,7 @@ public struct MapStations {
         self.obscuredBottom = obscuredBottom
         self.onStationTapped = onStationTapped
         self.onMapTapped = onMapTapped
+        self.onPlaceTapped = onPlaceTapped
         self.onCameraIdle = onCameraIdle
     }
 }

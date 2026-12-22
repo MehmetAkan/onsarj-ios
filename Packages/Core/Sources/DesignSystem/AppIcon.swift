@@ -98,12 +98,13 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     /// Lucide `banknote`
     case categoryATM
 
-    // Harita düğmeleri: çizgi (dolu olmayan) simgeler; dokununca veya durum değişince değişmez.
+    // Harita düğmeleri: çizgi (dolu olmayan) simgeler. Yalnızca "konumuma dön" durumla yön değiştirir.
     /// Ana menü. Lucide `menu`
     case menu
     /// Yakındaki şarj istasyonları. Lucide `zap`
     case nearbyChargers
-    /// Konumuma dön; kamera konumu izlerken de aynı simge. Lucide `locate-fixed`
+    /// Konumuma dön. Lucide `navigation-2`: kamera konumu izlerken sivri uç yukarı bakar, izleme bozulunca
+    /// sağ üste döner (`FloatingMapButton.recenterRotation(isFollowing:)`).
     case recenter
     /// Navigasyonda rotanın tamamını göster. Lucide `route`
     case routeOverview
@@ -299,7 +300,7 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .categoryATM: .lucide("banknote")
         case .menu: .lucide("menu")
         case .nearbyChargers: .lucide("zap")
-        case .recenter: .lucide("locate-fixed")
+        case .recenter: .lucide("navigation-2")
         case .routeOverview: .lucide("route")
         case .settingsVehicle: .lucide("car")
         case .settingsCharging: .lucide("zap")

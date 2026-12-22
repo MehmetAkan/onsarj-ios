@@ -22,7 +22,7 @@ struct NavigationMapControls: View {
                     .transition(.opacity)
             }
             if showsRecenter {
-                button(.recenter, label: "navigation.map.recenter", id: "navigation.recenter", action: camera.recenter)
+                recenterButton
                     // Mapbox kaynak gösterimi (i) sağ altta görünür ve dokunulabilir kalır (CLAUDE.md 7).
                     .padding(.bottom, Spacing.xxl)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -43,6 +43,17 @@ struct NavigationMapControls: View {
         showsZoom || !camera.isFollowing
     }
 
+    /// Konuma dönüş: kamera izlerken simgenin ucu yukarı, izleme bozulunca sağ üste bakar.
+    private var recenterButton: some View {
+        button(
+            .recenter,
+            label: "navigation.map.recenter",
+            id: "navigation.recenter",
+            rotation: FloatingMapButton.recenterRotation(isFollowing: camera.isFollowing),
+            action: camera.recenter
+        )
+    }
+
     private var zoomButtons: some View {
         VStack(spacing: Spacing.sm) {
             button(.add, label: "navigation.map.zoomIn", id: "navigation.zoomIn", action: camera.zoomIn)
@@ -51,9 +62,13 @@ struct NavigationMapControls: View {
     }
 
     private func button(
-        _ icon: AppIcon, label: LocalizedStringKey, id: String, action: @escaping () -> Void
+        _ icon: AppIcon,
+        label: LocalizedStringKey,
+        id: String,
+        rotation: Angle = .zero,
+        action: @escaping () -> Void
     ) -> some View {
-        FloatingMapButton(icon: icon, accessibilityLabel: label, bundle: .onsarj) {
+        FloatingMapButton(icon: icon, accessibilityLabel: label, bundle: .onsarj, iconRotation: rotation) {
             action()
             visibility.reveal()
         }

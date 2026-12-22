@@ -10,12 +10,14 @@ import SwiftUI
 /// - **Araç var:** üstte araç adı (dokununca araç değiştirme) ve plan seçenekleri simgesi; ortada yüzde, menzil ve
 ///   araç görseli; altta çubuk. Görsel yoksa, yüklenemezse veya yazı boyutu `xxxLarge` ve
 ///   üstündeyse görsel alanı hiç çizilmez, yazılar tüm genişliği kullanır.
-/// - **Araç yok:** kart çizilmez; yerine tam genişlikte, simgeli "Araç ekle" düğmesi durur (`ActionTileButton`).
+/// - **Araç yok:** kartta örtülü araç görseli (`Illustration.addVehiclePrompt`) ve altında birincil "Araç ekle"
+///   düğmesi durur; yazı boyutu `xxxLarge` ve üstündeyse yalnızca düğme kalır.
 /// - **Hata:** kısa açıklama ve "Tekrar dene".
 ///
 /// Araç yok dışındaki haller aynı yüksekliği korur: kart, dolu halin satırlarıyla aynı yazı tiplerinden oluşan
 /// görünmez bir ölçü iskeletinin (`sizer`) boyutunu alır; böylece yükleme, hata ve dolu hal arasında yer atlamaz ve
-/// yükseklik yazı boyutuyla birlikte değişir. Araç eklenince kart düğmenin yerine geçer ve sayfa bir kez uzar.
+/// yükseklik yazı boyutuyla birlikte değişir. Araç yok hali kendi yüksekliğindedir; araç eklenince dolu kart onun
+/// yerine geçer ve sayfa yüksekliği bir kez değişir.
 ///
 /// Kart ekran açmaz; kullanıcının isteği kapanışlarla dışarı bildirilir.
 struct VehicleCard: View {
@@ -32,9 +34,7 @@ struct VehicleCard: View {
     var body: some View {
         switch model.state {
         case .empty:
-            // Düğme dikeyde genişleyebilir (`ActionTileButton`); kendi yüksekliğinde kalır.
-            ActionTileButton("vehicleCard.addVehicle", icon: .add, bundle: .onsarj, action: onAddVehicle)
-                .fixedSize(horizontal: false, vertical: true)
+            card { empty }
         case .loading:
             card { sizer }
         case .loaded(let vehicle, let level):
@@ -197,6 +197,29 @@ struct VehicleCard: View {
         let format = String(localized: "vehicleCard.range", bundle: .onsarj)
         return String.localizedStringWithFormat(format, vehicle.estimatedRangeKm(at: level))
     }
+
+    // MARK: - Araç yok
+
+    /// Örtülü araç görseli ve altında "Araç ekle". Görsel doğal ölçüsünü aşmaz, dar ekranda küçülür; yazı boyutu
+    /// `xxxLarge` ve üstündeyse görsel çizilmez, kartta yalnızca düğme kalır.
+    private var empty: some View {
+        VStack(spacing: Spacing.lg) {
+            if dynamicTypeSize < .xxxLarge {
+                Illustration.addVehiclePrompt
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: Self.illustrationMaxWidth)
+                    .accessibilityHidden(true)
+            }
+            PrimaryButton("vehicleCard.addVehicle", icon: .add, bundle: .onsarj, action: onAddVehicle)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Spacing.sm)
+        .padding(.bottom, Spacing.xs)
+    }
+
+    /// Görselin en geniş hali: asset'in doğal genişliği (pt). Büyütülmez, büyük telefonda bulanıklaşmaz.
+    private static let illustrationMaxWidth: CGFloat = 280
 
     // MARK: - Hata
 

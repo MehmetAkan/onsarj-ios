@@ -8,14 +8,20 @@ import UIKit
 /// Navigasyon haritası: oturumun rotasını, konum göstergesini ve takip kamerasını SDK'nın navigasyon haritasıyla
 /// çizer. Dışarıya Mapbox tipi açılmaz (CLAUDE.md 5.3 kural 3). Mapbox kaynak gösterimi haritada kalır (7).
 ///
-/// Oturum henüz kurulmadıysa (rota hesaplanmadan önce) boş görünüm durur; kurulunca harita eklenir.
+/// Oturum henüz kurulmadıysa (rota hesaplanmadan önce) boş görünüm durur; kurulunca harita eklenir. Harita
+/// sürücünün konumunda (yoksa navigasyonun başlangıcında) açılır; takip kamerası dünya görünümünden değil oradan
+/// devreye girer.
 ///
 /// Kamera kararlarını `NavigationCameraControl` verir. Haritaya her dokunuş (dokunma, kaydırma, yakınlaştırma)
 /// `onInteraction` ile bildirilir; ekran harita düğmelerini bununla gösterir.
+///
+/// `onPlaceTapped` verilirse haritadaki yer simgelerine (hastane, müze, AVM…) dokunuş, yerin adı ve simgenin
+/// koordinatıyla `RoutePoint` olarak bildirilir; adı olmayan simge yok sayılır.
 public struct NavigationMap: UIViewRepresentable {
     private let session: NavigationSession
     private let camera: NavigationCameraControl
     private let onInteraction: () -> Void
+    private let onPlaceTapped: ((RoutePoint) -> Void)?
     /// Haritanın üstünü ve altını kapatan şeritler; kamera konumu ve haritanın süsleri (pusula, Mapbox logosu ve
     /// kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
     private let obscuredInsets: SwiftUI.EdgeInsets
@@ -24,8 +30,10 @@ public struct NavigationMap: UIViewRepresentable {
         session: NavigationSession,
         camera: NavigationCameraControl,
         obscuredInsets: SwiftUI.EdgeInsets = EdgeInsets(),
-        onInteraction: @escaping () -> Void = {}
+        onInteraction: @escaping () -> Void = {},
+        onPlaceTapped: ((RoutePoint) -> Void)? = nil
     ) {
+        self.onPlaceTapped = onPlaceTapped
         self.session = session
         self.camera = camera
         self.obscuredInsets = obscuredInsets
@@ -43,11 +51,12 @@ public struct NavigationMap: UIViewRepresentable {
 
     public func updateUIView(_ container: NavigationMapContainer, context: Context) {
         container.onInteraction = onInteraction
+        container.onPlaceTapped = onPlaceTapped
         if container.camera !== camera {
             container.camera = camera
             camera.target = container
         }
-        if let core = session.core { container.attach(core) }
+        if let core = session.core { container.attach(core, initialCenter: session.initialMapCenter) }
         container.viewportPadding = UIEdgeInsets(
             top: obscuredInsets.top, left: obscuredInsets.leading, bottom: obscuredInsets.bottom,
             right: obscuredInsets.trailing)
@@ -62,11 +71,15 @@ public final class NavigationMapContainer: UIView {
     /// Bir noktaya odaklanırken yakınlık (durağın çevresindeki sokaklar görünür) ve geçişin süresi.
     private static let focusZoom: CGFloat = 15
     private static let focusAnimationDuration: TimeInterval = 0.6
+    /// Haritanın açılış yakınlığı: takip kamerasının yakınlığına yakın; geçiş kısa ve karolar baştan bu düzeyde.
+    private static let initialZoom: CGFloat = 15
 
     private var mapView: NavigationMapView?
     private var subscriptions = Set<AnyCancellable>()
     weak var camera: NavigationCameraControl?
     var onInteraction: () -> Void = {}
+    var onPlaceTapped: ((RoutePoint) -> Void)?
+    private var placeTap: AnyCancelable?
     /// Süren harita hareketleri ve bu dokunuş dizisinde görülen türler (`gestureChanged`).
     private var activeGestures = Set<ObjectIdentifier>()
     private var sequenceHadZoom = false
@@ -90,7 +103,9 @@ public final class NavigationMapContainer: UIView {
         map.ornaments.options = options
     }
 
-    func attach(_ core: MapboxNavigation) {
+    /// SDK haritasını bir kez kurar. `initialCenter` verilirse kamera oraya hemen yerleşir; verilmezse SDK'nın
+    /// varsayılan kamerası (dünya görünümü) kalır ve takip kamerası ilk konumla oradan iner.
+    func attach(_ core: MapboxNavigation, initialCenter: GeoCoordinate?) {
         guard mapView == nil else { return }
         let navigation = core.navigation()
         let mapView = NavigationMapView(
@@ -99,6 +114,11 @@ public final class NavigationMapContainer: UIView {
             routeRefreshing: navigation.routeRefreshing)
         mapView.showsAlternatives = false
         mapView.viewportPadding = viewportPadding
+        if let initialCenter {
+            mapView.mapView.mapboxMap.setCamera(
+                to: CameraOptions(
+                    center: initialCenter.clCoordinate, padding: viewportPadding, zoom: Self.initialZoom))
+        }
         mapView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(mapView)
         NSLayoutConstraint.activate([
@@ -111,6 +131,23 @@ public final class NavigationMapContainer: UIView {
         placeOrnaments()
         observeGestures(on: mapView.mapView)
         observeRoutes(of: core, on: mapView)
+        observePlaceTaps(on: mapView.mapView.mapboxMap)
+    }
+
+    /// Yer simgesine dokunuş; ekran dinlemiyorsa ya da simgenin adı yoksa dokunuş haritaya geçer.
+    private func observePlaceTaps(on map: MapboxMap) {
+        placeTap = AnyCancelable(
+            map.addInteraction(
+                TapInteraction(.standardPoi) { [weak self] poi, _ in
+                    guard let onPlaceTapped = self?.onPlaceTapped,
+                        let name = poi.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty
+                    else { return false }
+                    let coordinate = GeoCoordinate(
+                        latitude: poi.coordinate.latitude, longitude: poi.coordinate.longitude)
+                    onPlaceTapped(RoutePoint(kind: .place(name: name, subtitle: nil, coordinate: coordinate)))
+                    return true
+                }
+            ))
     }
 
     /// Oturumun rotası değişince haritada gösterilir (yoksa kaldırılır) ve kamera takibe döner.

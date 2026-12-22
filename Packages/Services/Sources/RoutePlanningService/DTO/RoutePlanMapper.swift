@@ -29,16 +29,26 @@ enum RoutePlanMapper {
         return [recommended] + alternatives
     }
 
-    /// Plan çıkmayan bitmiş iş: karayolu yoksa `noRoute`, menzil ya da kısıt yetmiyorsa `unreachable`; veri ya da
-    /// sağlayıcı eksikliği gibi geçici durumlar `unavailable`.
+    /// Plan çıkmayan bitmiş iş: karayolu yoksa `noRoute`, menzil ya da kısıt yetmiyorsa `unreachable`; arama bütçesi
+    /// yetmediyse (sözleşmeye göre yeniden denenebilir) `failed(retryable: true)`; veri ya da sağlayıcı eksikliği gibi
+    /// diğer durumlar `unavailable`.
     static func infeasibility(of dto: PlanDTO) -> RoutePlanError {
-        let warnings = warnings(from: dto.result?.warnings)
         switch dto.feasibility {
-        case "no_feasible_plan_found", "search_budget_exhausted":
-            return warnings.contains(.noRoadRoute) ? .noRoute : .unreachable
+        case "no_feasible_plan_found":
+            return warnings(from: dto.result?.warnings).contains(.noRoadRoute) ? .noRoute : .unreachable
+        case "search_budget_exhausted":
+            return .failed(retryable: true)
         default:
             return .unavailable
         }
+    }
+
+    /// Plan çıkmayan işin günlük satırı: planın kimliği, `feasibility` ve uyarı kodları. Konum, nokta adı ve uyarı
+    /// metni yazılmaz (CLAUDE.md 6.1); kimlik backend kaydında işi bulmaya yeter.
+    static func infeasibilitySummary(of dto: PlanDTO) -> String {
+        let codes = (dto.result?.warnings ?? []).compactMap(\.code)
+        return "Plan çıkmadı: \(nonEmpty(dto.id) ?? "kimlik yok") · \(dto.feasibility ?? "feasibility yok") · "
+            + "uyarılar: \(codes.isEmpty ? "yok" : codes.joined(separator: ", "))"
     }
 
     /// Planın aracı, tercihleri ve bu yolculukta kaçınılan istasyonları; garaj aracı (plan katalog aracıyla yapılmış)

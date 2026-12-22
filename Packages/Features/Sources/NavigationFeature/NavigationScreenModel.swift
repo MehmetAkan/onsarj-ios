@@ -41,6 +41,8 @@ public final class NavigationScreenModel {
     let camera = NavigationCameraControl()
     /// Harita düğmelerinin dokununca görünüp kaybolması.
     let mapControls = MapControlsVisibility()
+    /// "Şarj" şeridi; `NavigationScreenModel+Charging`.
+    let chargeStops = ChargeStopsBrowser()
     private(set) var stopState: StopState = .none
     private(set) var failure: NavigationFailure?
     /// Önerilen yeni plan; sürücü uygulayana ya da reddedene kadar durur.
@@ -129,9 +131,9 @@ public final class NavigationScreenModel {
         failure != nil || stopCard != nil || proposal != nil || placePreview != nil
     }
 
-    /// Alt menü gösterilebilir mi: yönlendirme sürerken ve bir kart karar beklemiyorken.
+    /// Alt menü gösterilebilir mi: yönlendirme sürerken, bir kart karar beklemiyorken ve "Şarj" şeridi kapalıyken.
     var allowsMenu: Bool {
-        !awaitsDecision && session.status.phase == .guiding
+        !awaitsDecision && !chargeStops.isOpen && session.status.phase == .guiding
     }
 
     /// Şarj durağında onaylanacak batarya: sürücünün düzelttiği ya da planın çıkış bataryası.

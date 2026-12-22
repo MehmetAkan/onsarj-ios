@@ -44,6 +44,7 @@ struct MapPinPickerView: View {
             VStack(alignment: .trailing, spacing: Spacing.md) {
                 FloatingMapButton(
                     icon: .recenter, accessibilityLabel: "home.map.accessibility.recenter", bundle: .onsarj,
+                    iconRotation: FloatingMapButton.recenterRotation(isFollowing: model.camera.isFollowingUser),
                     action: model.recenter
                 )
                 .onGeometryChange(for: CGFloat.self) {

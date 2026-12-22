@@ -306,7 +306,7 @@ public struct HomeMapView: View {
                 bundle: .onsarj,
                 action: { onNearbyChargers(model.nearbyOrigin) }
             )
-            RecenterButton(action: model.recenter)
+            RecenterButton(isFollowing: model.camera.isFollowingUser, action: model.recenter)
         }
         .padding(.horizontal, Spacing.screenMargin)
         .frame(maxWidth: .infinity, alignment: .trailing)

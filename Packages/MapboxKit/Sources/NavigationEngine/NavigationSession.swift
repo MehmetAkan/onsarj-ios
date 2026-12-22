@@ -60,6 +60,15 @@ public final class NavigationSession {
     /// SDK'nın ana nesnesi; harita görünümü (`NavigationMap`) aynı oturumu çizer.
     var core: MapboxNavigation? { provider?.mapboxNavigation }
 
+    /// Navigasyon haritasının ilk kamera merkezi: SDK'nın son eşlediği konum, yoksa sürmekte olan navigasyonun
+    /// başlangıcı. İkisi de yoksa `nil`.
+    var initialMapCenter: GeoCoordinate? {
+        if let location = core?.navigation().currentLocationMatching?.enhancedLocation {
+            return GeoCoordinate(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+        }
+        return request?.origin
+    }
+
     /// Rotayı hesaplar ve yönlendirmeyi başlatır. `stopIndex` yarıda kalan yolculukta sıradaki duraktır.
     /// - Returns: Rota alınamazsa sebebi; başarıda `nil`. Durum (`status.phase`) da buna göre değişir.
     @discardableResult

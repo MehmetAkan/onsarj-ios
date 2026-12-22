@@ -1,26 +1,40 @@
 import Foundation
 import OnsarjDomain
 
-/// Navigasyonun "Şarj" sayfasındaki bir durak: planın henüz varılmamış bir şarj durağı.
+/// Navigasyonun "Şarj" şeridindeki bir durak: planın henüz varılmamış bir şarj durağı.
 struct ChargeStopItem: Identifiable, Equatable {
     let id: RoutePlanStop.ID
-    /// Ağın adı; ağ bilinmiyorsa istasyonun adı.
-    let title: String
-    /// Ağ adı başlıktaysa istasyonun adı.
-    let subtitle: String?
+    /// İstasyonun adı.
+    let name: String
     let coordinate: GeoCoordinate
     /// Tahmini varış: planın saati, sıradaki durağa canlı kalan süreye göre kaydırılmış.
     let arrival: Date?
     let arrivalBatteryPercent: Int?
-    let chargeMinutes: Int?
-    let chargerPowerKw: Double?
-    /// Kalan şarj duraklarının ilki mi.
-    let isNext: Bool
 }
 
-/// **Şarj** (alt menü): kalan şarj durakları ve haritada durağa odak. Varış saatleri planın saatleridir, sıradaki
-/// durağa SDK'nın kalan süresine (trafik dahil) göre kaydırılır; böylece yoldaki gecikme sonraki duraklara da yansır.
+/// **Şarj** (alt menü): kalan şarj durakları alt şeritte yana kaydırılan kartlardır (`ChargeStopsStrip`); seçili
+/// durağa harita odaklanır. Şerit planı değiştirmez. Kapanınca (X, dokunulmadan geçen süre, karar bekleyen bir kart)
+/// kamera sürücüyü izlemeye döner. Varış saatleri planın saatleridir, sıradaki durağa SDK'nın kalan süresine (trafik
+/// dahil) göre kaydırılır; böylece yoldaki gecikme sonraki duraklara da yansır.
 extension NavigationScreenModel {
+    /// Şeridi açar; sıradaki şarj durağı seçili gelir ve harita ona odaklanır.
+    func showChargeStops(now: Date = .now) {
+        chargeStops.open(remainingChargeStops(now: now)) { [weak self] in self?.closeChargeStops() }
+        if let item = chargeStops.selected { camera.focus(on: item.coordinate) }
+    }
+
+    /// Kaydırılan kart: harita o durağa odaklanır.
+    func selectChargeStop(_ id: RoutePlanStop.ID) {
+        if let item = chargeStops.select(id) { camera.focus(on: item.coordinate) }
+    }
+
+    /// Şerit kapanır, kamera takibe döner.
+    func closeChargeStops() {
+        guard chargeStops.isOpen else { return }
+        chargeStops.close()
+        camera.recenter()
+    }
+
     /// Henüz varılmamış şarj durakları, rotadaki sırayla.
     func remainingChargeStops(now: Date = .now) -> [ChargeStopItem] {
         let status = session.status
@@ -33,28 +47,15 @@ extension NavigationScreenModel {
     /// `from` sırasından (dahil) sonraki şarj durakları; varış saatleri `arrivalShift` kadar kaydırılır.
     static func chargeStopItems(stops: [RoutePlanStop], from next: Int, arrivalShift: TimeInterval) -> [ChargeStopItem]
     {
-        let remaining = stops.indices.filter { $0 >= next && stops[$0].isCharge }
-        return remaining.compactMap { index in
-            let stop = stops[index]
-            guard let station = stop.station else { return nil }
-            let network = station.network?.name
-            return ChargeStopItem(
-                id: stop.id,
-                title: network ?? station.name,
-                subtitle: network == nil ? nil : station.name,
-                coordinate: stop.coordinate,
-                arrival: stop.arrivalTime.map { $0.addingTimeInterval(arrivalShift) },
-                arrivalBatteryPercent: stop.arrivalBatteryPercent,
-                chargeMinutes: stop.charging?.chargeMinutes,
-                chargerPowerKw: stop.charging?.chargerPowerKw,
-                isNext: index == remaining.first
-            )
-        }
-    }
-
-    /// Durak seçildi: harita durağa odaklanır; konuma dönüş düğmesi takibe döndürür.
-    func focusChargeStop(_ item: ChargeStopItem) {
-        camera.focus(on: item.coordinate)
+        stops.indices.filter { $0 >= next && stops[$0].isCharge }
+            .compactMap { index in
+                let stop = stops[index]
+                guard let station = stop.station else { return nil }
+                return ChargeStopItem(
+                    id: stop.id, name: station.name, coordinate: stop.coordinate,
+                    arrival: stop.arrivalTime.map { $0.addingTimeInterval(arrivalShift) },
+                    arrivalBatteryPercent: stop.arrivalBatteryPercent)
+            }
     }
 
     /// Planın saatleriyle canlı varış arasındaki fark; canlı süre ya da planın saati yoksa sıfır.

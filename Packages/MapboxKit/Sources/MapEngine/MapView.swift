@@ -20,6 +20,8 @@ import SwiftUI
 /// - **İstasyonlar:** `stations` (`MapStations`) stil katmanı olarak, kümelenerek çizilir (CLAUDE.md 5.4).
 ///   Seçim dışarıdan verilir; seçim değişince harita seçili pini, `obscuredBottom` ile kapanan alt şeridin
 ///   üstünde kalan alanın ortasına yumuşakça getirir.
+/// - **Yerler:** `stations.onPlaceTapped` verilirse Mapbox'ın yer simgelerine dokunuş bildirilir (`PlaceTapLayer`);
+///   istasyon pinleri önceliklidir.
 /// - **Rota:** `route` (`MapRoutePreview`) verilirse çizgi, nokta işaretleri ve etiket stil katmanı olarak çizilir
 ///   (`RouteLayer`); çizgi değişince kamera rotanın tamamını kapanan alt şeridin üstüne sığdırır. Plan sonucu
 ///   (`MapRoutePlan`) alternatif çizgileri, şarj durakları ve balonlarla çizilir (`RoutePlanLayer`).
@@ -104,6 +106,8 @@ public struct MapView: UIViewRepresentable {
         private(set) weak var mapView: MapboxMaps.MapView?
         /// İstasyon katmanı ve son verilen istasyon içeriği (`MapView+Stations`).
         var stationLayer: StationLayer?
+        /// Yer simgelerine dokunma (`MapView+Stations`).
+        var placeTapLayer: PlaceTapLayer?
         var stations = MapStations()
         var lastIdleBox: GeoBoundingBox?
         var lastFollowingReport: Date?

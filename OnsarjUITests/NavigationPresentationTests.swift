@@ -13,10 +13,9 @@ import XCTest
 ///
 /// Alt menü (`testMenuOpensSettings`): harita düğmeleriyle birlikte görünür; Ayarlar navigasyonun üstünde açılır.
 /// Kaydedilenler'den seçilen yer "Uğra" ile öneri kartına varır (`testSavedPlaceAddStop`). Aramada seçilen yer de aynı
-/// yer kartında açılır (`testSearchOpensPlaceCard`). Şarj
-/// sayfası kalan şarj duraklarını listeler; seçilen durak haritada gösterilir, konuma dönüş takibe döndürür
-/// (`testChargingStopsFocus`). "Buraya" yeni hedefe plan önerir; "Uygula" ile navigasyon yeni yolculukla sürer
-/// (`testGoHereSwitchesDestination`).
+/// yer kartında açılır (`testSearchOpensPlaceCard`). Şarj şeridi kalan şarj duraklarını kaydırmalı kartlarla gösterir;
+/// harita seçili durağa odaklanır, X şeridi kapatıp kamerayı takibe döndürür (`testChargingStopsFocus`). "Buraya" yeni
+/// hedefe plan önerir; "Uygula" ile navigasyon yeni yolculukla sürer (`testGoHereSwitchesDestination`).
 ///
 /// Konum Antalya, Muratpaşa'dadır; plan fixture'dan gelir (Antalya → Gaziantep, şarj duraklı).
 ///
@@ -249,19 +248,25 @@ final class NavigationPresentationTests: XCTestCase {
         let charging = app.buttons["navigation.menu.charging"]
         XCTAssertTrue(charging.waitForExistence(timeout: 3))
         charging.tap()
-        let stop = app.buttons["navigation.charging.stop"].firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 5), "Kalan şarj durakları listelenmeli")
-        XCTAssertTrue(app.staticTexts["Sıradaki"].exists)
-        pause(1)
-        attachScreenshot("1-sarj-duraklari")
-        stop.tap()
+        let strip = app.otherElements["navigation.charging"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 5), "Şarj şeridi alt şeritte açılmalı")
+        let cards = strip.descendants(matching: .any).matching(identifier: "navigation.charging.stop")
+        XCTAssertGreaterThan(cards.count, 0, "Kalan şarj durakları kart olmalı")
         let recenter = app.buttons["navigation.recenter"]
-        XCTAssertTrue(recenter.waitForExistence(timeout: 5), "Durağa odaklanınca konuma dönüş görünmeli")
+        XCTAssertTrue(recenter.waitForExistence(timeout: 5), "Sıradaki durağa odaklanınca konuma dönüş görünmeli")
         pause(2)
-        attachScreenshot("2-durak-odagi")
-        recenter.tap()
+        attachScreenshot("1-sarj-seridi")
+        if cards.count > 1 {
+            XCTAssertTrue(strip.staticTexts["1 / \(cards.count)"].exists, "Birden çok durakta sıra görünmeli")
+            cards.firstMatch.swipeLeft()
+            XCTAssertTrue(strip.staticTexts["2 / \(cards.count)"].waitForExistence(timeout: 3))
+            pause(2)
+            attachScreenshot("2-sonraki-durak")
+        }
+        app.buttons["navigation.charging.close"].tap()
+        XCTAssertFalse(strip.waitForExistence(timeout: 2), "X şeridi kapatmalı")
         pause(6)
-        XCTAssertFalse(recenter.exists, "Takibe dönünce konuma dönüş kaybolmalı")
+        XCTAssertFalse(recenter.exists, "Şerit kapanınca kamera takibe dönmeli")
     }
 
     @MainActor

@@ -21,6 +21,7 @@ extension NavigationScreenModel {
     /// Yerin kartını açar; açık bir yer kartı varsa onun yerine geçer.
     func showPlace(_ point: RoutePoint) {
         guard let coordinate = point.coordinate else { return }
+        chargeStops.close()
         placePreview = PlacePreview(point: point)
         camera.focus(on: coordinate)
     }

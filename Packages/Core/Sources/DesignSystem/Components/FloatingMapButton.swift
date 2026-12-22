@@ -21,31 +21,54 @@ public struct FloatingMapButton: View {
     private let icon: AppIcon
     private let accessibilityLabel: LocalizedStringKey
     private let bundle: Bundle?
+    private let iconRotation: Angle
     private let action: () -> Void
 
     /// - Parameters:
     ///   - icon: Simge (CLAUDE.md 6.9).
     ///   - accessibilityLabel: VoiceOver etiketinin String Catalog anahtarı.
     ///   - bundle: Metnin bulunduğu paket; özellik modülleri `.onsarj` verir.
+    ///   - iconRotation: Simgenin dönüş açısı; değişince dönerek geçer ("Hareketi azalt" açıkken anında).
     ///   - action: Dokunulduğunda çağrılır.
     public init(
         icon: AppIcon,
         accessibilityLabel: LocalizedStringKey,
         bundle: Bundle? = nil,
+        iconRotation: Angle = .zero,
         action: @escaping () -> Void
     ) {
         self.icon = icon
         self.accessibilityLabel = accessibilityLabel
         self.bundle = bundle
+        self.iconRotation = iconRotation
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            icon.floatingMapButtonSurface()
+            RotatedIcon(icon: icon, rotation: iconRotation)
+                .floatingMapButtonSurface()
         }
         .buttonStyle(.floatingMap)
         .accessibilityLabel(Text(accessibilityLabel, bundle: bundle))
+    }
+
+    /// "Konumuma dön" simgesinin (`AppIcon.recenter`) açısı: kamera konumu izlerken sivri uç yukarı (0°),
+    /// izleme bozulunca sağ üste (45°) bakar.
+    public static func recenterRotation(isFollowing: Bool) -> Angle {
+        isFollowing ? .zero : .degrees(45)
+    }
+
+    private struct RotatedIcon: View {
+        let icon: AppIcon
+        let rotation: Angle
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            icon
+                .rotationEffect(rotation)
+                .animation(reduceMotion ? nil : .easeInOut, value: rotation)
+        }
     }
 }
 
@@ -115,6 +138,21 @@ extension View {
         .padding(Spacing.xl)
         .background(Theme.backgroundSubtle)
         .preferredColorScheme(.light)
+}
+
+#Preview("FloatingMapButton · konumuma dön") {
+    HStack(spacing: Spacing.lg) {
+        FloatingMapButton(
+            icon: .recenter, accessibilityLabel: "Preview",
+            iconRotation: FloatingMapButton.recenterRotation(isFollowing: true), action: {}
+        )
+        FloatingMapButton(
+            icon: .recenter, accessibilityLabel: "Preview",
+            iconRotation: FloatingMapButton.recenterRotation(isFollowing: false), action: {}
+        )
+    }
+    .padding(Spacing.xl)
+    .background(Theme.backgroundSubtle)
 }
 
 #Preview("FloatingMapButton · koyu") {

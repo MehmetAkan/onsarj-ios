@@ -185,7 +185,7 @@ struct RoutePlanMappingTests {
         #expect(RoutePlanMapper.advantage(from: nil) == nil)
     }
 
-    @Test("Plan çıkmayan iş: karayolu yoksa noRoute, menzil yetmiyorsa unreachable, diğerleri unavailable")
+    @Test("Plan çıkmayan iş: yol yok noRoute, menzil unreachable, bütçe yeniden denenir, diğeri unavailable")
     func infeasible() {
         #expect(throws: RoutePlanError.noRoute) {
             try Self.plans(PlanJSON.infeasible("no_feasible_plan_found", warning: "no_road_route"))
@@ -194,12 +194,34 @@ struct RoutePlanMappingTests {
             try Self.plans(PlanJSON.infeasible("no_feasible_plan_found", warning: "no_reachable_charger"))
         }
         #expect(throws: RoutePlanError.unreachable) {
+            try Self.plans(PlanJSON.infeasible("no_feasible_plan_found", warning: nil))
+        }
+        #expect(throws: RoutePlanError.failed(retryable: true)) {
             try Self.plans(PlanJSON.infeasible("search_budget_exhausted", warning: nil))
+        }
+        #expect(throws: RoutePlanError.failed(retryable: true)) {
+            try Self.plans(PlanJSON.infeasible("search_budget_exhausted", warning: "no_road_route"))
         }
         #expect(throws: RoutePlanError.unavailable) {
             try Self.plans(PlanJSON.infeasible("invalid_input", warning: nil))
         }
         #expect(throws: RoutePlanError.unavailable) { try Self.plans(PlanJSON.plan(status: "failed")) }
+    }
+
+    @Test("Plan çıkmayan işin günlük satırı: kimlik, feasibility ve uyarı kodları; nokta ve konum yok")
+    func infeasibilitySummary() throws {
+        let dto = try JSONDecoder()
+            .decode(
+                PlanDTO.self, from: PlanJSON.infeasible("no_feasible_plan_found", warning: "no_road_route"))
+        #expect(
+            RoutePlanMapper.infeasibilitySummary(of: dto)
+                == "Plan çıkmadı: plan_9 · no_feasible_plan_found · uyarılar: no_road_route")
+        let empty = try JSONDecoder()
+            .decode(
+                PlanDTO.self, from: PlanJSON.infeasible("search_budget_exhausted", warning: nil))
+        #expect(
+            RoutePlanMapper.infeasibilitySummary(of: empty)
+                == "Plan çıkmadı: plan_9 · search_budget_exhausted · uyarılar: yok")
     }
 
     @Test("Geçersiz yanıt kullanılmaz: kesir aralık dışı, şarjsız şarj durağı, tutarsız nokta türü, eksik bacak")

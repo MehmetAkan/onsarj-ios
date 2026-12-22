@@ -35,14 +35,4 @@ enum NavigationText {
     static func clock(_ date: Date, locale: Locale = .current) -> String {
         date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
     }
-
-    /// Şarj gücü, tam kilovat ("120 kW").
-    static func power(kilowatts: Double, locale: Locale = .current) -> String {
-        Measurement(value: kilowatts, unit: UnitPower.kilowatts)
-            .formatted(
-                .measurement(
-                    width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))
-                )
-                .locale(locale))
-    }
 }

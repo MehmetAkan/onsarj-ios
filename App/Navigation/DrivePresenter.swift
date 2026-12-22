@@ -53,8 +53,8 @@ private struct DrivePresenter: ViewModifier {
     @ViewBuilder
     private func screen() -> some View {
         if let model = coordinator.screen {
-            NavigationScreen(model: model, menuItems: NavigationMenuItem.allCases) { item, context in
-                menuPage(item, context: context)
+            NavigationScreen(model: model, menuItems: NavigationMenuItem.allCases) { page, context in
+                menuPage(page, context: context)
             }
             .onsarjDynamicTypeRange()
         }
@@ -65,8 +65,8 @@ private struct DrivePresenter: ViewModifier {
     }
 
     @ViewBuilder
-    private func menuPage(_ item: NavigationMenuItem, context: NavigationMenuContext) -> some View {
-        switch item {
+    private func menuPage(_ page: NavigationMenuPage, context: NavigationMenuContext) -> some View {
+        switch page {
         case .search:
             // Seçilen yer navigasyonun yer kartında açılır; "Ara" ile sonuç listesi ana sayfadaki gibi yok.
             SearchView(
@@ -77,10 +77,6 @@ private struct DrivePresenter: ViewModifier {
             )
             .presentationDragIndicator(.visible)
             .onsarjDynamicTypeRange()
-        case .charging:
-            context.chargeStopsPage
-                .presentationDragIndicator(.visible)
-                .onsarjDynamicTypeRange()
         case .saved:
             DriveSavedPlacesSheet(dependencies: dependencies, context: context)
         case .settings:

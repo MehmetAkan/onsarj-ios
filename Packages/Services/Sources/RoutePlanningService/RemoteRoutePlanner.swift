@@ -57,6 +57,7 @@ public struct RemoteRoutePlanner: RoutePlanning, JourneyReplanning {
             cancelRemotely(id)
         }
         let final = try await send(PlanRequests.plan(id, geometry: .simplified), missingPlan: .expired)
+        logIfInfeasible(final)
         return try RoutePlanMapper.plans(from: final, points: request.points)
     }
 
@@ -88,6 +89,7 @@ public struct RemoteRoutePlanner: RoutePlanning, JourneyReplanning {
             cancelRemotely(id)
         }
         let final = try await send(PlanRequests.plan(id, geometry: .simplified), missingPlan: .expired)
+        logIfInfeasible(final)
         guard final.feasibility == PlanDTO.feasible else { throw RoutePlanMapper.infeasibility(of: final) }
         return try RoutePlanMapper.storedPlan(from: final, id: id)
     }
@@ -189,6 +191,13 @@ public struct RemoteRoutePlanner: RoutePlanning, JourneyReplanning {
             }
             try await Task.sleep(for: timing.pollInterval)
         }
+    }
+
+    /// Bitmiş ama plan çıkmayan işi günlüğe yazar; ekrandaki "plan bulunamadı" / "ulaşılamıyor" mesajının
+    /// backend'deki karşılığı bu satırla bulunur.
+    private func logIfInfeasible(_ dto: PlanDTO) {
+        guard dto.status == PlanDTO.succeeded, dto.feasibility != PlanDTO.feasible else { return }
+        log.notice(RoutePlanMapper.infeasibilitySummary(of: dto))
     }
 
     /// Sunucudaki hesabı iptal eder; sonucu beklenmez (bitmiş planda etkisizdir).

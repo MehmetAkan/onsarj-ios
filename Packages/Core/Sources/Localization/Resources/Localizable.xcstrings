@@ -2002,24 +2002,6 @@
         }
       }
     },
-    "navigation.charging.duration" : {
-      "comment" : "Navigasyonun Şarj sayfası: durakta şarj süresi. %@ = süre.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ charging"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ şarj"
-          }
-        }
-      }
-    },
     "navigation.charging.empty" : {
       "comment" : "Navigasyonun Şarj sayfası: kalan şarj durağı yok.",
       "extractionState" : "manual",
@@ -2038,38 +2020,20 @@
         }
       }
     },
-    "navigation.charging.focusHint" : {
-      "comment" : "Navigasyonun Şarj sayfası: satırın VoiceOver ipucu.",
+    "navigation.charging.position" : {
+      "comment" : "Navigasyonun Şarj şeridi: kartın sırası. %1$lld = sıra, %2$lld = durak sayısı (\"2 / 5\").",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows the stop on the map."
+            "value" : "%1$lld / %2$lld"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Durağı haritada gösterir."
-          }
-        }
-      }
-    },
-    "navigation.charging.next" : {
-      "comment" : "Navigasyonun Şarj sayfası: kalan ilk şarj durağının etiketi.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sıradaki"
+            "value" : "%1$lld / %2$lld"
           }
         }
       }
@@ -3384,6 +3348,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilinmeyen istasyon"
+          }
+        }
+      }
+    },
+    "placeDetail.directions" : {
+      "comment" : "Haritada dokunulan yerin kartı: birincil düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get directions"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yol tarifi al"
+          }
+        }
+      }
+    },
+    "placeDetail.loading" : {
+      "comment" : "Haritada dokunulan yerin kartı: Google bilgileri aranırken adın yanındaki göstergenin erişilebilirlik etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading place details"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer bilgileri yükleniyor"
           }
         }
       }

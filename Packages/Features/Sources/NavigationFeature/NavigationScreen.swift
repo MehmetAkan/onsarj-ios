@@ -8,15 +8,17 @@ import SwiftUI
 /// yakınlık ve konuma dönüş düğmeleri görünür (`NavigationMapControls`).
 ///
 /// **Alt menü** (`NavigationMenuBar`): alt şeridin altında, harita düğmeleriyle birlikte görünür ve kaybolur (VoiceOver
-/// açıksa hep görünür); bir kart karar beklerken gizlidir. Seçilen sayfa navigasyonun üstünde açılır, navigasyon arkada
-/// sürer; sayfanın görünümünü uygulama katmanı verir (`menuPage`). Menü haritanın kamera boşluğuna eklenmez: her
-/// dokunuşta kamera kaymaz. Sayfa açıkken bir kart karar beklemeye başlarsa (durağa varış, öneri) sayfa kapanır.
+/// açıksa hep görünür); bir kart karar beklerken ve "Şarj" şeridi açıkken gizlidir. "Şarj" alt şeritte kalan şarj
+/// duraklarını kaydırmalı kartlarla gösterir (`ChargeStopsStrip`). Diğer seçenekler navigasyonun üstünde sayfa açar,
+/// navigasyon arkada sürer; sayfanın görünümünü uygulama katmanı verir (`menuPage`). Menü haritanın kamera boşluğuna
+/// eklenmez: her dokunuşta kamera kaymaz. Sayfa ya da şerit açıkken bir kart karar beklemeye başlarsa (durağa varış,
+/// öneri) kapanır.
 public struct NavigationScreen<MenuPage: View>: View {
     @Bindable private var model: NavigationScreenModel
     private let menuItems: [NavigationMenuItem]
-    private let menuPage: (NavigationMenuItem, NavigationMenuContext) -> MenuPage
+    private let menuPage: (NavigationMenuPage, NavigationMenuContext) -> MenuPage
     /// Açık menü sayfası.
-    @State private var openMenu: NavigationMenuItem?
+    @State private var openMenu: NavigationMenuPage?
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Üst bandın ve alt şeridin yüksekliği; harita kamerası ve süsleri bunların arasında kalır.
@@ -30,7 +32,7 @@ public struct NavigationScreen<MenuPage: View>: View {
     public init(
         model: NavigationScreenModel,
         menuItems: [NavigationMenuItem],
-        @ViewBuilder menuPage: @escaping (NavigationMenuItem, NavigationMenuContext) -> MenuPage
+        @ViewBuilder menuPage: @escaping (NavigationMenuPage, NavigationMenuContext) -> MenuPage
     ) {
         self.model = model
         self.menuItems = menuItems
@@ -41,7 +43,11 @@ public struct NavigationScreen<MenuPage: View>: View {
         ZStack {
             NavigationMap(
                 session: model.session, camera: model.camera, obscuredInsets: obscuredInsets,
-                onInteraction: model.mapControls.reveal
+                onInteraction: {
+                    model.mapControls.reveal()
+                    model.chargeStops.keepAlive()
+                },
+                onPlaceTapped: { model.showPlace($0) }
             )
             .ignoresSafeArea()
             if showsMapControls {
@@ -58,7 +64,7 @@ public struct NavigationScreen<MenuPage: View>: View {
                 bottomContent
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { bottomHeight = $0 }
                 if showsMenu {
-                    NavigationMenuBar(items: menuItems) { openMenu = $0 }
+                    NavigationMenuBar(items: menuItems, onSelect: select)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
@@ -69,7 +75,9 @@ public struct NavigationScreen<MenuPage: View>: View {
             menuPage(item, NavigationMenuContext(model: model, onDismiss: { openMenu = nil }))
         }
         .onChange(of: model.awaitsDecision) { _, awaits in
-            if awaits { openMenu = nil }
+            guard awaits else { return }
+            openMenu = nil
+            model.closeChargeStops()
         }
         .task { await model.start() }
         .statusToast(
@@ -135,11 +143,22 @@ public struct NavigationScreen<MenuPage: View>: View {
                 preview: preview, canAddStop: model.canAddStop, onAddStop: { Task { await model.addStop() } },
                 onGoHere: model.canChangeDestination ? { Task { await model.goHere() } } : nil,
                 onCancel: model.dismissPlace)
+        } else if model.chargeStops.isOpen {
+            ChargeStopsStrip(
+                browser: model.chargeStops, onSelect: model.selectChargeStop, onClose: model.closeChargeStops)
         } else {
             TripSummaryBar(
                 summary: summary, overview: model.session.routeOverview,
                 onShowRoute: model.camera.showRoute,
                 onEnd: { model.confirmingEnd = true })
+        }
+    }
+
+    private func select(_ item: NavigationMenuItem) {
+        if let page = item.page {
+            openMenu = page
+        } else {
+            model.showChargeStops()
         }
     }
 

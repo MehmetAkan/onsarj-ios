@@ -18,6 +18,13 @@ extension MapView.Coordinator {
         layer.onStationTapped = { [weak self] id in self?.stations.onStationTapped(id) }
         layer.onMapTapped = { [weak self] in self?.stations.onMapTapped() }
         stationLayer = layer
+        let places = PlaceTapLayer(map: mapView.mapboxMap)
+        places.onPlaceTapped = { [weak self] point in
+            guard let onPlaceTapped = self?.stations.onPlaceTapped else { return false }
+            onPlaceTapped(point)
+            return true
+        }
+        placeTapLayer = places
         mapView.mapboxMap.onMapIdle.observe { [weak self] _ in self?.reportVisibleRegion() }.store(in: &cancelables)
         mapView.mapboxMap.onCameraChanged.observe { [weak self] _ in self?.reportFollowingCamera() }
             .store(in: &cancelables)

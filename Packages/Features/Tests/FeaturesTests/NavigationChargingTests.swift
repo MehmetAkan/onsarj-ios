@@ -4,25 +4,19 @@ import Testing
 
 @testable import NavigationFeature
 
-/// Navigasyonun "Şarj" sayfası: kalan şarj durakları, adları, kaydırılmış varış saatleri ve satırın özeti.
+/// Navigasyonun "Şarj" şeridi: kalan şarj durakları, adları, kaydırılmış varış saatleri, kartın ayrıntısı ve şeridin
+/// seçimi ve kendiliğinden kapanması.
 @Suite("Navigasyon: kalan şarj durakları")
 @MainActor
 struct NavigationChargingTests {
     private static let konya = GeoCoordinate(latitude: 37.87, longitude: 32.48)
     private static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-    @Test("Geçilen duraklar ve şarj dışı duraklar listelenmez; ilk kalan durak sıradakidir")
+    @Test("Geçilen duraklar ve şarj dışı duraklar listelenmez; kartta istasyon adı")
     func remainingStops() {
         let items = NavigationScreenModel.chargeStopItems(stops: Self.stops, from: 1, arrivalShift: 0)
         #expect(items.map(\.id.rawValue) == ["c2", "c3"])
-        #expect(items.map(\.isNext) == [true, false])
-    }
-
-    @Test("Ağ adı başlıkta, istasyon adı altta; ağ yoksa istasyon adı başlıktadır")
-    func titles() {
-        let items = NavigationScreenModel.chargeStopItems(stops: Self.stops, from: 0, arrivalShift: 0)
-        #expect(items.map(\.title) == ["Eşarj", "Ereğli", "ZES"])
-        #expect(items.map(\.subtitle) == [nil, nil, "Ulukışla"])
+        #expect(items.map(\.name) == ["Ereğli", "Ulukışla"])
     }
 
     @Test("Varış saatleri sıradaki durağa canlı kalan süreye göre kaydırılır")
@@ -41,17 +35,42 @@ struct NavigationChargingTests {
         #expect(shift == 0)
     }
 
-    @Test("Satırın özeti: varış, batarya, şarj süresi ve güç; bilinmeyenler atlanır")
-    func summary() {
+    @Test("Kartın ayrıntısı yalnızca varış ve batarya; bilinmeyenler atlanır")
+    func details() {
         let items = NavigationScreenModel.chargeStopItems(stops: Self.stops, from: 0, arrivalShift: 0)
-        let locale = Locale(identifier: "tr_TR")
-        let full = ChargeStopsPage.summary(of: items[1], locale: locale)
-        #expect(full?.contains("·") == true)
-        #expect(full?.contains("150") == true)
+        let details = ChargeStopsStrip.details(of: items[1], locale: Locale(identifier: "tr_TR"))
+        #expect(details?.components(separatedBy: " · ").count == 2)
+        #expect(details?.contains("150") == false)
         let empty = ChargeStopItem(
-            id: RoutePlanStop.ID("x"), title: "X", subtitle: nil, coordinate: Self.konya, arrival: nil,
-            arrivalBatteryPercent: nil, chargeMinutes: nil, chargerPowerKw: nil, isNext: false)
-        #expect(ChargeStopsPage.summary(of: empty, locale: locale) == nil)
+            id: RoutePlanStop.ID("x"), name: "X", coordinate: Self.konya, arrival: nil, arrivalBatteryPercent: nil)
+        #expect(ChargeStopsStrip.details(of: empty, locale: Locale(identifier: "tr_TR")) == nil)
+    }
+
+    @Test("Şerit açılınca ilk durak seçili; seçim değişince durak döner, aynı seçim dönmez")
+    func browserSelection() {
+        let browser = ChargeStopsBrowser(sleep: { _ in try await Task.sleep(for: .seconds(3_600)) })
+        let items = NavigationScreenModel.chargeStopItems(stops: Self.stops, from: 0, arrivalShift: 0)
+        browser.open(items) {}
+        #expect(browser.isOpen && browser.selectedID?.rawValue == "c1")
+        #expect(browser.select(RoutePlanStop.ID("c3"))?.name == "Ulukışla")
+        #expect(browser.select(RoutePlanStop.ID("c3")) == nil)
+        browser.close()
+        #expect(!browser.isOpen && browser.items.isEmpty && browser.select(RoutePlanStop.ID("c1")) == nil)
+    }
+
+    @Test("Dokunulmadan süre dolunca kapanma çağrılır; kapatılan şeritte çağrılmaz")
+    func browserIdle() async {
+        let browser = ChargeStopsBrowser(sleep: { _ in })
+        let items = NavigationScreenModel.chargeStopItems(stops: Self.stops, from: 0, arrivalShift: 0)
+        var idled = 0
+        browser.open(items) { idled += 1 }
+        await browser.waitForIdle()
+        #expect(idled == 1)
+        let waiting = ChargeStopsBrowser(sleep: { _ in try await Task.sleep(for: .seconds(3_600)) })
+        waiting.open(items) { idled += 1 }
+        waiting.close()
+        await waiting.waitForIdle()
+        #expect(idled == 1)
     }
 
     // MARK: - Yardımcılar

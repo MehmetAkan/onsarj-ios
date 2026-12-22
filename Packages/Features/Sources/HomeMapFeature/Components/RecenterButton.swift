@@ -4,8 +4,9 @@ import SwiftUI
 
 /// "Konumuma dön" butonu.
 ///
-/// Simge, kamera konumu izlerken de değişmez (harita düğmeleri durumla simge değiştirmez).
+/// Kamera konumu izlerken simgenin sivri ucu yukarı, kullanıcı haritayı kaydırıp izlemeyi bozunca sağ üste bakar.
 struct RecenterButton: View {
+    let isFollowing: Bool
     let action: () -> Void
 
     var body: some View {
@@ -13,6 +14,7 @@ struct RecenterButton: View {
             icon: .recenter,
             accessibilityLabel: "home.map.accessibility.recenter",
             bundle: .onsarj,
+            iconRotation: FloatingMapButton.recenterRotation(isFollowing: isFollowing),
             action: action
         )
     }
