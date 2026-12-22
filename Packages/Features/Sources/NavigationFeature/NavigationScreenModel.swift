@@ -15,7 +15,8 @@ import OnsarjDomain
 /// **Yeniden plan** (`PlanUpdater`): "Durağı atla", "Şarj bitti" ve kalan yolu `detourThresholdMeters` kadar uzatan
 /// sapmadan sonra yeni plan hesaplanır ve **her zaman** öneri olarak sunulur: sürücü onaylamadan plan değişmez.
 /// "Uygula" ile navigasyon yeni planla sürer ve "Plan güncellendi" bildirimi çıkar; "Şimdiki planla devam" ile öneri
-/// kapanır. Hesap alınamazsa sessizce mevcut planla devam edilir.
+/// kapanır. Hesap alınamazsa sessizce mevcut planla devam edilir. Sürücünün menüden seçtiği bir yere "Uğra" demesi
+/// de aynı öneri kartına varır; orada hata sessiz değildir (`NavigationScreenModel+Place`).
 ///
 /// **Bağlantı:** Eylemler sıraya alınır ve sırayla gönderilir (`JourneySync`); bağlantı yoksa navigasyon sürer.
 /// Navigasyon boyunca konum ~12 sn'de bir bildirilir ve bekleyen eylemler yeniden denenir (`PositionReporter`).
@@ -43,18 +44,25 @@ public final class NavigationScreenModel {
     private(set) var stopState: StopState = .none
     private(set) var failure: NavigationFailure?
     /// Önerilen yeni plan; sürücü uygulayana ya da reddedene kadar durur.
-    private(set) var proposal: RoutePlan?
-    /// Önerilen plan uygulandı bildirimi ("Plan güncellendi"); süresi dolunca `dismissToast`.
-    private(set) var toast: StatusToast?
+    var proposal: RoutePlan?
+    /// Önerilen plan uygulandı bildirimi ("Plan güncellendi") ya da "Uğra" hatası; süresi dolunca `dismissToast`.
+    var toast: StatusToast?
+    /// Menüden seçilen yerin kartı ("Uğra"); `NavigationScreenModel+Place`.
+    var placePreview: PlacePreview?
     /// Sürücünün şarj durağında düzelttiği batarya; `nil` ise planın çıkış bataryası.
     private(set) var batteryOverride: Int?
     /// Navigasyonu bitirme onayı açık mı.
     var confirmingEnd = false
 
     @ObservationIgnored private var request: NavigationRequest?
-    @ObservationIgnored private let sync: JourneySync
-    @ObservationIgnored private let reporter: PositionReporter
-    @ObservationIgnored private let updater: PlanUpdater
+    /// Yolculuğun eylem sırası, konum bildirimi ve yeniden planı; hedef değişince ("Buraya") yeni yolculuğa geçer.
+    @ObservationIgnored private(set) var sync: JourneySync
+    @ObservationIgnored private var reporter: PositionReporter
+    @ObservationIgnored private(set) var updater: PlanUpdater
+    @ObservationIgnored private let journeys: any JourneyRepository
+    @ObservationIgnored private let replanner: any JourneyReplanning
+    /// "Buraya"nın plan kaynağı; `nil` ise yer kartında "Buraya" gösterilmez.
+    @ObservationIgnored let destinations: (any NavigationDestinationChanging)?
     @ObservationIgnored private let onPlanApplied: (RoutePlan) -> Void
     @ObservationIgnored private let onClose: () -> Void
     @ObservationIgnored private var listening: Task<Void, Never>?
@@ -65,6 +73,7 @@ public final class NavigationScreenModel {
     ///   - journey: Plandan oluşturulmuş (ya da yarıda kalmış) yolculuk.
     ///   - journeys: Yolculuk kaydı.
     ///   - replanner: Yolda yeniden plan.
+    ///   - destinations: Yolda hedef değiştirme ("Buraya"); yoksa seçenek gösterilmez.
     ///   - onPlanApplied: Yolculuğun etkin planı değişti (cihazdaki kopya yenilenmeli).
     ///   - onClose: Ekran kapanmalı (navigasyon bitti ya da başlatılamadı).
     public init(
@@ -73,6 +82,7 @@ public final class NavigationScreenModel {
         journey: Journey,
         journeys: any JourneyRepository,
         replanner: any JourneyReplanning,
+        destinations: (any NavigationDestinationChanging)? = nil,
         onPlanApplied: @escaping (RoutePlan) -> Void,
         onClose: @escaping () -> Void
     ) {
@@ -83,6 +93,9 @@ public final class NavigationScreenModel {
         self.sync = sync
         reporter = PositionReporter(journeyID: journey.id, repository: journeys, sync: sync)
         updater = PlanUpdater(replanner: replanner, journeys: journeys, sync: sync)
+        self.journeys = journeys
+        self.replanner = replanner
+        self.destinations = destinations
         self.onPlanApplied = onPlanApplied
         self.onClose = onClose
         stopState = Self.initialStopState(journey: journey, plan: plan, location: journey.lastCheckpoint)
@@ -109,6 +122,16 @@ public final class NavigationScreenModel {
             return .charging(
                 name: stops[safe: index].flatMap(NavigationSummary.name(of:)) ?? "", batteryPercent: chargedBattery)
         }
+    }
+
+    /// Alt şeritte bir kart (durak, öneri, hata) sürücünün kararını bekliyor; menü gizlenir, açık menü sayfası kapanır.
+    var awaitsDecision: Bool {
+        failure != nil || stopCard != nil || proposal != nil || placePreview != nil
+    }
+
+    /// Alt menü gösterilebilir mi: yönlendirme sürerken ve bir kart karar beklemiyorken.
+    var allowsMenu: Bool {
+        !awaitsDecision && session.status.phase == .guiding
     }
 
     /// Şarj durağında onaylanacak batarya: sürücünün düzelttiği ya da planın çıkış bataryası.
@@ -249,7 +272,11 @@ extension NavigationScreenModel {
     func applyProposal() async {
         guard let proposal else { return }
         self.proposal = nil
-        await adopt(proposal)
+        if changesDestination(proposal) {
+            await switchDestination(to: proposal)
+        } else {
+            await adopt(proposal)
+        }
     }
 
     /// Öneri reddedildi; navigasyon mevcut planla sürer.
@@ -280,7 +307,7 @@ extension NavigationScreenModel {
         proposal = newPlan
     }
 
-    private var currentPosition: GeoCoordinate? {
+    var currentPosition: GeoCoordinate? {
         session.status.location ?? sync.journey.lastCheckpoint?.position.coordinate
     }
 
@@ -293,6 +320,33 @@ extension NavigationScreenModel {
         failure = await session.start(newRequest)
         onPlanApplied(newPlan)
         toast = .success(NavigationText.localized("navigation.replan.updated"))
+    }
+
+    /// "Buraya" planı uygulandı: plandan yeni yolculuk oluşturulur, sonra eskisi iptal edilir ve navigasyon yeni
+    /// yolculukla yeniden başlar. Yeni yolculuk oluşturulamazsa eski yolculuk ve navigasyon olduğu gibi sürer.
+    private func switchDestination(to newPlan: RoutePlan) async {
+        guard let newRequest = NavigationRequest(plan: newPlan),
+            let journey = try? await journeys.create(from: newPlan.id)
+        else {
+            toast = .error(NavigationText.localized("navigation.destination.failed"))
+            return
+        }
+        reporter.stop()
+        updater.cancel()
+        await sync.send(.cancel, when: { !$0.isFinished })
+        let newSync = JourneySync(journey: journey, repository: journeys)
+        sync = newSync
+        reporter = PositionReporter(journeyID: journey.id, repository: journeys, sync: newSync)
+        updater = PlanUpdater(replanner: replanner, journeys: journeys, sync: newSync)
+        plan = newPlan
+        request = newRequest
+        stopState = .none
+        batteryOverride = nil
+        await newSync.send(.start, when: { $0 == .created })
+        failure = await session.start(newRequest)
+        startReporting()
+        onPlanApplied(newPlan)
+        toast = .success(NavigationText.localized("navigation.destination.updated"))
     }
 
     func dismissToast() {

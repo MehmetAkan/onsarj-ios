@@ -133,6 +133,243 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 107 — Navigasyon alt menüsü (5/5): "Buraya" (yolda hedef değiştirme)
+
+**Tarih:** 2026-12-22
+
+**Ne yapıldı**
+- Domain: `RoutePlan.basis` (`RoutePlanBasis`: garaj aracı ve rota tercihleri) eklendi; API `Plan.request`'in `user_vehicle_id` ve `preferences` alanlarından eşlenir (`PlanRequestDTO`, `RoutePlanMapper.basis`). `RoutePreferences` `Hashable` oldu (`RoutePlan` Hashable olduğu için). Fixture yanıtı bu iki alanı istekten yazar.
+- Yer kartına "Buraya" eklendi ("Uğra" ile yan yana, sığmazsa alt alta). Plan garaj aracıyla yapılmadıysa ya da kaynak yoksa düğme görünmez.
+- "Buraya": bulunulan konumdan yeni hedefe, tahmini bataryayla ve planın aracı ve tercihleriyle yeni plan istenir (`NavigationDestinationChanging`; uygulaması `App/Navigation/DriveDestinationPlanner`, `RoutePlanning` üzerinden). Sonuç öneri kartında "Uygula / Şimdiki planla devam" ile onay bekler; kartta varış farkı gösterilmez (hedef farklı).
+- "Uygula": önce yeni plandan yeni yolculuk oluşturulur; başarılıysa eski yolculuk iptal edilir, eylem sırası, konum bildirimi ve yeniden plan yeni yolculuğa geçer, navigasyon yeni planla yeniden başlar ("Yeni hedefe yönlendiriliyor"). Yeni yolculuk alınamazsa eski yolculuk iptal edilmez, navigasyon sürer ("Yeni hedefe geçilemedi…").
+- Öneri planının hedef değiştirip değiştirmediği, hedeflerin arasındaki uzaklıkla (>50 m) anlaşılır; yolda yeniden plan hedefi korur.
+- `PlanUpdater.compute`: yeniden plan ve "Buraya" aynı iptal ve sessiz hata kurallarıyla yürür.
+
+**Dosyalar**
+- Yeni:
+  - `Packages/Domain/Sources/OnsarjDomain/Models/RoutePlanBasis.swift`
+  - `Packages/Features/Sources/NavigationFeature/NavigationDestinationChanging.swift`, `NavigationScreenModel+Destination.swift`
+  - `App/Navigation/DriveDestinationPlanner.swift`
+  - `Packages/Features/Tests/FeaturesTests/NavigationDestinationTests.swift`
+- Değişen:
+  - `Packages/Domain/Sources/OnsarjDomain/Models/RoutePlan.swift` (`basis`), `RoutePreferences.swift` (`Hashable`)
+  - `Packages/Services/Sources/RoutePlanningService/DTO/PlanDTOs.swift` (`PlanRequestDTO`), `RoutePlanMapper.swift`, `RoutePlanMapper+Stored.swift`
+  - `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureRoutePlanBackend.swift`, `FixtureRoutePlanBackend+Response.swift`
+  - `Packages/Services/Tests/ServicesTests/RoutePlanFixtureTests.swift` (planın girdisi)
+  - `NavigationFeature/NavigationScreenModel.swift` (yolculuk geçişi), `NavigationScreenModel+Place.swift`, `PlanUpdater.swift`, `NavigationScreen.swift`, `Components/PlaceActionCard.swift`
+  - `App/Navigation/DriveCoordinator.swift`
+  - `Localizable.xcstrings`: `navigation.place.goHere`, `navigation.destination.failed`, `navigation.destination.updated` (tr/en)
+  - `Docs/Backend/routes.md` (`Plan.request`), `Docs/Backend/journeys.md` (hedef değiştirme akışı, backend'e soru)
+  - `OnsarjUITests/NavigationPresentationTests.swift` (`testGoHereSwitchesDestination`)
+
+**Kararlar**
+- Proje sahibinin kararı (2026-12-21): "Buraya" istemcide çözülür; planın isteği `RoutePlan`'a eklenir (seçenek 1).
+- Sıra değiştirildi: onaydan sonra **önce yeni yolculuk oluşturulur, sonra eski iptal edilir**. Böylece yeni yolculuk alınamazsa eski navigasyon bozulmadan sürer (proje sahibinin şartı).
+- `basis` araç, tercihler (kalıcı kaçınılan istasyonlar dahil) ve **bu yolculukta kaçınılan istasyonları** taşır (`Plan.request.constraints.avoid_station_ids`). Değiştirilen, sabitlenen duraklar ve durak süreleri eski rotaya bağlı olduğu için taşınmaz. Sürüş profili API yanıtında yok: yeni planda backend aracın o anki etkin profilini kullanır, yani sürücü yolda profili değiştirdiyse "Buraya" planı yeni profille hesaplanır.
+- İki bitmemiş yolculuk: sözleşme `POST /journeys` için yalnızca `409 plan_not_feasible` belgeliyor, yasak yok; backend deposunda (`mavi-elma-backend`) onsarj kodu yok, oradan doğrulanamadı. Teyit sorusu `journeys.md`'de.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:09 · tests(Core) 0:04 · tests(Domain) 0:03 · tests(Services) 0:09 geçti; Features testleri derleme düzeltmesinden sonra: lint 0:03 · build 0:07 · tests(Features) 0:19 · toplam 0:29. Son çalıştırma: lint 0:04 · build 0:08 · toplam 0:12. Geçti.
+- `verify.sh ui NavigationPresentationTests/testGoHereSwitchesDestination` (iOS 27, iPhone 17): build 0:11 · ui 0:46 · toplam 0:57. Geçti (Antalya → Gaziantep yolculuğunda Karaman'a geçildi: 337 km, 1 şarj durağı).
+- iOS 18 denetimi yapılmadı (ikinci simülatör açılmıyor).
+
+**Bilinen eksikler**
+- Eski yolculuğun iptali bağlantı yokken gönderilemezse sunucuda bitmemiş kalır (yeni yolculuk o anda oluşturulduğu için nadir). Backend'e soru `journeys.md`'de.
+- Aynı kullanıcıda iki bitmemiş yolculuğa kısa süre izin verildiği varsayıldı; backend teyidi bekleniyor.
+
+**Sıradaki adım**
+- Alt menü işi bitti. Proje sahibinin incelemesi; commit onayı.
+
+## Adım 106 — Navigasyon alt menüsü (4/5): Şarj durakları ve harita odağı
+
+**Tarih:** 2026-12-22
+
+**Ne yapıldı**
+- Menüye Şarj düğmesi eklendi (sıra: Arama, Şarj, Kaydedilenler, Ayarlar). Sayfa kalan şarj duraklarını rotadaki sırayla listeler: ağ ve istasyon adı, tahmini varış saati, varıştaki batarya, şarj süresi ve güç. İlk kalan durak "Sıradaki" etiketini taşır; kalan durak yoksa bunu söyleyen satır görünür.
+- Varış saatleri planın saatleridir, sıradaki durağa SDK'nın canlı kalan süresine göre kaydırılır; yoldaki gecikme sonraki duraklara da yansır.
+- Durağa dokununca sayfa kapanır, harita takibi bırakıp durağa odaklanır (yakınlık 15); konuma dönüş düğmesi takibe döndürür. Kamera komutu `NavigationCameraControl.focus(on:)` (NavigationEngine; Mapbox tipi dışarı açılmaz).
+- Yer kartı (Kaydedilenler, Arama) da artık açılınca yere odaklanır; kart kapanınca ("Vazgeç", "Uğra" sonucu ya da hata) kamera takibe döner.
+- Sayfa navigasyonun kendi sayfasıdır; uygulama katmanı onu `NavigationMenuContext.chargeStopsPage` ile alır (başka özellik import edilmez).
+
+**Dosyalar**
+- Yeni:
+  - `Packages/Features/Sources/NavigationFeature/NavigationScreenModel+Charging.swift`, `Components/ChargeStopsPage.swift`
+  - `Packages/Features/Tests/FeaturesTests/NavigationChargingTests.swift`
+- Değişen:
+  - `Packages/MapboxKit/Sources/NavigationEngine/NavigationCameraControl.swift`, `NavigationMap.swift` (`focus(on:)`)
+  - `Packages/MapboxKit/Tests/MapboxKitTests/NavigationCameraControlTests.swift` (odak testi)
+  - `NavigationFeature/NavigationMenuItem.swift` (`charging`, bağlam modeli tutar), `NavigationScreen.swift`, `NavigationScreenModel+Place.swift` (odak), `NavigationText.swift` (güç biçimi)
+  - `App/Navigation/DrivePresenter.swift` (Şarj sayfası)
+  - `Localizable.xcstrings`: `navigation.menu.charging`, `navigation.charging.*` (tr/en)
+  - `OnsarjUITests/NavigationPresentationTests.swift` (`testChargingStopsFocus`)
+
+**Kararlar**
+- Listede canlı soket müsaitliği gösterilmez: plandaki değer plan anınındır ve yolda eskir (5.5); canlı veri K-11'e bağlı.
+- Şarj süresi 0 olan durakta süre yazılmaz.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:12 · tests(Core) 0:04 · tests(Features) 0:24 · tests(MapboxKit) 0:15 · toplam 0:58. Geçti. Son düzeltmeden sonra: lint 0:03 · build 0:09 · tests(Features) 0:16 · toplam 0:28.
+- `verify.sh ui NavigationPresentationTests/testChargingStopsFocus` (iOS 27, iPhone 17): build 0:11 · ui 0:44 · toplam 0:55. Geçti.
+- iOS 18 denetimi yapılmadı (ikinci simülatör açılmıyor).
+
+**Bilinen eksikler**
+- Odaklanılan durak için ayrı bir kart yok; yalnızca harita gösterir.
+
+**Sıradaki adım**
+- Alt menü 5/5: "Buraya" (`RoutePlan`'a planın isteği eklenir; yeni plan, onayla eski yolculuğun iptali ve yeni yolculuk).
+
+## Adım 105 — Navigasyon alt menüsü (3/5): Arama
+
+**Tarih:** 2026-12-22
+
+**Ne yapıldı**
+- Menünün ilk düğmesi Arama oldu (sıra: Arama, Kaydedilenler, Ayarlar). Ana sayfadaki arama sayfası (`SearchView`, `.browse` kipi) navigasyonun üstünde açılır: kayıtlı yer çipleri, geçmiş, istasyon ve yer önerileri aynıdır.
+- Bir satır ya da çip seçilince sayfa kapanır ve yer, 2. adımdaki yer kartında açılır ("Uğra" / "Vazgeç"). Yeni bir özellik API'si gerekmedi; bağlantı uygulama katmanında (`DrivePresenter.menuPage`).
+
+**Dosyalar**
+- Değişen:
+  - `Packages/Features/Sources/NavigationFeature/NavigationMenuItem.swift` (`search`)
+  - `App/Navigation/DrivePresenter.swift` (arama sayfası)
+  - `Localizable.xcstrings`: `navigation.menu.search` (tr "Ara", en "Search")
+  - `OnsarjUITests/NavigationPresentationTests.swift` (`testSearchOpensPlaceCard`)
+
+**Kararlar**
+- "Ara" düğmesi (sonuç listesi) ana sayfadaki gibi bir şey yapmaz; sonuç listesi ana sayfada da henüz yok, ikisi birlikte yazılır.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:15 · tests(Core) 0:04 · tests(Features) 0:20 · toplam 0:42. Geçti.
+- `verify.sh ui NavigationPresentationTests/testSearchOpensPlaceCard` (iOS 27, iPhone 17): build 0:12 · ui 0:38 · toplam 0:50. Geçti.
+- iOS 18 denetimi yapılmadı (ikinci simülatör açılmıyor).
+
+**Bilinen eksikler**
+- Yer kartı açılınca harita yere odaklanmıyor (4. adımda).
+
+**Sıradaki adım**
+- Alt menü 4/5: Şarj düğmesi, kalan şarj durakları ve harita odağı.
+
+## Adım 104 — Navigasyon alt menüsü (2/5): yer kartı, "Uğra" ve Kaydedilenler
+
+**Tarih:** 2026-12-22
+
+**Ne yapıldı**
+- Menüye Kaydedilenler eklendi: navigasyonun üstünde kayıtlı yerler sayfası açılır (planlar gösterilmez; `SavedItemsView(scope: .places)`). Ev / iş eklemek için iç içe arama açılır; kaydedilince liste yenilenir.
+- Bir yere dokununca sayfa kapanır ve alt şeritte yer kartı (`PlaceActionCard`) açılır: ad, adres, "Uğra" ve "Vazgeç". Kart, ileride fotoğraf ve yorumların eklenebileceği bölümlerle (`details`, `actions`) yazıldı.
+- "Uğra": yer, kalan ara durakların önüne eklenip yolculuğun `/replans` ucuna gönderilir (bulunulan konum ve tahmini batarya ile). Hesaplanırken kartta ilerleme ve "Vazgeç" görünür; vazgeçilirse istek iptal edilir, geç gelen sonuç yok sayılır. Sonuç mevcut öneri kartında "Uygula / Şimdiki planla devam" ile ikinci kez onaylanır.
+- Hata: yeni plan alınamazsa navigasyon eski planla sürer ve kısa bir uyarı gösterilir ("Yeni plan alınamadı…"); kullanıcı başlattığı için sessiz geçilmez. 5 ara durak doluysa "Uğra" kapalıdır ve kart nedenini yazar.
+- Öneri kartının (`ReplanProposalCard`) kapsayıcı kimliği düğmelerin kimliklerini eziyordu (önceden vardı); `.accessibilityElement(children: .contain)` ile düzeltildi.
+
+**Dosyalar**
+- Yeni:
+  - `Packages/Features/Sources/NavigationFeature/NavigationScreenModel+Place.swift`, `Components/PlaceActionCard.swift`
+  - `App/Navigation/DriveSavedPlacesSheet.swift`
+  - `Packages/Features/Tests/FeaturesTests/NavigationPlaceTests.swift`
+- Değişen:
+  - `NavigationFeature/NavigationMenuItem.swift` (`saved`, `NavigationMenuContext.showPlace`), `NavigationScreen.swift` (yer kartı), `NavigationScreenModel.swift` (`placePreview`)
+  - `NavigationFeature/Components/ReplanProposalCard.swift` (erişilebilirlik kimliği)
+  - `SavedPlacesFeature/SavedItemsView.swift` (`Scope`)
+  - `App/Navigation/DrivePresenter.swift` (Kaydedilenler sayfası)
+  - `Localizable.xcstrings`: `navigation.menu.saved`, `navigation.place.*` (tr/en)
+  - `OnsarjUITests/NavigationPresentationTests.swift` (`testSavedPlaceAddStop`)
+
+**Kararlar**
+- Yeni yer ara durakların başına eklenir (sürücü "yolda uğra" der); sıralamayı backend planı yapmaz, istek sırası esas alınır.
+- En çok 5 ara durak (API `via` sınırı).
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:09 · tests(Features) 0:15 · toplam 0:27. Geçti.
+- `verify.sh tests Features` (NavigationPlaceTests, SavedPlacesSectionTests, SavedPlansModelTests): 13 test geçti.
+- `verify.sh ui NavigationPresentationTests/testSavedPlaceAddStop` (iOS 27, iPhone 17): build 0:10 · ui 0:49 · toplam 0:59. Geçti.
+- iOS 18 denetimi yapılmadı (ikinci simülatör açılmıyor).
+
+**Bilinen eksikler**
+- Yer kartı açılınca harita yere odaklanmıyor; kamera odağı 4. adımda (Şarj) eklenecek ve yer kartı da kullanacak.
+- Fotoğraf ve yorumlar yok (ayrı iş: "Haritada yer detaylarını göster").
+
+**Sıradaki adım**
+- Alt menü 3/5: Arama düğmesi, aynı yer kartına bağlanır.
+
+## Adım 103 — Navigasyon alt menüsü (1/5): menü çubuğu ve navigasyon ayarları
+
+**Tarih:** 2026-12-22
+
+**Ne yapıldı**
+- Navigasyon ekranına alt menü eklendi (`NavigationMenuBar`): alt şeridin altında, harita düğmeleriyle birlikte görünür ve 5 sn sonra kaybolur, VoiceOver açıkken hep görünür. Yalnızca yönlendirme sürerken ve bir kart (durak, öneri, hata) karar beklemiyorken gösterilir. Menü haritanın kamera boşluğuna eklenmedi; her dokunuşta kamera kaymıyor.
+- Menü seçenekleri `NavigationMenuItem` ile gelir; bu adımda yalnızca Ayarlar var (hazır olmayan düğme gösterilmez). Sayfa navigasyonun üstünde sistem `.sheet`'i olarak açılır, navigasyon arkada sürer. Sayfanın görünümünü uygulama katmanı verir (`NavigationScreen(model:menuItems:menuPage:)`, özellikler birbirini import etmez). Sayfa açıkken bir kart karar beklemeye başlarsa sayfa kapanır.
+- Navigasyon ayarları sayfası (`ProfileFeature/NavigationSettingsView`): sesli yönlendirme anahtarı, ses düzeyi (Düşük / Orta / Yüksek; ses kapalıyken gizli) ve tema (Ekran ve görünüm'deki seçimin aynısı).
+- Ses tercihi cihazda saklanır (`VoiceGuidancePreference`, `UserDefaults`); `DrivePresenter` onu uygulamanın tek navigasyon oturumuna anında verir. `NavigationSession.setVoice(isMuted:volume:)` sağlayıcı kurulmadan da çağrılabilir; kurulunca uygulanır.
+
+**Dosyalar**
+- Yeni:
+  - `Packages/Features/Sources/NavigationFeature/NavigationMenuItem.swift`, `Components/NavigationMenuBar.swift`
+  - `Packages/Features/Sources/ProfileFeature/NavigationSettingsView.swift`, `VoiceGuidancePreference.swift`
+- Değişen:
+  - `Packages/Features/Sources/NavigationFeature/NavigationScreen.swift` (menü, sayfa sunumu), `NavigationScreenModel.swift` (`awaitsDecision`, `allowsMenu`)
+  - `Packages/MapboxKit/Sources/NavigationEngine/NavigationSession.swift` (`setVoice`)
+  - `App/Navigation/DrivePresenter.swift` (menü sayfaları, ses tercihinin uygulanması)
+  - `Packages/Features/Sources/ProfileFeature/SettingsPreviews.swift` (navigasyon ayarları önizleme matrisinde)
+  - `Localizable.xcstrings`: 9 metin (`navigation.menu.settings`, `settings.navigation.*`, tr/en)
+  - Testler: `Packages/Features/Tests/FeaturesTests/SettingsTests.swift` (`VoiceGuidancePreferenceTests`), `OnsarjUITests/NavigationPresentationTests.swift` (`testMenuOpensSettings`)
+
+**Kararlar**
+- Plan proje sahibi ve koordinatörle onaylandı (2026-12-21): menü sırası Ayarlar → yer kartı, "Uğra" ve Kaydedilenler → Arama → Şarj (kalan duraklar) → "Buraya". "Uğra / Buraya" sonucu öneri kartında "Uygula / Vazgeç" ile ikinci kez onaylanır. "Buraya" istemcide yeni plan ve yeni yolculukla yapılır; bunun için `RoutePlan`'a planın isteği (API `Plan.request`) eklenecek (Mehmet onayladı).
+- Ses düzeyleri: Düşük 0,4 · Orta 0,7 · Yüksek 1 (varsayılan Yüksek, ses varsayılan açık).
+- Ayarlar sayfası tam yükseklikteki sistem `.sheet`'i (Ayarlar ve Arama ile aynı); orta yükseklik iOS 26'daki yüzen görünüm nedeniyle denenmedi (K-22, 2.9).
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:04 · build 0:09 · tests(Core) 0:05 · tests(Features) 0:33 · tests(MapboxKit) 0:23 · toplam 1:14. Geçti.
+- `verify.sh ui NavigationPresentationTests/testMenuOpensSettings` (iOS 27, iPhone 17): build 0:07 · ui 0:45 · toplam 0:53. 1/1 geçti.
+- iOS 18 denetimi yapılmadı: proje sahibi bu iş için ikinci simülatörün açılmamasını istedi.
+
+**Bilinen eksikler**
+- Ses düzeyini yalnızca SDK'nın çevrimiçi sesi uygular; bağlantı yokken cihazın kendi motoru (AVSpeechSynthesizer) cihazın ses düzeyini kullanır. Sayfa bunu yazıyor.
+- Yandex'teki konum paylaşma, ücretli/toprak yollardan kaçınma, ok göstergesi, harita görünümü bu sürümde yok (backend ya da yeni iş gerektiriyor; bkz. thread planı).
+
+**Sıradaki adım**
+- Alt menü 2/5: yer kartı, "Uğra" ve Kaydedilenler.
+
+## Adım 102 — Navigasyon alt şeridi: yolculuk çubuğu ve kalan süre
+
+**Tarih:** 2026-12-22
+
+**Ne yapıldı**
+- Alt şeridin satırı: solda varış saati, ortada kalan süre ("11 sa. 9 dk."), sağda kalan km, en sağda "×". Süre diğer sayılarla aynı boyda, bir kademe kalın (`Typography.numericEmphasis`). İlk sürümdeki büyük yazı ve sondaki "min" proje sahibinin isteğiyle kaldırıldı (VoiceOver de "en az" demiyor; `numericStrong` silindi). Saat ve km kesilmez; yer darsa süre küçülür.
+- Kalan süre = SDK'nın kalan sürüş süresi (Mapbox `driving-traffic`, trafiği hesaba katar) + kalan şarj duraklarının planlanan şarj süreleri; varış saatiyle tutarlıdır. Dakika yukarı yuvarlanır.
+- Yolculuk çubuğu (`JourneyProgressBar`): rotanın tamamı; kalan yol trafik yoğunluğu renginde (açık yeşil, orta turuncu, yoğun kırmızı, çok yoğun koyu kırmızı), trafik bilgisi olmayan yol haritadaki rota mavisinde, geçilen yol gri; aracın yeri koyu işaret, ara duraklar beyaz noktalar.
+- Trafik verisi: rotayla gelen Mapbox parça yoğunluğu (`congestion_numeric`, SDK'nın varsayılan aralıkları) ve parça uzunlukları (rota isteğine `distance` özniteliği eklendi). Özet `NavigationEngine/NavigationRouteOverview` (Mapbox tipi açılmaz); rota değişince ya da SDK rotayı tazeleyince (`Refreshed`) yeniden kurulur. Bağlantı yoksa son bilinen kalır. `NavigationStatus.routePosition` rotada gidilen oranı verir.
+- Sürenin rengi kalan yolun yoğunluğundan: yoğun/çok yoğun kısım bilinen yolun %10'unu geçerse kırmızı, orta ve üstü geçerse turuncu, yoksa yeşil. Kalan yolun %20'sinden azının bilgisi varsa renk verilmez (düz yazı rengi).
+
+- Kalan süre kartın tam ortasında: satırın iki yanı eşit genişlikte; solda rotanın tamamını gösteren düğme (`AppIcon.routeOverview`, Lucide `route`) ve varış saati, sağda km ve "×". Saat ya da km uzunluğu değişse de süre kaymaz. Satır sığmazsa (büyük yazı) süre üstte ortada, saat ve km altında iki yanda (`ViewThatFits`). Proje sahibinin karar kartı seçimi: "Sola rota ikonu ekle".
+- İki yan düğme küçüldü: `CircleIconButton.Size.compact` (`Spacing.xxl` daire, `Typography.buttonSmall` simge), dokunma alanı yine `Spacing.minTapTarget`.
+- Rotanın tamamı: `NavigationCameraControl.showRoute()` takibi bırakır, SDK'nın genel bakış kamerasına geçer (kalan rotayı ekrana sığdırır); dönüş mevcut "Konumuma dön" düğmesiyle, seçilen yakınlıkla.
+
+- Çubuktaki şarj durakları plan haritasındaki işaretle aynı: marka renginde daire, beyaz şarj simgesi ve beyaz kenar (`Spacing.xl`). Şarj olmayan ara durak küçük nokta kalır. `NavigationRouteOverview.StopMarker.isCharge`, `NavigationRequest.Stop.isCharge`'dan gelir. Aracın işareti en üstte; beyaz kenar yakın durakları ayırır.
+- Trafik verisi doğrulandı: SDK `driving-traffic` profilinde `congestion_numeric`'i her bacak için ister; aynı istek doğrudan Directions'a atıldığında (2026-12-22 gece) Antalya → Gaziantep 759 km'nin %99,5'i bilinmeyen, %0,5'i açık; İstanbul Levent → Bakırköy 20 km %96,6 açık / %3,4 bilinmeyen; Kadıköy → Taksim 17 km %93,9 açık; Antalya şehir içi 12 km %78,5 açık. Eksik bizde değil: şehirlerarası yolda Mapbox bilgi vermiyor, şehir içinde veriyor. Bilinmeyen yol yeşil gösterilmez.
+
+**Dosyalar**
+- Yeni: `Packages/MapboxKit/Sources/NavigationEngine/NavigationRouteOverview.swift`, `RouteOverviewMapper.swift`, `Packages/Features/Sources/NavigationFeature/Components/JourneyProgressBar.swift`, `Packages/MapboxKit/Tests/MapboxKitTests/NavigationRouteOverviewTests.swift`
+- Değişen: `NavigationSession.swift` (`routeOverview`, `distance` özniteliği, tazeleme dinleme), `NavigationStatus.swift` (`routePosition`), `NavigationTracker.swift`, `NavigationSummary.swift` (`remainingTime`, `routePosition`), `NavigationText.swift` (`remainingTime`), `Components/TripSummaryBar.swift`, `NavigationScreen.swift`, `SemanticColors.swift` (trafik renkleri, `routeTraveled`, `textTraffic*`), `Localizable.xcstrings`, `Typography.swift` (`numericEmphasis`), `AppIcon.swift` (`routeOverview`), `CircleIconButton.swift` (`compact`), `NavigationCameraControl.swift`, `NavigationMap.swift` (`showRoute`), `NavigationCameraControlTests.swift`, `NavigationRouteOverviewTests.swift`, `RouteOverviewMapper.swift`, `JourneyProgressBar.swift`, `NavigationFeatureTests.swift`, `OnsarjUITests/NavigationPresentationTests.swift`
+
+**Kararlar**
+- Renk Mapbox'ın "tipik" süresine (`duration_typical`) dayanmaz: tipik süre o saatin olağan trafiğini içerir, her günkü yoğunluğu yeşil gösterirdi. Kalan yolun parça yoğunluğu kullanıldı.
+- Trafik bilgisi olmayan yol yeşil değil, rota mavisi: bilgi yokken "akıcı" demek yanıltıcı olurdu; harita da bu parçaları rota renginde çizer.
+- Şarj durağı satırı küçük yazıyla kaldı (yönetici onayı).
+- Proje sahibinin isteği: testler yalnızca açık iPhone 17 simülatöründe koşar, ikinci simülatör açılmaz.
+
+**Doğrulama** (yalnızca iPhone 17, iOS 27)
+- `verify.sh quick`: lint 0:04 · build 0:17 · tests(Core) 0:04 · tests(MapboxKit) 0:23 · toplam 0:49 (Rota özeti 3 test); son düzeltmeden sonra lint 0:04 · build 0:08 · tests(Features) 0:31 · toplam 0:43.
+- `verify.sh ui NavigationPresentationTests`: build 0:09 · ui 1:26 · toplam 1:35, 2/2 geçti (kalan süre ve çubuk görünür). Kesilen km düzeltildikten sonra `testDriveOpensNavigationAndEnds`: build 0:10 · ui 0:37 · toplam 0:47.
+- "min" kalkıp süre küçülünce: `verify.sh quick` lint 0:03 · build 0:18 · tests(Core) 0:04 · tests(Features) 0:25 · toplam 0:50; `testDriveOpensNavigationAndEnds` build 0:11 · ui 0:36 · toplam 0:47.
+- Rota düğmesi ve ortalama: `verify.sh quick` lint 0:03 · build 0:22 · tests(Core) 0:06 · tests(Features) 0:32 · tests(MapboxKit) 0:18 · toplam 1:21 (Navigasyon kamerası 7 test); `verify.sh ui NavigationPresentationTests` build 0:12 · ui 1:58 · toplam 2:10, 3/3 geçti (yeni `testSummaryBarLargeTextAndRouteOverview`: xxxLarge yazı ve rotanın tamamı → konuma dönüş).
+- Şarj işaretleri: `verify.sh quick` lint 0:03 · build 0:11 · tests(Features) 0:18 · tests(MapboxKit) 0:15 · toplam 0:47; `testDriveOpensNavigationAndEnds` build 0:10 · ui 0:36 · toplam 0:46.
+- iOS 18 denetimi yapılmadı (proje sahibi ikinci simülatör istemedi).
+
+**Bilinen eksikler**
+- Antalya → Gaziantep rotasında Mapbox yolun büyük kısmı için yoğunluk vermiyor; çubuk çoğunlukla mavi, süre renksiz. Şehir içinde ve yoğun saatte renkler araçta denenecek.
+- CarPlay alt bilgisi bu işin dışında.
+
+**Sıradaki adım**
+- Proje sahibinin sahte yolculuk ve araç denemesi.
+
 ## Adım 101 — Navigasyon haritası: yakınlık düğmeleri, konuma dönüş, küçük alt şerit
 
 **Tarih:** 2026-12-22

@@ -1984,6 +1984,114 @@
         }
       }
     },
+    "navigation.charging.arrival" : {
+      "comment" : "Navigasyonun Şarj sayfası: tahmini varış saati. %@ = saat.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varış %@"
+          }
+        }
+      }
+    },
+    "navigation.charging.duration" : {
+      "comment" : "Navigasyonun Şarj sayfası: durakta şarj süresi. %@ = süre.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ charging"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ şarj"
+          }
+        }
+      }
+    },
+    "navigation.charging.empty" : {
+      "comment" : "Navigasyonun Şarj sayfası: kalan şarj durağı yok.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No charging stops left on this trip."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yolculukta kalan şarj durağı yok."
+          }
+        }
+      }
+    },
+    "navigation.charging.focusHint" : {
+      "comment" : "Navigasyonun Şarj sayfası: satırın VoiceOver ipucu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the stop on the map."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durağı haritada gösterir."
+          }
+        }
+      }
+    },
+    "navigation.charging.next" : {
+      "comment" : "Navigasyonun Şarj sayfası: kalan ilk şarj durağının etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sıradaki"
+          }
+        }
+      }
+    },
+    "navigation.charging.title" : {
+      "comment" : "Navigasyonun Şarj sayfasının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging stops"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj durakları"
+          }
+        }
+      }
+    },
     "navigation.close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1997,6 +2105,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kapat"
+          }
+        }
+      }
+    },
+    "navigation.destination.failed" : {
+      "comment" : "Navigasyon: yeni hedefin yolculuğu başlatılamadı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't switch to the new destination. Continuing with the current plan."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni hedefe geçilemedi. Mevcut planla devam ediliyor."
+          }
+        }
+      }
+    },
+    "navigation.destination.updated" : {
+      "comment" : "Navigasyon: yeni hedefe geçildi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heading to the new destination"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni hedefe yönlendiriliyor"
           }
         }
       }
@@ -2156,6 +2300,24 @@
         }
       }
     },
+    "navigation.map.showRoute" : {
+      "comment" : "Navigasyon alt şeridinin solundaki düğmenin VoiceOver etiketi. Haritada rotanın tamamını gösterir; dönüş konuma dön düğmesiyle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show entire route"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotanın tamamını göster"
+          }
+        }
+      }
+    },
     "navigation.map.zoomIn" : {
       "comment" : "Navigasyon haritasındaki + düğmesinin VoiceOver etiketi. Takipteki yakınlığı artırır.",
       "extractionState" : "manual",
@@ -2192,6 +2354,78 @@
         }
       }
     },
+    "navigation.menu.charging" : {
+      "comment" : "Navigasyonun alt menüsü: Şarj düğmesinin VoiceOver etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging stops"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj durakları"
+          }
+        }
+      }
+    },
+    "navigation.menu.saved" : {
+      "comment" : "Navigasyonun alt menüsü: Kaydedilenler düğmesinin VoiceOver etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilenler"
+          }
+        }
+      }
+    },
+    "navigation.menu.search" : {
+      "comment" : "Navigasyonun alt menüsü: Arama düğmesinin VoiceOver etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ara"
+          }
+        }
+      }
+    },
+    "navigation.menu.settings" : {
+      "comment" : "Navigasyonun alt menüsü: Ayarlar düğmesinin VoiceOver etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar"
+          }
+        }
+      }
+    },
     "navigation.nextStop.battery" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2205,6 +2439,132 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Varışta %%%lld"
+          }
+        }
+      }
+    },
+    "navigation.place.addStop" : {
+      "comment" : "Navigasyondaki yer kartı: yeri yolculuğa ara durak olarak ekleyip yeni plan ister.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uğra"
+          }
+        }
+      }
+    },
+    "navigation.place.failed" : {
+      "comment" : "Navigasyon: Uğra için yeni plan alınamadı; navigasyon mevcut planla sürer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't get a new plan. Continuing with the current plan."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni plan alınamadı. Mevcut planla devam ediliyor."
+          }
+        }
+      }
+    },
+    "navigation.place.goHere" : {
+      "comment" : "Navigasyonun yer kartı: yeri yeni hedef yapan düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go here"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buraya"
+          }
+        }
+      }
+    },
+    "navigation.place.planning" : {
+      "comment" : "Navigasyondaki yer kartı: ara durakla yeni plan hesaplanıyor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculating new plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni plan hesaplanıyor"
+          }
+        }
+      }
+    },
+    "navigation.place.stopsFull" : {
+      "comment" : "Navigasyondaki yer kartı: ara durak sınırı dolduğu için Uğra pasif.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can add up to 5 stops."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En çok 5 ara durak eklenebilir."
+          }
+        }
+      }
+    },
+    "navigation.progress" : {
+      "comment" : "Navigasyon alt şeridindeki yolculuk çubuğunun VoiceOver etiketi; değeri gidilen yüzde.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip progress"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yolculuk ilerlemesi"
+          }
+        }
+      }
+    },
+    "navigation.progress.value %lld" : {
+      "comment" : "Yolculuk çubuğunun VoiceOver değeri. %lld: gidilen yüzde.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%% complete"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%%%lld tamamlandı"
           }
         }
       }
@@ -2223,6 +2583,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kalan"
+          }
+        }
+      }
+    },
+    "navigation.remainingTime.title" : {
+      "comment" : "Kalan sürenin VoiceOver etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time remaining"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalan süre"
           }
         }
       }
@@ -6978,6 +7356,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mapbox hizmet koşulları"
+          }
+        }
+      }
+    },
+    "settings.navigation.title" : {
+      "comment" : "Navigasyon ayarları sayfasının başlığı (navigasyonun alt menüsü).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigation settings"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigasyon ayarları"
+          }
+        }
+      }
+    },
+    "settings.navigation.voice" : {
+      "comment" : "Navigasyon ayarları: sesli yönlendirme anahtarı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice guidance"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesli yönlendirme"
+          }
+        }
+      }
+    },
+    "settings.navigation.voice.note" : {
+      "comment" : "Navigasyon ayarları: sesli yönlendirme anahtarının açıklaması.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns and stops are announced aloud."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dönüşler ve duraklar sesli söylenir."
+          }
+        }
+      }
+    },
+    "settings.navigation.volume" : {
+      "comment" : "Navigasyon ayarları: ses düzeyi bölümünün başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voice volume"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses düzeyi"
+          }
+        }
+      }
+    },
+    "settings.navigation.volume.high" : {
+      "comment" : "Navigasyon ayarları: yüksek ses düzeyi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yüksek"
+          }
+        }
+      }
+    },
+    "settings.navigation.volume.low" : {
+      "comment" : "Navigasyon ayarları: düşük ses düzeyi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düşük"
+          }
+        }
+      }
+    },
+    "settings.navigation.volume.medium" : {
+      "comment" : "Navigasyon ayarları: orta ses düzeyi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orta"
+          }
+        }
+      }
+    },
+    "settings.navigation.volume.note" : {
+      "comment" : "Navigasyon ayarları: ses düzeyinin bağlantı yokken uygulanmadığını söyler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without a connection, the device volume is used."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı yokken cihazın ses düzeyi kullanılır."
           }
         }
       }

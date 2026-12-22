@@ -28,6 +28,8 @@ struct ReplanProposalCard: View {
         }
         .padding(Spacing.lg)
         .background(Theme.backgroundSheet, in: RoundedRectangle(cornerRadius: Radius.sheet))
+        // Kapsayıcı öğe: kimliği düğmelerin kimliklerini ezmez.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("navigation.replan.proposal")
     }
 

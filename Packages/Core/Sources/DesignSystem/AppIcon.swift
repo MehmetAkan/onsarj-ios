@@ -105,6 +105,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case nearbyChargers
     /// Konumuma dön; kamera konumu izlerken de aynı simge. Lucide `locate-fixed`
     case recenter
+    /// Navigasyonda rotanın tamamını göster. Lucide `route`
+    case routeOverview
 
     // Ayarlar listesi: çizgi (dolu olmayan) simgeler.
     /// Araç ayarları. Lucide `car`
@@ -298,6 +300,7 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .menu: .lucide("menu")
         case .nearbyChargers: .lucide("zap")
         case .recenter: .lucide("locate-fixed")
+        case .routeOverview: .lucide("route")
         case .settingsVehicle: .lucide("car")
         case .settingsCharging: .lucide("zap")
         case .settingsRouting: .lucide("split")

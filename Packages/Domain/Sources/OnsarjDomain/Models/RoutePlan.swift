@@ -35,6 +35,8 @@ public struct RoutePlan: Sendable, Hashable, Identifiable {
     public let stops: [RoutePlanStop]
     /// Sonucun varsayımları ve sınırları, backend'in sırasıyla.
     public let warnings: [RoutePlanWarning]
+    /// Planın aracı ve tercihleri (`Plan.request`); yanıtta yoksa ya da plan katalog aracıyla yapıldıysa `nil`.
+    public let basis: RoutePlanBasis?
 
     public init(
         id: ID,
@@ -48,7 +50,8 @@ public struct RoutePlan: Sendable, Hashable, Identifiable {
         deltaMinutes: Int?,
         advantage: PlanAdvantage?,
         stops: [RoutePlanStop],
-        warnings: [RoutePlanWarning] = []
+        warnings: [RoutePlanWarning] = [],
+        basis: RoutePlanBasis? = nil
     ) {
         self.id = id
         self.label = label
@@ -62,6 +65,7 @@ public struct RoutePlan: Sendable, Hashable, Identifiable {
         self.advantage = advantage
         self.stops = stops
         self.warnings = warnings
+        self.basis = basis
     }
 
     /// Şarj duraklarının sayısı.

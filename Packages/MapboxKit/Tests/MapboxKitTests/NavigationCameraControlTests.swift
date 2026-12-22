@@ -1,3 +1,4 @@
+import OnsarjDomain
 import Testing
 
 @testable import NavigationEngine
@@ -11,10 +12,14 @@ struct NavigationCameraControlTests {
         var currentZoom: Double?
         private(set) var followed: [Double?] = []
         private(set) var shown: [Double] = []
+        private(set) var routeShown = 0
+        private(set) var focused: [GeoCoordinate] = []
 
         init(zoom: Double?) { currentZoom = zoom }
 
         func follow(zoom: Double?) { followed.append(zoom) }
+        func showRoute() { routeShown += 1 }
+        func focus(on coordinate: GeoCoordinate) { focused.append(coordinate) }
         func show(zoom: Double) {
             shown.append(zoom)
             currentZoom = zoom
@@ -88,6 +93,19 @@ struct NavigationCameraControlTests {
         #expect(target.followed == [nil, 13, 13])
     }
 
+    @Test("Rotanın tamamı takibi bırakır; yeni rota kamerayı oynatmaz, konuma dönüş seçilen yakınlıkla döner")
+    func showRoute() {
+        let (control, target) = make()
+        control.zoomIn()
+        control.showRoute()
+        control.routeDidChange()
+        #expect(!control.isFollowing)
+        #expect(target.routeShown == 1)
+        control.recenter()
+        #expect(control.isFollowing)
+        #expect(target.followed == [15, 15])
+    }
+
     @Test("Yeni rota takipteyse seçilen yakınlıkla izlenir")
     func routeChangeWhileFollowing() {
         let (control, target) = make()
@@ -95,5 +113,19 @@ struct NavigationCameraControlTests {
         control.zoomIn()
         control.routeDidChange()
         #expect(target.followed == [nil, 15, 15])
+    }
+
+    @Test("Noktaya odak takibi bırakır; yeni rota kamerayı oynatmaz, konuma dönüş takibe döner")
+    func focusOnCoordinate() {
+        let (control, target) = make()
+        let stop = GeoCoordinate(latitude: 37.06, longitude: 37.38)
+        control.focus(on: stop)
+        control.routeDidChange()
+        #expect(!control.isFollowing)
+        #expect(target.focused == [stop])
+        #expect(target.followed.isEmpty)
+        control.recenter()
+        #expect(control.isFollowing)
+        #expect(target.followed == [nil])
     }
 }

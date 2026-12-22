@@ -23,16 +23,22 @@ final class PlanUpdater {
     /// Hesabı başlatır ve bitmesini bekler.
     /// - Returns: Yeni plan; hesap alınamadıysa ya da daha yeni bir istekle geçersiz kaldıysa `nil`.
     func replan(_ request: JourneyReplanRequest) async -> RoutePlan? {
-        running?.cancel()
         let replanner = replanner
-        let task = Task { try await replanner.replan(request) }
+        return await compute { try await replanner.replan(request) }
+    }
+
+    /// Bir plan hesabını (yolda yeniden plan ya da yeni hedef, "Buraya") aynı kurallarla yürütür: yeni hesap süreni
+    /// iptal eder, hata sessizdir.
+    func compute(_ work: @escaping @Sendable () async throws -> RoutePlan) async -> RoutePlan? {
+        running?.cancel()
+        let task = Task { try await work() }
         running = task
         defer { if running == task { running = nil } }
         do {
             let plan = try await task.value
             return task.isCancelled ? nil : plan
         } catch {
-            if !task.isCancelled { log.notice("Yeniden plan alınamadı: \(error)") }
+            if !task.isCancelled { log.notice("Yeni plan alınamadı: \(error)") }
             return nil
         }
     }

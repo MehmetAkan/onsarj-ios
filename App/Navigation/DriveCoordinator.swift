@@ -47,6 +47,8 @@ final class DriveCoordinator {
         screen = NavigationScreenModel(
             session: dependencies.navigationSession, plan: plan, journey: journey, journeys: dependencies.journeys,
             replanner: dependencies.replanner,
+            destinations: DriveDestinationPlanner(
+                planner: dependencies.routePlanner, vehicles: dependencies.vehicleRepository),
             onPlanApplied: { [weak self] applied in self?.keepPlan(applied.id, in: plans) },
             onClose: { [weak self] in self?.screen = nil })
     }

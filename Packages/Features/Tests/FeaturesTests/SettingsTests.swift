@@ -173,3 +173,24 @@ struct OpenSourceLicenseTests {
         #expect(OpenSourceLicense.paragraphs(of: text) == ["Copyright", "Line one\nline two", "End"])
     }
 }
+
+@Suite("Navigasyon ayarları: sesli yönlendirme tercihi")
+struct VoiceGuidancePreferenceTests {
+    @Test("Saklanan düzey geri okunur; tanınmayan ya da olmayan düzey yüksek sayılır")
+    func storedVolume() {
+        for volume in VoiceGuidancePreference.Volume.allCases {
+            #expect(VoiceGuidancePreference(storedEnabled: true, storedVolume: volume.rawValue).volume == volume)
+        }
+        #expect(VoiceGuidancePreference(storedEnabled: true, storedVolume: "loud").volume == .high)
+        #expect(VoiceGuidancePreference(storedEnabled: false, storedVolume: nil).volume == .high)
+        #expect(VoiceGuidancePreference(storedEnabled: false, storedVolume: nil).isEnabled == false)
+    }
+
+    @Test("Düzeyler artarak sıralanır ve 0…1 aralığındadır")
+    func levels() {
+        let levels = VoiceGuidancePreference.Volume.allCases.map(\.level)
+        #expect(levels == levels.sorted())
+        #expect(levels.allSatisfy { (0...1).contains($0) })
+        #expect(VoiceGuidancePreference.Volume.high.level == 1)
+    }
+}

@@ -17,6 +17,8 @@ import OnsarjDomain
 /// dışına çıkan rota değişikliği yalnızca plan üzerinden olur.
 ///
 /// **Ses:** SDK'nın sesli yönlendirmesi cihaz dilindedir; bağlantı yokken cihazın kendi motoruna düşer (5.5).
+/// Sürücünün tercihi (`setVoice`) sağlayıcı kurulmadan verilebilir; kurulunca uygulanır. Ses düzeyini yalnızca
+/// SDK'nın çevrimiçi sesi uygular; cihazın kendi motoru cihazın ses düzeyini kullanır.
 ///
 /// **Konum:** `live` kipinde gerçek konum, `simulated` kipinde rota boyunca simülasyon (Debug, UI testleri).
 @MainActor
@@ -30,6 +32,8 @@ public final class NavigationSession {
     public private(set) var status: NavigationStatus = .idle
     /// Sürmekte olan navigasyonun girdisi; navigasyon yokken `nil`.
     public private(set) var request: NavigationRequest?
+    /// Rotanın trafik ve durak özeti (yolculuk çubuğu); rota değişince ya da SDK tazeleyince yenilenir.
+    public private(set) var routeOverview: NavigationRouteOverview?
     /// Varış ve yeniden rota olayları; tek dinleyici (uygulama katmanı) içindir.
     @ObservationIgnored public let events: AsyncStream<NavigationEvent>
 
@@ -38,8 +42,12 @@ public final class NavigationSession {
     /// Gözlenir: `NavigationMap` SDK haritasını sağlayıcı kurulunca ekler (`core` ondan okunur).
     private var provider: MapboxNavigationProvider?
     @ObservationIgnored private var voice: RouteVoiceController?
+    /// Sürücünün ses tercihi; sağlayıcı kurulunca ve her değişiklikte SDK'ya verilir.
+    @ObservationIgnored private var voiceSetting = (isMuted: false, volume: Float(1))
     @ObservationIgnored private var subscriptions = Set<AnyCancellable>()
     @ObservationIgnored private var tracker = NavigationTracker()
+    /// SDK rotayı tazeledi; özet bir sonraki ilerlemede yeniden kurulur.
+    @ObservationIgnored private var overviewIsStale = true
     /// Yeniden rota alındığında eski rotanın ilerlemesi; yeni rotanın ilk ilerlemesiyle karşılaştırılır.
     @ObservationIgnored private var progressBeforeReroute: NavigationTracker.Progress?
     @ObservationIgnored private let log = Log(.navigation)
@@ -60,6 +68,7 @@ public final class NavigationSession {
         self.request = request
         tracker = NavigationTracker(stopOffset: min(max(stopIndex, 0), request.stops.count - 1))
         progressBeforeReroute = nil
+        routeOverview = nil
         refresh(phase: .routing)
         do {
             let routes = try await core.routingProvider().calculateRoutes(options: options(for: request)).value
@@ -75,12 +84,25 @@ public final class NavigationSession {
         }
     }
 
+    /// Sesli yönlendirmeyi açar ya da kapatır ve ses düzeyini (0…1) verir.
+    public func setVoice(isMuted: Bool, volume: Float) {
+        voiceSetting = (isMuted, min(max(volume, 0), 1))
+        applyVoice()
+    }
+
+    private func applyVoice() {
+        guard let synthesizer = voice?.speechSynthesizer else { return }
+        synthesizer.muted = voiceSetting.isMuted
+        synthesizer.volume = .override(voiceSetting.volume)
+    }
+
     /// Navigasyonu bitirir; SDK boşta kalır (konum izlenmez).
     public func stop() {
         core?.tripSession().setToIdle()
         request = nil
         tracker = NavigationTracker()
         progressBeforeReroute = nil
+        routeOverview = nil
         status = .idle
     }
 
@@ -91,6 +113,7 @@ public final class NavigationSession {
         let provider = MapboxNavigationProvider(coreConfig: configuration(origin: request.origin))
         self.provider = provider
         voice = provider.routeVoiceController
+        applyVoice()
         observe(provider.mapboxNavigation)
         return provider
     }
@@ -116,6 +139,8 @@ public final class NavigationSession {
             waypoints: [origin] + stops, profileIdentifier: .automobileAvoidingTraffic, locale: .current,
             distanceUnit: .kilometer)
         options.includesAlternativeRoutes = false
+        // Yolculuk çubuğunun trafik parçaları için parça uzunlukları (`NavigationRouteOverview`).
+        options.attributeOptions.insert(.distance)
         return options
     }
 
@@ -147,6 +172,13 @@ public final class NavigationSession {
         navigation.waypointsArrival
             .sink { [weak self] status in MainActor.assumeIsolated { self?.handle(arrival: status.event) } }
             .store(in: &subscriptions)
+        navigation.routeRefreshing
+            .sink { [weak self] status in
+                MainActor.assumeIsolated {
+                    if status.event is RefreshingStatus.Events.Refreshed { self?.overviewIsStale = true }
+                }
+            }
+            .store(in: &subscriptions)
         navigation.rerouting
             .sink { [weak self] status in MainActor.assumeIsolated { self?.handle(rerouting: status.event) } }
             .store(in: &subscriptions)
@@ -154,7 +186,13 @@ public final class NavigationSession {
 
     private func update(progress: RouteProgress?) {
         guard request != nil else { return }
+        let routeChanged = tracker.progress?.routeDistance != progress?.route.distance
         tracker.progress = progress.map(NavigationTracker.Progress.init)
+        if let progress, routeChanged || overviewIsStale {
+            overviewIsStale = false
+            routeOverview = RouteOverviewMapper.overview(
+                of: progress.route, firstStopIndex: tracker.stopOffset, stops: request?.stops ?? [])
+        }
         if let before = progressBeforeReroute, let after = tracker.progress,
             after.routeDistance != before.routeDistance
         {

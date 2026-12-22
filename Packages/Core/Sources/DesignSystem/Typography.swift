@@ -66,8 +66,9 @@ public enum Typography {
     /// Küçük sayısal gösterim: ikincil satırdaki batarya yüzdesi gibi. (12pt)
     public static let numericSmall = Font.caption.monospacedDigit()
 
-    /// Kalın orta boy sayısal gösterim: navigasyonun alt şeridindeki varış saati ve kalan mesafe. (20pt)
-    public static let numericStrong = Font.title3.weight(.semibold).monospacedDigit()
+    /// `numeric` ile aynı boyda, bir kademe kalın: yan yana sayılardan birini öne çıkarır (navigasyonun alt şeridinde
+    /// kalan süre). (17pt)
+    public static let numericEmphasis = Font.body.weight(.semibold).monospacedDigit()
 
     /// Büyük sayısal gösterim: navigasyon ekranındaki kalan mesafe gibi. (28pt)
     public static let numericLarge = Font.title.weight(.bold).monospacedDigit()

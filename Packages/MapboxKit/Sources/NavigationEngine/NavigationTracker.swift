@@ -17,6 +17,12 @@ struct NavigationTracker {
         /// Rotanın toplam uzunluğu; yeniden rota alındığında değişir ve yeni rotanın ilk ilerlemesini ayırt eder.
         let routeDistance: Double
 
+        /// Rotada gidilen oran (0 başlangıç, 1 hedef).
+        var routePosition: Double {
+            guard routeDistance > 0 else { return 0 }
+            return min(max(1 - distanceRemaining / routeDistance, 0), 1)
+        }
+
         init(_ progress: RouteProgress) {
             legIndex = progress.legIndex
             legDistanceRemaining = progress.currentLegProgress.distanceRemaining
@@ -49,6 +55,7 @@ struct NavigationTracker {
             timeToNextStop: progress?.legDurationRemaining,
             distanceRemainingMeters: progress?.distanceRemaining,
             drivingTimeRemaining: progress?.durationRemaining,
+            routePosition: progress.map(\.routePosition),
             location: location)
     }
 

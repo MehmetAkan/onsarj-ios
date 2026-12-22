@@ -80,6 +80,23 @@ Navigasyon ekranında `PlanUpdater` ister ve uygular.
   (CLAUDE.md 5.5). Yeni istek süren hesabı iptal eder (`POST /plans/{id}/cancel`); yalnızca son isteğin sonucu
   kullanılır.
 
+## Yolda hedef değiştirme ("Buraya", 2026-12-22)
+
+Proje sahibinin kararı (2026-12-21): hedef değişimi istemcide yapılır; backend'de ayrı bir uç nokta beklenmez.
+
+1. Bulunulan konumdan yeni hedefe `POST /plans` (araç, tercihler ve bu yolculukta kaçınılan istasyonlar etkin planın
+   `request`'inden; batarya sapmadaki
+   gibi tahmin; kalkış şimdi; ara nokta yok). Sonuç öneri kartında gösterilir, mevcut navigasyon sürer.
+2. "Uygula": önce yeni plandan `POST /journeys`; başarılıysa eski yolculuğa `cancel` eylemi gönderilir ve navigasyon
+   yeni yolculukla (`start`) yeniden başlar. Yeni yolculuk oluşturulamazsa eski yolculuk iptal edilmez, navigasyon
+   eski planla sürer ve "Yeni hedefe geçilemedi" bildirimi çıkar.
+
+**Backend'e soru:** Aynı kullanıcının iki bitmemiş yolculuğu kısa süreliğine aynı anda var olabilir (yeni oluşturulur,
+sonra eskisi iptal edilir). Sözleşme (`onsarj-api.json`, `createJourney`) bunu yasaklamıyor: `POST /journeys`'in
+belgelenen tek çakışması `409 plan_not_feasible`; `GET /journeys?status=active` ise liste döner. Yine de açıkça
+teyit edilmeli; tek etkin yolculuk kuralı varsa hangi kodla döneceği yazılmalı.
+Eski yolculuğun `cancel`'ı bağlantı yokken gönderilemezse sunucuda bitmemiş kalır.
+
 ## Hata eşlemesi (`JourneyError`)
 
 | Yanıt | Hata |

@@ -4,14 +4,22 @@ import Foundation
 import OnsarjDomain
 import StationDTO
 
-/// Hesaplanmış seçenekleri sözleşmedeki `Plan` biçimine çevirir. iOS'un okumadığı zorunlu alanlar (`request`,
-/// `journey_id`, `soc_profile`, zaman damgaları, durakta konnektör türü) yazılmaz.
+/// Hesaplanmış seçenekleri sözleşmedeki `Plan` biçimine çevirir. `request`'in yalnızca iOS'un okuduğu alanları (araç,
+/// tercihler, kısıtlar) yazılır; okunmayan zorunlu alanlar (`request`'in kalanı, `journey_id`, `soc_profile`, zaman
+/// damgaları, durakta konnektör türü) yazılmaz.
 extension FixtureRoutePlanBackend {
     /// Bitmiş plan: önerilen sonucun kimliği işin kimliğidir (`id`), alternatifler `planID(job:index:)`.
-    static func planDTO(id: String, recommended: PlanResultDTO, alternatives: [PlanResultDTO]) -> PlanDTO {
-        PlanDTO(
+    /// `body` isteğin gövdesidir; yanıtın `request`'i onun aracı, tercihleri ve kısıtlarıdır (backend çözümlenmiş
+    /// girdiyi döner).
+    static func planDTO(id: String, recommended: PlanResultDTO, alternatives: [PlanResultDTO], body: Data) -> PlanDTO {
+        let requested = try? JSONDecoder().decode(PlanCreateDTO.self, from: body)
+        return PlanDTO(
             id: id, status: PlanDTO.succeeded, feasibility: PlanDTO.feasible, failure: nil,
-            result: recommended, alternatives: alternatives, parentPlanID: nil)
+            result: recommended, alternatives: alternatives, parentPlanID: nil,
+            request: requested.map {
+                PlanRequestDTO(
+                    userVehicleID: $0.userVehicleID, preferences: $0.preferences, constraints: $0.constraints)
+            })
     }
 
     /// Plan çıkmayan bitmiş iş: `no_feasible_plan_found` ve sebebi anlatan uyarı.

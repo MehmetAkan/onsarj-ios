@@ -66,7 +66,7 @@ enum FixtureRoutePlanBackend {
         let result = resultDTO(
             recommended, planID: nil, label: "recommended", comparedTo: nil, request: request,
             warnings: scenario == .warnings ? [.slowChargersUsed, .weatherNotModeled] : [])
-        return try JSONEncoder().encode(planDTO(id: jobID, recommended: result, alternatives: alternatives))
+        return try JSONEncoder().encode(planDTO(id: jobID, recommended: result, alternatives: alternatives, body: body))
     }
 
     /// Yanıttaki planların gerçek bacak olarak istenecek durak çiftleri (tekrarsız).

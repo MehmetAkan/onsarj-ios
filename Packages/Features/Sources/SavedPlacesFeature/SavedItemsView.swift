@@ -9,7 +9,17 @@ import SwiftUI
 /// Kartların üç noktası gruplanmış seçenekler menüsünü (`ActionMenu`) açar; silme onay sorusundan sonra yapılır.
 /// Yalnızca hesaplı kullanıcıya açılır (K-30). Plan ya da yer açmak, yer eklemek dışarı bildirilir; geçişler uygulama
 /// katmanının işidir (CLAUDE.md 5.3 kural 1).
+///
+/// Navigasyon sürerken yalnızca yerler gösterilir (`Scope.places`): bir planı açmak yolculuğu değiştirmez.
 public struct SavedItemsView: View {
+    /// Gösterilen kayıtlar.
+    public enum Scope: Sendable {
+        /// Yerler ve planlar (ana sayfa).
+        case placesAndPlans
+        /// Yalnızca yerler (navigasyon).
+        case places
+    }
+
     /// Silinmek üzere onay bekleyen kayıt.
     enum Deletion {
         case plan(SavedPlan)
@@ -23,14 +33,22 @@ public struct SavedItemsView: View {
     @State private var pendingDelete: Deletion?
     private let actions: SavedItemsActions
     private let placesRevision: Int
+    private let scope: Scope
 
-    /// - Parameter placesRevision: Ekranın dışında bir yer kaydedilince artar; yerler yeniden yüklenir ve yeşil
-    ///   bildirim çıkar.
-    public init(sources: SavedItemsSources, actions: SavedItemsActions, placesRevision: Int = 0) {
+    /// - Parameters:
+    ///   - placesRevision: Ekranın dışında bir yer kaydedilince artar; yerler yeniden yüklenir ve yeşil bildirim çıkar.
+    ///   - scope: Gösterilen kayıtlar.
+    public init(
+        sources: SavedItemsSources,
+        actions: SavedItemsActions,
+        placesRevision: Int = 0,
+        scope: Scope = .placesAndPlans
+    ) {
         _places = State(initialValue: SavedPlacesModel(source: SavedListSource(sources.savedPlaces)))
         _plans = State(initialValue: SavedPlansModel(source: SavedListSource(sources.savedPlans)))
         self.actions = actions
         self.placesRevision = placesRevision
+        self.scope = scope
     }
 
     public var body: some View {
@@ -43,7 +61,9 @@ public struct SavedItemsView: View {
         .background(Theme.backgroundSheet)
         .task(id: placesRevision) { await places.load() }
         .onChange(of: placesRevision) { places.toast = .success(SavedText.localized("saved.places.saved")) }
-        .task { await plans.load() }
+        .task {
+            if scope == .placesAndPlans { await plans.load() }
+        }
         .sheet(item: $renaming) { target in
             SavedRenameSheet(target: target, onDone: { renaming = nil })
                 .onsarjDynamicTypeRange()
@@ -78,14 +98,16 @@ public struct SavedItemsView: View {
                 SavedPlacesSection(
                     model: places, onOpen: open, onAdd: actions.onAddPlace,
                     onMore: { menu = placeMenu($0) })
-                SavedPlansSection(model: plans, onOpen: actions.onOpenPlan, onMore: { menu = planMenu($0) })
+                if scope == .placesAndPlans {
+                    SavedPlansSection(model: plans, onOpen: actions.onOpenPlan, onMore: { menu = planMenu($0) })
+                }
             }
             .padding(.bottom, Spacing.xl)
         }
         .refreshable {
             async let placesLoaded: Void = places.load()
-            async let plansLoaded: Void = plans.load()
-            _ = await (placesLoaded, plansLoaded)
+            if scope == .placesAndPlans { await plans.load() }
+            await placesLoaded
         }
     }
 

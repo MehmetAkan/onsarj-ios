@@ -30,6 +30,8 @@ public struct NavigationStatus: Sendable, Equatable {
     /// Hedefe kalan mesafe ve süre (şarj süreleri hariç; SDK yalnızca sürüşü bilir).
     public let distanceRemainingMeters: Double?
     public let drivingTimeRemaining: TimeInterval?
+    /// Rotada gidilen oran (0 başlangıç, 1 hedef); `NavigationRouteOverview` ile aynı ölçek.
+    public let routePosition: Double?
     /// Sürücünün eşleştirilmiş son konumu.
     public let location: GeoCoordinate?
 
@@ -41,6 +43,7 @@ public struct NavigationStatus: Sendable, Equatable {
         timeToNextStop: TimeInterval? = nil,
         distanceRemainingMeters: Double? = nil,
         drivingTimeRemaining: TimeInterval? = nil,
+        routePosition: Double? = nil,
         location: GeoCoordinate? = nil
     ) {
         self.phase = phase
@@ -50,6 +53,7 @@ public struct NavigationStatus: Sendable, Equatable {
         self.timeToNextStop = timeToNextStop
         self.distanceRemainingMeters = distanceRemainingMeters
         self.drivingTimeRemaining = drivingTimeRemaining
+        self.routePosition = routePosition
         self.location = location
     }
 

@@ -6,14 +6,35 @@ import SwiftUI
 /// Tam ekran navigasyon: haritanın üstünde manevra bandı, altta varış saati ve kalan yol; durakta ve hedefte eylem
 /// kartı. Rota hesaplanırken bekleme, alınamazsa sebebi ve "Tekrar dene". Yönlendirme sürerken haritaya dokununca
 /// yakınlık ve konuma dönüş düğmeleri görünür (`NavigationMapControls`).
-public struct NavigationScreen: View {
+///
+/// **Alt menü** (`NavigationMenuBar`): alt şeridin altında, harita düğmeleriyle birlikte görünür ve kaybolur (VoiceOver
+/// açıksa hep görünür); bir kart karar beklerken gizlidir. Seçilen sayfa navigasyonun üstünde açılır, navigasyon arkada
+/// sürer; sayfanın görünümünü uygulama katmanı verir (`menuPage`). Menü haritanın kamera boşluğuna eklenmez: her
+/// dokunuşta kamera kaymaz. Sayfa açıkken bir kart karar beklemeye başlarsa (durağa varış, öneri) sayfa kapanır.
+public struct NavigationScreen<MenuPage: View>: View {
     @Bindable private var model: NavigationScreenModel
+    private let menuItems: [NavigationMenuItem]
+    private let menuPage: (NavigationMenuItem, NavigationMenuContext) -> MenuPage
+    /// Açık menü sayfası.
+    @State private var openMenu: NavigationMenuItem?
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Üst bandın ve alt şeridin yüksekliği; harita kamerası ve süsleri bunların arasında kalır.
     @State private var topHeight: CGFloat = 0
     @State private var bottomHeight: CGFloat = 0
 
-    public init(model: NavigationScreenModel) {
+    /// - Parameters:
+    ///   - model: Ekranın durumu.
+    ///   - menuItems: Alt menüdeki seçenekler, soldan sağa; boşsa menü gösterilmez.
+    ///   - menuPage: Seçilen seçeneğin sayfası; bağlam sayfayı kapatır ya da bir yeri yer kartında gösterir.
+    public init(
+        model: NavigationScreenModel,
+        menuItems: [NavigationMenuItem],
+        @ViewBuilder menuPage: @escaping (NavigationMenuItem, NavigationMenuContext) -> MenuPage
+    ) {
         self.model = model
+        self.menuItems = menuItems
+        self.menuPage = menuPage
     }
 
     public var body: some View {
@@ -33,9 +54,22 @@ public struct NavigationScreen: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { topHeight = $0 }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            bottomContent
-                .padding(.horizontal, Spacing.screenMargin)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { bottomHeight = $0 }
+            VStack(spacing: Spacing.sm) {
+                bottomContent
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { bottomHeight = $0 }
+                if showsMenu {
+                    NavigationMenuBar(items: menuItems) { openMenu = $0 }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, Spacing.screenMargin)
+            .animation(reduceMotion ? nil : .easeInOut, value: showsMenu)
+        }
+        .sheet(item: $openMenu) { item in
+            menuPage(item, NavigationMenuContext(model: model, onDismiss: { openMenu = nil }))
+        }
+        .onChange(of: model.awaitsDecision) { _, awaits in
+            if awaits { openMenu = nil }
         }
         .task { await model.start() }
         .statusToast(
@@ -64,7 +98,12 @@ public struct NavigationScreen: View {
         }
     }
 
-    /// Şeritlerin kapattığı alan ve aralarında bir boşluk.
+    /// Alt menü: harita düğmeleriyle birlikte (VoiceOver'da hep), yalnızca yönlendirme sürerken.
+    private var showsMenu: Bool {
+        !menuItems.isEmpty && model.allowsMenu && (model.mapControls.isRevealed || isVoiceOverOn)
+    }
+
+    /// Şeritlerin kapattığı alan ve aralarında bir boşluk; alt menü dahil değildir.
     private var obscuredInsets: EdgeInsets {
         EdgeInsets(top: topHeight + Spacing.sm, leading: 0, bottom: bottomHeight + Spacing.sm, trailing: 0)
     }
@@ -88,11 +127,18 @@ public struct NavigationScreen: View {
                 onAdjustBattery: model.adjustBattery)
         } else if let proposal = model.proposal {
             ReplanProposalCard(
-                plan: proposal, currentArrival: summary.arrival,
+                // Yeni hedefe giden planda mevcut varışla fark anlamsızdır.
+                plan: proposal, currentArrival: model.changesDestination(proposal) ? nil : summary.arrival,
                 onApply: { Task { await model.applyProposal() } }, onKeep: model.dismissProposal)
+        } else if let preview = model.placePreview {
+            PlaceActionCard(
+                preview: preview, canAddStop: model.canAddStop, onAddStop: { Task { await model.addStop() } },
+                onGoHere: model.canChangeDestination ? { Task { await model.goHere() } } : nil,
+                onCancel: model.dismissPlace)
         } else {
             TripSummaryBar(
-                summary: summary,
+                summary: summary, overview: model.session.routeOverview,
+                onShowRoute: model.camera.showRoute,
                 onEnd: { model.confirmingEnd = true })
         }
     }

@@ -3,7 +3,8 @@ import DesignSystem
 import OnsarjDomain
 import SwiftUI
 
-/// CLAUDE.md 6.7 test matrisi: Ayarlar listesi, Hesap, hesap silme, Ekran ve görünüm, Gizlilik ve veri, Hakkında;
+/// CLAUDE.md 6.7 test matrisi: Ayarlar listesi, Hesap, hesap silme, Ekran ve görünüm, Gizlilik ve veri, Hakkında,
+/// navigasyon ayarları;
 /// iPhone SE ve Pro Max × `Large` ve `xxxLarge` × açık ve koyu. Başka özelliklerin sayfaları önizlemede boştur; onları
 /// uygulama katmanı verir.
 struct SettingsPreviews: PreviewProvider {
@@ -18,6 +19,7 @@ struct SettingsPreviews: PreviewProvider {
         case display = "Ekran ve görünüm"
         case privacy = "Gizlilik ve veri"
         case about = "Hakkında"
+        case navigation = "Navigasyon ayarları"
     }
 
     static var previews: some View {
@@ -60,6 +62,8 @@ struct SettingsPreviews: PreviewProvider {
             PreviewAccountPages(showsDeletion: true)
         case .display:
             NavigationStack { DisplaySettingsPage(onBack: {}, onClose: {}) }
+        case .navigation:
+            NavigationSettingsView(onClose: {})
         case .privacy:
             privacyPage
         case .about:

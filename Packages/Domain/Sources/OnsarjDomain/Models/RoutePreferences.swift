@@ -5,7 +5,7 @@
 /// yöntemler değişmezi korur.
 ///
 /// Saklama biçimi servis katmanındadır; tip bilerek `Codable` değildir.
-public struct RoutePreferences: Sendable, Equatable {
+public struct RoutePreferences: Sendable, Hashable {
     /// Hiçbir tercih yapılmamış hal.
     public static let `default` = RoutePreferences()
 

@@ -19,11 +19,12 @@ enum RoutePlanMapper {
         guard dto.status == PlanDTO.succeeded, let id = nonEmpty(dto.id) else { throw RoutePlanError.unavailable }
         guard dto.feasibility == PlanDTO.feasible else { throw infeasibility(of: dto) }
         guard let result = dto.result else { throw RoutePlanError.unavailable }
-        let recommended = try plan(from: result, id: id, points: points)
+        let basis = basis(from: dto.request)
+        let recommended = try plan(from: result, id: id, points: points, basis: basis)
         let alternatives = try (dto.alternatives ?? []).prefix(maximumAlternativeCount)
             .map { alternative in
                 guard let alternativeID = nonEmpty(alternative.planID) else { throw RoutePlanError.unavailable }
-                return try plan(from: alternative, id: alternativeID, points: points)
+                return try plan(from: alternative, id: alternativeID, points: points, basis: basis)
             }
         return [recommended] + alternatives
     }
@@ -40,7 +41,18 @@ enum RoutePlanMapper {
         }
     }
 
-    static func plan(from dto: PlanResultDTO, id: String, points: [RoutePoint]) throws -> RoutePlan {
+    /// Planın aracı, tercihleri ve bu yolculukta kaçınılan istasyonları; garaj aracı (plan katalog aracıyla yapılmış)
+    /// ya da tercihler yoksa `nil`.
+    static func basis(from dto: PlanRequestDTO?) -> RoutePlanBasis? {
+        guard let vehicleID = nonEmpty(dto?.userVehicleID), let preferences = dto?.preferences else { return nil }
+        let avoided = (dto?.constraints?.avoidStationIDs ?? []).compactMap(nonEmpty).map(Station.ID.init)
+        return RoutePlanBasis(
+            vehicleID: Vehicle.ID(vehicleID), preferences: preferences.preferences, avoidedStationIDs: Set(avoided))
+    }
+
+    static func plan(
+        from dto: PlanResultDTO, id: String, points: [RoutePoint], basis: RoutePlanBasis?
+    ) throws -> RoutePlan {
         guard let summary = dto.summary,
             let total = duration(summary.totalDurationS), let driving = duration(summary.driveDurationS),
             let charging = duration(summary.chargeDurationS),
@@ -54,7 +66,7 @@ enum RoutePlanMapper {
             deltaMinutes: dto.comparison?.deltaDurationS.map(minutes),
             advantage: advantage(from: dto.comparison?.advantage),
             stops: try RoutePlanStopMapper.stops(from: dto, planID: id, points: points),
-            warnings: warnings(from: dto.warnings))
+            warnings: warnings(from: dto.warnings), basis: basis)
     }
 
     static func label(from value: String?) -> RoutePlanLabel? {

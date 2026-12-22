@@ -1,9 +1,10 @@
-// Şemalar: `Plan`, `PlanFailure`, `PlanResult`, `PlanAlternative`, `PlanSummary`, `PlanComparison`, `RoutePoint`,
-// `PlanLeg`, `ChargeStop`, `PlanWarning` (`Docs/Backend/onsarj-api.json`, K-10 ek notu).
+// Şemalar: `Plan`, `PlanRequest`, `PlanFailure`, `PlanResult`, `PlanAlternative`, `PlanSummary`, `PlanComparison`,
+// `RoutePoint`, `PlanLeg`, `ChargeStop`, `PlanWarning` (`Docs/Backend/onsarj-api.json`, K-10 ek notu).
 import StationDTO
 
 /// `Plan`: `POST /plans` (`202`) ve `GET /plans/{id}` yanıtı. Alanlar isteğe bağlı çözülür; eksik alan eşlemede
-/// (`RoutePlanMapper`) yakalanır. `request`, `journey_id` ve zaman damgaları iOS'ta kullanılmaz, çözülmez.
+/// (`RoutePlanMapper`) yakalanır. `request`'in yalnızca aracı, tercihleri ve kısıtları çözülür; `journey_id` ve zaman
+/// damgaları iOS'ta kullanılmaz.
 struct PlanDTO: Codable {
     let id: String?
     /// `PlanStatus`: `queued | running | succeeded | failed | cancelled`.
@@ -18,10 +19,32 @@ struct PlanDTO: Codable {
     let alternatives: [PlanResultDTO]?
     /// Alternatif planda önerilen planın kimliği; önerilende `null`.
     let parentPlanID: String?
+    /// Planın çözümlenmiş girdisi; alternatifler de aynı girdiyle hesaplanmıştır.
+    let request: PlanRequestDTO?
 
     enum CodingKeys: String, CodingKey {
-        case id, status, feasibility, failure, result, alternatives
+        case id, status, feasibility, failure, result, alternatives, request
         case parentPlanID = "parent_plan_id"
+    }
+
+    init(
+        id: String?,
+        status: String?,
+        feasibility: String?,
+        failure: PlanFailureDTO?,
+        result: PlanResultDTO?,
+        alternatives: [PlanResultDTO]?,
+        parentPlanID: String?,
+        request: PlanRequestDTO? = nil
+    ) {
+        self.id = id
+        self.status = status
+        self.feasibility = feasibility
+        self.failure = failure
+        self.result = result
+        self.alternatives = alternatives
+        self.parentPlanID = parentPlanID
+        self.request = request
     }
 
     static let queued = "queued"
@@ -30,6 +53,26 @@ struct PlanDTO: Codable {
     static let failed = "failed"
     static let cancelled = "cancelled"
     static let feasible = "feasible"
+}
+
+/// `PlanRequest`: planın çözümlenmiş girdisi. Yalnızca yolda yeniden kullanılan alanlar (araç, tercihler, kısıtlar)
+/// çözülür.
+struct PlanRequestDTO: Codable {
+    /// Garajdaki araç; plan katalog aracıyla yapıldıysa yok.
+    let userVehicleID: String?
+    let preferences: UserRoutePreferencesDTO?
+    let constraints: PlanConstraintsDTO?
+
+    enum CodingKeys: String, CodingKey {
+        case preferences, constraints
+        case userVehicleID = "user_vehicle_id"
+    }
+
+    init(userVehicleID: String?, preferences: UserRoutePreferencesDTO?, constraints: PlanConstraintsDTO? = nil) {
+        self.userVehicleID = userVehicleID
+        self.preferences = preferences
+        self.constraints = constraints
+    }
 }
 
 /// `PlanFailure`: başarısız işin sebebi.

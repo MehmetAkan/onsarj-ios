@@ -11,6 +11,13 @@ import XCTest
 /// kaybolur. İki parmakla yakınlaştırma takibi bozmaz (konuma dönüş düğmesi kalıcı çıkmaz); kaydırma bozar (düğme
 /// kalır) ve konuma dönüş takibe döndürür.
 ///
+/// Alt menü (`testMenuOpensSettings`): harita düğmeleriyle birlikte görünür; Ayarlar navigasyonun üstünde açılır.
+/// Kaydedilenler'den seçilen yer "Uğra" ile öneri kartına varır (`testSavedPlaceAddStop`). Aramada seçilen yer de aynı
+/// yer kartında açılır (`testSearchOpensPlaceCard`). Şarj
+/// sayfası kalan şarj duraklarını listeler; seçilen durak haritada gösterilir, konuma dönüş takibe döndürür
+/// (`testChargingStopsFocus`). "Buraya" yeni hedefe plan önerir; "Uygula" ile navigasyon yeni yolculukla sürer
+/// (`testGoHereSwitchesDestination`).
+///
 /// Konum Antalya, Muratpaşa'dadır; plan fixture'dan gelir (Antalya → Gaziantep, şarj duraklı).
 ///
 /// **Ön koşul:** konum izni verilmiş olmalı (`xcrun simctl privacy <cihaz> grant location com.onsarj.Onsarj`).
@@ -47,6 +54,8 @@ final class NavigationPresentationTests: XCTestCase {
         attachScreenshot("1-navigasyon")
 
         if end.exists {
+            XCTAssertTrue(app.staticTexts["navigation.remainingTime"].exists, "Kalan süre ortada görünmeli")
+            XCTAssertTrue(app.otherElements["navigation.progress"].exists, "Yolculuk çubuğu görünmeli")
             end.tap()
             let alert = app.alerts["Navigasyon bitirilsin mi?"]
             XCTAssertTrue(alert.waitForExistence(timeout: 5))
@@ -103,6 +112,224 @@ final class NavigationPresentationTests: XCTestCase {
         pause(2)
         attachScreenshot("6-konuma-donuldu")
         waitForDisappearance(of: recenter, timeout: 8, "Takibe dönünce konuma dönüş kaybolmalı")
+    }
+
+    /// Alt menü: harita düğmeleriyle birlikte görünür; Ayarlar navigasyonun üstünde açılır. Sesli yönlendirme
+    /// kapanınca ses düzeyi gizlenir, açılınca geri gelir. Sayfa X ile kapanır, navigasyon sürer.
+    @MainActor
+    func testMenuOpensSettings() throws {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+        openPlanResult()
+        app.buttons["Sürüş"].tap()
+        let end = app.buttons["navigation.end"]
+        guard end.waitForExistence(timeout: 30) else {
+            throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
+        }
+        let settings = app.buttons["navigation.menu.settings"]
+        pause(3)
+        XCTAssertFalse(settings.exists, "Menü başta gizli olmalı")
+
+        app.otherElements["onsarj.navigationMap"].tap()
+        XCTAssertTrue(settings.waitForExistence(timeout: 3), "Dokununca menü görünmeli")
+        attachScreenshot("1-menu")
+        settings.tap()
+        XCTAssertTrue(app.staticTexts["Navigasyon ayarları"].waitForExistence(timeout: 5))
+        let voice = app.switches["Sesli yönlendirme"]
+        let high = app.buttons["Yüksek"]
+        XCTAssertTrue(voice.exists)
+        // Önceki bir çalıştırma sesi kapalı bırakmış olabilir (tercih cihazda saklanır).
+        if voice.value as? String == "0" { toggle(voice) }
+        XCTAssertTrue(high.waitForExistence(timeout: 3), "Ses açıkken düzey görünmeli")
+        XCTAssertTrue(app.staticTexts["Tema"].exists)
+        attachScreenshot("2-ayarlar")
+
+        toggle(voice)
+        waitForDisappearance(of: high, timeout: 3, "Ses kapalıyken düzey gizlenmeli")
+        pause(1)
+        attachScreenshot("3-ses-kapali")
+        toggle(voice)
+        XCTAssertTrue(high.waitForExistence(timeout: 3), "Ses açılınca düzey geri gelmeli")
+
+        app.buttons["Kapat"].firstMatch.tap()
+        waitForDisappearance(of: app.staticTexts["Navigasyon ayarları"], timeout: 5, "Sayfa kapanmalı")
+        XCTAssertTrue(end.exists, "Navigasyon sürmeli")
+        attachScreenshot("4-navigasyon-suruyor")
+    }
+
+    /// Kaydedilenler (alt menü): yalnızca yerler. Ev eklenir (Karaman), seçilince sayfa kapanır ve yer kartı açılır.
+    /// "Uğra" yeni planı öneri kartında sunar; "Şimdiki planla devam" ile plan değişmeden navigasyon sürer.
+    @MainActor
+    func testSavedPlaceAddStop() throws {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+        openPlanResult()
+        app.buttons["Sürüş"].tap()
+        let end = app.buttons["navigation.end"]
+        guard end.waitForExistence(timeout: 30) else {
+            throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
+        }
+        app.otherElements["onsarj.navigationMap"].tap()
+        let saved = app.buttons["navigation.menu.saved"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 3))
+        saved.tap()
+        let home = app.buttons["savedPlaces.home"]
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Kayıtlı planlar"].exists, "Navigasyonda planlar gösterilmemeli")
+        home.tap()
+        XCTAssertTrue(app.staticTexts["Ev konumunu seç"].waitForExistence(timeout: 5))
+        app.typeText("Karaman")
+        let karaman = app.buttons["Karaman, Türkiye"]
+        XCTAssertTrue(karaman.waitForExistence(timeout: 5))
+        karaman.tap()
+        XCTAssertTrue(app.staticTexts["Yer kaydedildi."].waitForExistence(timeout: 10))
+        pause(1)
+        attachScreenshot("1-kaydedilenler")
+
+        app.buttons["savedPlaces.home"].tap()
+        let addStop = app.buttons["navigation.place.addStop"]
+        XCTAssertTrue(addStop.waitForExistence(timeout: 5), "Yer kartı açılmalı")
+        pause(1)
+        attachScreenshot("2-yer-karti")
+        addStop.tap()
+        pause(3)
+        attachScreenshot("3-hesap")
+        let keep = app.buttons["navigation.replan.keep"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 30), "Yeni plan öneri olarak sunulmalı")
+        pause(1)
+        attachScreenshot("4-oneri")
+        keep.tap()
+        XCTAssertTrue(app.staticTexts["navigation.remainingTime"].waitForExistence(timeout: 5))
+        XCTAssertTrue(end.exists, "Navigasyon mevcut planla sürmeli")
+    }
+
+    @MainActor
+    func testSearchOpensPlaceCard() throws {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+        openPlanResult()
+        app.buttons["Sürüş"].tap()
+        let end = app.buttons["navigation.end"]
+        guard end.waitForExistence(timeout: 30) else {
+            throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
+        }
+        app.otherElements["onsarj.navigationMap"].tap()
+        let search = app.buttons["navigation.menu.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.tap()
+        pause(1)
+        app.typeText("Karaman")
+        let karaman = app.buttons["Karaman, Türkiye"]
+        XCTAssertTrue(karaman.waitForExistence(timeout: 5))
+        attachScreenshot("1-arama")
+        karaman.tap()
+        XCTAssertTrue(app.buttons["navigation.place.addStop"].waitForExistence(timeout: 10), "Yer kartı açılmalı")
+        XCTAssertTrue(app.staticTexts["Karaman"].exists)
+        pause(1)
+        attachScreenshot("2-yer-karti")
+        app.buttons["navigation.place.cancel"].tap()
+        XCTAssertTrue(app.staticTexts["navigation.remainingTime"].waitForExistence(timeout: 5))
+        XCTAssertTrue(end.exists, "Navigasyon sürmeli")
+    }
+
+    @MainActor
+    func testChargingStopsFocus() throws {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+        openPlanResult()
+        app.buttons["Sürüş"].tap()
+        guard app.buttons["navigation.end"].waitForExistence(timeout: 30) else {
+            throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
+        }
+        app.otherElements["onsarj.navigationMap"].tap()
+        let charging = app.buttons["navigation.menu.charging"]
+        XCTAssertTrue(charging.waitForExistence(timeout: 3))
+        charging.tap()
+        let stop = app.buttons["navigation.charging.stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "Kalan şarj durakları listelenmeli")
+        XCTAssertTrue(app.staticTexts["Sıradaki"].exists)
+        pause(1)
+        attachScreenshot("1-sarj-duraklari")
+        stop.tap()
+        let recenter = app.buttons["navigation.recenter"]
+        XCTAssertTrue(recenter.waitForExistence(timeout: 5), "Durağa odaklanınca konuma dönüş görünmeli")
+        pause(2)
+        attachScreenshot("2-durak-odagi")
+        recenter.tap()
+        pause(6)
+        XCTAssertFalse(recenter.exists, "Takibe dönünce konuma dönüş kaybolmalı")
+    }
+
+    @MainActor
+    func testGoHereSwitchesDestination() throws {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+        openPlanResult()
+        app.buttons["Sürüş"].tap()
+        let end = app.buttons["navigation.end"]
+        guard end.waitForExistence(timeout: 30) else {
+            throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
+        }
+        app.otherElements["onsarj.navigationMap"].tap()
+        let search = app.buttons["navigation.menu.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.tap()
+        pause(1)
+        app.typeText("Karaman")
+        let karaman = app.buttons["Karaman, Türkiye"]
+        XCTAssertTrue(karaman.waitForExistence(timeout: 5))
+        karaman.tap()
+        let goHere = app.buttons["navigation.place.goHere"]
+        XCTAssertTrue(goHere.waitForExistence(timeout: 10), "Yer kartında Buraya olmalı")
+        pause(1)
+        attachScreenshot("1-yer-karti")
+        goHere.tap()
+        let apply = app.buttons["navigation.replan.apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 30), "Yeni hedefin planı öneri olarak sunulmalı")
+        pause(1)
+        attachScreenshot("2-oneri")
+        apply.tap()
+        XCTAssertTrue(app.staticTexts["Yeni hedefe yönlendiriliyor"].waitForExistence(timeout: 30))
+        XCTAssertTrue(end.waitForExistence(timeout: 30), "Navigasyon yeni yolculukla sürmeli")
+        pause(3)
+        attachScreenshot("3-yeni-hedef")
+    }
+
+    /// Alt şerit en büyük yazı boyutunda (xxxLarge): süre, saat ve mesafe kesilmeden görünür. Sol düğme rotanın
+    /// tamamını gösterir; takip bırakıldığı için konuma dönüş görünür ve takibe döndürür.
+    @MainActor
+    func testSummaryBarLargeTextAndRouteOverview() throws {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+        openPlanResult()
+        app.buttons["Sürüş"].tap()
+        guard app.buttons["navigation.end"].waitForExistence(timeout: 30) else {
+            throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
+        }
+        pause(3)
+        XCTAssertTrue(app.staticTexts["navigation.remainingTime"].exists)
+        attachScreenshot("1-buyuk-yazi")
+
+        app.buttons["navigation.showRoute"].tap()
+        let recenter = app.buttons["navigation.recenter"]
+        XCTAssertTrue(recenter.waitForExistence(timeout: 3), "Rotanın tamamında konuma dönüş görünmeli")
+        pause(2)
+        attachScreenshot("2-rotanin-tamami")
+        recenter.tap()
+        waitForDisappearance(of: recenter, timeout: 8, "Takibe dönünce konuma dönüş kaybolmalı")
+    }
+
+    /// Anahtar satırında yalnızca sağdaki anahtar değeri değiştirir; satırın ortası etikettir.
+    @MainActor
+    private func toggle(_ row: XCUIElement) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
     }
 
     @MainActor

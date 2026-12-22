@@ -11,7 +11,7 @@ extension RoutePlanMapper {
         let result = nonEmpty(dto.id) == id ? dto.result : dto.alternatives?.first { $0.planID == id }
         guard let result, let waypoints = result.waypoints else { throw RoutePlanError.unavailable }
         let points = try waypoints.filter { $0.kind != RoutePointDTO.chargeStop }.map(point(from:))
-        return try plan(from: result, id: id, points: points)
+        return try plan(from: result, id: id, points: points, basis: basis(from: dto.request))
     }
 
     private static func point(from dto: RoutePointDTO) throws -> RoutePoint {

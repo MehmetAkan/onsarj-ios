@@ -1,6 +1,7 @@
 import Combine
 import MapboxMaps
 import MapboxNavigationCore
+import OnsarjDomain
 import SwiftUI
 import UIKit
 
@@ -58,6 +59,9 @@ public struct NavigationMap: UIViewRepresentable {
 public final class NavigationMapContainer: UIView {
     /// Serbest gezinmede "+" / "−" yakınlık geçişinin süresi.
     private static let zoomAnimationDuration: TimeInterval = 0.3
+    /// Bir noktaya odaklanırken yakınlık (durağın çevresindeki sokaklar görünür) ve geçişin süresi.
+    private static let focusZoom: CGFloat = 15
+    private static let focusAnimationDuration: TimeInterval = 0.6
 
     private var mapView: NavigationMapView?
     private var subscriptions = Set<AnyCancellable>()
@@ -241,9 +245,24 @@ extension NavigationMapContainer: NavigationCameraTarget {
         mapView?.mapView.gestures?.options.rotateEnabled = isEnabled
     }
 
+    func showRoute() {
+        setRotationEnabled(true)
+        mapView?.update(navigationCameraState: .overview)
+    }
+
     func show(zoom: Double) {
         mapView?.mapView.camera
             .ease(
                 to: CameraOptions(zoom: CGFloat(zoom)), duration: Self.zoomAnimationDuration)
+    }
+
+    func focus(on coordinate: GeoCoordinate) {
+        guard let mapView else { return }
+        setRotationEnabled(true)
+        mapView.navigationCamera.stop()
+        mapView.mapView.camera.ease(
+            to: CameraOptions(
+                center: coordinate.clCoordinate, padding: viewportPadding, zoom: Self.focusZoom, pitch: 0),
+            duration: Self.focusAnimationDuration)
     }
 }

@@ -1,4 +1,5 @@
 import Observation
+import OnsarjDomain
 
 /// Navigasyon haritasının kamera kararları: takip, sürücünün seçtiği yakınlık ve serbest gezinme. Haritayı
 /// (`NavigationMap`) çizen ekran bir örneğini tutar; komutlar haritaya `NavigationCameraTarget` üzerinden gider.
@@ -12,6 +13,12 @@ import Observation
 /// Gezinirken yakınlaştırma yalnızca ekrandaki haritayı değiştirir, seçilen yakınlığı ve takibi değiştirmez; yeni
 /// rota gelse de kamera yerinde kalır.
 /// `recenter()` takibe seçilen yakınlıkla (hiç seçilmediyse otomatik yakınlıkla) döner.
+///
+/// **Rotanın tamamı:** `showRoute()` takibi bırakır ve kalan rotayı ekrana sığdırır (SDK'nın genel bakış kamerası,
+/// araç ilerledikçe kalan rotaya göre güncellenir); dönüş `recenter()` ile.
+///
+/// **Bir noktaya odak:** `focus(on:)` takibi bırakır ve kamerayı bir noktaya götürür (menüden seçilen şarj durağı ya
+/// da yer kartındaki yer); dönüş `recenter()` ile.
 @MainActor
 @Observable
 public final class NavigationCameraControl {
@@ -37,6 +44,18 @@ public final class NavigationCameraControl {
     public func recenter() {
         isFollowing = true
         target?.follow(zoom: chosenZoom)
+    }
+
+    /// Takibi bırakır ve rotanın tamamını gösterir.
+    public func showRoute() {
+        isFollowing = false
+        target?.showRoute()
+    }
+
+    /// Takibi bırakır ve kamerayı noktaya götürür.
+    public func focus(on coordinate: GeoCoordinate) {
+        isFollowing = false
+        target?.focus(on: coordinate)
     }
 
     /// Sürücü haritayı kaydırdı ya da döndürdü.
@@ -83,4 +102,8 @@ protocol NavigationCameraTarget: AnyObject {
     func follow(zoom: Double?)
     /// Takibe geçmeden ekrandaki haritanın yakınlığını değiştirir.
     func show(zoom: Double)
+    /// Rotanın kalanını ekrana sığdırır.
+    func showRoute()
+    /// Takibi bırakıp noktayı ekranın görünen kısmının ortasına getirir.
+    func focus(on coordinate: GeoCoordinate)
 }

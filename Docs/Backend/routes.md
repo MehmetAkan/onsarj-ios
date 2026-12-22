@@ -259,8 +259,16 @@ araç ekleyin" + "Araç ekle" gösterir.
 `stage` ve `completed`'ı bir seferde verir; `GET /plans/{id}` saklanan planı döner (`geometry` yok sayılır);
 `cancel` işi iptal edilmiş sayar. Araç ve etkin profil araç deposundan okunur. İş kimlikleri `plan_1`, `plan_2`…;
 önerilen plan işin kimliğini, alternatifler `plan_1_2`, `plan_1_3`… kimliklerini taşır. Ulaşılamayan istekte `feasibility: no_feasible_plan_found` ve
-`no_reachable_charger` (karayolu yoksa `no_road_route`) uyarısıyla döner. Fixture `request`, `soc_profile`,
+`no_reachable_charger` (karayolu yoksa `no_road_route`) uyarısıyla döner. Fixture `request`'in yalnızca iOS'un
+okuduğu `user_vehicle_id`, `preferences` ve `constraints` alanlarını istekten aynen yazar; `request`'in kalanını, `soc_profile`,
 `resolved_inputs` gibi iOS'un kullanmadığı alanları doldurmaz; uyarı da üretmez.
+
+**`Plan.request` (iOS'un okuduğu kısmı, 2026-12-22):** `user_vehicle_id`, `preferences` ve
+`constraints.avoid_station_ids` → Domain `RoutePlan.basis` (`RoutePlanBasis`). Navigasyonda "Buraya" yeni hedefin
+planını bu araç, tercihler (kalıcı kaçınılan istasyonlar dahil) ve bu yolculukta kaçınılan istasyonlarla ister
+(`journeys.md`). Diğer kısıtlar (değiştirilen, sabitlenen duraklar, durak süreleri) eski rotaya bağlı olduğu için
+taşınmaz. Sürüş profili `request`'te yok; yeni planda backend aracın o anki etkin profilini kullanır. İkisinden biri yoksa (ör. katalog aracıyla yapılmış plan) `basis` yoktur ve "Buraya" sunulmaz.
+Backend'den beklenen: `request` her `Plan` yanıtında (`GET /plans/{id}`, replans dahil) dolu gelsin.
 
 - **Hazır rotalar:** Antalya → Karaman → Gaziantep (iç yol) ve Antalya → Gaziantep (kıyı yolu; iç yol alternatif
   rota olarak denenir, iki alternatif). Şarj adayları istasyon fixture'ındaki `st_050`–`st_062` kayıtlarıdır

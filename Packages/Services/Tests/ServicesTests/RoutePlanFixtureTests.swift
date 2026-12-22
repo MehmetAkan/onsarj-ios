@@ -158,6 +158,26 @@ struct RoutePlanFixtureTests {
         #expect(plans[0].label == .recommended)
     }
 
+    @Test("Plan, isteğin aracını, tercihlerini ve bu yolculukta kaçınılan istasyonlarını taşır (`Plan.request`)")
+    func basis() async throws {
+        var request = try await request([Self.antalya, Self.gaziantep], chargeStops: .fewest)
+        request.constraints = RoutePlanConstraints(
+            replacedStops: [], avoidedStationIDs: [Station.ID("st_999")], pinnedStationIDs: [Station.ID("st_050")])
+        let plans = try await plans(request)
+        #expect(plans.allSatisfy { $0.basis?.vehicleID == request.vehicleID })
+        #expect(plans.allSatisfy { $0.basis?.preferences.chargeStops == .fewest })
+        #expect(plans.allSatisfy { $0.basis?.avoidedStationIDs == [Station.ID("st_999")] })
+        // Yeni hedefe yalnızca kaçınılan istasyonlar gider; sabitlenen durak eski rotaya bağlıdır.
+        #expect(plans[0].basis?.constraints == RoutePlanConstraints(avoidedStationIDs: [Station.ID("st_999")]))
+    }
+
+    @Test("Garaj aracı ya da tercihler yoksa planın girdisi yoktur")
+    func basisWithoutVehicle() {
+        #expect(RoutePlanMapper.basis(from: nil) == nil)
+        #expect(RoutePlanMapper.basis(from: PlanRequestDTO(userVehicleID: nil, preferences: nil)) == nil)
+        #expect(RoutePlanMapper.basis(from: PlanRequestDTO(userVehicleID: "v1", preferences: nil)) == nil)
+    }
+
     @Test("Başlangıç yüzdesi varış yüzdelerini değiştirir; çok düşük yüzde ulaşılamaz")
     func startPercent() async throws {
         let high = try await plans(try await request([Self.antalya, Self.gaziantep], start: 90))[0]

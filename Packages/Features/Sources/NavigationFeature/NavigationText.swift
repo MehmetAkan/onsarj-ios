@@ -23,8 +23,26 @@ enum NavigationText {
         TravelFormat.distance(km: meters / 1000, locale: locale)
     }
 
+    /// Kalan süre, yukarı yuvarlanmış dakikayla ("7 sa. 51 dk."); `spoken` ise uzun birimlerle ("7 saat 51 dakika").
+    static func remainingTime(seconds: TimeInterval, spoken: Bool = false, locale: Locale = .current) -> String {
+        let minutes = max(0, Int((seconds / 60).rounded(.up)))
+        guard spoken else { return TravelFormat.duration(minutes: minutes, locale: locale) }
+        return Duration.seconds(minutes * 60)
+            .formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
+    }
+
     /// Varış saati ("18:40").
     static func clock(_ date: Date, locale: Locale = .current) -> String {
         date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
+    }
+
+    /// Şarj gücü, tam kilovat ("120 kW").
+    static func power(kilowatts: Double, locale: Locale = .current) -> String {
+        Measurement(value: kilowatts, unit: UnitPower.kilowatts)
+            .formatted(
+                .measurement(
+                    width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))
+                )
+                .locale(locale))
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import NavigationEngine
+import OnsarjCore
 import OnsarjDomain
 import Testing
 
@@ -34,12 +35,26 @@ struct NavigationFeatureTests {
             Self.stop("d", .destination(Self.place("Gaziantep", Self.gaziantep)), battery: 30),
         ]
         let status = NavigationStatus(
-            phase: .guiding, nextStopIndex: 1, distanceRemainingMeters: 300_000, drivingTimeRemaining: 3600)
+            phase: .guiding, nextStopIndex: 1, distanceRemainingMeters: 300_000, drivingTimeRemaining: 3600,
+            routePosition: 0.4)
         let summary = NavigationSummary(status: status, stops: stops, now: now)
         #expect(summary.arrival == now.addingTimeInterval(3600 + 30 * 60))
+        #expect(summary.remainingTime == TimeInterval(3600 + 30 * 60))
+        #expect(summary.routePosition == 0.4)
         #expect(summary.nextStopName == "Adana")
         #expect(summary.nextStopIsCharge)
         #expect(summary.nextStopBatteryPercent == 18)
+    }
+
+    @Test("Kalan süre dakikaya yukarı yuvarlanır")
+    func remainingTimeRoundsUp() {
+        let locale = Locale(identifier: "tr_TR")
+        #expect(
+            NavigationText.remainingTime(seconds: 61, locale: locale)
+                == TravelFormat.duration(minutes: 2, locale: locale))
+        #expect(
+            NavigationText.remainingTime(seconds: 0, locale: locale)
+                == TravelFormat.duration(minutes: 0, locale: locale))
     }
 
     @Test("Eylemler sırayla gider; bağlantı yokken bekler, gelince gönderilir; geçersiz eylem eklenmez")

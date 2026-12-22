@@ -207,6 +207,38 @@ public enum Theme {
     /// Seçili planlı rotanın çerçevesi; çizgiyi alternatiflerin ve yolların üstünde ayırır.
     public static let routePlannedCasing = Color(light: Palette.blue900, dark: Palette.blue950)
 
+    // MARK: - Navigasyon: trafik
+
+    /// Navigasyon alt şeridindeki yolculuk çubuğunda trafiğin açık olduğu kısım. Haritanın rota çizgisi gibi iki
+    /// temada aynı tonlardır.
+    public static let trafficLow = Color(light: Palette.green500, dark: Palette.green500)
+
+    /// Yolculuk çubuğunda orta yoğunluk.
+    public static let trafficModerate = Color(light: Palette.amber400, dark: Palette.amber400)
+
+    /// Yolculuk çubuğunda yoğun trafik.
+    public static let trafficHeavy = Color(light: Palette.red500, dark: Palette.red500)
+
+    /// Yolculuk çubuğunda çok yoğun trafik.
+    public static let trafficSevere = Color(light: Palette.red800, dark: Palette.red700)
+
+    /// Yolculuk çubuğunda trafik bilgisi olmayan kısım: haritadaki rota çizgisinin mavisi (SDK, bilgisi olmayan
+    /// parçayı rotanın kendi renginde çizer). Geçilen yolun grisinden ayrılır.
+    public static let trafficUnknown = Color(light: Palette.blue400, dark: Palette.blue400)
+
+    /// Yolculuk çubuğunun geçilmiş kısmı.
+    public static let routeTraveled = Color(light: Palette.gray200, dark: Palette.ink3)
+
+    /// Kalan sürenin yazısı: kalan yolda trafik açık. Yazı olduğu için çubuk renginden bir basamak koyu (açık tema)
+    /// ya da açık (koyu tema); beyaz ve koyu kart zemininde okunur.
+    public static let textTrafficLow = Color(light: Palette.green700, dark: Palette.green400)
+
+    /// Kalan sürenin yazısı: kalan yolda orta yoğunluk.
+    public static let textTrafficModerate = Color(light: Palette.amber700, dark: Palette.amber400)
+
+    /// Kalan sürenin yazısı: kalan yolda yoğun trafik.
+    public static let textTrafficHeavy = Color(light: Palette.red600, dark: Palette.red400)
+
     // MARK: - Bilgi
 
     /// Bilgi rozetinin zemini (ör. plan kartındaki "Önerilen"). Açık mavi; durum (yeşil, sarı) anlamı taşımaz.
