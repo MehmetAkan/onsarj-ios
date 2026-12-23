@@ -3,7 +3,7 @@
 ///
 /// **Çevrimdışı** (CLAUDE.md 5.5): Bitmemiş son yolculuk cihazda saklanır (`lastKnownActiveJourney`); bağlantı
 /// yokken uygulama yeniden açılsa da navigasyon ona dayanarak sürer. Konum bildirimi bağlantı yokken hata vermez:
-/// son konum saklanır ve bağlantı gelince gönderilir.
+/// son konum saklanır ve bağlantı gelince gönderilir. Gönderilemeyen eylemler de sırayla saklanır.
 public protocol JourneyRepository: Sendable {
     /// Plandan (önerilen ya da alternatif) yolculuk oluşturur; aynı plan için ikinci çağrı aynı yolculuğu döner.
     func create(from planID: RoutePlan.ID) async throws -> Journey
@@ -28,4 +28,11 @@ public protocol JourneyRepository: Sendable {
 
     /// Cihazda saklanan, bitmemiş son yolculuk; yoksa `nil`. Ağa çıkmaz.
     func lastKnownActiveJourney() async -> Journey?
+
+    /// Sunucuya henüz gönderilemeyen eylemlerin sırasını cihazda saklar; boş sıra kaydı siler. Uygulama kapanıp
+    /// açılsa da eylemler sırayla gönderilir. Ağa çıkmaz.
+    func keepPendingActions(_ actions: [JourneyAction], for id: Journey.ID) async
+
+    /// Cihazda saklanan, gönderilmeyi bekleyen eylemler, sırayla; yoksa boş. Ağa çıkmaz.
+    func pendingActions(for id: Journey.ID) async -> [JourneyAction]
 }

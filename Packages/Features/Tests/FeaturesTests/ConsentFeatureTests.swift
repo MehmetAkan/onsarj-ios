@@ -105,11 +105,28 @@ struct ConsentAgreementTests {
         #expect(try document("onsarj-legal://other") == nil)
         #expect(try document("https://terms") == nil)
     }
+
+    @Test("Not yalnızca yapılandırmadaki belgeleri anar")
+    func noticeMentionsDefinedDocumentsOnly() {
+        let terms = ConsentTestDocuments.all.filter { $0.kind == .terms }
+        let privacy = ConsentTestDocuments.all.filter { $0.kind == .privacy }
+        #expect(SignUpConsentNotice.key(for: ConsentTestDocuments.all) == "consent.signup.notice")
+        #expect(SignUpConsentNotice.key(for: terms) == "consent.signup.notice.terms")
+        #expect(SignUpConsentNotice.key(for: privacy) == "consent.signup.notice.privacy")
+    }
 }
 
 @MainActor
 @Suite("Rızalar: şartlar güncellendi")
 struct ConsentUpdateTests {
+    @Test("Belge listesi boşsa onay beklenmez ve hiçbir kayıt yazılmaz")
+    func emptyListAsksNothing() async {
+        let repository = RecordingConsents()
+        let services = ConsentServices(appConfig: DocumentsConfig(documents: []), repository: repository)
+        #expect(await services.pendingDocuments().isEmpty)
+        #expect(await repository.recorded.isEmpty)
+    }
+
     @Test("Eski sürümü kabul eden kullanıcıda zorunlu belgeler bekler; kayıtlar okunamazsa bir şey beklemez")
     func pendingDocuments() async {
         let old = Consent(kind: .terms, version: "2026-01", accepted: true, recordedAt: .now)

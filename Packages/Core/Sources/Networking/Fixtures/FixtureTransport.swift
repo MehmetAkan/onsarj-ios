@@ -96,11 +96,14 @@ public struct FixtureTransport: HTTPTransport {
             return Response(status: 200, chunks: chunks, interval: interval, headers: headers)
         }
 
-        /// Sözleşmedeki `Error` şemasında hata.
-        public static func error(_ status: Int, code: String, headers: [String: String] = [:]) -> Response {
-            json(
+        /// Sözleşmedeki `Error` şemasında hata; `field` verilirse `fields` içinde o alan (`invalid`).
+        public static func error(
+            _ status: Int, code: String, field: String? = nil, headers: [String: String] = [:]
+        ) -> Response {
+            let fields = field.map { #","fields":{"\#($0)":"invalid"}"# } ?? ""
+            return json(
                 status,
-                #"{"error":{"code":"\#(code)","message":"fixture","request_id":"fixture"}}"#,
+                #"{"error":{"code":"\#(code)","message":"fixture"\#(fields),"request_id":"fixture"}}"#,
                 headers: headers)
         }
     }

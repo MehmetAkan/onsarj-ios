@@ -48,5 +48,16 @@ struct JourneyCheckpointTests {
         let reopened = RemoteJourneyRepository(client: harness.client, database: harness.database)
         #expect(await reopened.lastKnownActiveJourney()?.id == journey.id)
     }
+
+    @Test("Bekleyen eylemler sırayla saklanır, yeniden açılışta okunur; boş sıra kaydı siler")
+    func pendingActions() async throws {
+        let journey = try await harness.created()
+        let actions: [JourneyAction] = [.arriveAtCharger, .startCharging, .finishCharging(stationID: Station.ID("s1"))]
+        await harness.repository.keepPendingActions(actions, for: journey.id)
+        let reopened = RemoteJourneyRepository(client: harness.client, database: harness.database)
+        #expect(await reopened.pendingActions(for: journey.id) == actions)
+        await reopened.keepPendingActions([], for: journey.id)
+        #expect(await harness.repository.pendingActions(for: journey.id).isEmpty)
+    }
 }
 #endif

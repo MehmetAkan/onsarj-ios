@@ -93,5 +93,45 @@ struct JourneyReplanTests {
         #expect(JourneyReplanDTO(replanRequest(battery: 60)).via == nil)
         #expect(JourneyReplanDTO(replanRequest(battery: 35)).socFraction == 0.35)
     }
+
+    @Test("Buraya: hedef verilince aynı yolculukta yeni hedefe plan çıkar; batarya verilmezse sunucu tahmin eder")
+    func newDestination() async throws {
+        let original = try await startedPlan()
+        let position = try #require(original.stops.dropFirst().first?.coordinate)
+        let destination = JourneyReplanRequest.Waypoint(coordinate: Self.konya, name: "Konya")
+        let request = JourneyReplanRequest(
+            journeyID: Self.journeyID, position: position, battery: nil, via: [], destination: destination)
+        let plan = try await planner.replan(request)
+        let end = try #require(plan.destination?.coordinate)
+        #expect(abs(end.latitude - Self.konya.latitude) < 0.001)
+        #expect(abs(end.longitude - Self.konya.longitude) < 0.001)
+        #expect(plan.stops.first?.departureBatteryPercent != nil)
+        #expect(pending.withLock { $0 } == [[plan.id.rawValue, Self.journeyID.rawValue]])
+    }
+
+    @Test("Rotadan uzakta batarya verilmezse sunucu tahmin edemez: batteryRequired")
+    func batteryRequired() async throws {
+        _ = try await startedPlan()
+        let farAway = GeoCoordinate(latitude: 41.0082, longitude: 28.9784)
+        let request = JourneyReplanRequest(journeyID: Self.journeyID, position: farAway, battery: nil, via: [])
+        await #expect(throws: RoutePlanError.batteryRequired) { try await planner.replan(request) }
+        #expect(pending.withLock { $0 }.isEmpty)
+        let withBattery = JourneyReplanRequest(
+            journeyID: Self.journeyID, position: farAway, battery: BatteryLevel(percent: 70), via: [])
+        _ = try await planner.replan(withBattery)
+        #expect(pending.withLock { $0 }.count == 1)
+    }
+
+    @Test("Gövde: batarya yoksa soc_fraction yazılmaz; hedef destination olarak gider")
+    func body() throws {
+        let destination = JourneyReplanRequest.Waypoint(coordinate: Self.konya, name: "Konya")
+        let request = JourneyReplanRequest(
+            journeyID: Self.journeyID, position: Self.konya, battery: nil, via: [], destination: destination)
+        let json = try #require(
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(JourneyReplanDTO(request))) as? [String: Any])
+        #expect(json["soc_fraction"] == nil)
+        let sent = try #require(json["destination"] as? [String: Any])
+        #expect(sent["name"] as? String == "Konya")
+    }
 }
 #endif

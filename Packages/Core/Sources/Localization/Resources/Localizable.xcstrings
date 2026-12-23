@@ -936,6 +936,42 @@
         }
       }
     },
+    "consent.signup.notice.privacy" : {
+      "comment" : "Kayıt notu, yalnızca aydınlatma metni tanımlıyken",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By creating an account, you acknowledge our [Privacy Notice](onsarj-legal://privacy)."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesabı oluşturarak [Aydınlatma Metni](onsarj-legal://privacy)'ni okumuş olursun."
+          }
+        }
+      }
+    },
+    "consent.signup.notice.terms" : {
+      "comment" : "Kayıt notu, yalnızca kullanım şartları tanımlıyken",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By creating an account, you agree to our [Terms of Use](onsarj-legal://terms)."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesabı oluşturarak [Kullanım Şartları](onsarj-legal://terms)'nı kabul etmiş olursun."
+          }
+        }
+      }
+    },
     "consent.update.accept" : {
       "comment" : "Şartlar güncellendi: onay düğmesi.",
       "extractionState" : "manual",
@@ -1984,6 +2020,132 @@
         }
       }
     },
+    "navigation.batteryCheck.departed.detail" : {
+      "comment" : "Navigasyon: duraktan ayrılınca bataryanın düzeltilmesi istenir; tahminler bu değeri kullanır.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's your battery now? Estimates will use this value."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batarya şu an yüzde kaç? Tahminler bu değerle düzelir."
+          }
+        }
+      }
+    },
+    "navigation.batteryCheck.departed.title" : {
+      "comment" : "Navigasyon: sürücü düğmeye basmadan şarj durağından ayrıldı; kartın başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You left the stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraktan ayrıldınız"
+          }
+        }
+      }
+    },
+    "navigation.batteryCheck.estimate.detail" : {
+      "comment" : "Navigasyon: yeni plan için sürücüden güncel batarya istenir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set your current level to plan the route."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni plan için güncel seviyeyi girin."
+          }
+        }
+      }
+    },
+    "navigation.batteryCheck.estimate.title" : {
+      "comment" : "Navigasyon: durak atlandıktan sonra sunucu bataryayı tahmin edemedi; kartın başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't estimate battery"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batarya tahmin edilemedi"
+          }
+        }
+      }
+    },
+    "navigation.batteryCheck.plan" : {
+      "comment" : "Navigasyon: sürücünün girdiği bataryayla yeni plan isteyen düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planla"
+          }
+        }
+      }
+    },
+    "navigation.batteryCheck.save" : {
+      "comment" : "Navigasyon: sürücünün girdiği bataryayı kaydeden düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydet"
+          }
+        }
+      }
+    },
+    "navigation.batteryCheck.skip" : {
+      "comment" : "Navigasyon: batarya sorusunu geçen düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geç"
+          }
+        }
+      }
+    },
     "navigation.charging.arrival" : {
       "comment" : "Navigasyonun Şarj sayfası: tahmini varış saati. %@ = saat.",
       "extractionState" : "manual",
@@ -2074,7 +2236,7 @@
       }
     },
     "navigation.destination.failed" : {
-      "comment" : "Navigasyon: yeni hedefin yolculuğu başlatılamadı.",
+      "comment" : "Navigasyon: yeni hedefin planı yolculuğa uygulanamadı.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2425,8 +2587,26 @@
         }
       }
     },
+    "navigation.place.batteryQuestion" : {
+      "comment" : "Navigasyonun yer kartı, Buraya: sunucu bataryayı tahmin edemedi; sürücüden güncel batarya istenir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We couldn't estimate your battery. Set your current level to plan the new route."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batarya tahmin edilemedi. Yeni rota için güncel seviyeyi girin."
+          }
+        }
+      }
+    },
     "navigation.place.failed" : {
-      "comment" : "Navigasyon: Uğra için yeni plan alınamadı; navigasyon mevcut planla sürer.",
+      "comment" : "Navigasyon: Uğra ya da Buraya için yeni plan alınamadı; navigasyon mevcut planla sürer.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2892,40 +3072,6 @@
         }
       }
     },
-    "navigation.stop.battery.decrease" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Decrease battery"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bataryayı azalt"
-          }
-        }
-      }
-    },
-    "navigation.stop.battery.increase" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Increase battery"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bataryayı artır"
-          }
-        }
-      }
-    },
     "navigation.stop.battery.value" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3370,8 +3516,80 @@
         }
       }
     },
+    "placeDetail.hours.alwaysOpen" : {
+      "comment" : "Haritada dokunulan yerin kartı: 24 saat açık yer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open 24 hours"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 saat açık"
+          }
+        }
+      }
+    },
+    "placeDetail.hours.closed" : {
+      "comment" : "Haritada dokunulan yerin kartı: haftalık listede kapalı gün.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapalı"
+          }
+        }
+      }
+    },
+    "placeDetail.hours.closedNow" : {
+      "comment" : "Haritada dokunulan yerin kartı: yer şu an kapalı (sunucunun hesabı).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şu an kapalı"
+          }
+        }
+      }
+    },
+    "placeDetail.hours.openNow" : {
+      "comment" : "Haritada dokunulan yerin kartı: yer şu an açık (sunucunun hesabı).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şu an açık"
+          }
+        }
+      }
+    },
     "placeDetail.loading" : {
-      "comment" : "Haritada dokunulan yerin kartı: Google bilgileri aranırken adın yanındaki göstergenin erişilebilirlik etiketi.",
+      "comment" : "Haritada dokunulan yerin kartı: yer bilgileri yüklenirken adın yanındaki göstergenin erişilebilirlik etiketi.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -3384,6 +3602,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yer bilgileri yükleniyor"
+          }
+        }
+      }
+    },
+    "placeDetail.rating.accessibility" : {
+      "comment" : "Haritada dokunulan yerin kartı: puanın erişilebilirlik etiketi. %@ = ortalama puan (ör. 4,9).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rating %@ out of 5"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puan 5 üzerinden %@"
           }
         }
       }
@@ -6744,6 +6980,129 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kayıtlı konum"
+          }
+        }
+      }
+    },
+    "saved.recent.deleteFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't remove from list. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listeden kaldırılamadı. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "saved.recent.deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from list."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listeden kaldırıldı."
+          }
+        }
+      }
+    },
+    "saved.recent.empty" : {
+      "comment" : "Son planlar boşken",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans you start appear here."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlattığınız planlar burada görünür."
+          }
+        }
+      }
+    },
+    "saved.recent.loadFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load recent plans. Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son planlar yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin."
+          }
+        }
+      }
+    },
+    "saved.recent.plannedOn" : {
+      "comment" : "Son plan satırı; %@ tarih",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planned: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planlandı: %@"
+          }
+        }
+      }
+    },
+    "saved.recent.remove" : {
+      "comment" : "Son plan menüsü: satırı listeden kaldırır, plan silinmez",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from list"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listeden kaldır"
+          }
+        }
+      }
+    },
+    "saved.recent.title" : {
+      "comment" : "Kaydedilenler: son planlar bölümünün başlığı",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent plans"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son planlar"
           }
         }
       }

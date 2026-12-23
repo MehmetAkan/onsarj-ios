@@ -17,7 +17,7 @@ struct NavigationMenuBar: View {
                     onSelect(item)
                 } label: {
                     item.icon
-                        .font(Typography.sectionTitle)
+                        .font(Typography.title)
                         .foregroundStyle(Theme.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: Spacing.minTapTarget)
                         .contentShape(Rectangle())

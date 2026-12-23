@@ -76,6 +76,14 @@ public struct RemoteJourneyRepository: JourneyRepository {
         await store.activeJourney()
     }
 
+    public func keepPendingActions(_ actions: [JourneyAction], for id: Journey.ID) async {
+        await store.keepPendingActions(actions.map { JourneyMapper.dto(from: $0, expectedVersion: nil) }, for: id)
+    }
+
+    public func pendingActions(for id: Journey.ID) async -> [JourneyAction] {
+        await store.pendingActions(for: id).compactMap(JourneyMapper.action(from:))
+    }
+
     // MARK: - Yardımcılar
 
     private func deliver(_ checkpoint: JourneyCheckpoint, for id: Journey.ID) async throws {

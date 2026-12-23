@@ -4,7 +4,7 @@ import OnsarjCore
 /// Backend istemcisi (`Docs/Backend/onsarj-api.json`).
 ///
 /// - **Başlıklar:** `Accept: application/json`, `Accept-Language` (yerel ayar İngilizceyse `en`, değilse `tr`),
-///   `User-Agent` (uygulama sürümü), gövde varsa `Content-Type: application/json`, varsa `Idempotency-Key`.
+///   `User-Agent` (uygulama sürümü), gövde varsa `Content-Type` (JSON ya da çok parçalı form), varsa `Idempotency-Key`.
 /// - **Kimlik:** `requiresAuthorization` isteklerde `Authorization: Bearer <access token>`. Yanıt `401 invalid_token`
 ///   ise token bir kez yenilenir (`AccessTokenProviding`; eşzamanlı istekler aynı yenilemeyi bekler) ve istek **bir
 ///   kez** yeniden gönderilir. Yenileme ağ hatasıyla düşerse o hata (ör. `offline`), oturum kalmadıysa ilk `401`
@@ -146,7 +146,7 @@ public final class APIClient: Sendable {
         }
         if let body = request.body {
             urlRequest.httpBody = body
-            urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            urlRequest.setValue(request.contentType, forHTTPHeaderField: "Content-Type")
         }
         if let key = request.idempotencyKey {
             urlRequest.setValue(key.rawValue, forHTTPHeaderField: IdempotencyKey.headerName)

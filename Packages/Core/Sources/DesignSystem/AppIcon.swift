@@ -13,174 +13,186 @@ import SwiftUI
 ///     .font(Typography.buttonSmall)
 /// ```
 ///
-/// **Kaynaklar** (proje sahibinin kararı, 2026-12-19)
-/// - Lucide (varsayılan): ince çizgili tek set, `Resources/Media.xcassets/Icons` altında `lucide-<ad>` şablon SVG'leri
-///   (lucide-static 1.94.0, ISC). Dolu hali gereken simgelerde `-fill` sürümü vardır. Rengini çevresindeki
-///   `foregroundStyle`'dan alır; yazı boyutuyla SF Symbols gibi büyür (`AssetIcon`).
-/// - SF Symbols: yalnızca Lucide'da karşılığı olmayan teknik çizimler (şarj soketleri). Her sembolün iOS 17'de var
+/// **Kaynaklar** (proje sahibinin kararı, 2026-12-22; önceki varsayılan Lucide'dı)
+/// - Tabler (varsayılan): ince çizgili set, `Resources/Media.xcassets/Tabler` altında `tabler-<ad>` şablon SVG'leri
+///   (@tabler/icons 3.61.0, MIT). Çizgi (outline) hali kullanılır; dolu hali gereken simgelerde `-filled` sürümü
+///   vardır. Rengini çevresindeki `foregroundStyle`'dan alır; yazı boyutuyla SF Symbols gibi büyür (`AssetIcon`).
+/// - SF Symbols: yalnızca Tabler'da karşılığı olmayan teknik çizimler (şarj soketleri). Her sembolün iOS 17'de var
 ///   olduğu doğrulanmıştır; yanında ilk çıktığı sürüm yazar.
 /// - Tasarımcının renkli SVG'leri (ör. yapay zekâ simgesi) özgün renkleriyle çizilir.
 public enum AppIcon: Sendable, Hashable, CaseIterable {
-    /// Arama alanı. Lucide `search`
+    /// Arama alanı. Tabler `search`
     case search
-    /// Seçenekler butonu. Lucide `sliders-horizontal`
+    /// Seçenekler butonu. Tabler `adjustments-horizontal`
     case options
-    /// Kaydedilenler (kayıtlı yerler ve planlar) ve "Kaydet". Lucide `bookmark`
+    /// Kaydedilenler (kayıtlı yerler ve planlar) ve "Kaydet". Tabler `bookmark`
     case saved
-    /// Kaydedilmiş. Lucide `bookmark-fill`
+    /// Kaydedilmiş; navigasyonun alt menüsünde Kaydedilenler. Tabler `bookmark` (dolu)
     case savedSelected
-    /// Düzenle (ör. kaydı yeniden adlandır). Lucide `pencil`
+    /// Düzenle (ör. kaydı yeniden adlandır). Tabler `pencil`
     case edit
-    /// Kartın seçenekleri (yatay üç nokta). Lucide `ellipsis`
+    /// Kartın seçenekleri (yatay üç nokta). Tabler `dots`
     case more
-    /// Silme. Lucide `trash-2`
+    /// Silme. Tabler `trash`
     case delete
-    /// Kayıtlı yerin konumunu değiştirme. Lucide `map-pin-pen`
+    /// Kayıtlı yerin konumunu değiştirme. Tabler `map-pin-cog`
     case changeLocation
-    /// Kaydı açma (ör. planı aç). Lucide `arrow-right`
+    /// Kaydı açma (ör. planı aç). Tabler `arrow-right`
     case open
     /// Yapay zekâ asistanı. Renkli SVG: `icon-assistant`
     case assistant
-    /// Ayarlar (ör. araç ayarları). Lucide `settings`
+    /// Ayarlar (ör. araç ayarları). Tabler `settings`
     case settings
-    /// Açılır seçim (ör. araç değiştirme). Lucide `chevron-down`
+    /// Açılır seçim (ör. araç değiştirme). Tabler `chevron-down`
     case dropdown
-    /// Sayfayı kapatma. Lucide `x`
+    /// Sayfayı kapatma. Tabler `x`
     case close
-    /// Metin alanını temizleme. Lucide `circle-x`
+    /// Metin alanını temizleme. Tabler `circle-x`
     case clearText
-    /// Ev adresi. Lucide `house`
+    /// Ev adresi. Tabler `smart-home`
     case home
-    /// İş adresi. Lucide `briefcase`
+    /// İş adresi. Tabler `briefcase`
     case work
-    /// Ekleme. Lucide `plus`
+    /// Ekleme. Tabler `plus`
     case add
-    /// Azaltma. Lucide `minus`
+    /// Azaltma. Tabler `minus`
     case decrease
-    /// Geçmiş. Lucide `history`
+    /// Geçmiş. Tabler `history`
     case history
-    /// Yer, konum önerisi. Lucide `map-pin`
+    /// Yer, konum önerisi. Tabler `map-pin`
     case place
-    /// Şarj istasyonu. Lucide `zap`
+    /// Şarj istasyonu. Tabler `bolt`
     case charger
-    /// Bir önceki sayfaya dönme. Lucide `chevron-left`
+    /// Bir önceki sayfaya dönme. Tabler `chevron-left`
     case back
-    /// Satırın başka bir sayfa veya modal açtığını gösteren ok. Lucide `chevron-right`
+    /// Satırın başka bir sayfa veya modal açtığını gösteren ok. Tabler `chevron-right`
     case disclosure
-    /// Genel araç (ör. logosu olmayan marka). Lucide `car`
+    /// Genel araç (ör. logosu olmayan marka). Tabler `car`
     case vehicle
-    /// Listeden kaldırma. Lucide `x`
+    /// Listeden kaldırma. Tabler `x`
     case remove
-    /// Eklendi, seçildi. Lucide `check`
+    /// Eklendi, seçildi. Tabler `check`
     case checkmark
 
-    /// Geçiş ücretleri. Lucide `credit-card`
+    /// Geçiş ücretleri. Tabler `credit-card`
     case avoidTolls
-    /// Otoyollar. Lucide `milestone`
+    /// Otoyollar. Tabler `road`
     case avoidHighways
-    /// Feribotlar ve araba trenleri. Lucide `ship`
+    /// Feribotlar ve araba trenleri. Tabler `ship`
     case avoidFerries
-    /// Ülke sınırları. Lucide `flag`
+    /// Ülke sınırları. Tabler `flag`
     case avoidBorders
 
-    /// Lucide `utensils`
+    /// Tabler `tools-kitchen-2`
     case categoryRestaurant
-    /// Lucide `coffee`
+    /// Tabler `coffee`
     case categoryCafe
-    /// Lucide `mosque`
+    /// Tabler `building-mosque`
     case categoryMosque
-    /// Lucide `shopping-cart`
+    /// Tabler `shopping-cart`
     case categoryMarket
-    /// Lucide `pill`
+    /// Tabler `pill`
     case categoryPharmacy
-    /// Lucide `bed-double`
+    /// Tabler `bed`
     case categoryHotel
-    /// Lucide `banknote`
+    /// Tabler `cash`
     case categoryATM
 
-    // Harita düğmeleri: çizgi (dolu olmayan) simgeler. Yalnızca "konumuma dön" durumla yön değiştirir.
-    /// Ana menü. Lucide `menu`
+    // Harita düğmeleri: dolu simgeler (proje sahibi, 2026-12-22). Çizgiden oluşan simgelerin (menü, artı, eksi,
+    // kapat) Tabler'da ayrı dolu hali yoktur; çizgi halleri kullanılır. Yalnızca "konumuma dön" durumla yön değiştirir.
+    /// Ana menü. Tabler `menu-2`
     case menu
-    /// Yakındaki şarj istasyonları. Lucide `zap`
+    /// Yakındaki şarj istasyonları. Tabler `bolt` (dolu)
     case nearbyChargers
-    /// Konumuma dön. Lucide `navigation-2`: kamera konumu izlerken sivri uç yukarı bakar, izleme bozulunca
+    /// Konumuma dön. Tabler `navigation` (dolu): kamera konumu izlerken sivri uç yukarı bakar, izleme bozulunca
     /// sağ üste döner (`FloatingMapButton.recenterRotation(isFollowing:)`).
     case recenter
-    /// Navigasyonda rotanın tamamını göster. Lucide `route`
+
+    // Navigasyonun alt menüsü: dolu simgeler (proje sahibi, 2026-12-22); arama çizgi hali `search`'tür, Kaydedilenler
+    // `savedSelected`'i kullanır.
+    /// Şarj durakları. Tabler `bolt` (dolu)
+    case chargerFilled
+    /// Ayarlar. Tabler `settings` (dolu)
+    case settingsFilled
+    /// Navigasyonda rotanın tamamını göster. Tabler `route`
     case routeOverview
 
     // Ayarlar listesi: çizgi (dolu olmayan) simgeler.
-    /// Araç ayarları. Lucide `car`
+    /// Araç ayarları. Tabler `car`
     case settingsVehicle
-    /// Şarj ayarları (şarj ağları). Lucide `zap`
+    /// Şarj ayarları (şarj ağları). Tabler `bolt`
     case settingsCharging
-    /// Rotalama ayarları (plan seçenekleri). Lucide `split`
+    /// Rotalama ayarları (plan seçenekleri). Tabler `arrow-fork`
     case settingsRouting
-    /// Ekran ve görünüm. Lucide `monitor-smartphone`
+    /// Ekran ve görünüm. Tabler `devices`
     case settingsDisplay
-    /// Hesap. Lucide `circle-user`
+    /// Hesap. Tabler `user-circle`
     case settingsAccount
-    /// Adı henüz girilmemiş kişi rozeti. Lucide `user-round`
+    /// Adı henüz girilmemiş kişi rozeti. Tabler `user`
     case person
-    /// Gizlilik ve veri. Lucide `shield-check`
+    /// Gizlilik ve veri. Tabler `shield-check`
     case settingsPrivacy
-    /// Destek merkezi. Lucide `hand-heart`
+    /// Destek merkezi. Tabler `heart-handshake`
     case settingsSupport
-    /// Hakkında, bilgi. Lucide `info`
+    /// Hakkında, bilgi. Tabler `info-circle`
     case about
-    /// Oturumu kapatma (çıkış yap). Lucide `log-out`
+    /// Oturumu kapatma (çıkış yap). Tabler `logout`
     case signOut
-    /// Satırın uygulamadan çıkıp tarayıcıyı veya iOS Ayarlar'ı açtığını gösterir. Lucide `square-arrow-out-up-right`
+    /// Satırın uygulamadan çıkıp tarayıcıyı veya iOS Ayarlar'ı açtığını gösterir. Tabler `external-link`
     case externalLink
 
-    /// Paylaşma. Lucide `share`
+    /// Paylaşma. Tabler `share-2`
     case share
-    /// Panoya kopyalama. Lucide `copy`
+    /// Panoya kopyalama. Tabler `copy`
     case copy
-    /// Çalışma saatleri, zaman bilgisi. Lucide `clock`
+    /// Çalışma saatleri, zaman bilgisi. Tabler `clock`
     case time
-    /// Adres. Lucide `map-pin`
+    /// Adres. Tabler `map-pin`
     case address
-    /// Yol tarifi. Lucide `navigation-2-fill`
+    /// Telefon numarası (aranabilir). Tabler `phone`
+    case phone
+    /// Web sitesi. Tabler `world`
+    case website
+    /// Yol tarifi. Tabler `navigation` (dolu)
     case directions
-    /// Uyarı, kısıtlama. Lucide `triangle-alert`
+    /// Uyarı, kısıtlama. Tabler `alert-triangle`
     case warning
-    /// Hata ve uyarı bildirimi (`StatusToast`). Lucide `circle-alert`
+    /// Hata ve uyarı bildirimi (`StatusToast`). Tabler `alert-circle`
     case failure
-    /// Başarı bildirimi (`StatusToast`). Lucide `circle-check`
+    /// Başarı bildirimi (`StatusToast`). Tabler `circle-check`
     case success
-    /// Puan yıldızı. Lucide `star-fill`
+    /// Puan yıldızı. Tabler `star` (dolu)
     case rating
-    /// Favoriye ekle (boş kalp). Lucide `heart`
+    /// Favoriye ekle (boş kalp). Tabler `heart`
     case favorite
-    /// Favoride (dolu kalp). Lucide `heart-fill`
+    /// Favoride (dolu kalp). Tabler `heart` (dolu)
     case favoriteSelected
 
-    /// Rotada kullanıcının konumu ("Benim konumum"). Lucide `locate-fixed`
+    /// Rotada kullanıcının konumu ("Benim konumum"). Tabler `current-location`
     case currentLocation
-    /// Rotada bir yer veya ara durak (iğne). Lucide `map-pin`
+    /// Rotada bir yer veya ara durak (iğne). Tabler `map-pin`
     case routeStop
-    /// Rotanın hedefi (bayrak). Lucide `flag-fill`
+    /// Rotanın hedefi (bayrak). Tabler `flag` (dolu)
     case routeDestination
-    /// Sürükleyerek sıralama tutamacı. Lucide `grip-horizontal`
+    /// Sürükleyerek sıralama tutamacı. Tabler `grip-horizontal`
     case reorder
-    /// Rotayı ters çevirme. Lucide `arrow-up-down`
+    /// Rotayı ters çevirme. Tabler `arrows-down-up`
     case reverseRoute
-    /// Plan özeti: sürüş süresi. Lucide `car`
+    /// Plan özeti: sürüş süresi. Tabler `car`
     case planDriving
-    /// Plan özeti: şarj süresi. Lucide `battery-charging`
+    /// Plan özeti: şarj süresi. Tabler `battery-charging`
     case planCharging
-    /// Plan özeti: mesafe. Lucide `route`
+    /// Plan özeti: mesafe. Tabler `route`
     case planDistance
-    /// Plan özeti: şarj durağı sayısı; "daha az durak" avantajı. Lucide `plug-zap`
+    /// Plan özeti: şarj durağı sayısı; "daha az durak" avantajı. Tabler `charging-pile`
     case planChargeStops
-    /// Plan özeti: enerji. Lucide `zap`
+    /// Plan özeti: enerji. Tabler `bolt`
     case planEnergy
-    /// Plan durak listesi: durakta batarya yüzdesi. Lucide `battery-medium`
+    /// Plan durak listesi: durakta batarya yüzdesi. Tabler `battery-2`
     case planBattery
-    /// Plan karşılaştırması: enerji tasarrufu. Lucide `leaf`
+    /// Plan karşılaştırması: enerji tasarrufu. Tabler `leaf`
     case planEnergySaving
-    /// Plan karşılaştırması: daha hızlı. Lucide `rabbit`
+    /// Plan karşılaştırması: daha hızlı. Tabler `rocket`
     case planFaster
 
     /// Type 1 soketi. `ev.plug.ac.type.1` (iOS 17)
@@ -196,179 +208,183 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     /// NACS soketi. `ev.plug.dc.nacs` (iOS 17)
     case connectorNACS
 
-    /// Temassız ödeme. Lucide `nfc`
+    /// Temassız ödeme. Tabler `nfc`
     case paymentContactless
-    /// Kartla ödeme. Lucide `credit-card`
+    /// Kartla ödeme. Tabler `credit-card`
     case paymentCard
-    /// Uygulamayla ödeme. Lucide `smartphone`
+    /// Uygulamayla ödeme. Tabler `device-mobile`
     case paymentApp
-    /// RFID kartıyla ödeme. Lucide `id-card`
+    /// RFID kartıyla ödeme. Tabler `id`
     case paymentRFID
 
-    /// Tuvalet. Lucide `toilet`
+    /// Tuvalet. Tabler `toilet-paper`
     case amenityRestroom
-    /// Kablosuz internet. Lucide `wifi`
+    /// Kablosuz internet. Tabler `wifi`
     case amenityWifi
-    /// Otopark. Lucide `square-parking`
+    /// Otopark. Tabler `parking`
     case amenityParking
-    /// Oyun alanı. Lucide `toy-brick`
+    /// Oyun alanı. Tabler `horse-toy`
     case amenityPlayground
-    /// İstasyonda yenilenebilir enerji. Lucide `leaf`
+    /// İstasyonda yenilenebilir enerji. Tabler `leaf`
     case greenEnergy
 
     // Durağı düzenle
-    /// Durağın seçenekleri (⋮). Lucide `ellipsis-vertical`
+    /// Durağın seçenekleri (⋮). Tabler `dots-vertical`
     case stopOptions
-    /// Durağı başka bir istasyonla değiştir. Lucide `refresh-cw`
+    /// Durağı başka bir istasyonla değiştir. Tabler `refresh`
     case replaceStop
-    /// İstasyondan kaçın. Lucide `ban`
+    /// İstasyondan kaçın. Tabler `ban`
     case avoidStation
-    /// Son değişikliği geri al. Lucide `undo-2`
+    /// Son değişikliği geri al. Tabler `arrow-back-up`
     case undo
-    /// Rotadan sapma. Lucide `corner-up-right`
+    /// Rotadan sapma. Tabler `corner-up-right`
     case detour
-    /// İstasyonun yola göre yönü. Lucide `signpost`
+    /// İstasyonun yola göre yönü. Tabler `sign-right`
     case roadSide
-    /// Planı haritada durak durak gezme. Lucide `map`
+    /// Planı haritada durak durak gezme. Tabler `map`
     case planMap
-    /// Durağı haritada yakından incele. Lucide `zoom-in`
+    /// Durağı haritada yakından incele. Tabler `zoom-in`
     case inspectStop
-    /// Kaydedilecek yeri haritada iğneyle seçme. Lucide `map`
+    /// Kaydedilecek yeri haritada iğneyle seçme. Tabler `map`
     case chooseOnMap
-    /// Navigasyon manevrası: düz devam. Lucide `arrow-up`
+    /// Navigasyon manevrası: düz devam. Tabler `arrow-up`
     case maneuverStraight
-    /// Navigasyon manevrası: hafif sola, sol çıkış. Lucide `arrow-up-left`
+    /// Navigasyon manevrası: hafif sola, sol çıkış. Tabler `arrow-bear-left`
     case maneuverSlightLeft
-    /// Navigasyon manevrası: hafif sağa, sağ çıkış. Lucide `arrow-up-right`
+    /// Navigasyon manevrası: hafif sağa, sağ çıkış. Tabler `arrow-bear-right`
     case maneuverSlightRight
-    /// Navigasyon manevrası: sola dön. Lucide `corner-up-left`
+    /// Navigasyon manevrası: sola dön. Tabler `corner-up-left`
     case maneuverLeft
-    /// Navigasyon manevrası: sağa dön. Lucide `corner-up-right`
+    /// Navigasyon manevrası: sağa dön. Tabler `corner-up-right`
     case maneuverRight
-    /// Navigasyon manevrası: U dönüşü. Lucide `undo-2`
+    /// Navigasyon manevrası: U dönüşü. Tabler `u-turn-left`
     case maneuverUTurn
-    /// Navigasyon manevrası: döner kavşak. Lucide `rotate-ccw`
+    /// Navigasyon manevrası: döner kavşak. Tabler `arrow-rotary-straight`
     case maneuverRoundabout
-    /// Navigasyon manevrası: şerit birleşmesi. Lucide `merge`
+    /// Navigasyon manevrası: şerit birleşmesi. Tabler `arrow-merge`
     case maneuverMerge
 
     fileprivate enum Source {
         case symbol(String)
-        /// Lucide simgesi; asset adı `lucide-<ad>`, şablon olarak çizilir.
-        case lucide(String)
+        /// Tabler simgesi; asset adı `tabler-<ad>`, şablon olarak çizilir.
+        case tabler(String)
         case asset(String, Image.TemplateRenderingMode)
     }
 
     fileprivate var source: Source {
         switch self {
-        case .search: .lucide("search")
-        case .options: .lucide("sliders-horizontal")
-        case .saved: .lucide("bookmark")
-        case .savedSelected: .lucide("bookmark-fill")
-        case .edit: .lucide("pencil")
-        case .more: .lucide("ellipsis")
-        case .delete: .lucide("trash-2")
-        case .changeLocation: .lucide("map-pin-pen")
-        case .open: .lucide("arrow-right")
+        case .search: .tabler("search")
+        case .options: .tabler("adjustments-horizontal")
+        case .saved: .tabler("bookmark")
+        case .savedSelected: .tabler("bookmark-filled")
+        case .edit: .tabler("pencil")
+        case .more: .tabler("dots")
+        case .delete: .tabler("trash")
+        case .changeLocation: .tabler("map-pin-cog")
+        case .open: .tabler("arrow-right")
         case .assistant: .asset("icon-assistant", .original)
-        case .settings: .lucide("settings")
-        case .dropdown: .lucide("chevron-down")
-        case .close: .lucide("x")
-        case .clearText: .lucide("circle-x")
-        case .home: .lucide("house")
-        case .work: .lucide("briefcase")
-        case .add: .lucide("plus")
-        case .decrease: .lucide("minus")
-        case .history: .lucide("history")
-        case .place: .lucide("map-pin")
-        case .charger: .lucide("zap")
-        case .back: .lucide("chevron-left")
-        case .disclosure: .lucide("chevron-right")
-        case .vehicle: .lucide("car")
-        case .remove: .lucide("x")
-        case .checkmark: .lucide("check")
-        case .avoidTolls: .lucide("credit-card")
-        case .avoidHighways: .lucide("milestone")
-        case .avoidFerries: .lucide("ship")
-        case .avoidBorders: .lucide("flag")
-        case .categoryRestaurant: .lucide("utensils")
-        case .categoryCafe: .lucide("coffee")
-        case .categoryMosque: .lucide("mosque")
-        case .categoryMarket: .lucide("shopping-cart")
-        case .categoryPharmacy: .lucide("pill")
-        case .categoryHotel: .lucide("bed-double")
-        case .categoryATM: .lucide("banknote")
-        case .menu: .lucide("menu")
-        case .nearbyChargers: .lucide("zap")
-        case .recenter: .lucide("navigation-2")
-        case .routeOverview: .lucide("route")
-        case .settingsVehicle: .lucide("car")
-        case .settingsCharging: .lucide("zap")
-        case .settingsRouting: .lucide("split")
-        case .settingsDisplay: .lucide("monitor-smartphone")
-        case .settingsAccount: .lucide("circle-user")
-        case .person: .lucide("user-round")
-        case .settingsPrivacy: .lucide("shield-check")
-        case .settingsSupport: .lucide("hand-heart")
-        case .about: .lucide("info")
-        case .signOut: .lucide("log-out")
-        case .externalLink: .lucide("square-arrow-out-up-right")
-        case .share: .lucide("share")
-        case .copy: .lucide("copy")
-        case .time: .lucide("clock")
-        case .address: .lucide("map-pin")
-        case .directions: .lucide("navigation-2-fill")
-        case .warning: .lucide("triangle-alert")
-        case .failure: .lucide("circle-alert")
-        case .success: .lucide("circle-check")
-        case .rating: .lucide("star-fill")
-        case .favorite: .lucide("heart")
-        case .favoriteSelected: .lucide("heart-fill")
-        case .currentLocation: .lucide("locate-fixed")
-        case .routeStop: .lucide("map-pin")
-        case .routeDestination: .lucide("flag-fill")
-        case .reorder: .lucide("grip-horizontal")
-        case .reverseRoute: .lucide("arrow-up-down")
-        case .planDriving: .lucide("car")
-        case .planCharging: .lucide("battery-charging")
-        case .planDistance: .lucide("route")
-        case .planChargeStops: .lucide("plug-zap")
-        case .planEnergy: .lucide("zap")
-        case .planBattery: .lucide("battery-medium")
-        case .planEnergySaving: .lucide("leaf")
-        case .planFaster: .lucide("rabbit")
+        case .settings: .tabler("settings")
+        case .dropdown: .tabler("chevron-down")
+        case .close: .tabler("x")
+        case .clearText: .tabler("circle-x")
+        case .home: .tabler("smart-home")
+        case .work: .tabler("briefcase")
+        case .add: .tabler("plus")
+        case .decrease: .tabler("minus")
+        case .history: .tabler("history")
+        case .place: .tabler("map-pin")
+        case .charger: .tabler("bolt")
+        case .back: .tabler("chevron-left")
+        case .disclosure: .tabler("chevron-right")
+        case .vehicle: .tabler("car")
+        case .remove: .tabler("x")
+        case .checkmark: .tabler("check")
+        case .avoidTolls: .tabler("credit-card")
+        case .avoidHighways: .tabler("road")
+        case .avoidFerries: .tabler("ship")
+        case .avoidBorders: .tabler("flag")
+        case .categoryRestaurant: .tabler("tools-kitchen-2")
+        case .categoryCafe: .tabler("coffee")
+        case .categoryMosque: .tabler("building-mosque")
+        case .categoryMarket: .tabler("shopping-cart")
+        case .categoryPharmacy: .tabler("pill")
+        case .categoryHotel: .tabler("bed")
+        case .categoryATM: .tabler("cash")
+        case .menu: .tabler("menu-2")
+        case .nearbyChargers: .tabler("bolt-filled")
+        case .recenter: .tabler("navigation-filled")
+        case .chargerFilled: .tabler("bolt-filled")
+        case .settingsFilled: .tabler("settings-filled")
+        case .routeOverview: .tabler("route")
+        case .settingsVehicle: .tabler("car")
+        case .settingsCharging: .tabler("bolt")
+        case .settingsRouting: .tabler("arrow-fork")
+        case .settingsDisplay: .tabler("devices")
+        case .settingsAccount: .tabler("user-circle")
+        case .person: .tabler("user")
+        case .settingsPrivacy: .tabler("shield-check")
+        case .settingsSupport: .tabler("heart-handshake")
+        case .about: .tabler("info-circle")
+        case .signOut: .tabler("logout")
+        case .externalLink: .tabler("external-link")
+        case .share: .tabler("share-2")
+        case .copy: .tabler("copy")
+        case .time: .tabler("clock")
+        case .address: .tabler("map-pin")
+        case .phone: .tabler("phone")
+        case .website: .tabler("world")
+        case .directions: .tabler("navigation-filled")
+        case .warning: .tabler("alert-triangle")
+        case .failure: .tabler("alert-circle")
+        case .success: .tabler("circle-check")
+        case .rating: .tabler("star-filled")
+        case .favorite: .tabler("heart")
+        case .favoriteSelected: .tabler("heart-filled")
+        case .currentLocation: .tabler("current-location")
+        case .routeStop: .tabler("map-pin")
+        case .routeDestination: .tabler("flag-filled")
+        case .reorder: .tabler("grip-horizontal")
+        case .reverseRoute: .tabler("arrows-down-up")
+        case .planDriving: .tabler("car")
+        case .planCharging: .tabler("battery-charging")
+        case .planDistance: .tabler("route")
+        case .planChargeStops: .tabler("charging-pile")
+        case .planEnergy: .tabler("bolt")
+        case .planBattery: .tabler("battery-2")
+        case .planEnergySaving: .tabler("leaf")
+        case .planFaster: .tabler("rocket")
         case .connectorType1: .symbol("ev.plug.ac.type.1")
         case .connectorType2: .symbol("ev.plug.ac.type.2")
         case .connectorCCS1: .symbol("ev.plug.dc.ccs1")
         case .connectorCCS2: .symbol("ev.plug.dc.ccs2")
         case .connectorCHAdeMO: .symbol("ev.plug.dc.chademo")
         case .connectorNACS: .symbol("ev.plug.dc.nacs")
-        case .paymentContactless: .lucide("nfc")
-        case .paymentCard: .lucide("credit-card")
-        case .paymentApp: .lucide("smartphone")
-        case .paymentRFID: .lucide("id-card")
-        case .amenityRestroom: .lucide("toilet")
-        case .amenityWifi: .lucide("wifi")
-        case .amenityParking: .lucide("square-parking")
-        case .amenityPlayground: .lucide("toy-brick")
-        case .greenEnergy: .lucide("leaf")
-        case .stopOptions: .lucide("ellipsis-vertical")
-        case .replaceStop: .lucide("refresh-cw")
-        case .avoidStation: .lucide("ban")
-        case .undo: .lucide("undo-2")
-        case .detour: .lucide("corner-up-right")
-        case .roadSide: .lucide("signpost")
-        case .planMap: .lucide("map")
-        case .chooseOnMap: .lucide("map")
-        case .inspectStop: .lucide("zoom-in")
-        case .maneuverStraight: .lucide("arrow-up")
-        case .maneuverSlightLeft: .lucide("arrow-up-left")
-        case .maneuverSlightRight: .lucide("arrow-up-right")
-        case .maneuverLeft: .lucide("corner-up-left")
-        case .maneuverRight: .lucide("corner-up-right")
-        case .maneuverUTurn: .lucide("undo-2")
-        case .maneuverRoundabout: .lucide("rotate-ccw")
-        case .maneuverMerge: .lucide("merge")
+        case .paymentContactless: .tabler("nfc")
+        case .paymentCard: .tabler("credit-card")
+        case .paymentApp: .tabler("device-mobile")
+        case .paymentRFID: .tabler("id")
+        case .amenityRestroom: .tabler("toilet-paper")
+        case .amenityWifi: .tabler("wifi")
+        case .amenityParking: .tabler("parking")
+        case .amenityPlayground: .tabler("horse-toy")
+        case .greenEnergy: .tabler("leaf")
+        case .stopOptions: .tabler("dots-vertical")
+        case .replaceStop: .tabler("refresh")
+        case .avoidStation: .tabler("ban")
+        case .undo: .tabler("arrow-back-up")
+        case .detour: .tabler("corner-up-right")
+        case .roadSide: .tabler("sign-right")
+        case .planMap: .tabler("map")
+        case .chooseOnMap: .tabler("map")
+        case .inspectStop: .tabler("zoom-in")
+        case .maneuverStraight: .tabler("arrow-up")
+        case .maneuverSlightLeft: .tabler("arrow-bear-left")
+        case .maneuverSlightRight: .tabler("arrow-bear-right")
+        case .maneuverLeft: .tabler("corner-up-left")
+        case .maneuverRight: .tabler("corner-up-right")
+        case .maneuverUTurn: .tabler("u-turn-left")
+        case .maneuverRoundabout: .tabler("arrow-rotary-straight")
+        case .maneuverMerge: .tabler("arrow-merge")
         }
     }
 }
@@ -380,8 +396,8 @@ extension AppIcon {
         switch source {
         case .symbol(let name):
             Image(systemName: name)
-        case .lucide(let name):
-            Image("lucide-\(name)", bundle: .module).renderingMode(.template)
+        case .tabler(let name):
+            Image("tabler-\(name)", bundle: .module).renderingMode(.template)
         case .asset(let name, let renderingMode):
             Image(name, bundle: .module).renderingMode(renderingMode)
         }
@@ -394,8 +410,8 @@ extension AppIcon: View {
         case .symbol(let name):
             Image(systemName: name)
                 .accessibilityHidden(true)
-        case .lucide(let name):
-            AssetIcon(name: "lucide-\(name)", renderingMode: .template)
+        case .tabler(let name):
+            AssetIcon(name: "tabler-\(name)", renderingMode: .template)
         case .asset(let name, let renderingMode):
             AssetIcon(name: name, renderingMode: renderingMode)
         }

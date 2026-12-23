@@ -6,8 +6,8 @@ import SwiftUI
 /// Haritada bir yere (hastane, müze, AVM…) dokununca açılan yer kartı.
 ///
 /// Üstte sabit başlık: yerin adı ve sağda kapat; altta sabit "Yol tarifi al". Aradaki `details` bölümü yerin
-/// ayrıntılarını (fotoğraf, puan, yorum) gösterir; onu sağlayan görünüm uygulama katmanından verilir, özellik onu
-/// sağlayan servisi bilmez (CLAUDE.md 5.3 kural 2).
+/// ayrıntılarını (fotoğraf, puan, saatler, iletişim) gösterir; uygulama katmanı `PlaceDetailsSection`'ı verir ve
+/// durumuna göre kartın boyunu ayarlar.
 ///
 /// İki boy vardır:
 /// - **Kısa** (`isExpanded == false`): kart içeriğinin boyundadır, yalnızca adı ve eylemi gösterir. Ayrıntılar
@@ -50,8 +50,8 @@ public struct PlaceDetailView<Details: View>: View {
     public var body: some View {
         VStack(spacing: 0) {
             header
-            // Ayrıntı görünümü (Google'ın kartı) kendi içinde kayar; dış kaydırma onu sıfır yüksekliğe indirir. Kısa
-            // boyda alan kaplamaz (aranırken bile görünmez arama bileşenini taşır).
+            // Ayrıntı görünümü kendi içinde kayar; dış kaydırma onu sıfır yüksekliğe indirir. Kısa boyda alan kaplamaz
+            // (yüklenirken isteği başlatan görünüm yine de çizim ağacında kalır).
             details
                 .frame(maxWidth: .infinity, maxHeight: isExpanded ? .infinity : 0, alignment: .top)
                 .padding(.horizontal, Spacing.screenMargin)

@@ -13,7 +13,7 @@ struct SessionDTO: Decodable, Sendable {
     }
 }
 
-/// Şema: `User`. `locale` kullanılmaz.
+/// Şema: `User`. `locale`, `support_code`, `email` kullanılmaz. `avatar_url` tam ya da API köküne göreli olabilir.
 struct UserDTO: Decodable, Sendable {
     let id: String
     /// `guest` | `registered`; tanınmayan değer eşlemede hata olur (hangi oturumun açıldığı bilinemez).
@@ -21,6 +21,10 @@ struct UserDTO: Decodable, Sendable {
     /// E.164; misafirde `null`.
     let phone: String?
     let fullName: String?
+    /// Ad; yalnızca ayrı verildiyse dolu (eski hesapta `null`, o zaman `full_name` gösterilir).
+    let givenName: String?
+    let familyName: String?
+    let avatarURL: String?
     let createdAt: Date
 
     enum CodingKeys: String, CodingKey {
@@ -28,6 +32,9 @@ struct UserDTO: Decodable, Sendable {
         case kind
         case phone
         case fullName = "full_name"
+        case givenName = "given_name"
+        case familyName = "family_name"
+        case avatarURL = "avatar_url"
         case createdAt = "created_at"
     }
 }

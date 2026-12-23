@@ -98,6 +98,11 @@ final class AppDependencies {
             locationUpdates: { [locationSource] in locationSource.locationUpdates() })
     }
 
+    /// Haritada dokunulan yerin ayrıntısı (`GET /places/details`).
+    var placeDetails: any PlaceDetailsProviding {
+        backend.placeDetails
+    }
+
     /// Mapbox genel (`pk.`) erişim belirteci; Info.plist'teki `MBXAccessToken`. Yoksa boş: istekler atılmaz.
     private static var mapboxAccessToken: String {
         Bundle.main.object(forInfoDictionaryKey: "MBXAccessToken") as? String ?? ""
@@ -143,6 +148,11 @@ final class AppDependencies {
         planning.savedPlans
     }
 
+    /// Son planlar (`/me/recent-plans`); plan servisleriyle aynı backend kipinde.
+    var recentPlans: any RecentPlans {
+        planning.recentPlans
+    }
+
     /// Yolculuk kaydı (`/journeys`); plan servisleriyle aynı backend kipinde.
     var journeys: any JourneyRepository {
         planning.journeys
@@ -156,6 +166,11 @@ final class AppDependencies {
     /// Yolda yeniden plan (`/journeys/{id}/replans`); plan servisleriyle aynı backend kipinde.
     var replanner: any JourneyReplanning {
         planning.replanner
+    }
+
+    /// Navigasyon sürerken yolculuğun canlı hali; plan servisleriyle aynı backend kipinde.
+    var journeyLiveUpdates: any JourneyLiveUpdating {
+        planning.liveUpdates
     }
 
     /// Uygulamanın tek navigasyon oturumu (CLAUDE.md 5.3 kural 5); telefon ekranı ve ileride CarPlay bunu dinler.

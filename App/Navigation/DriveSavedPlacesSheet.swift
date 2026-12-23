@@ -17,10 +17,13 @@ struct DriveSavedPlacesSheet: View {
 
     var body: some View {
         SavedItemsView(
-            sources: SavedItemsSources(savedPlaces: dependencies.savedPlaces, savedPlans: dependencies.savedPlans),
+            sources: SavedItemsSources(
+                savedPlaces: dependencies.savedPlaces, savedPlans: dependencies.savedPlans,
+                recentPlans: dependencies.recentPlans),
             actions: SavedItemsActions(
                 onClose: context.dismiss,
                 onOpenPlan: { _ in },
+                onOpenRecentPlan: { _ in },
                 onOpenPlace: context.showPlace,
                 onAddPlace: { placeSave = PlaceSaveRequest(kind: $0) }
             ),

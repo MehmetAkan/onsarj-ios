@@ -14,10 +14,13 @@ struct SavedItemsSheet: View {
 
     var body: some View {
         SavedItemsView(
-            sources: SavedItemsSources(savedPlaces: dependencies.savedPlaces, savedPlans: dependencies.savedPlans),
+            sources: SavedItemsSources(
+                savedPlaces: dependencies.savedPlaces, savedPlans: dependencies.savedPlans,
+                recentPlans: dependencies.recentPlans),
             actions: SavedItemsActions(
                 onClose: { router.isSavedItemsPresented = false },
                 onOpenPlan: openSavedPlan,
+                onOpenRecentPlan: openRecentPlan,
                 onOpenPlace: router.savedPlaceSelected,
                 onAddPlace: { router.placeSave = PlaceSaveRequest(kind: $0) }
             ),
@@ -37,6 +40,12 @@ struct SavedItemsSheet: View {
             .presentationDragIndicator(.visible)
             .onsarjDynamicTypeRange()
         }
+    }
+
+    /// Son plan: Hedefler satırın noktalarıyla açılır, plan `POST /plans` ile güncel araç ve tercihlerle hesaplanır.
+    private func openRecentPlan(_ plan: RecentPlan) {
+        guard let draft = plan.routeDraft else { return }
+        router.savedPlanSelected(SavedPlanLaunch(draft: draft, savedPlanID: nil))
     }
 
     /// Kayıtlı plan: başlangıcı "Benim konumum" değilse plan kayıtlı girdiden hesaplanır.

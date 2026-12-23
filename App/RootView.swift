@@ -27,6 +27,8 @@ struct RootView: View {
     @State private var drive = DriveCoordinator()
     /// İstasyon sayfasının kademesi; sayfanın üst kenarı yalnızca orta kademedeyken haritaya bildirilir.
     @State private var stationSheetDetent: PresentationDetent = .medium
+    /// Kısa yer kartının içerik yüksekliği; ölçülene kadar `nil` (sayfa o arada orta kademede açılır).
+    @State private var placeCardHeight: CGFloat?
     /// Görünüm tercihi (Ayarlar → Ekran ve görünüm); pencereye uygulanır, açık modallar dahil tüm uygulamayı etkiler.
     @AppStorage(AppearancePreference.storageKey) private var storedAppearance = AppearancePreference.system.rawValue
     /// Harita tercihi (Ayarlar → Ekran ve görünüm → Harita); değişince harita anında geçer.
@@ -133,6 +135,7 @@ struct RootView: View {
             },
             onSwitchVehicle: { performHomeAction { router.garage = .vehicles } },
             onAddVehicle: { performHomeAction { router.garage = .addVehicle } },
+            onPlaceTapped: { point in performHomeAction { router.placeTapped(point) } },
             selectedStation: Binding(get: { router.selectedStation }, set: mapSelectionChanged),
             presentedSheetTop: router.presentedSheetTop,
             hidesSheet: router.hidesHomeSheet,
@@ -204,48 +207,52 @@ struct RootView: View {
         )
     }
 
+    /// Sayfanın kademeleri. Yer kartı ayrıntı gelene kadar (ya da hiç gelmezse) yalnızca kendi içerik boyundadır;
+    /// ayrıntı gelince orta ve büyük kademeye açılır. İstasyon detayı ve listesi orta ve büyük kademededir.
+    private var stationSheetDetents: Set<PresentationDetent> {
+        guard case .place = router.stationSheet, !isPlaceCardExpanded else { return [.medium, .large] }
+        guard let placeCardHeight else { return [.medium] }
+        return [.height(placeCardHeight)]
+    }
+
+    private var isPlaceCardExpanded: Bool {
+        router.placeDetailsPhase == .shown
+    }
+
+    /// Arkadaki harita: pin ve yer kartında orta kademeye kadar (kısa yer kartı kendi boyunda) dokunmaya açık,
+    /// listede kapalı.
+    private var mapInteractionBehindSheet: PresentationBackgroundInteraction {
+        switch router.stationSheet {
+        case .detail: .enabled(upThrough: .medium)
+        case .place:
+            .enabled(upThrough: stationSheetDetents.contains(.medium) ? .medium : stationSheetDetents.first ?? .medium)
+        case .list, nil: .disabled
+        }
+    }
+
     /// İstasyon sayfası (2.9: sistem `.sheet`, orta ve büyük kademe). Pinden açılan detayda orta kademede arkadaki
     /// harita etkileşime açıktır: başka bir pine dokununca seçim değişir ve sayfa kapanmadan o istasyonla yenilenir
     /// (`.id`); boş haritaya dokununca sayfa kapanır. Şimşekten açılan liste odaklı bir ekrandır; harita dokunmaya
     /// kapalıdır. Sayfanın orta kademedeki üst kenarı haritaya bildirilir; seçili pin onun üstünde kalan alanın
     /// ortasına gelir. "Yol tarifi al" sayfayı kapatır ve Hedefler'i açar; oylar detayın içinde açılır.
+    /// Haritada bir yer simgesine dokununca aynı sayfada yer kartı açılır (`PlaceDetailView`).
     private var stationSheet: some View {
-        Group {
-            switch router.stationSheet {
-            case .detail:
-                if let station = router.selectedStation {
-                    StationDetailView(
-                        station: station,
-                        sources: dependencies.stationDetailSources,
-                        onClose: router.closeStationSheet,
-                        onDirections: router.directionsRequested
-                    )
-                    .id(station.id)
-                }
-            case .list(let origin):
-                StationListView(
-                    origin: origin,
-                    filters: router.stationListFilters,
-                    sources: dependencies.stationDetailSources,
-                    vehicleRepository: dependencies.vehicleRepository,
-                    networkCatalog: dependencies.chargingNetworkCatalog,
-                    onFiltersChange: { router.stationListFilters = $0 },
-                    onSelectionChange: router.listSelectionChanged,
-                    onClose: router.closeStationSheet,
-                    onDirections: router.directionsRequested
-                )
-            case nil:
-                EmptyView()
-            }
-        }
+        MapSheetContent(
+            dependencies: dependencies, router: router, onPlaceCardHeightChange: { placeCardHeight = $0 }
+        )
         .onGeometryChange(for: CGFloat.self) {
             $0.frame(in: .global).minY
         } action: { top in
-            if stationSheetDetent == .medium { router.stationSheetTop = top }
+            if stationSheetDetent != .large { router.stationSheetTop = top }
         }
-        .presentationDetents([.medium, .large], selection: $stationSheetDetent)
+        .presentationDetents(stationSheetDetents, selection: $stationSheetDetent)
+        .onChange(of: stationSheetDetents) { _, detents in
+            // Yer kartı büyüyünce orta kademeye geçer; kısalınca (başka yere dokunuldu) kendi boyuna döner.
+            guard !detents.contains(stationSheetDetent) else { return }
+            stationSheetDetent = detents.contains(.medium) ? .medium : detents.first ?? .medium
+        }
         .presentationDragIndicator(.visible)
-        .presentationBackgroundInteraction(router.stationSheet == .detail ? .enabled(upThrough: .medium) : .disabled)
+        .presentationBackgroundInteraction(mapInteractionBehindSheet)
         .onsarjDynamicTypeRange()
     }
 

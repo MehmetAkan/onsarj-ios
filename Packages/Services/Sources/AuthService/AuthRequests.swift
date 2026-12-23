@@ -1,3 +1,4 @@
+import Foundation
 import Networking
 
 /// Kimlik ve hesap uç noktaları (`Docs/Backend/onsarj-api.json`, "Kimlik").
@@ -34,6 +35,26 @@ enum AuthRequests {
     static func updateName(_ fullName: String) throws -> APIRequest<UserDTO> {
         try APIRequest(method: .patch, path: "/me", jsonBody: UpdateMeRequestDTO(fullName: fullName))
     }
+
+    /// `PATCH /me` → `200 User`, ad ve soyad ayrı; `422` alanı `given_name` (ad boş ya da birlikte 80'i aşıyor).
+    static func updateName(given: String, family: String) throws -> APIRequest<UserDTO> {
+        try APIRequest(
+            method: .patch, path: "/me", jsonBody: UpdateNameRequestDTO(givenName: given, familyName: family))
+    }
+
+    /// `PUT /me/avatar` → `200 User`; tek `image` alanlı çok parçalı form, JPEG. Hatalar: `413 image_too_large`,
+    /// `415 unsupported_image_type`, `429`, `503 avatar_busy`.
+    static func setAvatar(jpeg: Data) -> APIRequest<UserDTO> {
+        var form = MultipartForm()
+        form.appendFile(name: avatarField, filename: "avatar.jpg", mimeType: "image/jpeg", data: jpeg)
+        return APIRequest(method: .put, path: avatarPath, form: form)
+    }
+
+    /// `DELETE /me/avatar` → `200 User` (`avatar_url` `null`); fotoğraf yoksa da `200`.
+    static let deleteAvatar = APIRequest<UserDTO>(method: .delete, path: avatarPath)
+
+    static let avatarPath = "/me/avatar"
+    static let avatarField = "image"
 
     /// `POST /auth/logout` → `204`.
     static let logout = APIRequest<EmptyResponse>(method: .post, path: "/auth/logout")

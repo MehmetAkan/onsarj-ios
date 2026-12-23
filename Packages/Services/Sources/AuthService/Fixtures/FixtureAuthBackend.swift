@@ -54,23 +54,27 @@ public final class FixtureAuthBackend: Sendable {
     public static let registeredPhone = "+905321234567"
     public static let registeredName = "Mehmet Yılmaz"
 
-    private struct User {
+    struct User {
         let id: String
         var kind: StoredSession.Kind
         var phone: String?
         var fullName: String?
+        var givenName: String?
+        var familyName: String?
+        /// Profil fotoğrafının adresi (`+Profile`).
+        var avatarURL: URL?
         let createdAt: Date
         /// tür (`ConsentKind.rawValue`) → kayıt; tür başına tek kayıt.
         var consents: [String: ConsentRecord] = [:]
     }
 
-    private struct ConsentRecord {
+    struct ConsentRecord {
         let version: String
         let accepted: Bool
         let recordedAt: Date
     }
 
-    private struct State {
+    struct State {
         var users: [String: User] = [:]
         /// access token → kullanıcı kimliği.
         var accessTokens: [String: String] = [:]
@@ -82,7 +86,7 @@ public final class FixtureAuthBackend: Sendable {
 
     private let scenario: Scenario
     private let consentScenario: ConsentScenario
-    private let state = OSAllocatedUnfairLock(initialState: State())
+    let state = OSAllocatedUnfairLock(initialState: State())
     /// `registered` senaryosunda açılıştaki saklı oturum.
     public let initialSession: StoredSession?
 
@@ -111,6 +115,8 @@ public final class FixtureAuthBackend: Sendable {
             .init(.post, "/auth/otp/verify") { self.verifyOtp(Self.body($0), bearer: Self.bearer($0)) },
             .init(.get, "/me") { self.me(bearer: Self.bearer($0)) },
             .init(.patch, "/me") { self.updateMe(Self.body($0), bearer: Self.bearer($0)) },
+            .init(.put, AuthRequests.avatarPath) { self.setAvatar($0, bearer: Self.bearer($0)) },
+            .init(.delete, AuthRequests.avatarPath) { self.deleteAvatar(bearer: Self.bearer($0)) },
             .init(.post, "/auth/logout") { self.logout(bearer: Self.bearer($0)) },
             .init(.delete, "/me") { self.deleteMe(bearer: Self.bearer($0)) },
             .init(.get, "/me/consents") { self.consents(bearer: Self.bearer($0)) },
@@ -157,13 +163,19 @@ public final class FixtureAuthBackend: Sendable {
         return .json(200, Self.userJSON(user))
     }
 
+    /// Ad kuralları `FixtureNameUpdate`'te (sözleşmedeki `PATCH /me` açıklaması).
     private func updateMe(_ body: [String: Any], bearer: String?) -> FixtureTransport.Response {
         guard let user = user(for: bearer) else { return .error(401, code: "invalid_token") }
         guard user.kind == .registered else { return .error(403, code: "registration_required") }
-        let name = (body["full_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard UserAccount.nameLengthRange.contains(name.count) else { return .error(422, code: "validation_failed") }
+        let names: FixtureNameUpdate.Names
+        switch FixtureNameUpdate.apply(body, to: FixtureNameUpdate.Names(user)) {
+        case .success(let result): names = result
+        case .failure(let rejection): return .error(422, code: "validation_failed", field: rejection.field)
+        }
         let updated = state.withLock { state -> User in
-            state.users[user.id]?.fullName = name
+            state.users[user.id]?.fullName = names.full
+            state.users[user.id]?.givenName = names.given
+            state.users[user.id]?.familyName = names.family
             return state.users[user.id] ?? user
         }
         return .json(200, Self.userJSON(updated))
@@ -234,7 +246,7 @@ public final class FixtureAuthBackend: Sendable {
         }
     }
 
-    private func user(for bearer: String?) -> User? {
+    func user(for bearer: String?) -> User? {
         state.withLock { state in
             bearer.flatMap { state.accessTokens[$0] }.flatMap { state.users[$0] }
         }
@@ -270,11 +282,12 @@ public final class FixtureAuthBackend: Sendable {
         return #"{"user":\#(userJSON),"tokens":\#(Self.tokensJSON(tokens)),"is_new_user":\#(isNewUser)}"#
     }
 
-    private static func userJSON(_ user: User) -> String {
+    static func userJSON(_ user: User) -> String {
         let object: [String: Any] = [
             "id": user.id, "kind": user.kind.rawValue, "phone": user.phone ?? NSNull(),
-            "full_name": user.fullName ?? NSNull(), "locale": "tr",
-            "created_at": user.createdAt.formatted(.iso8601),
+            "full_name": user.fullName ?? NSNull(), "given_name": user.givenName ?? NSNull(),
+            "family_name": user.familyName ?? NSNull(), "avatar_url": user.avatarURL?.absoluteString ?? NSNull(),
+            "locale": "tr", "created_at": user.createdAt.formatted(.iso8601),
         ]
         return json(object)
     }
@@ -304,7 +317,7 @@ public final class FixtureAuthBackend: Sendable {
         request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
     }
 
-    private static func bearer(_ request: URLRequest) -> String? {
+    static func bearer(_ request: URLRequest) -> String? {
         let prefix = "Bearer "
         guard let value = request.value(forHTTPHeaderField: "Authorization"), value.hasPrefix(prefix) else {
             return nil

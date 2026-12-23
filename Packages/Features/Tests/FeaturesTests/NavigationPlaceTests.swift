@@ -22,11 +22,25 @@ struct NavigationPlaceTests {
         await model.addStop()
         let request = await replanner.requests.last
         #expect(request?.via.map(\.name) == ["Ev", "Karaman"])
-        #expect(request?.battery.percent == 80)
+        #expect(request?.battery == nil)
         #expect(request?.position == Self.antalya)
         #expect(model.proposal?.id == RoutePlan.ID("plan_new"))
         #expect(model.placePreview == nil)
         #expect(model.toast == nil)
+    }
+
+    @Test("Uğra: sunucu bataryayı tahmin edemezse kart açık kalır, batarya sorulur ve istek bu değerle yinelenir")
+    func addStopAsksBattery() async {
+        let replanner = RecordingReplanner(needsBattery: true)
+        let model = Self.model(replanner: replanner)
+        model.showPlace(Self.home)
+        await model.addStop()
+        #expect(model.placePreview?.batteryPercent == 80)
+        #expect(model.proposal == nil)
+        model.setPlaceBattery(75)
+        await model.addStop()
+        #expect(await replanner.requests.last?.battery?.percent == 75)
+        #expect(model.proposal?.id == RoutePlan.ID("plan_new"))
     }
 
     @Test("Hesap alınamazsa kart kapanır, hata bildirimi çıkar, plan değişmez")
@@ -80,7 +94,8 @@ struct NavigationPlaceTests {
             version: 1, lastCheckpoint: checkpoint, createdAt: .distantPast, updatedAt: .distantPast, endedAt: nil)
         return NavigationScreenModel(
             session: NavigationSession(mode: .simulated), plan: plan(waypoints: waypoints), journey: journey,
-            journeys: RecordingJourneys(journey: journey), replanner: replanner, onPlanApplied: { _ in },
+            journeys: RecordingJourneys(journey: journey), replanner: replanner, liveUpdates: SilentLiveUpdates(),
+            onPlanApplied: { _ in },
             onClose: {})
     }
 
@@ -115,18 +130,25 @@ struct NavigationPlaceTests {
 /// İstekleri kaydeden planlayıcı: isteğe göre bekler ya da hata verir.
 private actor RecordingReplanner: JourneyReplanning {
     private let fails: Bool
+    private let needsBattery: Bool
     private let delay: Duration
     private(set) var requests: [JourneyReplanRequest] = []
 
-    init(fails: Bool = false, delay: Duration = .zero) {
+    init(fails: Bool = false, needsBattery: Bool = false, delay: Duration = .zero) {
         self.fails = fails
+        self.needsBattery = needsBattery
         self.delay = delay
+    }
+
+    func pendingPlan(_ id: RoutePlan.ID) async throws -> RoutePlan {
+        throw RoutePlanError.unavailable
     }
 
     func replan(_ request: JourneyReplanRequest) async throws -> RoutePlan {
         requests.append(request)
         try await Task.sleep(for: delay)
         if fails { throw RoutePlanError.unavailable }
+        if needsBattery, request.battery == nil { throw RoutePlanError.batteryRequired }
         return NavigationReplanTests.plan("plan_new")
     }
 }

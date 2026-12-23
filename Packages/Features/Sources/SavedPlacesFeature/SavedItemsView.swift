@@ -4,7 +4,8 @@ import OnsarjDomain
 import SwiftUI
 
 /// "Kaydedilenler": ana sayfadaki yer imi düğmesiyle açılan modal. Üstte başlık ve X; altında tek kaydırılan sayfada
-/// önce kayıtlı yerler (yan yana kartlar), sonra kayıtlı planlar.
+/// önce kayıtlı yerler (yan yana kartlar), sonra kayıtlı planlar, en altta son planlar (backend'deki liste; kaldırma
+/// onay sormaz, plan silinmez).
 ///
 /// Kartların üç noktası gruplanmış seçenekler menüsünü (`ActionMenu`) açar; silme onay sorusundan sonra yapılır.
 /// Yalnızca hesaplı kullanıcıya açılır (K-30). Plan ya da yer açmak, yer eklemek dışarı bildirilir; geçişler uygulama
@@ -14,7 +15,7 @@ import SwiftUI
 public struct SavedItemsView: View {
     /// Gösterilen kayıtlar.
     public enum Scope: Sendable {
-        /// Yerler ve planlar (ana sayfa).
+        /// Yerler, planlar ve son planlar (ana sayfa).
         case placesAndPlans
         /// Yalnızca yerler (navigasyon).
         case places
@@ -28,6 +29,7 @@ public struct SavedItemsView: View {
 
     @State private var places: SavedPlacesModel
     @State private var plans: SavedPlansModel
+    @State private var recent: RecentPlansModel
     @State private var menu: ActionMenu?
     @State private var renaming: SavedRenameSheet.Target?
     @State private var pendingDelete: Deletion?
@@ -46,6 +48,7 @@ public struct SavedItemsView: View {
     ) {
         _places = State(initialValue: SavedPlacesModel(source: SavedListSource(sources.savedPlaces)))
         _plans = State(initialValue: SavedPlansModel(source: SavedListSource(sources.savedPlans)))
+        _recent = State(initialValue: RecentPlansModel(source: SavedListSource(sources.recentPlans)))
         self.actions = actions
         self.placesRevision = placesRevision
         self.scope = scope
@@ -62,7 +65,10 @@ public struct SavedItemsView: View {
         .task(id: placesRevision) { await places.load() }
         .onChange(of: placesRevision) { places.toast = .success(SavedText.localized("saved.places.saved")) }
         .task {
-            if scope == .placesAndPlans { await plans.load() }
+            guard scope == .placesAndPlans else { return }
+            async let plansLoaded: Void = plans.load()
+            await recent.load()
+            await plansLoaded
         }
         .sheet(item: $renaming) { target in
             SavedRenameSheet(target: target, onDone: { renaming = nil })
@@ -82,12 +88,13 @@ public struct SavedItemsView: View {
         }
         .actionMenu($menu)
         .statusToast(
-            places.toast ?? plans.toast,
+            places.toast ?? plans.toast ?? recent.toast,
             placement: .modalHeader(leadingButton: false),
             closeLabel: Text("common.close", bundle: .onsarj),
             onDismiss: {
                 places.toast = nil
                 plans.toast = nil
+                recent.toast = nil
             }
         )
     }
@@ -100,13 +107,19 @@ public struct SavedItemsView: View {
                     onMore: { menu = placeMenu($0) })
                 if scope == .placesAndPlans {
                     SavedPlansSection(model: plans, onOpen: actions.onOpenPlan, onMore: { menu = planMenu($0) })
+                    RecentPlansSection(
+                        model: recent, onOpen: actions.onOpenRecentPlan, onMore: { menu = recentMenu($0) })
                 }
             }
             .padding(.bottom, Spacing.xl)
         }
         .refreshable {
             async let placesLoaded: Void = places.load()
-            if scope == .placesAndPlans { await plans.load() }
+            if scope == .placesAndPlans {
+                async let plansLoaded: Void = plans.load()
+                await recent.load()
+                await plansLoaded
+            }
             await placesLoaded
         }
     }
@@ -123,6 +136,12 @@ public struct SavedItemsView: View {
                     save: { await plans.rename(plan, to: $0) })
             },
             delete: { pendingDelete = .plan(plan) })
+    }
+
+    private func recentMenu(_ plan: RecentPlan) -> ActionMenu {
+        SavedItemMenus.recent(
+            plan, open: { actions.onOpenRecentPlan(plan) },
+            remove: { Task { await recent.delete(plan) } })
     }
 
     private func placeMenu(_ place: SavedPlace) -> ActionMenu {

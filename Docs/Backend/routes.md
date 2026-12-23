@@ -189,7 +189,8 @@ geçer ([aşağıda](#fixture-debug-1)).
 | Alan | iOS'ta |
 |---|---|
 | `origin`, `via`, `destination` | Noktalar sırasıyla. "Benim konumum" o anki konumla gönderilir; konum yoksa istek gönderilmez. `name` noktanın görünen adı (konumda yok). |
-| `user_vehicle_id` | Garajdaki etkin araç. Backend aracın etkin sürüş profilini kullanır; profil kimliği gönderilmez. |
+| `user_vehicle_id` | Garajdaki etkin araç. |
+| `driving_profile_id` | Aracın etkin sürüş profili (1.5.0, B-29); her istekte açıkça gider, plan sürücünün o an gördüğü profille yapılır. Yalnızca `user_vehicle_id` ile; araçta olmayan profil `422` (iOS: "Rota planlanamadı", `unavailable`). Yolda yeniden planlar yolculuğun planındaki profili korur; kayıtlı ve son plandan hesap gövdesi profil taşımaz (sözleşme), sunucu etkin profili kullanır. |
 | `start_soc_fraction` | Başlangıç yüzdesi / 100. |
 | `departure_time` | UTC, ISO 8601, saniye hassasiyeti (`2026-12-09T12:00:00Z`). |
 | `preferences` | Plan tercihleri; `avoided_station_ids` (kalıcı kaçınılan istasyonlar) **yalnızca bu istekte** gönderilir, kayıtlı tercihlere yazılmaz. |
@@ -375,3 +376,29 @@ gider (gövdedeki araç ve yüzde öncelikli, tercih ve kısıt gönderilmez); p
 alternatif `plan_id`, iptal edilmiş plan `404`). Backend gibi doğrular: ad 1–80 karakter (`422`), en çok 50 kayıt
 (`409 saved_plans_full`), bilinmeyen kayıt `404`. Misafirin `403`'ü taklit edilmez. Kaydın özeti planın `summary`
 alanından ve şarj durağı sayısından doldurulur.
+
+# Son planlar (1.5.0, B-22)
+
+Domain: `RecentPlans`, `RecentPlan` (hatalar `SavedPlanError`). İstemci: `RemoteRecentPlans`, `RecentPlanRequests`,
+`RecentPlanDTOs`, `RecentPlanMapper` (`Packages/Services/Sources/RoutePlanningService`). Ekran: Kaydedilenler'in en
+altındaki "Son planlar" bölümü (`SavedPlacesFeature/RecentPlansSection`).
+
+| Yöntem | Yol | iOS'ta |
+|---|---|---|
+| `GET` | `/me/recent-plans?limit=20` | Liste, en yeni başta; en çok 20 (sözleşmenin üst sınırı). Kimliği, noktaları ya da `created_at`'i olmayan satır atlanır. Kartta başlık hedefin adı, tarih "Planlandı: …" |
+| `DELETE` | `/me/recent-plans/{plan_id}` | Üç nokta menüsünde "Listeden kaldır"; onay sorulmaz (plan silinmez, yalnızca satır kalkar). Silme iyimser; `404` kaldırılmış sayılır, diğer hatada satır yerine döner ve kırmızı bildirim çıkar |
+| `POST` | `/me/recent-plans/{id}/plans` | **Kullanılmıyor.** Karta dokunmak Hedefler'i satırın noktalarıyla açar ve plan `POST /plans` ile (yeni `Idempotency-Key`, güncel araç, batarya ve tercihlerle) kendiliğinden hesaplanır. Adsız başlangıç "Benim konumum"dur, plan o anki konumdan istenir. Böylece silinmiş araç (`422 user_vehicle_id`) durumu doğmaz |
+
+**Misafir:** Kaydedilenler misafire kapalıdır (K-30), liste istenmez; sunucu da misafire boş liste döner.
+
+**Bağlantı yokken:** liste cihazda tutulmaz. İlk yükleme başarısızsa "Son planlar yüklenemedi" ve "Tekrar dene";
+liste daha önce yüklendiyse eski liste kalır ve kırmızı bildirim çıkar (kayıtlı planlarla aynı davranış). Bu sürümden
+önce cihazda son plan saklanmıyordu; geçiş ya da silme gerekmedi.
+
+**Eşleme:** kayıtlı planlarla aynı: `start_soc_fraction` yüzdeye, `distance_m` km'ye, `total_duration_s` dakikaya;
+özet alanları `null` olabilir. `driving_profile_id` okunur ama kullanılmaz.
+
+**Fixture (Debug):** `FixtureRecentPlanBackend`; satırlar `FixtureRoutePlanServer`'ın başlattığı hesaplardan gelir
+(`FixtureRoutePlanServer+Recent`). Backend gibi: aynı noktalarla yapılan plan tek satırdır ve başa çıkar (başlangıç
+100 m, diğer noktalar 10 m içinde aynı sayılır), yolda yeniden planlar (`/journeys/{id}/replans`) girmez, en çok 20
+satır, `limit` 1–20 dışında `422`, bilinmeyen satırın silinmesi `404`.

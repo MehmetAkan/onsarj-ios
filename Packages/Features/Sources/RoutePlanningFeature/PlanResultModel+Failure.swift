@@ -22,7 +22,7 @@ extension PlanResultModel {
             case .noRoute: self = .noRoute
             case .offline: self = .offline
             case .rateLimited: self = .rateLimited
-            case .unavailable, .failed, .expired: self = .other
+            case .unavailable, .failed, .expired, .batteryRequired: self = .other
             }
         }
     }

@@ -5,8 +5,8 @@ import OnsarjDomain
 import SwiftUI
 
 /// Şarj durağındaki kart: varışta "Şarja başla" ve "Durağı atla", şarjda batarya ve "Şarj bitti". Hedefte
-/// "Yolculuğu bitir". Şarjda batarya planın çıkış bataryasıyla gelir; sürücü −/+ ile düzeltir (yeni plan bundan
-/// hesaplanır).
+/// "Yolculuğu bitir". Şarjda batarya planın çıkış bataryasıyla gelir; sürücü ana sayfadaki çubukla düzeltir (yeni
+/// plan bundan hesaplanır).
 struct StopActionCard: View {
     enum Content {
         case arrivedAtCharger(name: String, chargeMinutes: Int?)
@@ -17,8 +17,8 @@ struct StopActionCard: View {
     let content: Content
     let onPrimary: () -> Void
     let onSkip: () -> Void
-    /// Bataryayı bir adım değiştir: +1 artır, -1 azalt.
-    let onAdjustBattery: (Int) -> Void
+    /// Bataryayı çubuktan ayarla.
+    let onSetBattery: (Int) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
@@ -31,7 +31,7 @@ struct StopActionCard: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             if case .charging(_, let percent?) = content {
-                batteryRow(percent)
+                BatteryPicker(percent: percent, onSet: onSetBattery)
             }
             PrimaryButton(primaryKey, bundle: .onsarj, action: onPrimary)
                 .accessibilityIdentifier("navigation.stop.primary")
@@ -42,27 +42,6 @@ struct StopActionCard: View {
         }
         .padding(Spacing.lg)
         .background(Theme.backgroundSheet, in: RoundedRectangle(cornerRadius: Radius.sheet))
-    }
-
-    private func batteryRow(_ percent: Int) -> some View {
-        HStack(spacing: Spacing.md) {
-            Text("navigation.stop.battery", bundle: .onsarj)
-                .font(Typography.secondary)
-                .foregroundStyle(Theme.textSecondary)
-            Spacer(minLength: Spacing.sm)
-            CircleIconButton(
-                icon: .decrease, accessibilityLabel: Text("navigation.stop.battery.decrease", bundle: .onsarj)
-            ) { onAdjustBattery(-1) }
-            .disabled(BatteryLevel(percent: percent - 1).percent == percent)
-            Text(NavigationText.format("navigation.stop.battery.value", percent))
-                .font(Typography.numeric)
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityIdentifier("navigation.stop.battery")
-            CircleIconButton(
-                icon: .add, accessibilityLabel: Text("navigation.stop.battery.increase", bundle: .onsarj)
-            ) { onAdjustBattery(1) }
-            .disabled(BatteryLevel(percent: percent + 1).percent == percent)
-        }
     }
 
     private var title: String {

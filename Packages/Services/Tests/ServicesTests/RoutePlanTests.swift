@@ -116,11 +116,13 @@ struct RoutePlanMappingTests {
         #expect(dto.origin?.latitude == 36.88 && dto.origin?.name == nil)
         #expect(dto.via.map(\.name) == ["Karaman"] && dto.destination?.name == "Gaziantep")
         #expect(dto.userVehicleID == "veh_1" && dto.startSocFraction == 0.8)
+        #expect(dto.drivingProfileID == "prof_1")
         #expect(dto.departureTime == "2026-12-09T12:00:00Z")
         #expect(dto.preferences?.chargeStops == "fewer" && dto.preferences?.avoid == ["tolls"])
         #expect(dto.constraints?.sameSideOnly == false)
         let json = try #require(String(bytes: try JSONEncoder().encode(dto), encoding: .utf8))
         #expect(json.contains("\"user_vehicle_id\"") && json.contains("\"start_soc_fraction\""))
+        #expect(json.contains("\"driving_profile_id\":\"prof_1\""))
         let withoutLocation = RoutePlanRequest(
             draft: draft, currentLocation: nil, vehicleID: Vehicle.ID("v"), drivingProfileID: DrivingProfile.ID("p"),
             startBattery: .initial, preferences: .default, departureTime: .now)

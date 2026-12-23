@@ -10,8 +10,9 @@ import SwiftUI
 /// - **Araç var:** üstte araç adı (dokununca araç değiştirme) ve plan seçenekleri simgesi; ortada yüzde, menzil ve
 ///   araç görseli; altta çubuk. Görsel yoksa, yüklenemezse veya yazı boyutu `xxxLarge` ve
 ///   üstündeyse görsel alanı hiç çizilmez, yazılar tüm genişliği kullanır.
-/// - **Araç yok:** kartta örtülü araç görseli (`Illustration.addVehiclePrompt`) ve altında birincil "Araç ekle"
-///   düğmesi durur; yazı boyutu `xxxLarge` ve üstündeyse yalnızca düğme kalır.
+/// - **Araç yok:** kart zemini çizilmez; sayfa zemininde örtülü araç görseli (`Illustration.addVehiclePrompt`) ve
+///   altında tam genişlikte, açık zeminli "Araç ekle" düğmesi (`ActionTileButton`) durur; yazı boyutu `xxxLarge` ve
+///   üstündeyse yalnızca düğme kalır.
 /// - **Hata:** kısa açıklama ve "Tekrar dene".
 ///
 /// Araç yok dışındaki haller aynı yüksekliği korur: kart, dolu halin satırlarıyla aynı yazı tiplerinden oluşan
@@ -34,7 +35,7 @@ struct VehicleCard: View {
     var body: some View {
         switch model.state {
         case .empty:
-            card { empty }
+            empty
         case .loading:
             card { sizer }
         case .loaded(let vehicle, let level):
@@ -98,7 +99,10 @@ struct VehicleCard: View {
                     vehicleImage(url)
                 }
             }
-            BatteryLevelSlider(level: level, onChange: model.updateLevel) {
+            BatteryLevelSlider(
+                percent: level.percent, fillColor: Self.batteryColor(level),
+                accessibilityLabel: Text("vehicleCard.batteryLevel", bundle: .onsarj), onChange: model.updateLevel
+            ) {
                 Task { await model.commitLevel() }
             }
         }
@@ -154,7 +158,7 @@ struct VehicleCard: View {
 
     private func readout(_ vehicle: Vehicle, level: BatteryLevel) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(percentText(level))
+            Text(PercentText.emphasized(level.percent, locale: locale))
                 .font(Typography.numericLarge)
                 .foregroundStyle(Theme.textPrimary)
             Text(rangeText(vehicle, level: level))
@@ -183,14 +187,13 @@ struct VehicleCard: View {
         .accessibilityHidden(true)
     }
 
-    /// Yüzde, yerel biçimde ("30%", Türkçede "%30"); yüzde işareti rakamlardan küçük.
-    private func percentText(_ level: BatteryLevel) -> AttributedString {
-        var text = level.percent.formatted(.percent.locale(locale).attributed)
-        let symbolRanges = text.runs.filter { $0.numberSymbol == .percent }.map(\.range)
-        for range in symbolRanges {
-            text[range].font = Typography.sectionTitle
+    /// Çubuğun dolgusu: `BatteryLevel.band`'den; eşikler Domain'de.
+    static func batteryColor(_ level: BatteryLevel) -> Color {
+        switch level.band {
+        case .low: Theme.batteryLow
+        case .medium: Theme.batteryMedium
+        case .high: Theme.batteryHigh
         }
-        return text
     }
 
     private func rangeText(_ vehicle: Vehicle, level: BatteryLevel) -> String {
@@ -200,10 +203,11 @@ struct VehicleCard: View {
 
     // MARK: - Araç yok
 
-    /// Örtülü araç görseli ve altında "Araç ekle". Görsel doğal ölçüsünü aşmaz, dar ekranda küçülür; yazı boyutu
-    /// `xxxLarge` ve üstündeyse görsel çizilmez, kartta yalnızca düğme kalır.
+    /// Örtülü araç görseli ve altında "Araç ekle". Kart zemini yoktur: düğmenin zemini kartla aynı tondadır
+    /// (`Theme.backgroundCard`) ve kartın içinde kaybolurdu. Görsel doğal ölçüsünü aşmaz, dar ekranda küçülür; yazı
+    /// boyutu `xxxLarge` ve üstündeyse görsel çizilmez, yalnızca düğme kalır.
     private var empty: some View {
-        VStack(spacing: Spacing.lg) {
+        VStack(spacing: Spacing.md) {
             if dynamicTypeSize < .xxxLarge {
                 Illustration.addVehiclePrompt
                     .resizable()
@@ -211,11 +215,11 @@ struct VehicleCard: View {
                     .frame(maxWidth: Self.illustrationMaxWidth)
                     .accessibilityHidden(true)
             }
-            PrimaryButton("vehicleCard.addVehicle", icon: .add, bundle: .onsarj, action: onAddVehicle)
+            // Düğme dikeyde genişleyebilir (`ActionTileButton`); kendi yüksekliğinde kalır.
+            ActionTileButton("vehicleCard.addVehicle", icon: .add, bundle: .onsarj, action: onAddVehicle)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, Spacing.sm)
-        .padding(.bottom, Spacing.xs)
     }
 
     /// Görselin en geniş hali: asset'in doğal genişliği (pt). Büyütülmez, büyük telefonda bulanıklaşmaz.

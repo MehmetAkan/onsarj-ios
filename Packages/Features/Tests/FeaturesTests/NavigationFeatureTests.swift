@@ -129,9 +129,13 @@ actor RecordingJourneys: JourneyRepository {
     private var isOnline = true
     private(set) var performed: [JourneyAction] = []
     private(set) var reported: [GeoCoordinate] = []
+    private(set) var reportedBatteries: [BatteryLevel] = []
+    /// Cihazda saklanan bekleyen eylemler.
+    private(set) var kept: [JourneyAction] = []
 
-    init(journey: Journey) {
+    init(journey: Journey, kept: [JourneyAction] = []) {
         current = journey
+        self.kept = kept
     }
 
     func setOnline(_ online: Bool) {
@@ -142,7 +146,10 @@ actor RecordingJourneys: JourneyRepository {
         guard isOnline else { throw JourneyError.offline }
         guard let next = current.state.applying(action) else { throw JourneyError.invalidTransition }
         performed.append(action)
-        current = NavigationFeatureTests.journey(next, version: current.version + 1)
+        current = Journey(
+            id: current.id, state: next, activePlanID: current.activePlanID, pendingPlanID: current.pendingPlanID,
+            version: current.version + 1, lastCheckpoint: current.lastCheckpoint, createdAt: current.createdAt,
+            updatedAt: current.updatedAt, endedAt: nil)
         return current
     }
 
@@ -159,7 +166,17 @@ actor RecordingJourneys: JourneyRepository {
     }
     func report(_ position: JourneyPosition, for id: Journey.ID) async throws {
         reported.append(position.coordinate)
+        if let battery = position.battery { reportedBatteries.append(battery) }
     }
     func sendPendingPosition(for id: Journey.ID) async throws {}
     func lastKnownActiveJourney() async -> Journey? { nil }
+    func keepPendingActions(_ actions: [JourneyAction], for id: Journey.ID) async { kept = actions }
+    func pendingActions(for id: Journey.ID) async -> [JourneyAction] { kept }
+}
+
+/// Canlı akışı olmayan yolculuk (bağlantı yok gibi).
+struct SilentLiveUpdates: JourneyLiveUpdating {
+    func updates(for id: Journey.ID) -> AsyncStream<JourneyUpdate> {
+        AsyncStream { $0.finish() }
+    }
 }

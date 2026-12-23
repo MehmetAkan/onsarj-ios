@@ -124,7 +124,8 @@ enum FixtureRoutePlanBackend {
         let constraints: Constraints
     }
 
-    /// Başlangıç ve hedef dolu ve aralıkta, bilinen araç ve etkin profili, 0…1 batarya ve çözülebilen kalkış zamanı.
+    /// Başlangıç ve hedef dolu ve aralıkta, bilinen araç, istekteki (yoksa etkin) profili aracın profillerinden biri,
+    /// 0…1 batarya ve çözülebilen kalkış zamanı. Profil aracın değilse backend'deki gibi `422`.
     /// Geçersiz istek `unavailable` (gerçek backend `422`/`404` döner; istemcide ikisi de "Rota planlanamadı").
     static func validated(_ body: Data, vehicles: [Vehicle]) throws -> ValidRequest {
         guard let dto = try? JSONDecoder().decode(PlanCreateDTO.self, from: body) else {
@@ -134,7 +135,9 @@ enum FixtureRoutePlanBackend {
         let coordinates = waypoints.compactMap { $0?.coordinate }
         guard coordinates.count == waypoints.count,
             let vehicle = vehicles.first(where: { $0.id.rawValue == dto.userVehicleID }),
-            let profile = vehicle.drivingProfiles.first(where: { $0.id == vehicle.activeProfileID }),
+            let profile = vehicle.drivingProfiles.first(where: {
+                $0.id.rawValue == dto.drivingProfileID ?? vehicle.activeProfileID.rawValue
+            }),
             let startPercent = RoutePlanMapper.percent(dto.startSocFraction),
             let departure = dto.departureTime.flatMap(PlanTime.date(from:))
         else { throw RoutePlanError.unavailable }

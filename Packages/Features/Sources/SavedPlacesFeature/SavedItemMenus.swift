@@ -19,6 +19,22 @@ enum SavedItemMenus {
             ])
     }
 
+    /// Son plan: aç ve listeden kaldır (adlandırılamaz).
+    static func recent(
+        _ plan: RecentPlan, open: @escaping () -> Void, remove: @escaping () -> Void
+    ) -> ActionMenu {
+        ActionMenu(
+            title: Text(SavedText.destinationName(of: plan)), icon: .history,
+            groups: [
+                [item("recentPlans.menu.open", "saved.menu.openPlan", .open, open)],
+                [
+                    ActionMenuItem(
+                        id: "recentPlans.menu.remove", title: Text("saved.recent.remove", bundle: .onsarj),
+                        icon: .delete, role: .destructive, action: remove)
+                ],
+            ])
+    }
+
     /// Ev ve işin adı türünden gelir; onlarda "Adı düzenle" yerine "Konumu değiştir" sunulur.
     static func place(
         _ place: SavedPlace,

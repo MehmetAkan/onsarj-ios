@@ -5,7 +5,7 @@ import OnsarjDomain
 ///
 /// - Yeni istek, süren hesabı iptal eder; yalnızca en son isteğin sonucu döner.
 /// - Hata (bağlantı yok, plan uygulanamaz, `stale_plan`) sessizdir: `nil`/`false` döner, navigasyon mevcut planla
-///   sürer (CLAUDE.md 5.5).
+///   sürer (CLAUDE.md 5.5). Sunucu bataryayı tahmin edemediyse (`batteryRequired`) bu ayrıca bildirilir.
 @MainActor
 final class PlanUpdater {
     private let replanner: any JourneyReplanning
@@ -20,26 +20,37 @@ final class PlanUpdater {
         self.sync = sync
     }
 
+    /// Hesabın sonucu.
+    enum Outcome: Equatable {
+        case plan(RoutePlan)
+        /// Batarya verilmedi ve sunucu tahmin edemedi; sürücüye sorulup istek yinelenir.
+        case batteryRequired
+        /// Hesap alınamadı ya da daha yeni bir istekle geçersiz kaldı.
+        case failed
+    }
+
     /// Hesabı başlatır ve bitmesini bekler.
     /// - Returns: Yeni plan; hesap alınamadıysa ya da daha yeni bir istekle geçersiz kaldıysa `nil`.
     func replan(_ request: JourneyReplanRequest) async -> RoutePlan? {
-        let replanner = replanner
-        return await compute { try await replanner.replan(request) }
+        guard case .plan(let plan) = await outcome(of: request) else { return nil }
+        return plan
     }
 
-    /// Bir plan hesabını (yolda yeniden plan ya da yeni hedef, "Buraya") aynı kurallarla yürütür: yeni hesap süreni
-    /// iptal eder, hata sessizdir.
-    func compute(_ work: @escaping @Sendable () async throws -> RoutePlan) async -> RoutePlan? {
+    /// Hesabı başlatır ve sonucunu döner; yeni hesap süreni iptal eder.
+    func outcome(of request: JourneyReplanRequest) async -> Outcome {
         running?.cancel()
-        let task = Task { try await work() }
+        let replanner = replanner
+        let task = Task { try await replanner.replan(request) }
         running = task
         defer { if running == task { running = nil } }
         do {
             let plan = try await task.value
-            return task.isCancelled ? nil : plan
+            return task.isCancelled ? .failed : .plan(plan)
         } catch {
-            if !task.isCancelled { log.notice("Yeni plan alınamadı: \(error)") }
-            return nil
+            if task.isCancelled { return .failed }
+            if error as? RoutePlanError == .batteryRequired { return .batteryRequired }
+            log.notice("Yeni plan alınamadı: \(error)")
+            return .failed
         }
     }
 
@@ -52,6 +63,16 @@ final class PlanUpdater {
         } catch {
             log.notice("Yeni plan uygulanamadı: \(error)")
             return false
+        }
+    }
+
+    /// Sunucunun yolculuğa yazdığı bekleyen plan (öneri için); alınamazsa `nil`.
+    func pendingPlan(_ id: RoutePlan.ID) async -> RoutePlan? {
+        do {
+            return try await replanner.pendingPlan(id)
+        } catch {
+            log.notice("Bekleyen plan alınamadı: \(error)")
+            return nil
         }
     }
 

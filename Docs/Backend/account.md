@@ -43,8 +43,11 @@ kaldırıldı.
 
 ## Rızalar (API-7d)
 
-Belgelerin güncel sürümü ve adresi `AppConfig.legal_documents`'tan gelir (`backend-eksikler.md` B-24, sözleşmede
-henüz yok). Alan yoksa rıza ekranları gösterilmez. Domain: `ConsentKind`, `Consent`, `LegalDocument`,
+Belgelerin güncel sürümü ve adresi `AppConfig.legal_documents`'tan gelir (sözleşme 1.5.0, B-24). Tanınmayan tür,
+`https` olmayan adres ve 1–32 karakter dışı sürüm atlanır. **Liste boşsa** (sunucuda belge tanımlı değil; bugünkü
+durum) rıza ekranları gösterilmez, kayıtta rıza yazılmaz ve onay alınmış sayılmaz: hesap rıza kaydı olmadan açılır,
+belgeler tanımlanınca kullanıcı "Şartlar güncellendi" onayını görür. Uygulamada yedek metin ya da adres yoktur. Kayıt
+notu yalnızca listede olan belgeleri anar (ikisi, yalnızca şartlar ya da yalnızca aydınlatma). Domain: `ConsentKind`, `Consent`, `LegalDocument`,
 `ConsentRepository`; servis: `RemoteConsentRepository`, `ConsentDTO`, `ConsentListDTO`, `RecordConsentRequestDTO`,
 `ConsentMapper`; `AppConfigDTO.legalDocuments` (`LegalDocumentDTO`, isteğe bağlı).
 

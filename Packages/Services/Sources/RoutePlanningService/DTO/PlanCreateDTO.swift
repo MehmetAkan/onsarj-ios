@@ -11,8 +11,11 @@ struct PlanCreateDTO: Codable, Equatable {
     let destination: WaypointDTO?
     /// Sırası korunan ara noktalar.
     let via: [WaypointDTO]
-    /// Garajdaki araç; backend aracın etkin sürüş profilini kullanır.
+    /// Garajdaki araç.
     let userVehicleID: String?
+    /// Aracın sürüş profili (1.5.0, B-29); yalnızca `user_vehicle_id` ile gider. Verilmezse backend etkin profili
+    /// kullanır; araçta olmayan profil `422` (alan `driving_profile_id`).
+    let drivingProfileID: String?
     /// Yola çıkıştaki batarya, 0…1.
     let startSocFraction: Double?
     /// UTC, saniye hassasiyeti.
@@ -24,6 +27,7 @@ struct PlanCreateDTO: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case origin, destination, via, preferences, constraints
         case userVehicleID = "user_vehicle_id"
+        case drivingProfileID = "driving_profile_id"
         case startSocFraction = "start_soc_fraction"
         case departureTime = "departure_time"
     }
@@ -33,6 +37,7 @@ struct PlanCreateDTO: Codable, Equatable {
         destination: WaypointDTO?,
         via: [WaypointDTO],
         userVehicleID: String?,
+        drivingProfileID: String? = nil,
         startSocFraction: Double?,
         departureTime: String?,
         preferences: UserRoutePreferencesDTO?,
@@ -42,6 +47,7 @@ struct PlanCreateDTO: Codable, Equatable {
         self.destination = destination
         self.via = via
         self.userVehicleID = userVehicleID
+        self.drivingProfileID = drivingProfileID
         self.startSocFraction = startSocFraction
         self.departureTime = departureTime
         self.preferences = preferences
@@ -49,7 +55,8 @@ struct PlanCreateDTO: Codable, Equatable {
     }
 
     /// Domain isteğinden gövde. "Benim konumum" koordinatı çözülemiyorsa ya da noktalar ikiden azsa `nil`: istek
-    /// gönderilmez. Konum dışındaki noktalar adıyla gider; yanıtta ad yoksa istekteki ad kullanılır.
+    /// gönderilmez. Konum dışındaki noktalar adıyla gider; yanıtta ad yoksa istekteki ad kullanılır. Sürüş profili
+    /// her zaman açıkça gider: plan, sürücünün o an gördüğü profille yapılır (başka cihazda etkin profil değişse de).
     init?(_ request: RoutePlanRequest) {
         guard let coordinates = request.resolvedCoordinates, coordinates.count >= 2 else { return nil }
         let waypoints = zip(request.points, coordinates)
@@ -58,7 +65,7 @@ struct PlanCreateDTO: Codable, Equatable {
             }
         self.init(
             origin: waypoints.first, destination: waypoints.last, via: Array(waypoints.dropFirst().dropLast()),
-            userVehicleID: request.vehicleID.rawValue,
+            userVehicleID: request.vehicleID.rawValue, drivingProfileID: request.drivingProfileID.rawValue,
             startSocFraction: Double(request.startBatteryPercent) / 100,
             departureTime: PlanTime.string(from: request.departureTime),
             preferences: UserRoutePreferencesDTO(request.preferences),

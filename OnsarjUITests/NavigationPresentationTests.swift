@@ -300,7 +300,7 @@ final class NavigationPresentationTests: XCTestCase {
         attachScreenshot("2-oneri")
         apply.tap()
         XCTAssertTrue(app.staticTexts["Yeni hedefe yönlendiriliyor"].waitForExistence(timeout: 30))
-        XCTAssertTrue(end.waitForExistence(timeout: 30), "Navigasyon yeni yolculukla sürmeli")
+        XCTAssertTrue(end.waitForExistence(timeout: 30), "Navigasyon aynı yolculukla yeni hedefe sürmeli")
         pause(3)
         attachScreenshot("3-yeni-hedef")
     }

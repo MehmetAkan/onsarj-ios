@@ -62,7 +62,7 @@ struct AppConfigProviderTests {
         #expect(await config.currentConfig() == nil)
     }
 
-    @Test("Yasal belgeler eşlenir; tanınmayan tür ve https olmayan adres atlanır; alan yoksa boş")
+    @Test("Yasal belgeler eşlenir; tanınmayan tür, https olmayan adres ve 1–32 dışı sürüm atlanır; alan yoksa boş")
     func legalDocuments() async throws {
         let suite = "onsarj.tests.appConfig.\(UUID().uuidString)"
         defer {
@@ -73,7 +73,8 @@ struct AppConfigProviderTests {
             ,"legal_documents":[
               {"kind":"terms","version":"2026-11","url":"https://example.com/terms"},
               {"kind":"cookies","version":"1","url":"https://example.com/cookies"},
-              {"kind":"privacy","version":"2026-11","url":"http://example.com/privacy"}]}
+              {"kind":"privacy","version":"2026-11","url":"http://example.com/privacy"},
+              {"kind":"marketing","version":"\(String(repeating: "9", count: 33))","url":"https://example.com/m"}]}
             """
         let json = String(Self.json.dropLast()) + documents
         let config = try provider(suite: suite) { _ in URLProtocolStub.Reply(200, json: json) }

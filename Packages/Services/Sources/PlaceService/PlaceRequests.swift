@@ -35,6 +35,18 @@ enum PlaceRequests {
             ])
     }
 
+    /// `GET /places/details?longitude=&latitude=&name=` → `200 PlaceDetails`; eşleşme yoksa `404`. Ad en çok 200
+    /// karakter gönderilir (sözleşme sınırı).
+    static func details(name: String, coordinate: GeoCoordinate) -> APIRequest<PlaceDetailsDTO> {
+        APIRequest(
+            method: .get, path: "/places/details",
+            query: [
+                URLQueryItem(name: "longitude", value: number(coordinate.longitude)),
+                URLQueryItem(name: "latitude", value: number(coordinate.latitude)),
+                URLQueryItem(name: "name", value: String(name.prefix(200))),
+            ])
+    }
+
     /// Yerelden bağımsız, en çok 6 ondalık (~10 cm).
     static func number(_ value: Double) -> String {
         value.formatted(

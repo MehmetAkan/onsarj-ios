@@ -5,12 +5,15 @@ import OnsarjDomain
 /// Navigasyon sürerken menüden (Kaydedilenler, Arama) seçilen yer: alt şeritte yer kartı ve "Uğra".
 struct PlacePreview: Equatable {
     let point: RoutePoint
-    /// "Uğra" için yeni plan hesaplanıyor.
+    /// "Uğra" ya da "Buraya" için yeni plan hesaplanıyor.
     var isPlanning = false
+    /// "Buraya"da sunucu bataryayı tahmin edemedi; sürücünün verdiği (düzelttiği) değer. `nil` ise sorulmadı.
+    var batteryPercent: Int?
 }
 
 /// **Uğra:** seçilen yer, geçilmemiş kullanıcı ara noktalarının önüne, sıradaki ara nokta olarak eklenir ve yolda
-/// yeniden plan istenir (`/replans`, `via`). Plan sürücü onaylamadan değişmez: sonuç öneri kartında gösterilir
+/// yeniden plan istenir (`/replans`, `via`). Batarya gönderilmez, sunucu tahmin eder; edemezse "Buraya"daki gibi
+/// sorulur (`NavigationScreenModel+Destination`). Plan sürücü onaylamadan değişmez: sonuç öneri kartında gösterilir
 /// (`ReplanProposalCard`, "Uygula" / "Şimdiki planla devam"). Hesap sürerken navigasyon mevcut planla sürer.
 /// İstek sürücüden geldiği için hata sessiz değildir: kart kapanır ve "Yeni plan alınamadı" bildirimi çıkar.
 /// Kart açılınca harita yere odaklanır; kart kapanınca kamera takibe döner.
@@ -45,34 +48,38 @@ extension NavigationScreenModel {
 
     /// "Uğra": yer sıradaki ara nokta olur, yeni plan öneri olarak sunulur.
     func addStop() async {
-        guard let preview = placePreview, !preview.isPlanning, canAddStop,
-            let coordinate = preview.point.coordinate
-        else { return }
-        guard let request = addStopRequest(to: coordinate, name: preview.point.displayName) else {
+        guard let preview = placePreview, !preview.isPlanning, canAddStop else { return }
+        guard let request = addStopRequest(for: preview) else {
             failPlacePlan()
             return
         }
-        placePreview?.isPlanning = true
-        let newPlan = await updater.replan(request)
-        guard placePreview?.point.id == preview.point.id, placePreview?.isPlanning == true else { return }
-        guard let newPlan else {
-            failPlacePlan()
-            return
-        }
-        closePlace()
-        proposal = newPlan
+        await requestPlacePlan(request, for: preview)
     }
 
-    /// İsteğin girdisi: güncel konum, bulunulan bacaktaki tahmini batarya ve yeni yerin önde olduğu ara noktalar.
-    func addStopRequest(to coordinate: GeoCoordinate, name: String?) -> JourneyReplanRequest? {
-        let status = session.status
-        guard let position = currentPosition,
-            let battery = ReplanInput.estimatedBattery(
-                stops: plan.stops, nextStopIndex: status.nextStopIndex,
-                distanceToNextStopMeters: status.distanceToNextStopMeters)
-        else { return nil }
-        let via = [JourneyReplanRequest.Waypoint(coordinate: coordinate, name: name)] + remainingWaypoints
-        return JourneyReplanRequest(journeyID: sync.journey.id, position: position, battery: battery, via: via)
+    /// İsteğin girdisi: güncel konum, yeni yerin önde olduğu ara noktalar ve (sorulduysa) sürücünün verdiği batarya.
+    func addStopRequest(for preview: PlacePreview) -> JourneyReplanRequest? {
+        guard let position = currentPosition, let coordinate = preview.point.coordinate else { return nil }
+        let via = [JourneyReplanRequest.Waypoint(coordinate: coordinate, name: preview.point.displayName)]
+        return JourneyReplanRequest(
+            journeyID: sync.journey.id, position: position,
+            battery: preview.batteryPercent.map { BatteryLevel(percent: $0) }, via: via + remainingWaypoints)
+    }
+
+    /// Yer kartından ("Uğra", "Buraya") istenen planı hesaplatır. Batarya gönderilmediyse ve sunucu tahmin
+    /// edemediyse (`batteryRequired`) kart açık kalır ve batarya sorulur; sürücü aynı düğmeyle isteği yineler.
+    func requestPlacePlan(_ request: JourneyReplanRequest, for preview: PlacePreview) async {
+        placePreview?.isPlanning = true
+        let outcome = await updater.outcome(of: request)
+        guard placePreview?.point.id == preview.point.id, placePreview?.isPlanning == true else { return }
+        switch outcome {
+        case .plan(let newPlan):
+            closePlace()
+            propose(newPlan)
+        case .batteryRequired where request.battery == nil:
+            askBattery()
+        case .batteryRequired, .failed:
+            failPlacePlan()
+        }
     }
 
     /// Kart kapanır, kamera takibe döner.

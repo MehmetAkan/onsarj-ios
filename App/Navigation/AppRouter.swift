@@ -145,6 +145,31 @@ final class AppRouter {
         stationSheet = station == nil ? nil : .detail
     }
 
+    /// Haritada bir yer simgesine dokunuldu: yer kartı açılır (açık bir istasyon ya da yer kartı varsa onun yerine
+    /// geçer). Liste açıkken harita dokunmaya kapalıdır.
+    func placeTapped(_ point: RoutePoint) {
+        if case .list = stationSheet { return }
+        guard !isRouteOpen else { return }
+        selectedStation = nil
+        placeDetailsPhase = .searching
+        stationSheet = .place(point)
+    }
+
+    /// Açık yer kartının ayrıntı bölümünün durumu; kart boyu ve yükleniyor göstergesi buna bağlıdır.
+    private(set) var placeDetailsPhase = PlaceDetailsPhase.searching
+
+    /// Yer kartının ayrıntı bölümü durum bildirdi.
+    func placeDetailsPhaseChanged(_ phase: PlaceDetailsPhase) {
+        placeDetailsPhase = phase
+    }
+
+    /// Yer kartında "Yol tarifi al": kart kapanır, ardından Hedefler "Benim konumum → yer" ile açılır (aramadan yer
+    /// seçmekle aynı yol).
+    func placeDirectionsRequested(_ point: RoutePoint) {
+        pendingRouteDraft = RouteDraft(fromCurrentLocationTo: point)
+        closeStationSheet()
+    }
+
     /// Listeden itilen detay değişti (karta dokunuldu veya geri dönüldü); harita o istasyonu seçer.
     func listSelectionChanged(_ station: Station?) {
         selectedStation = station
@@ -335,6 +360,18 @@ enum StationSheet: Equatable {
     case detail
     /// Şimşekten açılan yakındaki istasyonlar listesi; detaylar listenin içinde itilir.
     case list(StationListOrigin)
+    /// Haritada dokunulan yerin kartı (hastane, müze, AVM…).
+    case place(RoutePoint)
+}
+
+/// Yer kartının ayrıntı bölümünün durumu (`PlaceDetailsSection.Status`).
+enum PlaceDetailsPhase: Equatable {
+    /// Eşleşme aranıyor: kart kısa, adın yanında yükleniyor göstergesi.
+    case searching
+    /// Ayrıntılar gösteriliyor: kart orta boya büyür.
+    case shown
+    /// Ayrıntı yok (eşleşme yok, hata, bağlantı yok ya da gösterilecek bilgi yok): kart kısa kalır.
+    case hidden
 }
 
 /// "Araçlarınız" / "Araç ekle" modalının sunumu: hangi sayfayla açıldığı.

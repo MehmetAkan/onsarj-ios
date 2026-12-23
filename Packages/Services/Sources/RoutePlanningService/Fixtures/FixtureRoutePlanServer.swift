@@ -36,6 +36,8 @@ public actor FixtureRoutePlanServer {
     private let timeZone: TimeZone
     private var jobs: [String: Job] = [:]
     private var jobCount = 0
+    /// Son planların satırları (iş kimliği), en yeni başta (`+Recent`).
+    var recentIDs: [String] = []
 
     /// - Parameters:
     ///   - vehicles: İstekteki aracın ve etkin profilin kaynağı.
@@ -75,7 +77,8 @@ public actor FixtureRoutePlanServer {
     }
 
     /// Hesabı başlatır: `POST /plans` ve kayıtlı plandan hesap (`FixtureSavedPlanBackend`) aynı yoldan geçer.
-    func start(_ dto: PlanCreateDTO) async -> FixtureTransport.Response {
+    /// - Parameter recent: Plan son planlara girer mi; yolda yeniden planlar girmez.
+    func start(_ dto: PlanCreateDTO, recent: Bool = true) async -> FixtureTransport.Response {
         if scenario == .rateLimited {
             return .error(429, code: "rate_limited", headers: ["Retry-After": "\(Self.retryAfterSeconds)"])
         }
@@ -93,6 +96,7 @@ public actor FixtureRoutePlanServer {
                 to: body, jobID: id, vehicles: list, scenario: scenario, legs: legs)
         else { return .error(422, code: "validation_failed") }
         jobs[id] = Job(body: body, response: response, stations: Self.stations(in: response))
+        if recent { remember(id, body: departing(dto)) }
         return Self.status(id, PlanDTO.queued, code: 202)
     }
 
@@ -153,6 +157,14 @@ public actor FixtureRoutePlanServer {
 
     // MARK: - Kayıtlı planlar
 
+    /// İşin isteği ve bitmiş planı (`+Recent`); iş yoksa `nil`.
+    func job(_ id: String) -> (body: PlanCreateDTO, plan: PlanDTO)? {
+        guard let job = jobs[id], let body = try? JSONDecoder().decode(PlanCreateDTO.self, from: job.body),
+            let plan = try? JSONDecoder().decode(PlanDTO.self, from: job.response)
+        else { return nil }
+        return (body, plan)
+    }
+
     /// Kaydedilecek planın girdisi ve özeti (`FixtureSavedPlanBackend`); plan önerilen ya da bir alternatif
     /// olabilir. Plan yoksa ya da iptal edildiyse `nil`.
     func savedPlanSource(of planID: String) -> FixtureSavedPlanSource? {
@@ -168,9 +180,11 @@ public actor FixtureRoutePlanServer {
 
     // MARK: - Yolculuklar
 
-    /// `POST /journeys/{id}/replans`: yolculuğun etkin planının isteği (araç, hedef, tercihler) güncel konum, batarya
-    /// ve kalan ara noktalarla yeniden hesaplanır; plan yolculuğun bekleyen planı olur. Yolculuk fixture'ı ayrı
-    /// olduğu için etkin plan ve bekleyen planın yazılması dışarıdan verilir.
+    /// `POST /journeys/{id}/replans`: yolculuğun etkin planının isteği (araç, tercihler, hedef) güncel konum, batarya
+    /// ve kalan ara noktalarla yeniden hesaplanır; `destination` verilirse yeni hedefe gidilir ("Buraya"). Batarya
+    /// verilmezse fixture tahmin eder (`FixtureReplanBattery`); edemezse `422` (alan `soc_fraction`). Plan
+    /// yolculuğun bekleyen planı olur. Yolculuk fixture'ı ayrı olduğu için etkin plan ve bekleyen planın yazılması
+    /// dışarıdan verilir.
     /// - Parameters:
     ///   - activePlan: Yolculuğun etkin planının kimliği; yolculuk yoksa `nil`.
     ///   - onPending: Yeni hesap başladı: (plan, yolculuk).
@@ -192,24 +206,37 @@ public actor FixtureRoutePlanServer {
     ) async -> FixtureTransport.Response {
         let journeyID = Self.segment(1, of: request)
         guard let data = request.httpBody, let body = try? JSONDecoder().decode(JourneyReplanDTO.self, from: data),
-            (0...1).contains(body.socFraction), (body.via ?? []).count <= JourneyReplanDTO.maximumViaCount
+            body.socFraction.map((0...1).contains) ?? true,
+            (body.via ?? []).count <= JourneyReplanDTO.maximumViaCount
         else { return .error(422, code: "validation_failed") }
         guard let planID = await activePlan(journeyID),
             let job = jobs.values.first(where: { $0.stations[planID] != nil }),
             let base = try? JSONDecoder().decode(PlanCreateDTO.self, from: job.body)
         else { return .error(404, code: "not_found") }
+        let position = GeoCoordinate(latitude: body.latitude, longitude: body.longitude)
+        guard
+            let battery = body.socFraction
+                ?? FixtureReplanBattery.estimate(in: job.response, planID: planID, at: position)
+        else { return Self.batteryRequired }
         let origin = WaypointDTO(longitude: body.longitude, latitude: body.latitude, name: nil)
         let response = await start(
             PlanCreateDTO(
-                origin: origin, destination: base.destination, via: body.via ?? [],
-                userVehicleID: base.userVehicleID, startSocFraction: body.socFraction,
+                origin: origin, destination: body.destination ?? base.destination, via: body.via ?? [],
+                userVehicleID: base.userVehicleID, drivingProfileID: base.drivingProfileID, startSocFraction: battery,
                 departureTime: PlanTime.string(from: .now), preferences: base.preferences,
-                constraints: base.constraints))
+                constraints: base.constraints),
+            recent: false)
         if response.status == 202, let id = try? JSONDecoder().decode(PlanDTO.self, from: response.body).id {
             await onPending(id, journeyID)
         }
         return response
     }
+
+    /// Batarya tahmin edilemedi; istemci sürücüye sorar.
+    private static let batteryRequired = FixtureTransport.Response.json(
+        422,
+        #"{"error":{"code":"validation_failed","message":"fixture","request_id":"fixture","#
+            + #""fields":{"soc_fraction":"estimate_unavailable"}}}"#)
 
     /// Yolculuk fixture'ı için planın özeti; plan önerilen ya da bir alternatif olabilir. Plan yoksa ya da iptal
     /// edildiyse `nil`.
@@ -225,6 +252,13 @@ public actor FixtureRoutePlanServer {
             chargeStopCount: result.map { ($0.chargeStops ?? []).count })
     }
 
+    /// Yolculuk fixture'ı için planın, konuma göre kalan kısmının tahmini; plan yoksa ya da konum rotadan uzaksa
+    /// `nil` (`FixturePlanForecast`).
+    public func forecast(of planID: String, at position: GeoCoordinate) -> FixturePlanForecast? {
+        guard let job = jobs.values.first(where: { $0.stations[planID] != nil }), !job.cancelled else { return nil }
+        return FixturePlanForecast.make(from: job.response, planID: planID, at: position, now: .now)
+    }
+
     // MARK: - Yardımcılar
 
     private static let retryAfterSeconds = 30
@@ -237,7 +271,8 @@ public actor FixtureRoutePlanServer {
         else { return body }
         return PlanCreateDTO(
             origin: body.origin, destination: body.destination, via: body.via, userVehicleID: body.userVehicleID,
-            startSocFraction: body.startSocFraction, departureTime: PlanTime.string(from: departure),
+            drivingProfileID: body.drivingProfileID, startSocFraction: body.startSocFraction,
+            departureTime: PlanTime.string(from: departure),
             preferences: body.preferences, constraints: body.constraints)
     }
 

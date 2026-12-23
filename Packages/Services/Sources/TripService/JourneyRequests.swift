@@ -10,6 +10,7 @@ enum JourneyRequests {
     static let actionsPath = "/journeys/{id}/actions"
     static let checkpointsPath = "/journeys/{id}/checkpoints"
     static let appliedPlanPath = "/journeys/{id}/applied-plan"
+    static let eventsPath = "/journeys/{id}/events"
 
     /// `POST /journeys` → `201 Journey`. Plan uygulanabilir değilse `409 plan_not_feasible`, yoksa `404`, süresi
     /// dolduysa `410`.
@@ -20,6 +21,16 @@ enum JourneyRequests {
     /// `GET /journeys/{id}` → `200 Journey`.
     static func journey(_ id: Journey.ID) -> APIRequest<JourneyDTO> {
         APIRequest(method: .get, path: itemPath, pathParameters: ["id": id.rawValue])
+    }
+
+    /// `GET /journeys/{id}` → `200 JourneyDetail` (yolculuk ve tahmin; canlı akış yoksa yoklama).
+    static func detail(_ id: Journey.ID) -> APIRequest<JourneyDetailDTO> {
+        APIRequest(method: .get, path: itemPath, pathParameters: ["id": id.rawValue])
+    }
+
+    /// `GET /journeys/{id}/events` → SSE (`journey`, `forecast`).
+    static func events(_ id: Journey.ID) -> APIRequest<EmptyResponse> {
+        APIRequest(method: .get, path: eventsPath, pathParameters: ["id": id.rawValue])
     }
 
     /// `GET /journeys[?status=active]` → `200 { journeys }`, en yeni başta.

@@ -13,7 +13,8 @@ struct SavedListSource<Item: Identifiable & Equatable & Sendable>: Sendable wher
     }
 
     let items: @Sendable () async throws -> [Item]
-    let rename: @Sendable (Item.ID, String) async throws -> Item
+    /// `nil`: liste adlandırılamaz (son planlar); ekran adlandırma sunmaz.
+    let rename: (@Sendable (Item.ID, String) async throws -> Item)?
     let delete: @Sendable (Item.ID) async throws -> Void
     let failure: @Sendable (any Error) -> Failure
     /// Metin anahtarlarının öneki (ör. `saved.plans`); sonekler `SavedListModel` belgesinde.
@@ -21,7 +22,8 @@ struct SavedListSource<Item: Identifiable & Equatable & Sendable>: Sendable wher
     let maximumNameLength: Int
 }
 
-/// Kayıtlı bir listenin durumu: yükleme, yeniden adlandırma ve silme. Yerler ve planlar aynı davranışı paylaşır.
+/// Kayıtlı bir listenin durumu: yükleme, yeniden adlandırma ve silme. Yerler, planlar ve son planlar aynı davranışı
+/// paylaşır (son planlar adlandırılmaz).
 ///
 /// **Yükleme:** liste daha önce yüklendiyse yenileme sırasında eski liste kalır; yenileme başarısız olursa liste kalır
 /// ve kırmızı bildirim çıkar. İlk yükleme başarısızsa hata ve "Tekrar dene".
@@ -93,8 +95,9 @@ final class SavedListModel<Item: Identifiable & Equatable & Sendable> where Item
 
     /// - Returns: Başarısızsa düzenleme modalında gösterilecek hata metni; başarılıysa `nil`.
     func rename(_ item: Item, to name: String) async -> String? {
+        guard let rename = source.rename else { return nil }
         do {
-            let renamed = try await source.rename(item.id, name)
+            let renamed = try await rename(item.id, name)
             state = .loaded(items.map { $0.id == renamed.id ? renamed : $0 })
             toast = .success(text("renamed"))
             return nil

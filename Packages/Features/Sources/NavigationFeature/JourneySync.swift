@@ -3,7 +3,8 @@ import OnsarjDomain
 
 /// Yolculuk eylemlerinin sırası. Eylemler yerel durumda hemen uygulanır (ekran beklemez), sunucuya sırayla gider.
 ///
-/// - Bağlantı yoksa sıra bekler; bir sonraki `send`'de yeniden denenir (navigasyon durmaz, CLAUDE.md 5.5).
+/// - Bağlantı yoksa sıra bekler; bir sonraki `send`'de ya da konum turunda (`resend`) yeniden denenir (navigasyon
+///   durmaz, CLAUDE.md 5.5). Sıra her değişince cihaza yazılır; uygulama kapanıp açılınca `restore` ile geri gelir.
 /// - `versionConflict`: güncel yolculuk alınır; eylem hâlâ geçerliyse bir kez daha denenir, değilse atlanır.
 /// - Geçersiz geçiş ve diğer hatalar: eylem atlanır, günlüğe yazılır.
 @MainActor
@@ -25,11 +26,22 @@ final class JourneySync {
         pending.reduce(journey.state) { $0.applying($1) ?? $0 }
     }
 
+    /// Cihazda saklanan bekleyen eylemleri sıranın başına alır ve göndermeyi dener (navigasyon açılırken).
+    func restore() async {
+        let kept = await repository.pendingActions(for: journey.id)
+        guard !kept.isEmpty else { return }
+        pending = kept + pending
+        await flush()
+    }
+
     /// Eylem yerel duruma göre geçerliyse sıraya ekler; sonra sırayı gönderir.
     /// - Parameter isValid: Eylemin hangi durumda anlamlı olduğu (ör. yalnızca `created` iken `start`).
     func send(_ action: JourneyAction, when isValid: (JourneyState) -> Bool) async {
         let state = localState
-        if isValid(state), state.applying(action) != nil { pending.append(action) }
+        if isValid(state), state.applying(action) != nil {
+            pending.append(action)
+            await keep()
+        }
         await flush()
     }
 
@@ -51,7 +63,13 @@ final class JourneySync {
         while let action = pending.first {
             guard await deliver(action) else { return }
             pending.removeFirst()
+            await keep()
         }
+    }
+
+    /// Sıranın cihazdaki kopyası.
+    private func keep() async {
+        await repository.keepPendingActions(pending, for: journey.id)
     }
 
     /// - Returns: Eylem sıradan çıkarılmalı mı (gönderildi ya da atlandı); bağlantı yoksa `false`.

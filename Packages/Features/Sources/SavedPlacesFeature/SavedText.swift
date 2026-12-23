@@ -21,7 +21,7 @@ enum SavedText {
     }
 
     /// Kartın değerleri, sırayla süre, mesafe ve şarj durağı; bilinmeyen değer atlanır.
-    static func metrics(of plan: SavedPlan, locale: Locale = .current) -> [Metric] {
+    static func metrics(of plan: some PlanCardContent, locale: Locale = .current) -> [Metric] {
         var metrics: [Metric] = []
         if let minutes = plan.totalDurationMinutes {
             metrics.append(Metric(icon: .planDriving, text: TravelFormat.duration(minutes: minutes, locale: locale)))
@@ -35,19 +35,19 @@ enum SavedText {
         return metrics
     }
 
-    /// "Kaydedildi: 7 Ara 2026".
-    static func savedDate(_ plan: SavedPlan, locale: Locale = .current) -> String {
+    /// Kartın tarih satırı: `key` anahtarlı metin ("Kaydedildi: 7 Ara 2026", "Planlandı: 7 Ara 2026").
+    static func date(of plan: some PlanCardContent, key: String, locale: Locale = .current) -> String {
         let date = plan.createdAt.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
-        return format("saved.plans.savedOn", date)
+        return format(key, date)
     }
 
     /// Başlangıcın adı; adsız başlangıç "Benim konumum"dur (plan sonucundaki ad önerisiyle aynı).
-    static func originName(of plan: SavedPlan) -> String {
+    static func originName(of plan: some PlanCardContent) -> String {
         plan.origin.name ?? localized("routePlanning.currentLocation")
     }
 
     /// Hedefin adı; adsızsa "Kayıtlı konum".
-    static func destinationName(of plan: SavedPlan) -> String {
+    static func destinationName(of plan: some PlanCardContent) -> String {
         plan.destination.name ?? localized("saved.plans.unnamedPoint")
     }
 }

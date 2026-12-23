@@ -18,7 +18,7 @@ struct OpenSourceLicense: Identifiable, Hashable, Sendable {
         OpenSourceLicense(id: "license-mapbox-common-ios", name: "Mapbox Common"),
         OpenSourceLicense(id: "license-turf-swift", name: "Turf for Swift"),
         OpenSourceLicense(id: "license-phonenumberkit", name: "PhoneNumberKit"),
-        OpenSourceLicense(id: "license-lucide", name: "Lucide Icons"),
+        OpenSourceLicense(id: "license-tabler", name: "Tabler Icons"),
     ]
 
     /// Kaynak başlığını lisans metninden ayıran satır.

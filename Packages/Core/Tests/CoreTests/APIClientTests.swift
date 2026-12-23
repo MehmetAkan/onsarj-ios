@@ -167,6 +167,25 @@ struct APIClientTests {
         #expect(request.timeoutInterval == 30)
     }
 
+    @Test("Çok parçalı form: Content-Type sınırı taşır, gövde dosya alanı ve kapanış sınırıyla biter")
+    func sendsMultipartForm() async throws {
+        let seen = OSAllocatedUnfairLock<URLRequest?>(initialState: nil)
+        let api = try client(tokens: StaticTokens(token: "access-1")) { request in
+            seen.withLock { $0 = request }
+            return URLProtocolStub.Reply(204)
+        }
+        var form = MultipartForm(boundary: "sinir")
+        form.appendFile(name: "image", filename: "avatar.jpg", mimeType: "image/jpeg", data: Data("JPEG".utf8))
+        _ = try await api.send(APIRequest<EmptyResponse>(method: .put, path: "/me/avatar", form: form))
+        let request = try #require(seen.withLock { $0 })
+        #expect(request.httpMethod == "PUT")
+        #expect(request.value(forHTTPHeaderField: "Content-Type") == "multipart/form-data; boundary=sinir")
+        let expected =
+            "--sinir\r\nContent-Disposition: form-data; name=\"image\"; filename=\"avatar.jpg\"\r\n"
+            + "Content-Type: image/jpeg\r\n\r\nJPEG\r\n--sinir--\r\n"
+        #expect(String(bytes: form.body, encoding: .utf8) == expected)
+    }
+
     @Test("Türkçe ve diğer diller tr; kimliksiz uç nokta token göndermez")
     func turkishAndUnauthorized() async throws {
         let seen = OSAllocatedUnfairLock<URLRequest?>(initialState: nil)

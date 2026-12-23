@@ -59,6 +59,12 @@ enum JourneyMapper {
             action: name(of: action.kind), expectedVersion: expectedVersion, stationID: action.stationID?.rawValue)
     }
 
+    /// Cihazda saklanan eylem; bilinmeyen adlı kayıt `nil`.
+    static func action(from dto: JourneyActionDTO) -> JourneyAction? {
+        guard let kind = actionKind(named: dto.action) else { return nil }
+        return JourneyAction(kind: kind, stationID: nonEmpty(dto.stationID).map(Station.ID.init))
+    }
+
     // MARK: - Durum ve eylem adları
 
     static let stateNames: [String: JourneyState] = [

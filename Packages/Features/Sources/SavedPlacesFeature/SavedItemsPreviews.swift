@@ -29,9 +29,11 @@ struct SavedItemsPreviews: PreviewProvider {
                 SavedItemsView(
                     sources: SavedItemsSources(
                         savedPlaces: PreviewSavedPlaceList(isEmpty: isEmpty),
-                        savedPlans: PreviewSavedPlanList(isEmpty: isEmpty)),
+                        savedPlans: PreviewSavedPlanList(isEmpty: isEmpty),
+                        recentPlans: PreviewRecentPlanList(isEmpty: isEmpty)),
                     actions: SavedItemsActions(
-                        onClose: {}, onOpenPlan: { _ in }, onOpenPlace: { _ in }, onAddPlace: { _ in })
+                        onClose: {}, onOpenPlan: { _ in }, onOpenRecentPlan: { _ in }, onOpenPlace: { _ in },
+                        onAddPlace: { _ in })
                 )
             }
     }

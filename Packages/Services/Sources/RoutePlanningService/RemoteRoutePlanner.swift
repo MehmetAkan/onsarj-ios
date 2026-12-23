@@ -94,6 +94,13 @@ public struct RemoteRoutePlanner: RoutePlanning, JourneyReplanning {
         return try RoutePlanMapper.storedPlan(from: final, id: id)
     }
 
+    public func pendingPlan(_ id: RoutePlan.ID) async throws -> RoutePlan {
+        let dto = try await send(PlanRequests.plan(id.rawValue, geometry: .simplified), missingPlan: .expired)
+        guard dto.status == PlanDTO.succeeded else { throw RoutePlanError.failed(retryable: true) }
+        guard dto.feasibility == PlanDTO.feasible else { throw RoutePlanMapper.infeasibility(of: dto) }
+        return try RoutePlanMapper.storedPlan(from: dto, id: id.rawValue)
+    }
+
     // MARK: - Hesabı başlatma
 
     /// Hesabı başlatan istek: kayıtlı plandan açıldıysa ve kısıt yoksa kayıtlı girdiyle

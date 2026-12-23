@@ -4,7 +4,8 @@ import OnsarjDomain
 
 /// Alt şeridin değerleri: varış saati, kalan süre, kalan mesafe, rotadaki konum ve sıradaki durak. Kalan süreye ve
 /// varış saatine kalan şarj durakların planlanan şarj süreleri eklenir (SDK yalnızca sürüşü bilir; sürüş süresi
-/// trafiği hesaba katar).
+/// trafiği hesaba katar). Sunucunun etkin plana ait tahmini varsa varış saati ve sıradaki durağın bataryası ondan
+/// gelir (durak `i`, planın `i + 1`. noktasıdır; başlangıç 0); tahminde o durak yoksa planın değeri kalır.
 struct NavigationSummary: Equatable {
     let arrival: Date?
     /// Hedefe kalan süre: sürüş ve kalan şarj süreleri.
@@ -17,17 +18,23 @@ struct NavigationSummary: Equatable {
     /// Plana göre sıradaki durağa varıştaki batarya.
     let nextStopBatteryPercent: Int?
 
-    init(status: NavigationStatus, stops: [RoutePlanStop], now: Date) {
+    init(status: NavigationStatus, stops: [RoutePlanStop], forecast: JourneyForecast? = nil, now: Date) {
         let index = status.nextStopIndex
-        let charging = stops.dropFirst(index).compactMap { $0.charging?.chargeMinutes }.reduce(0, +)
-        remainingTime = status.drivingTimeRemaining.map { $0 + Double(charging * 60) }
-        arrival = remainingTime.map { now.addingTimeInterval($0) }
+        if let forecast {
+            arrival = forecast.destination.arrival
+            remainingTime = max(0, forecast.destination.arrival.timeIntervalSince(now))
+        } else {
+            let charging = stops.dropFirst(index).compactMap { $0.charging?.chargeMinutes }.reduce(0, +)
+            remainingTime = status.drivingTimeRemaining.map { $0 + Double(charging * 60) }
+            arrival = remainingTime.map { now.addingTimeInterval($0) }
+        }
         routePosition = status.routePosition
         remainingMeters = status.distanceRemainingMeters
         let next = stops.indices.contains(index) ? stops[index] : nil
         nextStopName = next.flatMap(Self.name(of:))
         nextStopIsCharge = next?.isCharge ?? false
-        nextStopBatteryPercent = next?.arrivalBatteryPercent
+        nextStopBatteryPercent =
+            forecast?.point(at: index + 1)?.arrivalBattery.percent ?? next?.arrivalBatteryPercent
     }
 
     static func name(of stop: RoutePlanStop) -> String? {

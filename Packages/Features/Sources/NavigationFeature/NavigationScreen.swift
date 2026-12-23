@@ -21,6 +21,7 @@ public struct NavigationScreen<MenuPage: View>: View {
     @State private var openMenu: NavigationMenuPage?
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     /// Üst bandın ve alt şeridin yüksekliği; harita kamerası ve süsleri bunların arasında kalır.
     @State private var topHeight: CGFloat = 0
     @State private var bottomHeight: CGFloat = 0
@@ -80,6 +81,10 @@ public struct NavigationScreen<MenuPage: View>: View {
             model.closeChargeStops()
         }
         .task { await model.start() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .inactive else { return }
+            model.setLiveUpdatesActive(phase == .active)
+        }
         .statusToast(
             model.toast, placement: .top, closeLabel: Text("common.close", bundle: .onsarj),
             onDismiss: model.dismissToast
@@ -132,7 +137,11 @@ public struct NavigationScreen<MenuPage: View>: View {
         } else if let card = model.stopCard {
             StopActionCard(
                 content: card, onPrimary: primaryAction, onSkip: { Task { await model.skipStop() } },
-                onAdjustBattery: model.adjustBattery)
+                onSetBattery: model.setBattery)
+        } else if let check = model.batteryCheck {
+            BatteryCheckCard(
+                check: check, onSet: model.setCheckedBattery,
+                onConfirm: { Task { await model.confirmBatteryCheck() } }, onDismiss: model.dismissBatteryCheck)
         } else if let proposal = model.proposal {
             ReplanProposalCard(
                 // Yeni hedefe giden planda mevcut varışla fark anlamsızdır.
@@ -141,7 +150,7 @@ public struct NavigationScreen<MenuPage: View>: View {
         } else if let preview = model.placePreview {
             PlaceActionCard(
                 preview: preview, canAddStop: model.canAddStop, onAddStop: { Task { await model.addStop() } },
-                onGoHere: model.canChangeDestination ? { Task { await model.goHere() } } : nil,
+                onGoHere: { Task { await model.goHere() } }, onSetBattery: model.setPlaceBattery,
                 onCancel: model.dismissPlace)
         } else if model.chargeStops.isOpen {
             ChargeStopsStrip(
@@ -163,7 +172,8 @@ public struct NavigationScreen<MenuPage: View>: View {
     }
 
     private var summary: NavigationSummary {
-        NavigationSummary(status: model.session.status, stops: model.stops, now: .now)
+        NavigationSummary(
+            status: model.session.status, stops: model.stops, forecast: model.liveForecast, now: .now)
     }
 
     private var routingBanner: some View {

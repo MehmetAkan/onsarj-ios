@@ -34,6 +34,18 @@ struct OtpVerifyRequestDTO: Encodable, Sendable {
 
 /// `PATCH /me` istek gövdesi (belgede adsız şema). Yalnızca ad gönderilir; tanınmayan alan sunucuda
 /// `400 invalid_json` olur.
+/// `PATCH /me` gövdesi, ad ve soyad ayrı (1.5.0). İkisi her zaman birlikte gönderilir: yalnızca `full_name`'i olan
+/// hesapta biri eksik giderse sunucu adı ondan türetir. Boş `family_name` soyadı siler.
+struct UpdateNameRequestDTO: Encodable, Sendable, Equatable {
+    let givenName: String
+    let familyName: String
+
+    enum CodingKeys: String, CodingKey {
+        case givenName = "given_name"
+        case familyName = "family_name"
+    }
+}
+
 struct UpdateMeRequestDTO: Encodable, Sendable {
     let fullName: String
 

@@ -5,7 +5,8 @@ import SwiftUI
 
 /// Navigasyon sürerken menüden seçilen yerin kartı: üstte yerin bilgisi (ad, adres), altında eylemler ("Uğra",
 /// "Buraya", "Vazgeç"). "Buraya" yalnızca sunulabiliyorsa görünür; "Uğra" ile yan yana sığmazsa alt alta dizilir.
-/// Yeni plan hesaplanırken eylemlerin yerinde bekleme görünür.
+/// Yeni plan hesaplanırken eylemlerin yerinde bekleme görünür. "Uğra" ya da "Buraya"da sunucu bataryayı tahmin
+/// edemezse kart bataryayı sorar (ana sayfadaki çubukla); sürücü aynı düğmelerle isteği bu değerle yineler.
 ///
 /// Bilgi ve eylem bölümleri ayrıdır: yerin ayrıntıları (fotoğraf, puan, yorum) ileride bilgi bölümüne eklenir,
 /// eylemler değişmez. Ara nokta sınırı doluysa "Uğra" pasiftir ve nedeni yazılır.
@@ -15,6 +16,8 @@ struct PlaceActionCard: View {
     let onAddStop: () -> Void
     /// "Buraya"; `nil` ise düğme gösterilmez.
     let onGoHere: (() -> Void)?
+    /// Sorulan bataryayı çubuktan ayarla.
+    let onSetBattery: (Int) -> Void
     let onCancel: () -> Void
 
     var body: some View {
@@ -22,6 +25,8 @@ struct PlaceActionCard: View {
             details
             if preview.isPlanning {
                 planning
+            } else if let percent = preview.batteryPercent {
+                batteryQuestion(percent)
             } else {
                 actions
             }
@@ -70,6 +75,21 @@ struct PlaceActionCard: View {
             PrimaryButton("navigation.place.goHere", bundle: .onsarj, action: onGoHere)
                 .accessibilityIdentifier("navigation.place.goHere")
         }
+    }
+
+    @ViewBuilder
+    private func batteryQuestion(_ percent: Int) -> some View {
+        Text("navigation.place.batteryQuestion", bundle: .onsarj)
+            .font(Typography.secondary)
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        BatteryPicker(percent: percent, onSet: onSetBattery)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.md) { planButtons }
+            VStack(spacing: Spacing.md) { planButtons }
+        }
+        SecondaryButton("common.cancel", bundle: .onsarj, action: onCancel)
+            .accessibilityIdentifier("navigation.place.cancel")
     }
 
     private var planning: some View {

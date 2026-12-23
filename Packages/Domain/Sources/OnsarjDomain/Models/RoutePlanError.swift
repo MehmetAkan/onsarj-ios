@@ -15,4 +15,7 @@ public enum RoutePlanError: Error, Sendable, Equatable {
     case expired
     /// Bağlantı yok ya da istek zaman aşımına uğradı.
     case offline
+    /// Yolda yeniden planda batarya verilmedi ve sunucu tahmin edemedi (`422`, `soc_fraction`); batarya sürücüye
+    /// sorulup istek yinelenir.
+    case batteryRequired
 }

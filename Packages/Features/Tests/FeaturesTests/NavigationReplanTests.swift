@@ -111,9 +111,13 @@ struct NavigationReplanTests {
 
 /// Bataryaya göre plan veren yavaş planlayıcı: %0 hata verir; iptal edilen hesap iptal hatası fırlatır.
 private struct SlowReplanner: JourneyReplanning {
+    func pendingPlan(_ id: RoutePlan.ID) async throws -> RoutePlan {
+        throw RoutePlanError.unavailable
+    }
+
     func replan(_ request: JourneyReplanRequest) async throws -> RoutePlan {
-        guard request.battery.percent > 0 else { throw RoutePlanError.unavailable }
+        guard let battery = request.battery, battery.percent > 0 else { throw RoutePlanError.unavailable }
         try await Task.sleep(for: .milliseconds(100))
-        return NavigationReplanTests.plan("plan_\(request.battery.percent)")
+        return NavigationReplanTests.plan("plan_\(battery.percent)")
     }
 }

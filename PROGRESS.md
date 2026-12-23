@@ -133,6 +133,673 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 126 — Navigasyon: "Duraktan ayrıldınız" batarya kartı yenilendi
+2026-12-23
+
+**Ne yapıldı**
+- `BatteryCheckCard` sadeleşti. Kartın yeni düzeni:
+  - Üstte başlık ve açıklama, sağ üstte "×". "×", "Geç" ve "Vazgeç" yazan ikinci düğmenin yerini aldı; VoiceOver
+    aynı etiketi okuyor.
+  - Ortada ana sayfadaki araç kartıyla aynı büyük yüzde ve aynı batarya çubuğu var.
+  - En altta tek ana düğme bulunuyor.
+- Proje sahibinin isteği iki noktada uygulandı: −/+ düğmeleri ve başlıktaki batarya simgesi kaldırıldı.
+- Ana sayfanın batarya çubuğu iki ekranda ortak kullanılsın diye `DesignSystem`'e taşındı:
+  - `Components/BatteryLevelSlider`: yüzdeyi, dolgu rengini ve VoiceOver etiketini dışarıdan alıyor; davranışı
+    aynı.
+  - `PercentText.emphasized`: yüzde işaretini küçük yazıyor; araç kartından çıkarıldı.
+- Şarj durağı kartı ("Şarj bitti") ve "Uğra" / "Buraya" kartındaki batarya sorusu da aynı çubuğa geçti (proje
+  sahibinin onayı). Üç kart ortak `NavigationFeature/Components/BatteryPicker`'ı (büyük yüzde + çubuk) kullanıyor;
+  −/+ satırı (`BatteryAdjustRow`) ve `batteryStep` silindi.
+- Bant rengini `VehicleCard.batteryColor` ve `BatteryPicker.color` veriyor; eşikler Domain'de duruyor.
+- Modelde −/+ işlevlerinin yerine `setCheckedBattery`, `setBattery` ve `setPlaceBattery` var; değeri 0…100'e
+  çekiyorlar.
+- Kullanılmayan `navigation.stop.battery.increase` ve `.decrease` metinleri silindi.
+
+**Dosyalar**
+- Eklenen:
+  - `Packages/Features/Sources/NavigationFeature/Components/BatteryPicker.swift`
+  - `Packages/Core/Sources/DesignSystem/Components/BatteryLevelSlider.swift` (HomeMapFeature'dan taşındı)
+  - `Packages/Core/Sources/DesignSystem/PercentText.swift`
+- Silinen: `HomeMapFeature/Components/BatteryLevelSlider.swift`, `NavigationFeature/Components/BatteryAdjustRow.swift`
+- Değişen:
+  - `HomeMapFeature/Components/VehicleCard.swift`
+  - `NavigationFeature/Components/BatteryCheckCard.swift`
+  - `NavigationFeature/NavigationScreenModel+Departure.swift`
+  - `NavigationFeature/Components/StopActionCard.swift`, `Components/PlaceActionCard.swift`
+  - `NavigationFeature/NavigationScreenModel.swift`, `NavigationScreenModel+Destination.swift`
+  - `NavigationFeature/NavigationScreen.swift` (yalnızca kartların bağlantısı)
+  - `Localizable.xcstrings`
+  - `FeaturesTests/NavigationDepartureTests.swift`, `NavigationPlaceTests.swift`, `NavigationDestinationTests.swift`
+
+**Kararlar**
+- Ortak çubuk Domain'i bilmiyor; `DesignSystem` Domain'e bağımlı değil. Rengi bu yüzden çağıran veriyor.
+
+**Doğrulama**
+- `verify.sh quick` geçti: `lint 0:04 · build 0:17 · tests(Core) 0:04 · tests(Features) 0:30 · toplam 0:56`.
+- Üç kartın açık tema görüntüsü geçici bir `ImageRenderer` testiyle alındı; test dosyası silindi.
+
+**Bilinen eksikler**
+- Kart canlı bir yolculukta denenmedi, çünkü sahte veride duraktan ayrılma durumu kurulmuyor.
+
+**Sıradaki adım**
+- Proje sahibinin görünüm geri bildirimi.
+
+## Adım 125 — API 1.5.0: profilin Domain dışı kısmı, plan isteğinde sürüş profili, yasal metinler
+2026-12-23
+
+**Ne yapıldı**
+- **6. adım (Domain onayı bekliyor, CLAUDE.md 2.6):**
+  - Networking'e çok parçalı form gövdesi eklendi (`MultipartForm`, `APIRequest(form:)`, `contentType`).
+  - `ProfileFeature/AvatarImage` fotoğrafı hazırlıyor: her biçimden (HEIC dahil) JPEG üretiyor, yönü düzeltiyor,
+    uzun kenarı en çok 2048 piksel yapıyor, EXIF ve GPS'i atıyor, 5 MB sınırını aşınca kaliteyi düşürüyor.
+  - `UserDTO` artık `given_name`, `family_name` ve `avatar_url` alanlarını okuyor. Yeni istekler: ad ve soyadla
+    `PATCH /me`, `PUT` ve `DELETE /me/avatar`.
+  - Sahte backend sözleşmedeki ad kurallarını (`FixtureNameUpdate`) ve fotoğraf sınırlarını
+    (`FixtureAuthBackend+Avatar`) uyguluyor.
+  - Bunların hiçbiri henüz ekrana bağlı değil.
+- **7. adım:** Plan isteği `driving_profile_id`'yi (aracın etkin profili) her zaman açıkça gönderiyor. Yolda
+  yeniden planlar profili koruyor. Sahte backend istekteki profili kullanıyor; araçta olmayan profili reddediyor.
+- **8. adım:** Rıza akışı önceden vardı ve sözleşmeyle karşılaştırıldı. Yapılan iki düzeltme:
+  - Sözleşmeye uymayan uzunluktaki sürüm atlanıyor (1–32 karakter).
+  - Kayıt notu yalnızca listede olan belgeleri anıyor. Sunucu tek belge tanımlarsa diğerinin bağlantısı görünmüyor.
+- **Bugünkü durum (liste `[]`):**
+  - Kayıtta not görünmüyor ve rıza yazılmıyor.
+  - "Şartlar güncellendi" çıkmıyor.
+  - Pazarlama anahtarı gizli.
+  - Uygulamada yedek metin ya da adres yok.
+  - Belgeler tanımlanınca kayıtlı kullanıcılar onay ekranını görecek.
+
+**Dosyalar**
+- Eklenen:
+  - `Packages/Core/Sources/Networking/MultipartForm.swift`
+  - `Packages/Features/Sources/ProfileFeature/AvatarImage.swift`
+  - `Packages/Services/Sources/AuthService/Fixtures/FixtureNameUpdate.swift`
+  - `Packages/Services/Sources/AuthService/Fixtures/FixtureAuthBackend+Avatar.swift`
+  - Testler: `ServicesTests/AccountProfileFixtureTests.swift`, `ServicesTests/PlanDrivingProfileTests.swift`,
+    `FeaturesTests/AvatarImageTests.swift`
+- Değişen:
+  - Networking: `APIRequest.swift`, `APIClient.swift`, `Fixtures/FixtureTransport.swift` (hata alanı)
+  - AuthService: `AuthRequests.swift`, `DTO/SessionDTO.swift`, `DTO/PhoneSignInDTOs.swift`,
+    `Fixtures/FixtureAuthBackend.swift`
+  - RoutePlanningService: `DTO/PlanCreateDTO.swift`, `Fixtures/FixtureRoutePlanServer.swift`,
+    `Fixtures/FixtureRoutePlanBackend.swift`
+  - EntitlementService: `DTO/AppConfigMapper.swift`, `DTO/AppConfigDTO.swift`,
+    `Fixtures/FixtureAppConfigBackend.swift`
+  - AuthFeature: `Components/SignUpConsentNotice.swift`
+  - `Localizable.xcstrings` (`consent.signup.notice.terms`, `.privacy`)
+  - Testler: `CoreTests/APIClientTests.swift`, `ServicesTests/RoutePlanTests.swift`,
+    `ServicesTests/AppConfigProviderTests.swift`, `FeaturesTests/ConsentFeatureTests.swift`
+  - Belgeler: `Docs/Backend/routes.md`, `account.md`, `api-1.5.0-uyum.md`
+
+**Kararlar**
+- Domain değişiklikleri yazılmadı. Proje sahibine sorulacak liste koordinatörde. Bu adımın ilgili kalemleri:
+  `UserAccount`, `AccountRepository` ve `AccountRepositoryError` (6. adım), `RouteAvoidance.unpaved` (7. adım).
+  8. adım Domain değişikliği gerektirmiyor.
+- Eski hesapta ad ve soyad alanları bugünkü tahminle dolu geliyor. Sürücü bir alanı değiştirip kaydederse ikisi
+  birlikte gidiyor; iki alan da kaydetmeden önce ekranda görünüyor (koordinatörün düzeltmesi).
+- `422 driving_profile_id` "Rota planlanamadı" (`unavailable`) olarak gösteriliyor; profil başka cihazdan
+  silinmişse olur.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓; Core 74, Services 233, Features 94 test geçti —
+  `lint 0:04 · build 0:15 · tests(Core) 0:03 · tests(Features) 0:22 · tests(Services) 0:05 · toplam 0:49`.
+- Henüz ekran olmadığı için UI testi koşulmadı.
+
+**Bilinen eksikler**
+- 6. adımın ekranı ve Domain kısmı: profil fotoğrafı, ad ve soyadın ayrı kaydı.
+- 7. adım: `unpaved` ve plan sonucunda profilin gösterimi.
+- `GET /app-config` dile göre değişiyor. Cihazdaki son bilinen yapılandırma dil değişince yenilenene kadar eski
+  dilin adreslerini taşıyabilir.
+
+**Sıradaki adım**
+- Proje sahibinin Domain onayından sonra 6. adımın ekranı ve 7. adımın `unpaved` kısmı.
+
+## Adım 124 — API 1.5.0 uyumu 5. adım: son planlar (`/me/recent-plans`)
+2026-12-23
+
+**Ne yapıldı**
+- Kaydedilenler'in en altına "Son planlar" bölümü eklendi. Bölüm `GET /me/recent-plans?limit=20` ile en çok 20 satır
+  gösteriyor, en yeni başta. Kartta başlık hedefin adı; altında güzergâh, süre, mesafe, şarj durağı sayısı ve
+  "Planlandı: …" satırı var.
+- Karta dokunmak Hedefler'i satırın noktalarıyla açıyor ve plan `POST /plans` ile kendiliğinden hesaplanıyor. İstek
+  yeni bir `Idempotency-Key` alıyor; araç, batarya ve tercihler güncel. Adsız başlangıç "Benim konumum" sayılıyor.
+- Üç nokta menüsünde "Aç" ve "Listeden kaldır" var. Kaldırmak `DELETE /me/recent-plans/{plan_id}` gönderiyor, onay
+  sormuyor ve planı silmiyor. Kaldırma iyimser: `404` kaldırılmış sayılıyor, başka hatada satır yerine dönüyor.
+- Bağlantı yokken: liste cihazda tutulmuyor. İlk yüklemede hata mesajı ve "Tekrar dene" çıkıyor. Liste önceden
+  yüklendiyse eski liste kalıyor ve kırmızı bildirim çıkıyor. Misafir Kaydedilenler'e ulaşamıyor (K-30).
+- Sahte backend başlatılan planları sunucu kurallarıyla tutuyor: aynı noktalar tek satır, yolda yeniden plan yok,
+  en çok 20 satır.
+- Plan kartı ortak oldu: `SavedPlanCard` yerine `PlanCard`. Kayıtlı plan ve son plan aynı görünümü kullanıyor;
+  `SavedListModel` adlandırılamayan listeyi destekliyor.
+
+**Dosyalar**
+- Eklenen dosyalar:
+  - Domain: `Packages/Domain/Sources/OnsarjDomain/Models/RecentPlan.swift`, `Protocols/RecentPlans.swift`.
+  - RoutePlanningService: `RecentPlanRequests.swift`, `RemoteRecentPlans.swift`, `DTO/RecentPlanDTOs.swift`,
+    `DTO/RecentPlanMapper.swift`, `Fixtures/FixtureRecentPlanBackend.swift`,
+    `Fixtures/FixtureRoutePlanServer+Recent.swift`.
+  - SavedPlacesFeature: `RecentPlansSection.swift`, `Components/PreviewRecentPlanList.swift`,
+    `Components/PlanCard.swift`. Bu dosya `SavedPlanCard.swift`'in yerini aldı.
+  - Testler: `ServicesTests/RecentPlansTests.swift`, `FeaturesTests/RecentPlansModelTests.swift`.
+- Değişen dosyalar:
+  - RoutePlanningService: `Fixtures/FixtureRoutePlanServer.swift` (son planlara kayıt, yolda yeniden plan hariç),
+    `DTO/SavedPlanMapper.swift`.
+  - SavedPlacesFeature: `SavedItemsView.swift`, `SavedItemsSources.swift`, `SavedListModel.swift`,
+    `SavedListSources.swift`, `SavedItemMenus.swift`, `SavedText.swift`, `SavedPlansSection.swift`,
+    `SavedPlan+RouteDraft.swift`, `SavedItemsPreviews.swift`.
+  - App: `App/Composition/BackendDependencies.swift`, `AppDependencies.swift`,
+    `App/Navigation/SavedItemsSheet.swift`, `DriveSavedPlacesSheet.swift`.
+  - Diğer: `Localizable.xcstrings` (`saved.recent.*`), `OnsarjUITests/SavedPlansPresentationTests.swift`,
+    `Docs/Backend/routes.md`, `README.md`, `api-1.5.0-uyum.md`.
+
+**Kararlar**
+- `POST /me/recent-plans/{id}/plans` kullanılmıyor. Satır `POST /plans` ile yeniden hesaplanıyor. Gerekçeler:
+  - güncel araç, batarya ve tercihler geçerli olur;
+  - silinmiş araç hatası (`422 user_vehicle_id`) doğmaz;
+  - `RoutePlanRequest` değişmez.
+  Gerekirse sonradan eklenebilir.
+- Domain'e `RecentPlan` ve `RecentPlans` eklendi. Bu, adım 5 planının parçası. Hatalar `SavedPlanError` ile taşınıyor.
+- Cihazda daha önce saklanan son plan yoktu; geçiş ya da veri silme gerekmedi.
+- "Güncel değil" işareti yapılmadı. Karar proje sahibinde.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓.
+  - Testler: Core ✓, Domain 83 ✓, Services 227 ✓ (son planlar dahil), Features ✓.
+  - Süre: `lint 0:03 · build 0:24 · tests(Core) 0:04 · tests(Domain) 0:03 · tests(Features) 0:31 ·
+    tests(Services) 0:03 · toplam 1:08`.
+  - Yeni Features testleriyle tekrar: `lint 0:04 · build 0:09 · tests(Features) 0:18 · toplam 0:31`.
+- `verify.sh ui SavedPlansPresentationTests` (iPhone 17): üç test ✓. Bunlardan biri yeni:
+  `testRecentPlanOpenAndRemove` (son plan görünür, açılınca yeniden hesaplanır, tek satır kalır, listeden kaldırılır).
+  Süre: `build 0:13 · ui 2:30 · toplam 2:43`.
+- iOS 18 denetimi yapılmadı.
+
+**Bilinen eksikler**
+- Son planların satırında araç ve sürüş profili gösterilmiyor.
+- Liste bağlantı yokken boş geliyor. Çevrimdışı önbellek K-06 ve K-26 kararına bağlı.
+
+**Sıradaki adım**
+- API 1.5.0 adım 6: profil (B-23). Domain `User` değişecek; onay gerekiyor.
+
+## Adım 123 — API 1.5.0 uyumu 4. adım: canlı yolculuk (akış, tahmin, bekleyen plan, durak eylemleri)
+2026-12-23
+
+**Ne yapıldı**
+- Canlı akış: `GET /journeys/{id}/events` (`journey`, `forecast`) `Last-Event-ID` ile dinleniyor; 5 dakikada kapanınca
+  1 sn sonra yeniden bağlanılıyor. Akış açılamaz, koparsa, `429` dönerse ya da olaysız kapanırsa 15 sn'de bir
+  `GET /journeys/{id}` yoklanıyor, 60 sn sonra akış yeniden deneniyor. Uygulama arka plana geçince akış ve yoklama
+  duruyor (konum bildirimi sürüyor), ön plana dönünce yeniden açılıyor.
+- Tahmin alt şeritte: etkin plana ait tahmin varsa varış saati ve sıradaki durağın bataryası ondan geliyor. Tahmin
+  gelmezse son tahmin 5 dakika kullanılıyor, sonra planın değerlerine dönülüyor (değerler gidip gelmiyor).
+  `below_reserve` görülürse plan başına bir kez yeni plan isteniyor ve öneri olarak sunuluyor.
+- Sunucunun yazdığı bekleyen plan (`pending_plan_id`) `GET /plans/{id}` ile alınıp öneri kartında sunuluyor; sürücü
+  onaylamadan uygulanmıyor, reddedilen plan bir daha kendiliğinden sunulmuyor.
+- Batarya sunucuya bırakıldı: "Uğra", "Durağı atla", sapma ve rezerv uyarısı `soc_fraction` göndermiyor. `422`'de
+  "Uğra"/"Buraya" yer kartında, "Durağı atla" batarya kartında soruyor; sapma ve rezerv bir kez istemci tahminiyle
+  sessizce yineleniyor. "Şarj bitti" sürücünün değerini göndermeye devam ediyor.
+- Bağlantı yokken biriken durak eylemleri cihaza yazılıyor ve navigasyon yeniden açılınca sırayla gönderiliyor.
+  Sürücü düğmeye basmadan duraktan 300 m uzaklaşırsa durak temkinli kapanıyor (basmadıysa `skip_charger`, şarjdaysa
+  `finish_charging`) ve sürüşü kesmeyen kart gerçek bataryayı soruyor; "Kaydet" ölçülmüş seviye olarak bildirip yeni
+  plan istiyor.
+- Sahte backend: `/events` ve `JourneyDetail.forecast`; tahmin plan fixture'ından son konuma göre hesaplanıyor.
+
+**Dosyalar**
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/JourneyForecast.swift`,
+  `Protocols/JourneyLiveUpdating.swift`; `Packages/Services/Sources/TripService/RemoteJourneyLiveUpdates.swift`,
+  `DTO/JourneyForecastDTOs.swift`, `DTO/JourneyForecastMapper.swift`, `Fixtures/FixtureJourneyForecast.swift`;
+  `RoutePlanningService/Fixtures/FixturePlanForecast.swift`; `Packages/Features/Sources/NavigationFeature/`
+  `NavigationScreenModel+Live.swift`, `NavigationScreenModel+Replan.swift`, `NavigationScreenModel+Departure.swift`,
+  `Components/BatteryCheckCard.swift`; testler `ServicesTests/JourneyLiveUpdatesTests.swift`,
+  `FeaturesTests/NavigationLiveTests.swift`, `FeaturesTests/NavigationDepartureTests.swift`.
+- Değişen: Domain `JourneyRepository.swift` (bekleyen eylemleri saklama), `JourneyReplanning.swift` (`pendingPlan`);
+  TripService `JourneyLocalStore.swift`, `RemoteJourneyRepository.swift`, `JourneyMapper.swift`,
+  `JourneyRequests.swift`, `Fixtures/FixtureJourneyBackend.swift`, `+Support.swift`; RoutePlanningService
+  `RemoteRoutePlanner.swift`, `Fixtures/FixtureRoutePlanServer.swift`; NavigationFeature `NavigationScreenModel.swift`,
+  `+Place.swift`, `+Destination.swift`, `JourneySync.swift`, `PositionReporter.swift`, `PlanUpdater.swift`,
+  `NavigationSummary.swift`, `NavigationScreen.swift` (batarya kartı, `scenePhase`), `Components/PlaceActionCard.swift`
+  (batarya sorusunda iki düğme); `App/Composition/BackendDependencies.swift`, `AppDependencies.swift`,
+  `App/Navigation/DriveCoordinator.swift`; `Localizable.xcstrings` (`navigation.batteryCheck.*`); testler
+  `NavigationFeatureTests.swift`, `NavigationPlaceTests.swift`, `NavigationDestinationTests.swift`,
+  `NavigationReplanTests.swift`, `JourneyCheckpointTests.swift`; `Docs/Backend/journeys.md`, `README.md`,
+  `api-1.5.0-uyum.md`.
+
+**Kararlar**
+- Domain eklemeleri (`JourneyForecast`, `JourneyLiveUpdating`, `JourneyReplanning.pendingPlan`, bekleyen eylem
+  saklama) koordinatörün onayladığı adım 4 planının parçası.
+- Akış `TripService`'te yazıldı; `LiveUpdateService` boş kaldı (yolculuk eşlemesi ve istekleri `TripService`'te,
+  ikiye bölmek kopya üretirdi). Hedef değişmedi.
+- Koordinatörün düzeltmeleri uygulandı: düğmeye basmadan ayrılış temkinli (şarj edilmemiş sayılır, batarya sorulur);
+  sunucunun bekleyen planı öneri kartında. `finish_charging` sözleşmede batarya taşımıyor, sunucu planlanan seviyeyi
+  varsayıyor; bu yüzden batarya kartı var.
+- Batarya kartı ve yer kartındaki batarya sorusunun metni ve tasarımı proje sahibinin onayına açık.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Domain 83, Services 224, Features (canlı yolculuk, duraktan ayrılma, Uğra,
+  Buraya dahil) ✓ — `lint 0:03 · build 0:10 · tests(Domain) 0:04 · tests(Features) 0:32 · tests(Services) 0:06 ·
+  toplam 0:55`.
+- `verify.sh ui` (iPhone 17): `testSavedPlaceAddStop`, `testGoHereSwitchesDestination`,
+  `testDriveOpensNavigationAndEnds` ✓ — `build 0:12 · ui 1:55 · toplam 2:07`.
+- iOS 18 denetimi ve simülatörde tahminin alt şeritte gözle görülmesi yapılmadı.
+
+**Bilinen eksikler**
+- Bağlantı yokken ekranda "güncel değil" işareti yok; tahmin 5 dakika sonra bırakılıp planın değerlerine dönülüyor.
+- `on_route: false` için ayrı yeniden plan yok (sapma SDK'nın yeni rotasıyla ele alınıyor).
+- Sunucunun bekleyen planı başka bir kart açıkken gelirse, bir sonraki `journey` olayına kadar sunulmuyor.
+- Başka cihazdan bitirilen yolculuk (`journey` olayında bitmiş durum) navigasyonu kapatmıyor; akış bitiyor.
+
+**Sıradaki adım**
+- API 1.5.0 adım 5: son planlar (B-22).
+
+## Adım 122 — Navigasyonda manevra kartı ve alt menü modernleşti
+
+**Tarih:** 2026-12-23
+
+**Ne yapıldı**
+- Üstteki manevra kartı dolu siyah/beyaz zeminden bulanık, yarı saydam sistem malzemesine (`.regularMaterial`) geçti;
+  ince kenar çizgisi (`Theme.borderSubtle`) ve yüzen öğelerin gölgesi (`Theme.shadowFloating`) eklendi. Metin
+  `Theme.textPrimary`; "Saydamlığı Azalt" açıkken iOS malzemeyi kendiliğinden dolu zemine çevirir.
+- Yön oku yumuşak, yuvarlatılmış bir karonun içine alındı (`Theme.infoSubtle` zemin, `Theme.onInfoSubtle` ok;
+  `Radius.field`, iç boşluk `Spacing.md`). Ok `Typography.title` boyutunda; karo yazı boyutuyla birlikte büyür.
+- Alt menünün simgeleri `Typography.sectionTitle`'dan `Typography.title`'a büyütüldü.
+- Alt menüde arama çizgi hali (`AppIcon.search`) oldu; şarj, Kaydedilenler ve Ayarlar dolu kaldı (proje sahibi).
+  Artık kullanılmayan `AppIcon.searchFilled` ve `tabler-search-filled` asset'i silindi.
+
+**Dosyalar**
+- Değişen: `Packages/Features/Sources/NavigationFeature/Components/ManeuverBanner.swift`,
+  `Components/NavigationMenuBar.swift`, `NavigationMenuItem.swift`, `Packages/Core/Sources/DesignSystem/AppIcon.swift`
+- Silinen: `DesignSystem/Resources/Media.xcassets/Tabler/tabler-search-filled.imageset`
+
+**Kararlar**
+- Yeni renk token'ı açılmadı; ok karosu mevcut `infoSubtle` çiftini (açık mavi, durum anlamı yok) kullanır ve rota
+  rengiyle uyumludur.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:04 · build 0:32 · tests(Core) 0:06 · tests(Domain) 0:02 · tests(Features) 0:45 ·
+  tests(Services) 0:12 · toplam 1:42. Geçti.
+- `verify.sh ui NavigationPresentationTests/testMapControls` (iPhone 17, iOS 27), açık tema: build 0:11 · ui 1:00 ·
+  toplam 1:11; koyu tema: build 0:09 · ui 0:58 · toplam 1:09. İkisi de geçti; ekran görüntüleriyle iki temada
+  kart ve menü kontrol edildi.
+
+**Ek düzeltme (proje sahibi, aynı gün)**
+- Kartın gölgesi yarı saydam zeminin içinden görünüp yön oku karosu gölgeli gibi duruyordu. Gölge artık ayrı bir
+  katmanda ve kartın kapladığı alan maskeyle oyuluyor; yalnızca kartın dışına düşüyor.
+- Ok karosu daha yumuşak: yeni `Theme.infoSoft` zemini (açık `blue50`, koyu `blue950` %50), önceki zemin rengi
+  `Theme.infoSubtle` artık karonun kenarlığı. Değişen: `SemanticColors.swift`, `ManeuverBanner.swift`.
+- Doğrulama: `verify.sh quick` lint 0:04 · build 0:32 · tests(Core) 0:08 · tests(Features) 0:44 · toplam 1:28;
+  `verify.sh ui NavigationPresentationTests/testMapControls` açık tema toplam 1:14, koyu tema toplam 1:10. Geçti.
+
+**Bilinen eksikler**
+- iOS 18 simülatöründe ayrıca bakılmadı; malzeme ve gölge iOS 17'den beri aynı API.
+
+**Sıradaki adım**
+- Proje sahibinin görsel geri bildirimi.
+
+---
+
+## Adım 121 — API 1.5.0 uyumu 3. adım: "Buraya" aynı yolculukta (`/replans` + `destination`)
+2026-12-23
+
+**Ne yapıldı**
+- "Buraya" artık yeni yolculuk açıp eskisini iptal etmiyor. Aynı yolculuğa `POST /journeys/{id}/replans` gidiyor:
+  güncel konum ve `destination`; `via` ve `soc_fraction` gönderilmiyor (batarya sunucuda tahmin ediliyor). Araç,
+  tercihler ve kaçınılan istasyonlar etkin plandan sunucuda alınıyor.
+- Yeni plan yine öneri kartında; "Uygula" ile `applied-plan` gönderiliyor, navigasyon aynı yolculukla yeniden başlıyor.
+  Plan alınamazsa "Yeni plan alınamadı", uygulanamazsa "Yeni hedefe geçilemedi"; eski navigasyon sürüyor.
+- `422` + `fields.soc_fraction` → yeni `RoutePlanError.batteryRequired`. Yer kartı açık kalıyor, "Batarya tahmin
+  edilemedi..." yazısı ve ±5 batarya satırı çıkıyor (başlangıç: uygulamanın tahmini); "Buraya" yeniden basılınca istek
+  bu değerle yineleniyor. Batarya satırı "Şarj bitti" kartıyla ortak bileşene alındı (`BatteryAdjustRow`).
+- Sahte backend: `replans` `destination`'ı kullanıyor; `soc_fraction` yoksa `FixtureReplanBattery` tahmin ediyor,
+  rotadan 30 km'den uzaksa `422 soc_fraction` dönüyor.
+- Silinen: iki yolculuklu akış (`switchDestination`), `NavigationDestinationChanging`, `DriveDestinationPlanner`.
+
+**Dosyalar**
+- Eklenen: `Packages/Features/Sources/NavigationFeature/Components/BatteryAdjustRow.swift`,
+  `Packages/Services/Sources/RoutePlanningService/Fixtures/FixtureReplanBattery.swift`.
+- Değişen: `Packages/Domain/Sources/OnsarjDomain/Protocols/JourneyReplanning.swift` (batarya isteğe bağlı,
+  `destination`), `Models/RoutePlanError.swift` (`batteryRequired`); `RoutePlanningService/DTO/JourneyReplanDTO.swift`,
+  `RemoteRoutePlanner+Errors.swift`, `Fixtures/FixtureRoutePlanServer.swift`; `NavigationFeature/PlanUpdater.swift`,
+  `NavigationScreenModel.swift`, `NavigationScreenModel+Destination.swift`, `NavigationScreenModel+Place.swift`,
+  `NavigationScreen.swift`, `Components/PlaceActionCard.swift`, `Components/StopActionCard.swift`;
+  `RoutePlanningFeature/PlanResultModel+Failure.swift`; `App/Navigation/DriveCoordinator.swift`;
+  `Localizable.xcstrings` (`navigation.place.batteryQuestion`, iki yorum); testler `JourneyReplanTests.swift`,
+  `NavigationDestinationTests.swift`, `NavigationPlaceTests.swift`, `NavigationReplanTests.swift`,
+  `OnsarjUITests/NavigationPresentationTests.swift` (mesaj); `Docs/Backend/journeys.md`, `README.md`,
+  `api-1.5.0-uyum.md`.
+- Silinen: `NavigationFeature/NavigationDestinationChanging.swift`, `App/Navigation/DriveDestinationPlanner.swift`.
+
+**Kararlar**
+- Domain değişikliği (`JourneyReplanRequest.battery` isteğe bağlı + `destination`, `RoutePlanError.batteryRequired`)
+  koordinatörün onayladığı adım 3 planının parçası.
+- Batarya sorusu ayrı ekran değil, yer kartında; metin ve tasarım proje sahibinin onayına açık.
+- "Uğra", sapma ve durak atlama kendi tahminini göndermeye devam ediyor (adım 4).
+- journeys.md'deki "iki bitmemiş yolculuk" sorusu kapandı.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core 10+73, Domain 83, Services 220, Features 90 test ✓ —
+  `lint 0:03 · build 0:11 · tests(Core) 0:04 · tests(Domain) 0:02 · tests(Services) 0:05 · toplam 1:25` (o koşuda
+  Features Mapbox gerektiren bir testle çöktü, test çıkarıldı); son koşu `lint 0:04 · build 0:08 ·
+  tests(Features) 0:19 · toplam 0:32`.
+- `verify.sh ui NavigationPresentationTests/testGoHereSwitchesDestination` (iPhone 17, iOS 27) ✓ —
+  `build 0:13 · ui 0:54 · toplam 1:07`. Karaman'a "Buraya" → öneri kartı → "Uygula" → "Yeni hedefe yönlendiriliyor".
+
+**Bilinen eksikler**
+- Batarya sorusu kartı birim testle doğrulandı, ekranda (UI testi ya da ekran görüntüsü) görülmedi.
+- Başarılı "Uygula"nın birim testi yok (navigasyon oturumu Mapbox anahtarı istiyor); UI testi kapsıyor.
+- iOS 18 denetimi yapılmadı.
+
+**Sıradaki adım**
+- API 1.5.0 uyumu 4. adım: canlı yolculuk (SSE / yoklama), "Uğra" ve sapmada `soc_fraction`'ın bırakılması.
+
+## Adım 120 — API 1.5.0 uyumu 2. adım: haritada dokunulan yerin ayrıntısı backend'den
+2026-12-23
+
+**Ne yapıldı**
+- Haritada dokunulan yerin kartındaki ayrıntı artık `GET /places/details`'ten geliyor (B-32). Kart davranışı aynı:
+  kısa açılır, gösterge döner; bilgi gelince büyür; `404`, hata ya da boş yanıtta kısa kalır.
+- Gösterilenler: fotoğraf şeridi (her fotoğrafın altında yazar ve lisans), puan, açık/kapalı ve haftalık saatler (ya da
+  ham metin ve saat kaynağı), adres, telefon, web sitesi; en altta `attributions`. Yorumlar ve oy sayısı gösterilmez
+  (backend hep boş verir). Yüklenemeyen fotoğraf sessizce gizlenir. Yanıt cihazda saklanmaz.
+- Domain'e `PlaceDetails` modelleri ve `PlaceDetailsProviding` protokolü; Services'e DTO, eşleyici, `RemotePlaceDetails`
+  ve DEBUG fixture (Anıtkabir, Bilkent Şehir Hastanesi).
+- Commit edilmemiş Google Places UI Kit bağlantısı kaldırıldı: `PlaceDetailsDependencies.swift`, Info.plist anahtarı,
+  `Secrets.xcconfig.template` ve `ci_post_clone.sh` satırları (üçü HEAD ile aynı), SwiftLint kuralı, `verify.sh` test
+  listesi. Yedek `git stash` içinde (`google-ayrim-gecici`), silinmedi. ADR-0001 "yerini başka karara bıraktı" yapıldı.
+- `AppIcon`'a `phone` ve `website` (Tabler `phone`, `world`) eklendi; 5 yeni metin (tr+en).
+
+**Dosyalar**
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/PlaceDetails.swift`, `.../Protocols/PlaceDetailsProviding.swift`;
+  `Packages/Services/Sources/PlaceService/DTO/PlaceDetailsDTO.swift`, `PlaceDetailsMapper.swift`,
+  `RemotePlaceDetails.swift`, `Fixtures/FixturePlaceDetails.swift`;
+  `Packages/Features/Sources/PlaceDetailFeature/PlaceDetailsModel.swift`, `PlaceDetailText.swift`,
+  `PlaceDetailsSection.swift`, `Components/PlacePhotoStrip.swift`, `Components/PlaceInfoRows.swift`;
+  `Tabler/tabler-phone.imageset`, `Tabler/tabler-world.imageset`; testler `RemotePlaceDetailsTests.swift`,
+  `PlaceDetailsModelTests.swift`.
+- Değişen: `PlaceRequests.swift`, `FixturePlaceBackend.swift`, `PlaceDetailView.swift` (yorum), `AppIcon.swift`,
+  `Localizable.xcstrings`, `App/Composition/BackendDependencies.swift`, `AppDependencies.swift`,
+  `App/.../MapSheetContent.swift`, `App/RootView.swift`, `App/Navigation/AppRouter.swift`, `.swiftlint.yml`,
+  `Tooling/Scripts/verify.sh`, `Docs/Backend/places.md`, `README.md`, `api-1.5.0-uyum.md`,
+  `Docs/Decisions/ADR-0001-google-places-ui-kit.md`.
+- Silinen: `App/Composition/PlaceDetailsDependencies.swift`.
+
+**Kararlar**
+- `mapbox_id` gönderilmiyor: harita simgesine dokununca kimlik gelmiyor; eşleştirme ad + konumla sunucuda.
+- Navigasyondaki yer kartı değişmedi (koordinatörün talimatı).
+- `Config/Secrets.xcconfig`'teki Google anahtarına dokunulmadı; silmek proje sahibinde.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Features 3 test ✓ — `lint 0:04 · build 0:09 · tests(Features) 0:16 · toplam 0:29`.
+- Aynı adımda önceki koşu: Core 10+73, Domain 83, Services 217 test ✓ —
+  `lint 0:03 · build 0:10 · tests(Core) 0:07 · tests(Domain) 0:04 · tests(Services) 0:05 · toplam 0:29`.
+- iPhone 17 (fixture): Anıtkabir simgesinde kart büyüdü, puan ve fotoğraf atfı göründü; uzaktaki aynı adlı park
+  etiketinde (404) kısa kaldı.
+
+**Bilinen eksikler**
+- `Packages/GooglePlacesKit/` klasörü ve proje dosyasındaki `PlaceDetailsKit` bağlantısı duruyor; proje sahibi Xcode'dan
+  çıkarınca klasör ve `.swiftlint.yml`'deki `.build` hariç tutması silinecek. Uygulama bu ara halde derleniyor.
+- Yüklenemeyen fotoğrafın simülatörde gizlendiği ve kaydırılmış kartın tamamı ekran görüntüsüyle doğrulanamadı
+  (simülatör başka oturumca yeniden başlatıldı); model testi gizlemeyi kapsıyor.
+- UI testi koşulmadı (proje sahibi test zamanını söyleyecek).
+
+**Sıradaki adım**
+- API 1.5.0 uyumu 3. adım: "Buraya".
+
+## Adım 119 — API 1.5.0: sözleşme farkı, uyum planı ve 1. adım (bitiş nedeni, terk edilen yolculuk)
+
+Tarih: 2026-12-23
+
+**Ne yapıldı**
+- `Docs/Backend/onsarj-api.json`'ın 1.5.0 olduğu ve backend'in mobil özetiyle uyuştuğu doğrulandı; 1.4.0'a (son commit)
+  göre fark şema şema çıkarıldı. Kaldırılan uç ya da şema yok; bugünkü istemciyi bozan değişiklik yok.
+- Sekiz adımlık uyum sırası ve her adımın kısa planı `Docs/Backend/api-1.5.0-uyum.md`'ye yazıldı.
+- `JourneyDTO`'ya `end_reason` eklendi (cihazdaki kayıtta da saklanır). Davranış `state`'e göre kalır: `abandoned` ve
+  `replaced`'da `state` `cancelled` olduğu için açılıştaki sürdürme sorusu sunucunun kapattığı yolculuğu sormaz, cihazdaki
+  yolculuk kaydı ve plan kopyası silinir. Domain değişmedi.
+- `FixtureJourneyBackend` sözleşmedeki kuralı uyguluyor: bitişte `end_reason` (durumun adı); `created`/`navigating`'de
+  12 saat, `at_charger`/`charging`/`paused`'da 36 saat haber gelmezse her istekten önce `cancelled` + `abandoned`.
+- `yanki.wav` denetlendi: `App/Resources/Sounds/` altında, depoda kayıtlı ve derlenen `Onsarj.app`'in kökünde
+  (16 bit PCM, 0,84 sn). `PushNotifications` modülü boş olduğu için yeni yük biçimi (`type`, `target {screen, id}`,
+  `notification_id`) yalnızca `Docs/Backend/notifications.md`'ye yazıldı.
+
+**Dosyalar**
+- Eklenen: `Docs/Backend/api-1.5.0-uyum.md`, `Docs/Backend/notifications.md`
+- Değişen: `Packages/Services/Sources/TripService/DTO/JourneyDTOs.swift`,
+  `Packages/Services/Sources/TripService/Fixtures/FixtureJourneyBackend.swift`,
+  `Packages/Services/Sources/TripService/Fixtures/FixtureJourneyBackend+Support.swift`,
+  `Packages/Services/Tests/ServicesTests/JourneyRepositoryTests.swift`, `Docs/Backend/journeys.md`,
+  `Docs/Backend/README.md`, `PROGRESS.md`
+
+**Kararlar ve açık noktalar**
+- `end_reason` Domain'e taşınmadı: bugün onu gösteren ekran yok (yolculuk geçmişi yazılmadı). Gerekirse Domain değişikliği
+  olarak sorulur.
+- CLAUDE.md K-09 bildirim yükünü eski adlarla (`tip`, `hedef: {ekran, id}`) anlatıyor; karar defterini proje sahibi
+  güncellemeli.
+- Proje sahibine soru: bağlantı yokken açılışta cihazdaki yolculuk 12/36 saatten eskiyse (sunucu büyük olasılıkla
+  kapatmıştır) sürdürme yine sorulsun mu? Bugün soruluyor; navigasyon cihazda sürer, sunucuya giden eylemler atlanır.
+- `unpaved`: istemci tanımadığı kaçınmayı atıyor, tercih kaydedilirse başka cihazın seçtiği `unpaved` silinir (adım 7).
+
+**Doğrulama**
+- `swift test --filter JourneyRepositoryTests` (Services): 6 test geçti (2 yeni: terk edilen yolculuk, bitiş nedeni).
+- `Tooling/Scripts/verify.sh quick`: lint ✓, derleme ✓, Services 211 test ✓ —
+  `lint 0:04 · build 0:10 · tests(Services) 0:06 · toplam 0:21`.
+- UI testi koşulmadı: yeni ekran ya da akış yok.
+
+**Bilinen eksikler**
+- `GET /journeys/{id}` artık `forecast` taşıyor; istemci okumuyor (adım 4). `replaces_journey_id` gönderilmiyor (adım 3).
+
+**Sıradaki adım**
+- Adım 2: haritada dokunulan yerin ayrıntısı (`GET /places/details`) ve Google kartının kaldırılması
+  (`api-1.5.0-uyum.md`).
+
+---
+
+## Adım 118 — Ana sayfadaki "Araç ekle" düğmesi sadeleşti
+
+Tarih: 2026-12-23
+
+**Ne yapıldı**
+- Araç yokken görselin altındaki siyah birincil düğme (`PrimaryButton`) kaba bulunduğu için, görsel gelmeden önceki açık
+  gri düğmeye (`ActionTileButton`) dönüldü: zemin `Theme.backgroundCard` (açıkta gri, koyuda koyu gri), yazı
+  `Theme.textPrimary`, `Typography.buttonSmall`, yükseklik en az 44 pt.
+- Düğmenin zemini kartla aynı ton olduğundan araç yok halinde gri kart zemini kaldırıldı; görsel doğrudan sayfa zemininde,
+  düğme altında. Görselle düğme arası `Spacing.md`'ye indi, kartın ek iç boşlukları kalktı.
+- Çok büyük yazı boyutunda görsel yine gizlenir, yalnızca düğme kalır. `ActionTileButton` yeniden kullanımda.
+
+**Dosyalar**
+- Değişen: `Packages/Features/Sources/HomeMapFeature/Components/VehicleCard.swift`
+
+**Kararlar**
+- "Önceki versiyonun rengi" Adım 112'den önceki düz "Araç ekle" düğmesinin rengi olarak okundu.
+
+**Doğrulama**
+- `swiftlint` (VehicleCard.swift) temiz; `verify-ios.sh --package Features` geçti (5:10).
+- `verify.sh quick` (iPhone 17): lint ✓, derleme ✓; Core, Features, GooglePlacesKit ve Services testleri bu içerikle
+  daha önce geçtiği için atlandı. Süre: `lint 0:03 · build 0:09 · toplam 0:12`. İlk koşu, o sırada başka bir görevin
+  düzenlediği `FixtureJourneyBackend.swift` yüzünden derlemede kaldı; dosya tamamlanınca geçti.
+- Ekran görüntüleri simge görevinin kurulumunda alınıyor.
+
+**Bilinen eksikler**
+- `GaragePresentationTests/testEmptyGarageOpensBrandsDirectly` yeniden koşulmadı (erişilebilirlik etiketi "Araç ekle"
+  değişmedi).
+
+**Sıradaki adım**
+- Proje sahibinin onayıyla commit.
+
+---
+
+## Adım 117 — Harita düğmelerinde ve navigasyon alt menüsünde dolu simgeler
+
+Tarih: 2026-12-22
+
+**Ne yapıldı**
+- Proje sahibinin isteğiyle harita üzerindeki yüzen düğmelerin ve navigasyonda haritaya dokununca altta çıkan menünün
+  simgeleri Tabler'ın dolu (`-filled`) haline geçti.
+- Harita düğmeleri: şimşek (`nearbyChargers`) `bolt` dolu; konumuma dön (`recenter`) `navigation` dolu. Dönüş davranışı
+  aynı: takipte uç yukarı, harita kayınca 45° sağ üste. Konumuma dön ana haritada, navigasyonda ve haritadan yer seçmede
+  aynı simge olduğu için üçünde de dolu.
+- Navigasyon alt menüsü: arama `search` dolu, şarj `bolt` dolu, kaydedilenler `bookmark` dolu (`savedSelected`),
+  ayarlar `settings` dolu. `AppIcon`'a `searchFilled`, `chargerFilled`, `settingsFilled` eklendi; aramadaki,
+  ayarlardaki ve diğer ekranlardaki çizgi halleri değişmedi.
+- Çizgiden oluşan simgeler (menü `menu-2`, yakınlaştır `plus`, uzaklaştır `minus`, kapat `x`) değişmedi: Tabler'ın
+  `menu-2`, `plus`, `x` dolu halleri çizgi haliyle birebir aynı, `minus`'un dolu hali yok.
+
+**Dosyalar**
+- Eklenen: `DesignSystem/Resources/Media.xcassets/Tabler/tabler-bolt-filled.imageset`, `tabler-search-filled.imageset`,
+  `tabler-settings-filled.imageset`
+- Değişen: `DesignSystem/AppIcon.swift`, `NavigationFeature/NavigationMenuItem.swift`
+
+**Kararlar**
+- Dolu simge yerleri proje sahibinin belirlediği yerlerle sınırlı (CLAUDE.md 6.9). Haritadaki istasyon pinlerine dokunulmadı.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core 83 test ✓, Features 91 test ✓; GooglePlacesKit atlandı (aynı içerik).
+  Süre: `lint 0:03 · build 0:21 · tests(Core) 0:05 · tests(Features) 0:50 · toplam 1:19`.
+
+**Bilinen eksikler**
+- Uygulama içi ekran görüntüleri simülatöre yeniden kurulum gerektirdiği için proje sahibinin onayını bekliyor.
+
+**Sıradaki adım**
+- Proje sahibinin uygulamada kontrolü; commit onayı.
+
+---
+
+## Adım 116 — Simge seti Lucide'dan Tabler Icons'a geçti
+
+Tarih: 2026-12-22
+
+**Ne yapıldı**
+- Uygulamadaki 87 Lucide simgesinin tamamı Tabler Icons (@tabler/icons 3.61.0, MIT) karşılığıyla değişti
+  (proje sahibinin kararı, 2026-12-22). Karşılığı olmayan simge kalmadı; Lucide uygulamadan tamamen çıktı.
+- Çizgi (outline) hali kullanıldı. Bugün dolu görünen beş yer (yer imi, kalp, yıldız, bayrak, yol tarifi oku)
+  Tabler'ın dolu (`-filled`) haliyle kaldı. Başka dolu simge yok; hangilerinin dolu olacağını proje sahibi söyleyecek.
+- Aynı anlamda birden çok Tabler simgesi varken daha modern olan seçildi (ev `smart-home`, şarj durağı
+  `charging-pile`, manevralar `arrow-bear-*`, `u-turn-left`, `arrow-rotary-straight`, `arrow-merge`). U dönüşü
+  artık "geri al"dan ayrı bir simge (önce ikisi de `undo-2` idi), bu yüzden asset sayısı 88.
+- "Konumuma dön" Tabler `navigation` (içi boş): takipte uç yukarı, harita kayınca 45° sağ üste; davranış değişmedi.
+- Simgeler `Media.xcassets/Tabler/` klasöründe (`tabler-<ad>`). Klasör adı bilerek `Icons` değil: `.gitignore`'daki
+  `Icon?` kalıbı `Icons`'a uyuyor (Adım 115 bulgusu); yeni klasör bu kalıba uymadığı için dosyalar git'te görünür.
+  SVG'ler Xcode için sadeleştirildi: `currentColor` → `#000000`, `class` ve görünmez 24×24 çerçeve yolu çıkarıldı.
+- Hakkında > Açık kaynak lisansları'nda Lucide yerine Tabler Icons (MIT) var. CLAUDE.md 6.9 Tabler'a göre güncellendi.
+
+**Eski → yeni adlar** (Lucide → Tabler)
+
+- `arrow-right` → `arrow-right`
+- `arrow-up-down` → `arrows-down-up`
+- `arrow-up-left` → `arrow-bear-left`
+- `arrow-up-right` → `arrow-bear-right`
+- `arrow-up` → `arrow-up`
+- `ban` → `ban`
+- `banknote` → `cash`
+- `battery-charging` → `battery-charging`
+- `battery-medium` → `battery-2`
+- `bed-double` → `bed`
+- `bookmark` → `bookmark`
+- `bookmark-fill` → `bookmark` (dolu)
+- `briefcase` → `briefcase`
+- `car` → `car`
+- `check` → `check`
+- `chevron-down` → `chevron-down`
+- `chevron-left` → `chevron-left`
+- `chevron-right` → `chevron-right`
+- `circle-alert` → `alert-circle`
+- `circle-check` → `circle-check`
+- `circle-user` → `user-circle`
+- `circle-x` → `circle-x`
+- `clock` → `clock`
+- `coffee` → `coffee`
+- `copy` → `copy`
+- `corner-up-left` → `corner-up-left`
+- `corner-up-right` → `corner-up-right`
+- `credit-card` → `credit-card`
+- `ellipsis-vertical` → `dots-vertical`
+- `ellipsis` → `dots`
+- `flag-fill` → `flag` (dolu)
+- `flag` → `flag`
+- `grip-horizontal` → `grip-horizontal`
+- `hand-heart` → `heart-handshake`
+- `heart-fill` → `heart` (dolu)
+- `heart` → `heart`
+- `history` → `history`
+- `house` → `smart-home`
+- `id-card` → `id`
+- `info` → `info-circle`
+- `leaf` → `leaf`
+- `locate-fixed` → `current-location`
+- `log-out` → `logout`
+- `map-pin-pen` → `map-pin-cog`
+- `map-pin` → `map-pin`
+- `map` → `map`
+- `menu` → `menu-2`
+- `merge` → `arrow-merge`
+- `milestone` → `road`
+- `minus` → `minus`
+- `monitor-smartphone` → `devices`
+- `mosque` → `building-mosque`
+- `navigation-2-fill` → `navigation` (dolu)
+- `navigation-2` → `navigation`
+- `nfc` → `nfc`
+- `pencil` → `pencil`
+- `pill` → `pill`
+- `plug-zap` → `charging-pile`
+- `plus` → `plus`
+- `rabbit` → `rocket`
+- `refresh-cw` → `refresh`
+- `rotate-ccw` → `arrow-rotary-straight`
+- `route` → `route`
+- `search` → `search`
+- `settings` → `settings`
+- `share` → `share-2`
+- `shield-check` → `shield-check`
+- `ship` → `ship`
+- `shopping-cart` → `shopping-cart`
+- `signpost` → `sign-right`
+- `sliders-horizontal` → `adjustments-horizontal`
+- `smartphone` → `device-mobile`
+- `split` → `arrow-fork`
+- `square-arrow-out-up-right` → `external-link`
+- `square-parking` → `parking`
+- `star-fill` → `star` (dolu)
+- `toilet` → `toilet-paper`
+- `toy-brick` → `horse-toy`
+- `trash-2` → `trash`
+- `triangle-alert` → `alert-triangle`
+- `undo-2` → `arrow-back-up` (geri al), `u-turn-left` (U dönüşü)
+- `user-round` → `user`
+- `utensils` → `tools-kitchen-2`
+- `wifi` → `wifi`
+- `x` → `x`
+- `zap` → `bolt`
+- `zoom-in` → `zoom-in`
+
+**Dosyalar**
+- Eklenen: `Packages/Core/Sources/DesignSystem/Resources/Media.xcassets/Tabler/` (88 imageset),
+  `Packages/Features/Sources/ProfileFeature/Resources/license-tabler.txt`
+- Değişen: `Packages/Core/Sources/DesignSystem/AppIcon.swift` (`Source.lucide` → `Source.tabler`, belge yorumları),
+  `Packages/Features/Sources/ProfileFeature/OpenSourceLicense.swift`, `CLAUDE.md` (6.9)
+- Silinen: `Packages/Core/Sources/DesignSystem/Resources/Media.xcassets/Icons/` (87 Lucide imageset),
+  `Packages/Features/Sources/ProfileFeature/Resources/license-lucide.txt`
+
+**Kararlar**
+- Simge kaynağı Tabler Icons (proje sahibi, 2026-12-22). Çizgi varsayılan; dolu hal yalnızca proje sahibinin
+  belirlediği yerlerde.
+- Açık: `.gitignore`'daki `Icon?` satırı değişmedi; proje sahibinin cevabı bekleniyor. Yeni klasör adı sayesinde bu
+  görev için gerekmiyor.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core 83 test ✓, Features 38 test ✓; GooglePlacesKit aynı içerikle geçtiği için
+  atlandı. Süre: `lint 0:04 · build 0:25 · tests(Core) 0:05 · tests(Features) 0:35 · toplam 1:10`.
+- Eski ve yeni simgeler yan yana çizilip tek tek gözle karşılaştırıldı.
+
+**Bilinen eksikler**
+- Uygulama içi açık/koyu tema ekran görüntüleri, iPhone 17 simülatörüne yeniden kurulum gerektirdiği için proje
+  sahibinin onayını bekliyor.
+- `AuthFeature` içinde üç doğrudan `Image(systemName:)` kullanımı var (`PhoneNumberField`, `CountryPicker`); 6.9'a
+  aykırı ama bu görevden önce de vardı, dokunulmadı.
+
+**Sıradaki adım**
+- Proje sahibinin söyleyeceği yerlerde dolu simgelerin eklenmesi.
+
+---
+
+
 ## Adım 115 — "Konumuma dön" simgesi takip durumunu gösteriyor; commit ayrımı
 
 Tarih: 2026-12-22

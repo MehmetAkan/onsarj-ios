@@ -550,11 +550,13 @@ Sistem yazı tipi kullanılır, özel yazı tipi yoktur.
 Simgeler `DesignSystem` içindeki `AppIcon` anlamsal adlarından gelir (`.search`, `.settings`,
 `.savedPlans`), kaynağından değil. Kaynak, `AppIcon`'un içinde gizlidir:
 
-- **Varsayılan kaynak Lucide'dır** (proje sahibinin kararı, 2026-12-19; önceki varsayılan SF Symbols'tu). İnce
-  çizgili tek set, `DesignSystem` asset kataloğunda `lucide-<ad>` şablon SVG'leri olarak durur (lucide-static, ISC;
-  lisansı Hakkında > Açık kaynak lisansları'nda). Bağımlılık değildir; simgeler elle kopyalanır. Şablon olarak işlenir,
-  rengini `Theme` token'ından alır ve `AppIcon` içindeki ölçü kutusuyla yazı boyutuyla büyür.
-- **Lucide'da karşılığı olmayan teknik çizimler** (şarj soketleri) SF Symbols'tan gelir; **marka simgeleri** (yapay
+- **Varsayılan kaynak Tabler Icons'tır** (proje sahibinin kararı, 2026-12-22; önceki varsayılanlar Lucide ve SF Symbols).
+  İnce çizgili set, `DesignSystem` asset kataloğunda `Tabler/` klasöründe `tabler-<ad>` şablon SVG'leri olarak durur
+  (@tabler/icons, MIT; lisansı Hakkında > Açık kaynak lisansları'nda). Bağımlılık değildir; simgeler elle kopyalanır.
+  Şablon olarak işlenir, rengini `Theme` token'ından alır ve `AppIcon` içindeki ölçü kutusuyla yazı boyutuyla büyür.
+  Aynı anlama gelen birden çok simge varsa daha modern olanı seçilir (ör. ev için `smart-home`).
+- **Çizgi (outline) hali varsayılandır.** Dolu (`-filled`) hal yalnızca proje sahibinin belirlediği yerlerde kullanılır.
+- **Tabler'da karşılığı olmayan teknik çizimler** (şarj soketleri) SF Symbols'tan gelir; **marka simgeleri** (yapay
   zekâ simgesi gibi) tasarımcının verdiği SVG'den gelir.
 - Ekranlar `Image(systemName:)` veya doğrudan asset adı **yazmaz**; yalnızca `AppIcon`.
   Kaynak ileride değişirse tek dosya değişir.

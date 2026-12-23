@@ -5,7 +5,8 @@ import XCTest
 /// kaydeder, yer imi dolar ve yeşil bildirim çıkar. Ana sayfadaki yer imi "Kaydedilenler"i açar: plan kartı görünür,
 /// üç nokta menüsünden yeniden adlandırılır ve onayla silinir; karta dokunmak Hedefler'i kaydın noktalarıyla açar ve
 /// plan kendiliğinden hesaplanır. "Ev ekle" kartı aramayı kayıt kipinde açar; seçilen yer ev olarak kaydedilir ve
-/// kartı Hedefler'i açar. Her adımda ekran görüntüsü eklenir.
+/// kartı Hedefler'i açar. Başlatılan plan "Son planlar"da görünür; karta dokunmak planı yeniden hesaplar, üç nokta
+/// menüsünden listeden kaldırılır. Her adımda ekran görüntüsü eklenir.
 ///
 /// Konum Antalya'dadır; plan ve kayıt fixture backend'den gelir (Antalya → Gaziantep).
 ///
@@ -65,6 +66,45 @@ final class SavedPlansPresentationTests: XCTestCase {
     }
 
     @MainActor
+    func testRecentPlanOpenAndRemove() {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+
+        planToGaziantep()
+        XCTAssertTrue(app.staticTexts["Önerilen"].waitForExistence(timeout: 15))
+        closeDestinations()
+
+        openSaved()
+        let card = app.descendants(matching: .any).matching(identifier: "recentPlans.card").firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.label.contains("Gaziantep"))
+        XCTAssertTrue(card.label.contains("Benim konumum"))
+        if !card.isHittable { app.swipeUp() }
+        pause(1)
+        attachScreenshot("r1-son-planlar")
+
+        card.tap()
+        XCTAssertTrue(app.staticTexts["Önerilen"].waitForExistence(timeout: 15), "Plan yeniden hesaplanır")
+        pause(1)
+        attachScreenshot("r2-son-plan-hesaplandi")
+        closeDestinations()
+
+        openSaved()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        if !card.isHittable { app.swipeUp() }
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(identifier: "recentPlans.card").count, 1,
+            "Aynı noktalı plan tek satır")
+        openMenu("recentPlans.more")
+        attachScreenshot("r3-son-plan-menusu")
+        app.buttons["recentPlans.menu.remove"].tap()
+        XCTAssertTrue(app.staticTexts["Başlattığınız planlar burada görünür."].waitForExistence(timeout: 5))
+        pause(1)
+        attachScreenshot("r4-listeden-kaldirildi")
+    }
+
+    @MainActor
     func testAddHomeAndOpen() {
         XCUIDevice.shared.location = XCUILocation(location: antalya)
         app.launch()
@@ -104,14 +144,16 @@ final class SavedPlansPresentationTests: XCTestCase {
         let more = app.buttons[identifier].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
-        let delete = app.buttons.matching(NSPredicate(format: "identifier ENDSWITH 'menu.delete'")).firstMatch
+        let delete = app.buttons
+            .matching(NSPredicate(format: "identifier ENDSWITH 'menu.delete' OR identifier ENDSWITH 'menu.remove'"))
+            .firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         pause(1)
     }
 
-    /// Arama → Gaziantep → Plan; ilk kartın yer imi → ad → Kaydet.
+    /// Arama → Gaziantep → Plan.
     @MainActor
-    private func savePlan(named name: String) {
+    private func planToGaziantep() {
         app.buttons[placeholder].tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
         app.typeText("Gaziantep")
@@ -120,6 +162,12 @@ final class SavedPlansPresentationTests: XCTestCase {
         gaziantep.tap()
         XCTAssertTrue(app.staticTexts["Hedefler"].waitForExistence(timeout: 10))
         app.buttons["Plan"].tap()
+    }
+
+    /// Plan; ilk kartın yer imi → ad → Kaydet.
+    @MainActor
+    private func savePlan(named name: String) {
+        planToGaziantep()
         let save = app.buttons.matching(identifier: "routePlanning.save").firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         save.tap()

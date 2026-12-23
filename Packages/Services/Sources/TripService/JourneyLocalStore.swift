@@ -5,7 +5,7 @@ import OnsarjDomain
 import Storage
 
 /// Yolculuğun cihazdaki kaydı (CLAUDE.md 5.5): bitmemiş son yolculuk (sunucu yanıtı biçiminde, `JourneyDTO`),
-/// gönderilemeyen son konum ve konum sıra sayacı.
+/// gönderilemeyen son konum, gönderilemeyen eylemlerin sırası ve konum sıra sayacı.
 ///
 /// Veritabanı hatası navigasyonu durdurmaz: günlüğe yazılır, okuma `nil` döner.
 actor JourneyLocalStore {
@@ -13,6 +13,7 @@ actor JourneyLocalStore {
         static let activeJourney = "journey.active"
         static let pendingCheckpoint = "journey.pendingCheckpoint"
         static let sequence = "journey.checkpointSequence"
+        static let pendingActions = "journey.pendingActions"
     }
 
     private let database: LocalDatabase
@@ -77,10 +78,25 @@ actor JourneyLocalStore {
         await delete(kind: Kind.pendingCheckpoint, id: id.rawValue)
     }
 
+    // MARK: - Eylemler
+
+    /// Gönderilemeyen eylemlerin sırası (istek gövdesi biçiminde, sürüm olmadan); boşsa kayıt silinir.
+    func keepPendingActions(_ actions: [JourneyActionDTO], for id: Journey.ID) async {
+        if actions.isEmpty {
+            await delete(kind: Kind.pendingActions, id: id.rawValue)
+        } else {
+            await save(actions, kind: Kind.pendingActions, id: id.rawValue)
+        }
+    }
+
+    func pendingActions(for id: Journey.ID) async -> [JourneyActionDTO] {
+        await value(kind: Kind.pendingActions, id: id.rawValue) ?? []
+    }
+
     // MARK: - Yardımcılar
 
     private func forget(_ id: Journey.ID) async {
-        for kind in [Kind.activeJourney, Kind.pendingCheckpoint, Kind.sequence] {
+        for kind in [Kind.activeJourney, Kind.pendingCheckpoint, Kind.sequence, Kind.pendingActions] {
             await delete(kind: kind, id: id.rawValue)
         }
     }

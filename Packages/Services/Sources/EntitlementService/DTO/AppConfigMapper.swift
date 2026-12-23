@@ -17,9 +17,12 @@ enum AppConfigMapper {
             legalDocuments: (dto.legalDocuments ?? []).compactMap(legalDocument(from:)))
     }
 
-    /// Tanınmayan tür, boş sürüm ya da `https` olmayan adres atlanır.
-    private static func legalDocument(from dto: LegalDocumentDTO) -> LegalDocument? {
-        guard let kind = ConsentKind(rawValue: dto.kind), !dto.version.isEmpty,
+    /// Sözleşmedeki sürüm uzunluğu (`LegalDocument.version`, 1–32).
+    static let legalVersionLength = 1...32
+
+    /// Tanınmayan tür, sözleşme dışı uzunlukta sürüm ya da `https` olmayan adres atlanır.
+    static func legalDocument(from dto: LegalDocumentDTO) -> LegalDocument? {
+        guard let kind = ConsentKind(rawValue: dto.kind), legalVersionLength.contains(dto.version.count),
             let url = URL(string: dto.url), url.scheme == "https"
         else { return nil }
         return LegalDocument(kind: kind, version: dto.version, url: url)

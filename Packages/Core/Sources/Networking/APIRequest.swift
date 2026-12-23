@@ -1,6 +1,7 @@
 import Foundation
 
-/// Bir uç noktaya istek: yöntem, sürüm önekinden sonraki yol, sorgu, JSON gövde ve yanıtın tipi.
+/// Bir uç noktaya istek: yöntem, sürüm önekinden sonraki yol, sorgu, gövde (JSON ya da `MultipartForm`) ve yanıtın
+/// tipi.
 ///
 /// Yol, sözleşmedeki gibi bir şablondur; `{ad}` bölümlerinin değerleri `pathParameters` ile verilir ve her biri tek
 /// bir yol bölümü olarak kodlanır ("/" dahil). Günlüğe yalnızca şablon yazılır, gerçek kimlik yazılmaz.
@@ -24,8 +25,10 @@ public struct APIRequest<Response: Decodable & Sendable>: Sendable {
     /// Sözleşmedeki yol şablonu (ör. "/stations/{id}"); günlüğe bu yazılır.
     public let pathTemplate: String
     public let query: [URLQueryItem]
-    /// JSON gövde (`APIJSON.encoder()` ile kodlanmış); yoksa `nil`.
+    /// Gövde; yoksa `nil`.
     public let body: Data?
+    /// Gövdenin `Content-Type`'ı; gövde varsa varsayılanı `application/json`, yoksa `nil`.
+    public let contentType: String?
     /// `Authorization: Bearer` gönderilsin mi; sözleşmede `security: []` olan uç noktalarda `false`.
     public let requiresAuthorization: Bool
     public let idempotencyKey: IdempotencyKey?
@@ -33,12 +36,14 @@ public struct APIRequest<Response: Decodable & Sendable>: Sendable {
     /// - Parameters:
     ///   - path: Yol şablonu, "/" ile başlar (ör. "/auth/guest", "/me/vehicles/{id}").
     ///   - pathParameters: Şablondaki `{ad}` bölümlerinin değerleri.
+    ///   - contentType: Gövdenin türü; verilmezse `application/json`.
     public init(
         method: Method,
         path: String,
         pathParameters: [String: String] = [:],
         query: [URLQueryItem] = [],
         body: Data? = nil,
+        contentType: String? = nil,
         requiresAuthorization: Bool = true,
         idempotencyKey: IdempotencyKey? = nil
     ) {
@@ -47,6 +52,7 @@ public struct APIRequest<Response: Decodable & Sendable>: Sendable {
         pathTemplate = path
         self.query = query
         self.body = body
+        self.contentType = body == nil ? nil : contentType ?? Self.jsonContentType
         self.requiresAuthorization = requiresAuthorization
         self.idempotencyKey = idempotencyKey
     }
@@ -64,6 +70,20 @@ public struct APIRequest<Response: Decodable & Sendable>: Sendable {
             method: method, path: path, pathParameters: pathParameters, body: try APIJSON.encoder().encode(jsonBody),
             requiresAuthorization: requiresAuthorization, idempotencyKey: idempotencyKey)
     }
+
+    /// Çok parçalı form gövdeli istek (`multipart/form-data`).
+    public init(
+        method: Method,
+        path: String,
+        form: MultipartForm,
+        requiresAuthorization: Bool = true
+    ) {
+        self.init(
+            method: method, path: path, body: form.body, contentType: form.contentType,
+            requiresAuthorization: requiresAuthorization)
+    }
+
+    static var jsonContentType: String { "application/json" }
 
     /// Şablondaki her `{ad}` bölümüne değerini tek bir yol bölümü olarak kodlayıp yerleştirir.
     static func resolved(_ template: String, _ parameters: [String: String]) -> String {

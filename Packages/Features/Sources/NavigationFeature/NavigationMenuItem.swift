@@ -16,9 +16,9 @@ public enum NavigationMenuItem: String, CaseIterable, Identifiable, Sendable {
     var icon: AppIcon {
         switch self {
         case .search: .search
-        case .charging: .charger
-        case .saved: .saved
-        case .settings: .settings
+        case .charging: .chargerFilled
+        case .saved: .savedSelected
+        case .settings: .settingsFilled
         }
     }
 

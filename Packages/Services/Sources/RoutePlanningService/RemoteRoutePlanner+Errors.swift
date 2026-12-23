@@ -28,6 +28,7 @@ extension RemoteRoutePlanner {
     /// | `503` (`planner_busy`) | `failed(retryable: true)` |
     /// | `410` | `expired` |
     /// | `403 registration_required` | `unavailable`; misafir modalı istemcinin genel sinyaliyle açılır (K-30) |
+    /// | `422`, alan `soc_fraction` (yolda yeniden plan, batarya tahmin edilemedi) | `batteryRequired` |
     /// | Diğerleri | `unavailable` |
     static func mapped(_ error: APIError, missingPlan: RoutePlanError) -> RoutePlanError {
         switch error {
@@ -36,13 +37,19 @@ extension RemoteRoutePlanner {
         case .configurationMissing, .undecodable:
             return .unavailable
         case .server(let server):
-            switch server.httpStatus {
-            case 429: return .rateLimited(retryAfter: server.retryAfter)
-            case 503: return .failed(retryable: true)
-            case 410: return .expired
-            case 404: return missingPlan
-            default: return .unavailable
-            }
+            return mapped(server, missingPlan: missingPlan)
+        }
+    }
+
+    private static func mapped(_ server: APIServerError, missingPlan: RoutePlanError) -> RoutePlanError {
+        switch server.httpStatus {
+        case 429: return .rateLimited(retryAfter: server.retryAfter)
+        case 503: return .failed(retryable: true)
+        case 410: return .expired
+        case 404: return missingPlan
+        case 422 where server.fields[JourneyReplanDTO.CodingKeys.socFraction.rawValue] != nil:
+            return .batteryRequired
+        default: return .unavailable
         }
     }
 }

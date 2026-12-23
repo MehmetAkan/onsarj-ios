@@ -14,6 +14,9 @@ struct JourneyDTO: Codable, Equatable {
     let createdAt: Date?
     let updatedAt: Date?
     let endedAt: Date?
+    /// Bitiş nedeni (`completed`, `cancelled`, `replaced`, `abandoned`; bitmemişse `null`). `replaced` ve
+    /// `abandoned`'da `state` `cancelled`'dır; istemci durumu `state`'ten okur. Tanınmayan değer hata sayılmaz.
+    let endReason: String?
     let originName: String?
     let destinationName: String?
     let distanceM: Double?
@@ -28,6 +31,7 @@ struct JourneyDTO: Codable, Equatable {
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case endedAt = "ended_at"
+        case endReason = "end_reason"
         case originName = "origin_name"
         case destinationName = "destination_name"
         case distanceM = "distance_m"

@@ -35,7 +35,8 @@ struct AppConfigDTO: Codable, Sendable, Equatable {
     }
 }
 
-/// `AppConfig.legal_documents` öğesi (B-24): belge türü, güncel sürümü ve metnin adresi.
+/// Şema: `LegalDocument` (`AppConfig.legal_documents`, B-24): belge türü, güncel sürümü ve metnin adresi. Sunucuda
+/// belge tanımlı değilse liste boştur (`[]`).
 struct LegalDocumentDTO: Codable, Sendable, Equatable {
     let kind: String
     let version: String

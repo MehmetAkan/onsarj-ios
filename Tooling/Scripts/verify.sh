@@ -309,7 +309,10 @@ xcode_tests() {
     local package="$1"; shift
     local data="$DERIVED_DATA_ROOT/$package" only=() id
     for id in "$@"; do only+=("-only-testing:$id"); done
-    local common=(-scheme "$package-Package" -destination "id=$SIM_ID" -derivedDataPath "$data" "${PACKAGE_FLAGS[@]}")
+    # SPM, birden çok ürünü olan pakette "<Paket>-Package" şemasını üretir; tek ürünlüde şema paketin adıdır.
+    local scheme="$package-Package"
+    [[ $(grep -c '\.library(' "Packages/$package/Package.swift") -gt 1 ]] || scheme="$package"
+    local common=(-scheme "$scheme" -destination "id=$SIM_ID" -derivedDataPath "$data" "${PACKAGE_FLAGS[@]}")
     (cd "Packages/$package" && run_logged "tests-$package-build" "$package test derlemesi" \
         'error:|BUILD FAILED|\*\* .* FAILED' xcodebuild build-for-testing "${common[@]}" -quiet) || return 1
     local log="$LOG_DIR/tests-$package.log"

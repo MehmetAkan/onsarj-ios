@@ -29,7 +29,9 @@ struct SavedPlansSection: View {
                 case .loaded(let plans):
                     LazyVStack(spacing: Spacing.md) {
                         ForEach(plans) { plan in
-                            SavedPlanCard(plan: plan, onOpen: { onOpen(plan) }, onMore: { onMore(plan) })
+                            PlanCard(
+                                plan: plan, title: plan.name, dateKey: "saved.plans.savedOn",
+                                identifier: "savedPlans", onOpen: { onOpen(plan) }, onMore: { onMore(plan) })
                         }
                     }
                 }

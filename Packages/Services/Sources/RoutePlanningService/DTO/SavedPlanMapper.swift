@@ -24,7 +24,7 @@ enum SavedPlanMapper {
             chargeStopCount: dto.chargeStopCount, createdAt: createdAt)
     }
 
-    private static func point(from dto: WaypointDTO) -> SavedPlan.Point? {
+    static func point(from dto: WaypointDTO) -> SavedPlan.Point? {
         guard let coordinate = dto.coordinate else { return nil }
         return SavedPlan.Point(name: RoutePlanMapper.nonEmpty(dto.name), coordinate: coordinate)
     }

@@ -49,6 +49,7 @@ public struct HomeMapView: View {
     private let onSwitchVehicle: () -> Void
     private let vehicleRevision: Int
     private let onAddVehicle: () -> Void
+    private let onPlaceTapped: ((RoutePoint) -> Void)?
     @Binding private var selectedStation: Station?
     private let presentedSheetTop: CGFloat?
     private let hidesSheet: Bool
@@ -68,6 +69,8 @@ public struct HomeMapView: View {
     ///   - onNearbyChargers: Şimşek butonuna dokunulduğunda, kullanıcının konumu ve harita merkeziyle çağrılır.
     ///   - onSwitchVehicle: Araç kartında araç adına dokunulduğunda çağrılır.
     ///   - onAddVehicle: Araç yokken kartta "Araç ekle"ye dokunulduğunda çağrılır.
+    ///   - onPlaceTapped: Haritadaki bir yer simgesine (hastane, müze, AVM…) dokunulduğunda, yerin adı ve
+    ///     koordinatıyla çağrılır. İstasyon pinleri önceliklidir.
     ///   - selectedStation: Haritada seçili istasyon. Pine dokununca yazılır, boş haritaya dokununca `nil` olur;
     ///     dışarıdan `nil` yapılınca pin seçimi kalkar. Dışarıdan verilen istasyon haritada yüklü olmasa da
     ///     harita ona gider.
@@ -93,6 +96,7 @@ public struct HomeMapView: View {
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void,
         onSwitchVehicle: @escaping () -> Void,
         onAddVehicle: @escaping () -> Void,
+        onPlaceTapped: @escaping (RoutePoint) -> Void,
         selectedStation: Binding<Station?>,
         presentedSheetTop: CGFloat?,
         hidesSheet: Bool,
@@ -111,6 +115,7 @@ public struct HomeMapView: View {
             onNearbyChargers: onNearbyChargers,
             onSwitchVehicle: onSwitchVehicle,
             onAddVehicle: onAddVehicle,
+            onPlaceTapped: onPlaceTapped,
             selectedStation: selectedStation,
             presentedSheetTop: presentedSheetTop,
             hidesSheet: hidesSheet,
@@ -131,6 +136,7 @@ public struct HomeMapView: View {
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void = { _ in },
         onSwitchVehicle: @escaping () -> Void = {},
         onAddVehicle: @escaping () -> Void = {},
+        onPlaceTapped: ((RoutePoint) -> Void)? = nil,
         selectedStation: Binding<Station?> = .constant(nil),
         presentedSheetTop: CGFloat? = nil,
         hidesSheet: Bool = false,
@@ -148,6 +154,7 @@ public struct HomeMapView: View {
         self.onNearbyChargers = onNearbyChargers
         self.onSwitchVehicle = onSwitchVehicle
         self.onAddVehicle = onAddVehicle
+        self.onPlaceTapped = onPlaceTapped
         _selectedStation = selectedStation
         self.presentedSheetTop = presentedSheetTop
         self.hidesSheet = hidesSheet
@@ -225,6 +232,7 @@ public struct HomeMapView: View {
                 selectedStation = model.station(withID: id)
             },
             onMapTapped: { selectedStation = nil },
+            onPlaceTapped: onPlaceTapped,
             onCameraIdle: model.cameraDidIdle
         )
     }

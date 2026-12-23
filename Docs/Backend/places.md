@@ -38,3 +38,31 @@ Dil `Accept-Language` ile gider; ikisi de oturumun token'ıyla.
 sorguyu içeren birkaç örnek yer döner (Gaziantep, Karaman, Ankara, İzmir, Raw Coffe), bilinmeyen kimlikte `404`.
 Ters geocoding 25 km içindeki en yakın örnek adresi (Antalya'da üç mahalle ve yukarıdaki yerler) döner; yakında adres
 yoksa `404`, koordinat sınır dışıysa `422`.
+
+## Haritada dokunulan yerin ayrıntısı (`GET /places/details`, 1.5.0)
+
+**Durum:** Bağlı (Adım 120). İstemci `RemotePlaceDetails` (`PlaceDetailsProviding`), kart `PlaceDetailsSection`
+(`PlaceDetailFeature`). Google Places UI Kit kaldırıldı (ADR-0001 geri alındı).
+
+| İstek | Parametreler | Yanıt |
+|---|---|---|
+| `GET /places/details` | `longitude`, `latitude`, `name` (en çok 200 karakter); `mapbox_id` gönderilmiyor (harita simgesi vermiyor) | `200 PlaceDetails`; eşleşme yoksa `404`, sağlayıcı yoksa `503` |
+
+- **Eşleştirme sunucudadır ve katıdır:** 100 m içinde aynı adlı **tek** yer. Yoksa `404`; kart kısa kalır.
+- **Kart davranışı:** dokununca kısa açılır, adın yanında gösterge döner. Bilgi gelince orta kademeye büyür. `404`,
+  hata, bağlantı yok ya da gösterilecek bilgi yoksa kısa kalır; kullanıcıya hata gösterilmez.
+- **Gösterilenler:** fotoğraflar (yatay şerit, altında yazar ve lisans), ortalama puan, sunucunun "şu an açık" bilgisi
+  ve haftalık saatler (çözümlenemediyse ham metin, altta saatlerin kaynağı), adres, telefon (`tel:`), web sitesi.
+  `attributions` her zaman en altta görünür (lisans şartı).
+- **Gösterilmeyenler:** yorumlar (`reviews` hep `[]`) ve oy sayısı (`rating.count` hep `null`); `category`.
+- **Eşleme** (`PlaceDetailsMapper`): adsız yanıt geçersiz. http/https olmayan web sitesi, https olmayan ya da atıfsız
+  fotoğraf, çözümlenemeyen saat aralığı atlanır; bilinmeyen gün varsa haftalık liste kullanılmaz. 0–5 dışı puan yok
+  sayılır.
+- **Fotoğraf:** `AsyncImage` ile doğrudan yüklenir; yüklenemeyen fotoğraf şeritten sessizce çıkar.
+- **Saklama:** yanıt cihazda saklanmaz, önbelleğe alınmaz; yer her açıldığında yeniden istenir.
+- **Navigasyondaki yer kartı** (`PlaceActionCard`) değişmedi: orada yalnızca ad ve adres var.
+
+**Fixture** (`FixturePlaceDetails`): "Anıtkabir" (39.9255, 32.8369; fotoğraf, puan, haftalık saat, telefon, web
+sitesi) ve "Ankara Bilkent Şehir Hastanesi" (yalnızca OSM, 24 saat). Ad aynı (büyük-küçük harf ve aksan duyarsız) ve
+100 m içindeyse döner, aksi halde `404`. Fotoğraf adresi `.invalid` alan adında: yüklenemez ve gizlenir.
+

@@ -67,10 +67,21 @@ struct BackendDependencies: Sendable {
     let routePreferencesStore: any RoutePreferencesStoring
     /// Yer araması (`/places`). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
     let placeSearch: any PlaceSearching
+    /// Haritada dokunulan yerin ayrıntısı (`/places/details`); saklanmaz.
+    let placeDetails: any PlaceDetailsProviding
     /// Kayıtlı yerler (`/me/saved-places`).
     let savedPlaces: any SavedPlaces
     /// `-onsarjBackend fixture` kipi mi (yalnızca Debug'da `true` olabilir).
     private let isFixture: Bool
+
+    /// Açılışta `-onsarjBackend fixture` istendi mi (UI testleri); Release'de her zaman `false`.
+    static var isFixtureRequested: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: backendKey) == fixtureBackendValue
+        #else
+        false
+        #endif
+    }
 
     /// `-onsarjBackend` argümanının `UserDefaults` anahtarı ve fixture değeri.
     private static let backendKey = "onsarjBackend"
@@ -81,7 +92,7 @@ struct BackendDependencies: Sendable {
     @MainActor
     static func make(fixtureImages: () -> [String: URL]) -> BackendDependencies {
         #if DEBUG
-        if UserDefaults.standard.string(forKey: backendKey) == fixtureBackendValue {
+        if isFixtureRequested {
             return makeFixture(images: fixtureImages())
         }
         #endif
@@ -125,6 +136,7 @@ struct BackendDependencies: Sendable {
         consentRepository = RemoteConsentRepository(client: client)
         routePreferencesStore = RemoteRoutePreferencesStore(client: client, local: localRoutePreferences)
         placeSearch = RemotePlaceSearch(client: client)
+        placeDetails = RemotePlaceDetails(client: client)
         savedPlaces = RemoteSavedPlaces(client: client)
     }
 
@@ -140,15 +152,19 @@ struct BackendDependencies: Sendable {
             let server = FixtureRoutePlanServer(
                 vehicles: vehicles, estimator: estimator, scenario: FixtureRoutePlanScenario(value: value))
             let saved = FixtureSavedPlanBackend(planServer: server)
-            let journeys = FixtureJourneyBackend { planID in
-                await server.journeySummary(of: planID).map { FixtureJourneyPlan(summary: $0) }
-            }
+            let recent = FixtureRecentPlanBackend(planServer: server)
+            let journeys = FixtureJourneyBackend(
+                plans: { planID in await server.journeySummary(of: planID).map { FixtureJourneyPlan(summary: $0) } },
+                forecasts: { planID, position in
+                    await server.forecast(of: planID, at: position).map { FixtureJourneyForecast(plan: $0) }
+                })
             let replans = server.replanRoutes(
                 activePlan: { await journeys.activePlanID(of: $0) },
                 onPending: { await journeys.setPendingPlan($0, for: $1) })
             let planClient = APIClient(
                 configuration: FixtureTransport.configuration,
-                transport: FixtureTransport(routes: server.routes + saved.routes + journeys.routes + replans),
+                transport: FixtureTransport(
+                    routes: server.routes + saved.routes + recent.routes + journeys.routes + replans),
                 tokens: session,
                 locale: Self.interfaceLocale)
             return PlanningServices(client: planClient, database: Self.localDatabase(inMemory: true))
@@ -295,16 +311,21 @@ struct BackendDependencies: Sendable {
 struct PlanningServices: Sendable {
     let planner: any RoutePlanning
     let savedPlans: any SavedPlans
+    let recentPlans: any RecentPlans
     let journeys: any JourneyRepository
     let navigationPlans: any NavigationPlanStore
     let replanner: any JourneyReplanning
+    /// Navigasyon sürerken yolculuğun canlı hali (`/journeys/{id}/events`, yoklama).
+    let liveUpdates: any JourneyLiveUpdating
 
     init(client: APIClient, database: LocalDatabase) {
         planner = RemoteRoutePlanner(client: client)
         savedPlans = RemoteSavedPlans(client: client)
+        recentPlans = RemoteRecentPlans(client: client)
         journeys = RemoteJourneyRepository(client: client, database: database)
         navigationPlans = RemoteNavigationPlanStore(client: client, database: database)
         replanner = RemoteRoutePlanner(client: client)
+        liveUpdates = RemoteJourneyLiveUpdates(client: client)
     }
 }
 
@@ -316,6 +337,20 @@ extension FixtureJourneyPlan {
             isFeasible: summary.isFeasible, originName: summary.originName, destinationName: summary.destinationName,
             distanceM: summary.distanceM, totalDurationS: summary.totalDurationS,
             chargeStopCount: summary.chargeStopCount)
+    }
+}
+
+extension FixtureJourneyForecast {
+    /// Plan sunucusunun tahmini yolculuk fixture'ının biçimine.
+    nonisolated fileprivate init(plan: FixturePlanForecast) {
+        self.init(
+            currentSocFraction: plan.currentSocFraction, remainingDistanceM: plan.remainingDistanceM,
+            remainingDurationS: plan.remainingDurationS,
+            points: plan.points.map {
+                Point(
+                    stationID: $0.stationID, waypointIndex: $0.waypointIndex,
+                    arrivalSocFraction: $0.arrivalSocFraction, eta: $0.eta)
+            })
     }
 }
 #endif
