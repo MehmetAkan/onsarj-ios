@@ -27,13 +27,18 @@ enum SessionMapper {
         guard try kind(dto.kind) == .registered else { throw MappingError(field: "kind") }
         guard let phone = dto.phone, !phone.isEmpty else { throw MappingError(field: "phone") }
         return UserAccount(
-            id: UserAccount.ID(dto.id), supportID: nil, fullName: isBlank(dto.fullName) ? nil : dto.fullName,
-            phoneNumber: phone, email: nil, createdAt: dto.createdAt)
+            id: UserAccount.ID(dto.id), supportID: nil, fullName: nonBlank(dto.fullName),
+            givenName: nonBlank(dto.givenName), familyName: nonBlank(dto.familyName), phoneNumber: phone, email: nil,
+            createdAt: dto.createdAt)
     }
 
     private static func kind(_ value: String) throws(MappingError) -> StoredSession.Kind {
         guard let kind = StoredSession.Kind(rawValue: value) else { throw MappingError(field: "kind") }
         return kind
+    }
+
+    private static func nonBlank(_ value: String?) -> String? {
+        isBlank(value) ? nil : value
     }
 
     private static func isBlank(_ value: String?) -> Bool {

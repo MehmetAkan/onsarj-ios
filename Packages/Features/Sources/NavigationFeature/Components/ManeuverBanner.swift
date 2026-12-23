@@ -7,7 +7,7 @@ import SwiftUI
 /// Zemin bulanık, yarı saydam sistem malzemesidir (`.regularMaterial`) ve ince kenar çizgisi ile gölgeyle haritadan
 /// ayrılır; malzeme her harita renginde metni okunur tutar ve "Saydamlığı Azalt" açıkken iOS onu kendiliğinden dolu
 /// zemine çevirir. Gölge yalnızca kartın dışına düşer: yarı saydam zeminin içinden görünüp karttaki öğelere gölge
-/// vermiş gibi durmaz. Yön oku yumuşak, kenarlıklı ve gölgesiz bir karonun içindedir.
+/// vermiş gibi durmaz. Yön oku zeminsiz, yazıyla aynı renktedir (koyu temada beyaz).
 struct ManeuverBanner: View {
     let maneuver: NavigationManeuver
 
@@ -22,11 +22,7 @@ struct ManeuverBanner: View {
     var body: some View {
         HStack(alignment: .center, spacing: Spacing.lg) {
             (Self.icons[maneuver.kind] ?? .maneuverStraight)
-                .font(Typography.title)
-                .foregroundStyle(Theme.onInfoSubtle)
-                .padding(Spacing.md)
-                .background(Theme.infoSoft, in: tileShape)
-                .overlay(tileShape.strokeBorder(Theme.infoSubtle))
+                .font(Typography.display)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text(NavigationText.maneuverDistance(meters: maneuver.distanceMeters))
@@ -35,9 +31,9 @@ struct ManeuverBanner: View {
                     .font(Typography.headline)
                     .lineLimit(2)
             }
-            .foregroundStyle(Theme.textPrimary)
             Spacer(minLength: 0)
         }
+        .foregroundStyle(Theme.textPrimary)
         .padding(Spacing.lg)
         .frame(maxWidth: .infinity)
         .background(.regularMaterial, in: shape)
@@ -49,10 +45,6 @@ struct ManeuverBanner: View {
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-    }
-
-    private var tileShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
     }
 
     /// Kartın gölgesi; kartın kapladığı alan maskeyle oyulur, böylece gölge yalnızca dışarıda görünür.

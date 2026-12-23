@@ -35,11 +35,13 @@ kaldırıldı.
 3. `otp/verify` başarılıysa oturum kayıtlı olur ve karşılama seçimi tamamlanmış sayılır. Ad adımı şu durumlarda
    gelir: `is_new_user` `true` ya da `full_name` boş. Ad girilmeden akış bitmez. Uygulama bu adımda kapanırsa
    (`StoredSession.needsName`, Keychain'de) açılışta ve "Plan"da yine ad istenir.
-4. Ad iki alandan birleştirilir: "Ad Soyad", tek boşluk, kırpılmış. Her alan en az bir harf içerir, toplam en fazla
-   80 karakter (`UserAccount.nameLengthRange` = sözleşmedeki 1–80).
-5. Ayarlar → Profili düzenle aynı kuralı kullanır (`PersonName`): kayıtlı `full_name` son kelimesi soyad, öncesi ad
-   olarak iki alana ayrılır; kaydederken yine birleştirilip `PATCH /me {full_name}` gider. Fotoğraf ve ayrı ad/soyad
-   alanları için istek: `backend-eksikler.md` B-23.
+4. Ad ve soyad ayrı gider (1.5.0): `PATCH /me {given_name, family_name}`, ikisi her zaman birlikte, kırpılmış.
+   Her alan en az bir harf içerir, birleşik ad en fazla 80 karakter (`UserAccount.nameLengthRange`). `full_name`'i
+   sunucu üretir; istemci `full_name` göndermez. `422` (alan `given_name`) `invalidName` olur.
+5. Ayarlar → Profili düzenle aynı kuralı kullanır (`PersonName`). Alanlar `given_name` / `family_name`'den dolar
+   (`UserAccount.personName`). Eski hesapta yalnızca `full_name` varsa son kelime soyad, öncesi ad olarak ayrılır; bu
+   tahmin yalnızca gösterimdir, sürücü değiştirip kaydedene kadar sunucuya yazılmaz. Kaydedince iki alan da ekranda
+   görünen haliyle gider. Profil fotoğrafı (`/me/avatar`) uygulamada henüz yok.
 
 ## Rızalar (API-7d)
 

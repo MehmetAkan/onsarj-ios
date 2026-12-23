@@ -10,7 +10,7 @@ import OnsarjDomain
 @Observable
 final class NameEntryModel {
     /// Adı kaydeden kapanış; başarılıysa `true`.
-    typealias SaveHandler = @MainActor (_ fullName: String) async -> Bool
+    typealias SaveHandler = @MainActor (_ name: PersonName) async -> Bool
 
     /// Birleşik adın en fazla uzunluğu. Tek alan da bunu aşamaz; fazlası alana girmez.
     static var maxLength: Int {
@@ -71,14 +71,14 @@ final class NameEntryModel {
     /// Önce şartların kabulünü, sonra adı kaydeder; biri başarısızsa hata bildirimi gösterilir ve ekranda kalınır.
     /// Rızalar önce yazılır: ad kaydedilince akış biter, rıza kaydı yarım kalmasın.
     func save() async {
-        guard canContinue, let fullName else { return }
+        guard canContinue else { return }
         isSaving = true
         defer { isSaving = false }
         if let agreement, await !agreement.record() {
             saveFailure = UUID()
             return
         }
-        saveFailure = await onSave(fullName) ? nil : UUID()
+        saveFailure = await onSave(name) ? nil : UUID()
     }
 
     func dismissSaveFailure() {

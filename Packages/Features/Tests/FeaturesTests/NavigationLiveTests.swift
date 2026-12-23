@@ -124,6 +124,32 @@ struct NavigationLiveTests {
             updatedAt: base.updatedAt, endedAt: nil)
     }
 
+    @Test("Bağlantı kesilince tahmin güncel değil sayılır, gelince güncel; ekran kapanınca izleme durur")
+    func offlineMarksStale() async {
+        let (connectivity, link) = AsyncStream<Bool>.makeStream()
+        let journey = NavigationDepartureTests.journey(.navigating)
+        let model = NavigationScreenModel(
+            session: NavigationSession(mode: .simulated), plan: NavigationDepartureTests.plan, journey: journey,
+            journeys: RecordingJourneys(journey: journey), replanner: LiveReplanner(),
+            liveUpdates: SilentLiveUpdates(), connectivity: { connectivity }, onPlanApplied: { _ in }, onClose: {})
+        model.startLive()
+        link.yield(false)
+        await Self.waitUntil { model.isOffline }
+        #expect(model.isOffline)
+        link.yield(true)
+        await Self.waitUntil { !model.isOffline }
+        #expect(!model.isOffline)
+        model.stopLive()
+        #expect(model.connectivityTask == nil)
+    }
+
+    /// Ana aktördeki görevin değeri işlemesini bekler (en çok birkaç yüz tur).
+    private static func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<500 where !condition() {
+            await Task.yield()
+        }
+    }
+
     private static func model(_ state: JourneyState, replanner: LiveReplanner) -> NavigationScreenModel {
         let journey = NavigationDepartureTests.journey(state)
         return NavigationScreenModel(

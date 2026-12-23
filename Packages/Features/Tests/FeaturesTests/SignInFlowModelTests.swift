@@ -33,16 +33,17 @@ struct SignInFlowModelTests {
     /// Adı kaydeder ya da başarısız olur.
     private actor NameRecorder: AccountRepository {
         nonisolated let supportsEmail = false
-        var names: [String] = []
+        var names: [PersonName] = []
         var fails = false
 
         func setFails(_ fails: Bool) { self.fails = fails }
 
-        func updateName(_ fullName: String) async throws -> UserAccount {
-            names.append(fullName)
+        func updateName(_ name: PersonName) async throws -> UserAccount {
+            names.append(name)
             if fails { throw AccountRepositoryError.notSignedIn }
             return UserAccount(
-                id: UserAccount.ID("u"), supportID: nil, fullName: fullName, phoneNumber: "+905321234567",
+                id: UserAccount.ID("u"), supportID: nil, fullName: name.fullName, givenName: name.first,
+                familyName: name.last, phoneNumber: "+905321234567",
                 email: nil, createdAt: .distantPast)
         }
 
@@ -164,8 +165,8 @@ struct SignInFlowModelTests {
         #expect(model.isAtNameStep)
         #expect(finish.calls == 0)
 
-        #expect(await model.saveName("Ayşe Kaya"))
-        #expect(await account.names == ["Ayşe Kaya"])
+        #expect(await model.saveName(PersonName(first: "Ayşe", last: "Kaya")))
+        #expect(await account.names == [PersonName(first: "Ayşe", last: "Kaya")])
         #expect(finish.calls == 1)
     }
 
@@ -198,7 +199,7 @@ struct SignInFlowModelTests {
         let finish = Finish()
         let model = flow(.name, signIn: ScriptedSignIn(), account: account, finish: finish)
         #expect(model.isAtNameStep)
-        #expect(await model.saveName("Ayşe Kaya") == false)
+        #expect(await model.saveName(PersonName(first: "Ayşe", last: "Kaya")) == false)
         #expect(finish.calls == 0)
     }
 }

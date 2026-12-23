@@ -1,6 +1,7 @@
 import Combine
 import MapboxMaps
 import MapboxNavigationCore
+import OnsarjCore
 import OnsarjDomain
 import SwiftUI
 import UIKit
@@ -14,6 +15,9 @@ import UIKit
 ///
 /// Kamera kararlarını `NavigationCameraControl` verir. Haritaya her dokunuş (dokunma, kaydırma, yakınlaştırma)
 /// `onInteraction` ile bildirilir; ekran harita düğmelerini bununla gösterir.
+///
+/// Harita temayı izler: açık temada Mapbox Standard'ın gündüz, koyu temada gece ışığı (`lightPreset`); ana sayfa
+/// haritasıyla aynı (`MapEngine/MapStyle.standard`). Stil adresi değişmez, tema geçişi haritayı yeniden yüklemez.
 ///
 /// `onPlaceTapped` verilirse haritadaki yer simgelerine (hastane, müze, AVM…) dokunuş, yerin adı ve simgenin
 /// koordinatıyla `RoutePoint` olarak bildirilir; adı olmayan simge yok sayılır.
@@ -56,6 +60,7 @@ public struct NavigationMap: UIViewRepresentable {
             container.camera = camera
             camera.target = container
         }
+        container.isDark = context.environment.colorScheme == .dark
         if let core = session.core { container.attach(core, initialCenter: session.initialMapCenter) }
         container.viewportPadding = UIEdgeInsets(
             top: obscuredInsets.top, left: obscuredInsets.leading, bottom: obscuredInsets.bottom,
@@ -80,10 +85,22 @@ public final class NavigationMapContainer: UIView {
     var onInteraction: () -> Void = {}
     var onPlaceTapped: ((RoutePoint) -> Void)?
     private var placeTap: AnyCancelable?
+    private var styleLoads: AnyCancelable?
+    /// Standard stili kök stil olarak yüklendiğinde yapılandırmasının içe aktarım kimliği.
+    private static let basemapImport = "basemap"
+    private let log = Log(.navigation)
     /// Süren harita hareketleri ve bu dokunuş dizisinde görülen türler (`gestureChanged`).
     private var activeGestures = Set<ObjectIdentifier>()
     private var sequenceHadZoom = false
     private var sequenceHadBrowse = false
+
+    /// Koyu tema; haritanın ışığı buna göre değişir (`applyLightPreset`).
+    var isDark = false {
+        didSet {
+            guard isDark != oldValue else { return }
+            applyLightPreset()
+        }
+    }
 
     var viewportPadding: UIEdgeInsets = .zero {
         didSet {
@@ -101,6 +118,24 @@ public final class NavigationMapContainer: UIView {
         options.logo.margins.y = viewportPadding.bottom
         options.attributionButton.margins.y = viewportPadding.bottom
         map.ornaments.options = options
+    }
+
+    /// Standard stilinin ışığını temaya uydurur. Stil yeniden kurulmaz (`mapStyle` atamak SDK'nın navigasyon
+    /// katmanlarını ve takip kamerasını bozuyordu); yalnızca Standard'ın yapılandırması (`basemap` içe aktarımı)
+    /// değişir. Stil henüz yüklenmediyse yüklenince uygulanır (`observeStyleLoads`).
+    private func applyLightPreset() {
+        guard let map = mapView?.mapView.mapboxMap, map.isStyleLoaded else { return }
+        let preset = isDark ? StandardLightPreset.night : .day
+        do {
+            try map.setStyleImportConfigProperty(for: Self.basemapImport, config: "lightPreset", value: preset.rawValue)
+        } catch {
+            log.notice("Harita ışığı değiştirilemedi: \(error)")
+        }
+    }
+
+    /// Her stil yüklemesinde ışık temaya göre yeniden uygulanır.
+    private func observeStyleLoads(on map: MapboxMap) {
+        styleLoads = AnyCancelable(map.onStyleLoaded.observe { [weak self] _ in self?.applyLightPreset() })
     }
 
     /// SDK haritasını bir kez kurar. `initialCenter` verilirse kamera oraya hemen yerleşir; verilmezse SDK'nın
@@ -128,6 +163,8 @@ public final class NavigationMapContainer: UIView {
             mapView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         self.mapView = mapView
+        observeStyleLoads(on: mapView.mapView.mapboxMap)
+        applyLightPreset()
         placeOrnaments()
         observeGestures(on: mapView.mapView)
         observeRoutes(of: core, on: mapView)

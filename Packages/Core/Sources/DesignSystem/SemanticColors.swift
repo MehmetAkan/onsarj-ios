@@ -247,10 +247,6 @@ public enum Theme {
     /// `infoSubtle` zemin üzerindeki metin.
     public static let onInfoSubtle = Color(light: Palette.blue700, dark: Palette.blue300)
 
-    /// `infoSubtle`'dan da yumuşak mavi zemin; kenarlığı `infoSubtle` olur (ör. navigasyonun manevra kartındaki yön oku
-    /// karosu). Koyu temada yarı saydamdır, arkasındaki bulanık zemin hafifçe görünür.
-    public static let infoSoft = Color(light: Palette.blue50, dark: Palette.blue950.opacity(0.5))
-
     // MARK: - Bildirim (StatusToast)
 
     /// Bildirim kartı zemininin sağ ucu: yarı saydam koyu; arkasındaki bulanık içerik hafifçe seçilir. Sol uç türün

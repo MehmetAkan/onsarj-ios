@@ -28,11 +28,12 @@ public struct RemoteAccountRepository: AccountRepository {
         return try await SessionMapper.account(from: client.send(AuthRequests.me))
     }
 
-    public func updateName(_ name: String) async throws -> UserAccount {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard UserAccount.isValidName(trimmed) else { throw AccountRepositoryError.invalidName }
+    /// `PATCH /me {given_name, family_name}`; sunucu `full_name`'i bunlardan üretir.
+    public func updateName(_ name: PersonName) async throws -> UserAccount {
+        guard let name = name.normalized else { throw AccountRepositoryError.invalidName }
         do {
-            let account = try await SessionMapper.account(from: client.send(AuthRequests.updateName(trimmed)))
+            let request = try AuthRequests.updateName(given: name.first, family: name.last)
+            let account = try await SessionMapper.account(from: client.send(request))
             await session.markNameCompleted()
             return account
         } catch APIError.server(let error) where error.code == .registrationRequired {

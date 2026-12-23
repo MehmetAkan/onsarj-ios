@@ -157,7 +157,7 @@ public struct NavigationScreen<MenuPage: View>: View {
                 browser: model.chargeStops, onSelect: model.selectChargeStop, onClose: model.closeChargeStops)
         } else {
             TripSummaryBar(
-                summary: summary, overview: model.session.routeOverview,
+                summary: summary, overview: model.session.routeOverview, isStale: model.isOffline,
                 onShowRoute: model.camera.showRoute,
                 onEnd: { model.confirmingEnd = true })
         }

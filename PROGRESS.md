@@ -133,6 +133,189 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 130 — Navigasyon: sade yön oku, çizgi alt menü, kalın "+"/"−"
+
+2026-12-23
+
+**Ne yapıldı**
+- Manevra kartında yön okunun mavi zemini ve kenarlığı kaldırıldı; ok zeminsiz, yazıyla aynı renkte (açık temada koyu,
+  koyu temada beyaz), `Typography.display` boyutunda. Kartın bulanık zemini ve dış gölgesi aynı kaldı.
+- Alt menünün tüm simgeleri çizgi hali: şarj `charger`, Kaydedilenler `saved`, Ayarlar `settings` (arama zaten
+  `search`). Kullanılmayan `AppIcon.chargerFilled`, `settingsFilled`, `tabler-settings-filled` ve Adım 122'de eklenen
+  `Theme.infoSoft` silindi (`bolt-filled` yakındaki şarjlar düğmesinde kullanılıyor, kaldı).
+- Harita "+" ve "−" düğmelerinin simgeleri kalınlaştı: yeni `AppIcon.zoomIn` / `zoomOut`, Tabler `plus` / `minus`'un
+  çizgisi 2'den 2,5'e çıkarılmış kopyaları (`tabler-plus-bold`, `tabler-minus-bold`). Düğme boyutu aynı.
+- Adım 128'deki koyu harita düzeltildi: `mapStyle` atamak SDK'nın navigasyon katmanlarını yeniden kuruyor ve
+  yakınlaştırmadan sonra takip kamerasını bozuyordu (`testMapControls` iki temada da kalıyordu). Artık yalnızca
+  Standard'ın `basemap` içe aktarımındaki `lightPreset` değişiyor; stil her yüklendiğinde yeniden uygulanıyor.
+
+**Dosyalar**
+- Eklenen: `DesignSystem/Resources/Media.xcassets/Tabler/tabler-plus-bold.imageset`, `tabler-minus-bold.imageset`
+- Silinen: `Tabler/tabler-settings-filled.imageset`
+- Değişen: `DesignSystem/AppIcon.swift`, `SemanticColors.swift`; `NavigationFeature/NavigationMenuItem.swift`,
+  `Components/ManeuverBanner.swift`, `Components/NavigationMapControls.swift`;
+  `MapboxKit/Sources/NavigationEngine/NavigationMap.swift`
+
+**Kararlar**
+- Kalın "+"/"−" Tabler'ın kendi simgesinin çizgi kalınlığı değiştirilmiş kopyasıdır (MIT); diğer ekranlardaki `add`
+  ve `decrease` değişmedi.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:13 · tests(Features) 0:33 · toplam 0:50. Geçti.
+- `verify.sh ui NavigationPresentationTests/testMapControls` (iPhone 17, iOS 27): açık tema build 0:16 · ui 1:10 ·
+  toplam 1:26; koyu tema build 0:08 · ui 1:05 · toplam 1:13. İkisi de geçti; koyu temada harita koyu.
+
+**Bilinen eksikler**
+- Yok.
+
+**Sıradaki adım**
+- Proje sahibinin görsel geri bildirimi.
+
+---
+
+## Adım 129 — Ad ve soyad ayrı kaydediliyor; "Toprak yolu en aza indir"; Google paketi çıkarıldı
+2026-12-23
+
+**Ne yapıldı**
+- **Google paketi:** Proje dosyasından `GooglePlacesKit` paketi ve `PlaceDetailsKit` ürünü çıkarıldı.
+  `PlaceDetailFeature` uygulama hedefinde kaldı. `Package.resolved` Google Places SDK olmadan önceki haline döndü.
+  `Packages/GooglePlacesKit/` silindi; yedeği `stash@{0}`'da duruyor ve içeriğin aynı olduğu doğrulandı.
+  `.swiftlint.yml` satırı geri alındı. Proje sahibinin izniyle yapıldı.
+- **Gönderim:** `86a2478` (Adım 116–126) ve `06682b2` (proje dosyası) `api` dalına push edildi.
+- **Toprak yol:** `RouteAvoidance.unpaved` eklendi (proje sahibinin onayı).
+  - Rota tercihlerinde "Toprak yolu en aza indir" çipi (`tractor` simgesi) var.
+  - Metin kesin kaçınma sözü vermiyor, çünkü sağlayıcıda en iyi çaba.
+  - Başka cihazda seçilen `unpaved` artık iOS'ta kaydedince silinmiyor.
+- **Ad ve soyad:**
+  - `UserAccount`'a `givenName` ve `familyName` eklendi.
+  - `AccountRepository.updateName` artık `PersonName` alıyor; `PATCH /me` `given_name` ve `family_name` gönderiyor.
+    Eski `full_name` isteği silindi.
+  - Kayıttaki ad adımı ve "Profili düzenle" iki alanı ayrı gönderiyor. Ekranda görünen bir değişiklik yok.
+  - Eski hesapta (yalnızca `full_name`) ad tahminle iki alana ayrılıyor, ama sunucuya yalnızca sürücü kaydedince
+    gidiyor.
+  - Kullanılmayan `AccountField.name` ve `account.name.error` metni silindi.
+
+**Dosyalar**
+- Eklenen: `DesignSystem/Resources/Media.xcassets/Tabler/tabler-tractor.imageset/`
+- Silinen: `Packages/GooglePlacesKit/`
+- Değişen:
+  - Domain: `Models/RouteAvoidance.swift`, `Models/UserAccount.swift`, `Models/PersonName.swift`,
+    `Protocols/AccountRepository.swift`
+  - AuthService: `RemoteAccountRepository.swift`, `AuthRequests.swift`, `DTO/SessionMapper.swift`,
+    `DTO/PhoneSignInDTOs.swift`
+  - RoutePlanningService: `DTO/RoutePreferencesDTO.swift`
+  - RoutePlanningFeature: `RoutePreferences+Presentation.swift`
+  - ProfileFeature: `AccountModel.swift`, `AccountField.swift`, `AccountValueSheet.swift`, `EditProfileModel.swift`,
+    `SettingsPreviews.swift`
+  - AuthFeature: `NameEntryModel.swift`, `SignInFlowModel.swift`
+  - DesignSystem: `AppIcon.swift`
+  - `Localizable.xcstrings`: `plan.avoid.unpaved` eklendi, `account.name.error` silindi
+  - Testler:
+    - `ServicesTests/AccountRepositoryTests.swift`, `RemoteRoutePreferencesStoreTests.swift`,
+      `RoutePreferencesStoreTests.swift`
+    - `FeaturesTests/AccountSettingsTests.swift`, `NameEntryModelTests.swift`, `SignInFlowModelTests.swift`,
+      `ConsentFeatureTests.swift`
+  - Belgeler: `Docs/Backend/account.md`, `route-preferences.md`, `api-1.5.0-uyum.md`
+  - `Onsarj.xcodeproj/project.pbxproj` (Google paketi çıkarıldı; ayrı commit)
+
+**Kararlar**
+- Domain değişiklikleri (`unpaved`, ad ve soyad) proje sahibinin onayıyla yapıldı.
+- Profil fotoğrafı proje sahibinin kararıyla şimdilik yapılmıyor.
+
+**Doğrulama**
+- `verify.sh quick` geçti: lint ✓, derleme ✓, Core 74, Domain 83, Services 234, MapboxKit 14 test.
+- Features testleri ilk denemede başka bir derleme sürdüğü için kilitlendi; `verify.sh tests Features` yeniden
+  koşuldu ve 299 test geçti (`tests(Features) 0:24`).
+
+**Bilinen eksikler**
+- Profil fotoğrafı yok.
+- Plan sonucunda sürüş profilinin gösterimi yapılmadı.
+
+**Sıradaki adım**
+- Proje sahibinin commit onayı (Adım 129).
+
+## Adım 128 — Navigasyon: bağlantı yokken "Güncel değil" ve koyu temada koyu harita
+
+2026-12-23
+
+**Ne yapıldı**
+- `OnsarjCore/NetworkReachability`: cihazın bağlantı durumunu `NWPathMonitor` ile `AsyncStream<Bool>` olarak verir
+  (sistem çerçevesi, bağımlılık eklenmedi).
+- Navigasyon modeli bağlantıyı canlı akışla birlikte izler (`startLive` / `stopLive`); bağlantı yokken `isOffline`.
+  Bağlantı kaynağı `init`'e varsayılanlı parametre (`connectivity`), uygulama katmanı değişmedi.
+- Alt şeritte bağlantı yokken en alt satırın sağında küçük "Güncel değil" rozeti (uyarı simgesi, `cautionSubtle`
+  zemin); bağlantı gelince kaybolur. VoiceOver: "Bağlantı yok, varış saati ve batarya tahmini güncel değil".
+- Navigasyon haritası temayı izler: koyu temada Mapbox Standard'ın gece ışığı (`lightPreset: night`), açıkta gündüz;
+  ana sayfa haritasıyla aynı. Stil adresi değişmediği için tema geçişinde harita yeniden yüklenmez.
+
+**Dosyalar**
+- Eklenen: `Packages/Core/Sources/OnsarjCore/NetworkReachability.swift`
+- Değişen: `NavigationFeature/NavigationScreenModel.swift`, `NavigationScreenModel+Live.swift`, `NavigationScreen.swift`,
+  `Components/TripSummaryBar.swift`; `MapboxKit/Sources/NavigationEngine/NavigationMap.swift`;
+  `Localizable.xcstrings` (`navigation.stale`, `navigation.stale.accessibility`); test
+  `FeaturesTests/NavigationLiveTests.swift` (`offlineMarksStale`).
+
+**Kararlar**
+- "Güncel değil" sunucu tahmininin yaşına değil cihazın bağlantısına bağlandı: sunucu tahmini yalnızca yeni konum
+  gelince gönderiyor, araç dururken (şarjda) tahmin gelmemesi bağlantı kopukluğu demek değil. Bağlantı var ama sunucuya
+  ulaşılamıyorsa rozet çıkmaz; bu durumda son tahmin 5 dk sonra planın değerine döner (Adım 123).
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:05 · build 0:38 · tests(Core) 0:10 · tests(Features) 0:53 · tests(MapboxKit) 0:32 ·
+  toplam 2:19; test eklendikten sonra lint 0:04 · build 0:08 · tests(Features) 0:18 · toplam 0:30. Geçti.
+- `verify.sh ui NavigationPresentationTests/testMapControls` koyu temada (iPhone 17, iOS 27): build 0:12 · ui 1:12 ·
+  toplam 1:24. Geçti; ekran görüntüsünde harita koyu.
+
+**Bilinen eksikler**
+- Rozet simülatörde bağlantı kesilerek görsel olarak denenmedi (birim testiyle korunuyor).
+
+**Sıradaki adım**
+- TestFlight sürümü.
+
+---
+
+## Adım 127 — TestFlight hazırlığı: gizlilik bildirimi ve şifreleme beyanı
+
+2026-12-23
+
+**Ne yapıldı**
+- `App/Resources/PrivacyInfo.xcprivacy` eklendi. İzleme yok. Gerekçeli API: `UserDefaults` (`CA92.1`, yalnızca
+  uygulamanın kendi verisi; kendi kodumuzda dosya zamanı, açılış süresi, disk alanı API'si yok). Toplanan veri: telefon,
+  ad, kullanıcı kimliği, kesin konum, diğer kullanıcı içeriği (kayıtlı yer/plan, araç, oy); hepsi kullanıcıya bağlı,
+  amaç uygulama işlevi. `App/` senkronize klasör olduğu için hedefe kendiliğinden girdi (proje dosyasına dokunulmadı).
+- `App/Support/Info.plist`'e `ITSAppUsesNonExemptEncryption = false` (yalnızca HTTPS; App Store Connect her yüklemede
+  şifreleme sorusu sormaz).
+- Release, imzasız, gerçek cihaz için derlendi: başarılı. Paket içinde `PrivacyInfo.xcprivacy`, şifreleme anahtarı,
+  konum izin metni (tr/en), sürüm 1.0 (1), `com.onsarj.Onsarj` doğrulandı; API adresi `testapi.onsarj.co/v1`.
+- Test sunucusunda plan iki kez yeniden denendi (misafir, İstanbul → Ankara, 11:2x): ikisi de `status: succeeded` ama
+  `feasibility: provider_unavailable`, yani plan hâlâ çıkmıyor (`X-Request-ID 2047dfdb-a502-46f2-9525-28c889e1918a`,
+  `86634073-0dbd-43a3-bb7b-ca3f192803c9`).
+
+**Dosyalar**
+- Yeni: `App/Resources/PrivacyInfo.xcprivacy`
+- Değişen: `App/Support/Info.plist`, `PROGRESS.md`
+
+**Kararlar**
+- Toplanan veri listesi kodun backend'e gönderdiğinden çıkarıldı; backend'in saklama süresi bilinmiyor. App Store
+  Connect'teki "App Privacy" yanıtları bununla aynı tutulmalı (proje sahibi doğrular).
+
+**Doğrulama**
+- `plutil -lint` iki dosya: OK.
+- `xcodebuild -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO build`: BUILD SUCCEEDED (2:56).
+- `verify.sh quick`: lint 0:04 · build 0:19 · toplam 0:23, tümü geçti.
+
+**Bilinen eksikler**
+- Uygulama simgesi yok (`AppIcon` boş); yükleme simgesiz reddedilir. 1024×1024 görsel bekleniyor.
+- Çalışma ağacındaki `project.pbxproj` hâlâ `GooglePlacesKit`'i bağlıyor; Release paketine Google Places kaynakları
+  giriyor. Arşivden önce Xcode'da çıkarılmalı.
+- Rıza (KVKK) listesi sunucuda boş, Release'te onay ekranı görünmüyor (Adım 125); iç test için engel değil.
+- Test sunucusu plan üretemiyor (`provider_unavailable`); backend düzeltene kadar TestFlight'ta plan alınamaz.
+
+**Sıradaki adım**
+- Simge eklenince proje sahibiyle Xcode'dan Archive ve TestFlight yüklemesi.
+
+---
+
 ## Adım 126 — Navigasyon: "Duraktan ayrıldınız" batarya kartı yenilendi
 2026-12-23
 

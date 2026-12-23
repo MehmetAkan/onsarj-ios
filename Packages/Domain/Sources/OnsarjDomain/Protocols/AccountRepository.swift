@@ -10,8 +10,9 @@ public protocol AccountRepository: Sendable {
     /// Hesap bilgileri.
     func account() async throws -> UserAccount
 
-    /// Ad soyadı değiştirir. Baştaki ve sondaki boşluklar kırpılır.
-    func updateName(_ fullName: String) async throws -> UserAccount
+    /// Ad ve soyadı ayrı ayrı kaydeder; baştaki ve sondaki boşluklar kırpılır. Geçersiz ad
+    /// (`PersonName.normalized` `nil`) `AccountRepositoryError.invalidName` fırlatır.
+    func updateName(_ name: PersonName) async throws -> UserAccount
 
     /// E-postayı değiştirir; `nil` e-postayı kaldırır. Yalnızca `supportsEmail` ise çağrılır.
     func updateEmail(_ email: String?) async throws -> UserAccount

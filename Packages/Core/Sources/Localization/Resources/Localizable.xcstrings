@@ -307,24 +307,6 @@
         }
       }
     },
-    "account.name.error" : {
-      "comment" : "Hesap: ad soyad geçersiz. İlk sayı en az, ikinci en çok karakter.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name must be %1$lld–%2$lld characters"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ad soyad %1$lld–%2$lld karakter olmalı"
-          }
-        }
-      }
-    },
     "account.phone" : {
       "comment" : "Hesap: telefon satırı (salt okunur).",
       "extractionState" : "manual",
@@ -3021,6 +3003,42 @@
         }
       }
     },
+    "navigation.stale" : {
+      "comment" : "Navigasyon alt şeridi: bağlantı yokken varış saati ve batarya tahmininin güncel olmadığını gösteren küçük rozet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not up to date"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncel değil"
+          }
+        }
+      }
+    },
+    "navigation.stale.accessibility" : {
+      "comment" : "VoiceOver: navigasyonda bağlantı yokken gösterilen \"Güncel değil\" rozeti.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection, arrival time and battery estimate are not up to date"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı yok, varış saati ve batarya tahmini güncel değil"
+          }
+        }
+      }
+    },
     "navigation.startFailed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3710,6 +3728,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geçiş ücretleri"
+          }
+        }
+      }
+    },
+    "plan.avoid.unpaved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimize unpaved roads"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toprak yolu en aza indir"
           }
         }
       }

@@ -40,6 +40,20 @@ struct AccountRepositoryTests {
         #expect(account.supportID == nil)
         #expect(account.email == nil)
         #expect(!context.repository.supportsEmail)
+        // Eski hesap: ad ve soyad ayrı kayıtlı değil; ekranda tahminle ayrılır.
+        #expect(account.givenName == nil)
+        #expect(account.personName == PersonName(first: "Ayşe", last: "Kaya"))
+    }
+
+    @Test("Ad ve soyad ayrı kayıtlıysa onlar kullanılır; iki adlı hesapta tahmin yapılmaz")
+    func separateNameMapping() async throws {
+        let json = Self.userJSON.replacingOccurrences(
+            of: #""full_name":"Ayşe Kaya""#,
+            with: #""full_name":"Ayşe Nur Kaya Demir","given_name":"Ayşe Nur","family_name":"Kaya Demir""#)
+        let context = try await Self.context { _, _ in URLProtocolStub.Reply(200, json: json) }
+        let account = try await context.repository.account()
+        #expect(account.fullName == "Ayşe Nur Kaya Demir")
+        #expect(account.personName == PersonName(first: "Ayşe Nur", last: "Kaya Demir"))
     }
 
     @Test("Misafirde hesap istenmez")
@@ -49,12 +63,12 @@ struct AccountRepositoryTests {
         #expect(context.harness.count("/me") == 0)
     }
 
-    @Test("Ad kırpılarak gönderilir; ad adımı tamamlanır")
+    @Test("Ad ve soyad kırpılarak ayrı gönderilir; ad adımı tamamlanır")
     func updateName() async throws {
         let context = try await Self.context { _, _ in URLProtocolStub.Reply(200, json: Self.userJSON) }
         await context.harness.manager.adopt(AuthStub.stored("r", needsName: true))
-        _ = try await context.repository.updateName("  Ayşe Kaya ")
-        #expect(context.harness.body(of: "/me") == ["full_name": "Ayşe Kaya"])
+        _ = try await context.repository.updateName(PersonName(first: "  Ayşe Nur ", last: " Kaya "))
+        #expect(context.harness.body(of: "/me") == ["given_name": "Ayşe Nur", "family_name": "Kaya"])
         #expect(await !context.harness.manager.needsName)
     }
 
@@ -62,11 +76,11 @@ struct AccountRepositoryTests {
     func updateNameErrors() async throws {
         let context = try await Self.context { _, _ in AuthStub.error(403, "registration_required") }
         await #expect(throws: AccountRepositoryError.invalidName) {
-            try await context.repository.updateName(String(repeating: "a", count: 81))
+            try await context.repository.updateName(PersonName(first: String(repeating: "a", count: 80), last: "b"))
         }
         #expect(context.harness.count("/me") == 0)
         await #expect(throws: AccountRepositoryError.registrationRequired) {
-            try await context.repository.updateName("Ayşe")
+            try await context.repository.updateName(PersonName(first: "Ayşe", last: "Kaya"))
         }
     }
 

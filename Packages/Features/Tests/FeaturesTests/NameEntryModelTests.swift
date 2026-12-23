@@ -1,3 +1,4 @@
+import OnsarjDomain
 import Testing
 
 @testable import AuthFeature
@@ -58,15 +59,15 @@ struct NameEntryModelTests {
         #expect(model.firstName.count == 80)
     }
 
-    @Test("Kaydetme birleşik adı gönderir; başarısızsa uyarı gösterilir")
+    @Test("Kaydetme ad ve soyadı ayrı gönderir; başarısızsa uyarı gösterilir")
     func save() async {
-        var saved: [String] = []
-        let failing = NameEntryModel(firstName: "Ayşe", lastName: "Kaya") { name in
-            saved.append(name)
+        var saved: [PersonName?] = []
+        let failing = NameEntryModel(firstName: " Ayşe Nur", lastName: "Kaya ") { name in
+            saved.append(name.normalized)
             return false
         }
         await failing.save()
-        #expect(saved == ["Ayşe Kaya"])
+        #expect(saved == [PersonName(first: "Ayşe Nur", last: "Kaya")])
         #expect(failing.saveFailure != nil)
         #expect(!failing.isSaving)
     }

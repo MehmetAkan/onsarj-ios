@@ -137,7 +137,7 @@ private struct PreviewSettingsAccount: AccountRepository {
         )
     }
 
-    func updateName(_ fullName: String) async throws -> UserAccount { throw Unsupported() }
+    func updateName(_ name: PersonName) async throws -> UserAccount { throw Unsupported() }
     func updateEmail(_ email: String?) async throws -> UserAccount { throw Unsupported() }
     func signOut() async throws { throw Unsupported() }
     func deleteAccount() async throws { throw Unsupported() }

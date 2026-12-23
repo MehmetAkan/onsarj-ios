@@ -3,23 +3,21 @@ import Foundation
 import OnsarjDomain
 import SwiftUI
 
-/// Hesap sayfasında değer modalıyla düzenlenen alanlar.
+/// Hesap sayfasında değer modalıyla düzenlenen alanlar. Ad ve soyad modalla değil, "Profili düzenle" sayfasında iki
+/// alan olarak düzenlenir (`EditProfileModel`).
 enum AccountField: String, Identifiable {
-    case name
     case email
 
     var id: Self { self }
 
     var titleKey: LocalizedStringKey {
         switch self {
-        case .name: "account.name"
         case .email: "account.email"
         }
     }
 
     var content: ValueField.Content {
         switch self {
-        case .name: .personName
         case .email: .emailAddress
         }
     }
@@ -27,7 +25,6 @@ enum AccountField: String, Identifiable {
     /// Hesaptaki mevcut değer; e-posta yoksa boş.
     func value(in account: UserAccount) -> String {
         switch self {
-        case .name: account.fullName ?? ""
         case .email: account.email ?? ""
         }
     }
@@ -51,16 +48,14 @@ struct AccountFieldEditor: Equatable {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Ad `UserAccount.nameLengthRange` (1…80) karakter olmalı. E-posta boş bırakılabilir (kaldırılır); doluysa
-    /// geçerli olmalı.
+    /// E-posta boş bırakılabilir (kaldırılır); doluysa geçerli olmalı.
     var isValid: Bool {
         switch field {
-        case .name: UserAccount.isValidName(trimmed)
         case .email: trimmed.isEmpty || UserAccount.isValidEmail(trimmed)
         }
     }
 
-    /// Alan doluyken geçersiz: hata satırı gösterilir. Boş ad için hata gösterilmez, yalnızca "Kaydet" kapanır.
+    /// Alan doluyken geçersiz: hata satırı gösterilir.
     var showsError: Bool {
         !trimmed.isEmpty && !isValid
     }

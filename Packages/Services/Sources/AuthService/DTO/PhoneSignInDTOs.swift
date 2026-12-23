@@ -45,11 +45,3 @@ struct UpdateNameRequestDTO: Encodable, Sendable, Equatable {
         case familyName = "family_name"
     }
 }
-
-struct UpdateMeRequestDTO: Encodable, Sendable {
-    let fullName: String
-
-    enum CodingKeys: String, CodingKey {
-        case fullName = "full_name"
-    }
-}

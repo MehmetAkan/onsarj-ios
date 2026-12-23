@@ -84,7 +84,7 @@ struct ConsentAgreementTests {
         let agreement = ConsentAgreementModel(
             services: ConsentServices(appConfig: DocumentsConfig(), repository: RecordingConsents(fails: true)))
         await agreement.load()
-        var savedName: String?
+        var savedName: PersonName?
         let model = NameEntryModel(firstName: "Ayşe", lastName: "Kaya", agreement: agreement) { name in
             savedName = name
             return true

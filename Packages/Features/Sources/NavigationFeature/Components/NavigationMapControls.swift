@@ -56,8 +56,8 @@ struct NavigationMapControls: View {
 
     private var zoomButtons: some View {
         VStack(spacing: Spacing.sm) {
-            button(.add, label: "navigation.map.zoomIn", id: "navigation.zoomIn", action: camera.zoomIn)
-            button(.decrease, label: "navigation.map.zoomOut", id: "navigation.zoomOut", action: camera.zoomOut)
+            button(.zoomIn, label: "navigation.map.zoomIn", id: "navigation.zoomIn", action: camera.zoomIn)
+            button(.zoomOut, label: "navigation.map.zoomOut", id: "navigation.zoomOut", action: camera.zoomOut)
         }
     }
 

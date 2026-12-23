@@ -34,7 +34,7 @@ kaydedilemedi" şeridi görünür.
 | Alan | Tip | Açıklama | Geçerli değerler |
 |---|---|---|---|
 | `charge_stops` | string | Şarj durağı sıklığı; tanınmayan değer istemcide `optimal` | `optimal`, `fewer`, `fewest` |
-| `avoid` | string[] | Kaçınılan yol türleri; tanınmayan değer istemcide atlanır | `tolls`, `highways`, `ferries`, `borders` |
+| `avoid` | string[] | Kaçınılan yol türleri; tanınmayan değer istemcide atlanır | `tolls`, `highways`, `ferries`, `borders`, `unpaved` (1.5.0; "Toprak yolu en aza indir": sağlayıcıda en iyi çaba, başka yol yoksa rota toprak yol içerebilir) |
 | `preferred_network_ids` | uuid[] | Tercih edilen şarj ağları, ekleme sırasıyla; en çok 50 | |
 | `avoided_network_ids` | uuid[] | Kaçınılan şarj ağları, ekleme sırasıyla; en çok 50 | |
 

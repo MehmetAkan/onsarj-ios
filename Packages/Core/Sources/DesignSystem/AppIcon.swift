@@ -82,6 +82,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case avoidFerries
     /// Ülke sınırları. Tabler `flag`
     case avoidBorders
+    /// Toprak (asfaltsız) yollar. Tabler `tractor`
+    case avoidUnpaved
 
     /// Tabler `tools-kitchen-2`
     case categoryRestaurant
@@ -108,12 +110,10 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     /// sağ üste döner (`FloatingMapButton.recenterRotation(isFollowing:)`).
     case recenter
 
-    // Navigasyonun alt menüsü: dolu simgeler (proje sahibi, 2026-12-22); arama çizgi hali `search`'tür, Kaydedilenler
-    // `savedSelected`'i kullanır.
-    /// Şarj durakları. Tabler `bolt` (dolu)
-    case chargerFilled
-    /// Ayarlar. Tabler `settings` (dolu)
-    case settingsFilled
+    /// Harita yakınlaştırma ("+"). Tabler `plus`, çizgisi kalınlaştırılmış (2 → 2,5; proje sahibi, 2026-12-23)
+    case zoomIn
+    /// Harita uzaklaştırma ("−"). Tabler `minus`, çizgisi kalınlaştırılmış (2 → 2,5)
+    case zoomOut
     /// Navigasyonda rotanın tamamını göster. Tabler `route`
     case routeOverview
 
@@ -303,6 +303,7 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .avoidHighways: .tabler("road")
         case .avoidFerries: .tabler("ship")
         case .avoidBorders: .tabler("flag")
+        case .avoidUnpaved: .tabler("tractor")
         case .categoryRestaurant: .tabler("tools-kitchen-2")
         case .categoryCafe: .tabler("coffee")
         case .categoryMosque: .tabler("building-mosque")
@@ -313,8 +314,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .menu: .tabler("menu-2")
         case .nearbyChargers: .tabler("bolt-filled")
         case .recenter: .tabler("navigation-filled")
-        case .chargerFilled: .tabler("bolt-filled")
-        case .settingsFilled: .tabler("settings-filled")
+        case .zoomIn: .tabler("plus-bold")
+        case .zoomOut: .tabler("minus-bold")
         case .routeOverview: .tabler("route")
         case .settingsVehicle: .tabler("car")
         case .settingsCharging: .tabler("bolt")

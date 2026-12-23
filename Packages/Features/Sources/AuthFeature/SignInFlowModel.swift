@@ -130,10 +130,10 @@ final class SignInFlowModel {
         root = .name
     }
 
-    /// Adı kaydeder; başarılıysa akış biter. Başarısızsa `false`.
-    func saveName(_ fullName: String) async -> Bool {
+    /// Ad ve soyadı ayrı kaydeder; başarılıysa akış biter. Başarısızsa `false`.
+    func saveName(_ name: PersonName) async -> Bool {
         do {
-            _ = try await account.updateName(fullName)
+            _ = try await account.updateName(name)
         } catch {
             return false
         }

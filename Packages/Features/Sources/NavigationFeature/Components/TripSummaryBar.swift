@@ -6,6 +6,8 @@ import SwiftUI
 /// Alt şerit. Üstte tek satır: solda rotanın tamamını gösteren düğme ve varış saati, tam ortada kalan süre (aynı boyda
 /// ama kalın, kalan yolun trafiğine göre renkli), sağda kalan mesafe ve navigasyonu bitiren "×". Altında yolculuk
 /// çubuğu (`JourneyProgressBar`), en altta küçük yazıyla sıradaki durak (şarj durağında varıştaki batarya).
+/// Bağlantı yokken (`isStale`) en alt satırın sağında "Güncel değil" yazar: varış saati ve batarya tahmini son
+/// alınan değerlerdir (CLAUDE.md 5.5).
 /// Rakamların başlığı ekranda yazmaz (saat ve birim ayırt ettirir), VoiceOver okur.
 ///
 /// Süre, iki yan eşit genişlikte tutularak tam ortada kalır; saat ve mesafenin uzunluğu değişse de kaymaz. Satır
@@ -13,6 +15,7 @@ import SwiftUI
 struct TripSummaryBar: View {
     let summary: NavigationSummary
     let overview: NavigationRouteOverview?
+    let isStale: Bool
     let onShowRoute: () -> Void
     let onEnd: () -> Void
 
@@ -37,8 +40,17 @@ struct TripSummaryBar: View {
                 JourneyProgressBar(overview: overview, position: position)
                     .padding(.horizontal, Spacing.sm)
             }
-            if let name = summary.nextStopName {
-                nextStop(name)
+            if summary.nextStopName != nil || isStale {
+                HStack(spacing: Spacing.sm) {
+                    if let name = summary.nextStopName {
+                        nextStop(name)
+                    }
+                    Spacer(minLength: 0)
+                    if isStale {
+                        staleBadge
+                    }
+                }
+                .padding(.bottom, Spacing.xs)
             }
         }
         .padding(Spacing.sm)
@@ -125,8 +137,24 @@ struct TripSummaryBar: View {
                     .foregroundStyle(Theme.textSecondary)
             }
         }
-        .padding(.bottom, Spacing.xs)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("navigation.nextStop")
+    }
+
+    private var staleBadge: some View {
+        Label {
+            Text("navigation.stale", bundle: .onsarj)
+        } icon: {
+            AppIcon.warning
+        }
+        .font(Typography.captionSmall.weight(.semibold))
+        .foregroundStyle(Theme.onCautionSubtle)
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, Spacing.sm)
+        .padding(.vertical, Spacing.xs)
+        .background(Theme.cautionSubtle, in: Capsule())
+        .accessibilityLabel(Text("navigation.stale.accessibility", bundle: .onsarj))
+        .accessibilityIdentifier("navigation.stale")
     }
 }

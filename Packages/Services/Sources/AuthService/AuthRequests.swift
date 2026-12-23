@@ -31,12 +31,8 @@ enum AuthRequests {
     /// `GET /me` → `200 User`.
     static let me = APIRequest<UserDTO>(method: .get, path: "/me")
 
-    /// `PATCH /me` → `200 User`; misafirde `403 registration_required`.
-    static func updateName(_ fullName: String) throws -> APIRequest<UserDTO> {
-        try APIRequest(method: .patch, path: "/me", jsonBody: UpdateMeRequestDTO(fullName: fullName))
-    }
-
-    /// `PATCH /me` → `200 User`, ad ve soyad ayrı; `422` alanı `given_name` (ad boş ya da birlikte 80'i aşıyor).
+    /// `PATCH /me` → `200 User`, ad ve soyad ayrı; misafirde `403 registration_required`; `422` alanı `given_name`
+    /// (ad boş ya da birlikte 80'i aşıyor).
     static func updateName(given: String, family: String) throws -> APIRequest<UserDTO> {
         try APIRequest(
             method: .patch, path: "/me", jsonBody: UpdateNameRequestDTO(givenName: given, familyName: family))

@@ -4,8 +4,10 @@ import OnsarjDomain
 
 /// Profili düzenle sayfasının durumu: ad ve soyad alanları, kaydedilebilirlik ve kaydetme.
 ///
-/// Alanlar kayıtlı adın ayrılmasıyla dolar (`PersonName(fullName:)`); birleştirme ve doğrulama kayıttaki ad adımıyla
-/// aynıdır. "Kaydet" yalnızca ad geçerli ve kayıtlı addan farklıyken açıktır.
+/// Alanlar hesaptaki ad ve soyaddan dolar; eski hesapta (ikisi ayrı kayıtlı değil) kayıtlı ad son kelimeden ayrılır
+/// (`UserAccount.personName`). Bu tahmin sürücü bir alanı değiştirip kaydedene kadar sunucuya yazılmaz; kaydedince
+/// iki alan da ekranda göründüğü haliyle gider. Doğrulama kayıttaki ad adımıyla aynıdır. "Kaydet" yalnızca ad geçerli
+/// ve ekrana gelen halden farklıyken açıktır.
 @MainActor
 @Observable
 final class EditProfileModel {
@@ -14,13 +16,13 @@ final class EditProfileModel {
     /// Kaydetme sürüyor.
     private(set) var isSaving = false
 
-    @ObservationIgnored private let savedFullName: String?
+    @ObservationIgnored private let savedName: PersonName?
     @ObservationIgnored private let account: AccountModel
 
     init(account: AccountModel) {
         self.account = account
-        savedFullName = account.account?.fullName
-        let name = PersonName(fullName: savedFullName)
+        let name = account.account?.personName ?? PersonName(first: "", last: "")
+        savedName = name.normalized
         firstName = name.first
         lastName = name.last
     }
@@ -44,16 +46,16 @@ final class EditProfileModel {
     }
 
     var canSave: Bool {
-        guard let fullName = name.fullName, !isSaving else { return false }
-        return fullName != savedFullName
+        guard let normalized = name.normalized, !isSaving else { return false }
+        return normalized != savedName
     }
 
-    /// Adı kaydeder. Başarılıysa `true`; değilse hesap modeli uyarı gösterir.
+    /// Ad ve soyadı kaydeder. Başarılıysa `true`; değilse hesap modeli uyarı gösterir.
     func save() async -> Bool {
-        guard canSave, let fullName = name.fullName else { return false }
+        guard canSave else { return false }
         isSaving = true
         defer { isSaving = false }
-        return await account.save(.name, value: fullName)
+        return await account.saveName(name)
     }
 
     private var name: PersonName {

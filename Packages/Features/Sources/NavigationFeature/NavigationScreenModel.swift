@@ -58,6 +58,8 @@ public final class NavigationScreenModel {
     var confirmingEnd = false
     /// Yolculuğun canlı hali: son tahmin ve sunulmuş planlar (`NavigationScreenModel+Live`).
     var live = LiveJourney()
+    /// Cihazın bağlantısı yok; alt şeritteki tahminlerin güncel olmadığı gösterilir (`NavigationScreenModel+Live`).
+    var isOffline = false
 
     @ObservationIgnored private var request: NavigationRequest?
     /// Yolculuğun eylem sırası, konum bildirimi ve yeniden planı. Hedef değişse de ("Buraya") yolculuk aynı kalır.
@@ -70,6 +72,10 @@ public final class NavigationScreenModel {
     @ObservationIgnored let liveUpdates: any JourneyLiveUpdating
     /// Canlı akışı tüketen görev; uygulama arka plandayken ve navigasyon bitince `nil`.
     @ObservationIgnored var liveTask: Task<Void, Never>?
+    /// Bağlantı durumunun kaynağı; testler kendi akışını verir.
+    @ObservationIgnored let connectivity: @Sendable () -> AsyncStream<Bool>
+    /// Bağlantı durumunu izleyen görev; canlı akışla birlikte açılıp kapanır.
+    @ObservationIgnored var connectivityTask: Task<Void, Never>?
     /// Navigasyon bitti ya da ekran kapandı; canlı akış yeniden açılmaz.
     @ObservationIgnored private(set) var isClosed = false
 
@@ -80,6 +86,7 @@ public final class NavigationScreenModel {
     ///   - journeys: Yolculuk kaydı.
     ///   - replanner: Yolda yeniden plan (hedef değiştirme, "Buraya", dahil).
     ///   - liveUpdates: Yolculuğun canlı hali (tahmin, sunucunun bekleyen planı).
+    ///   - connectivity: Cihazın bağlantı durumu; varsayılanı `NetworkReachability`.
     ///   - onPlanApplied: Yolculuğun etkin planı değişti (cihazdaki kopya yenilenmeli).
     ///   - onClose: Ekran kapanmalı (navigasyon bitti ya da başlatılamadı).
     public init(
@@ -89,6 +96,7 @@ public final class NavigationScreenModel {
         journeys: any JourneyRepository,
         replanner: any JourneyReplanning,
         liveUpdates: any JourneyLiveUpdating,
+        connectivity: @escaping @Sendable () -> AsyncStream<Bool> = NetworkReachability.updates,
         onPlanApplied: @escaping (RoutePlan) -> Void,
         onClose: @escaping () -> Void
     ) {
@@ -100,6 +108,7 @@ public final class NavigationScreenModel {
         reporter = PositionReporter(journeyID: journey.id, repository: journeys, sync: sync)
         updater = PlanUpdater(replanner: replanner, journeys: journeys, sync: sync)
         self.liveUpdates = liveUpdates
+        self.connectivity = connectivity
         self.onPlanApplied = onPlanApplied
         self.onClose = onClose
         stopState = Self.initialStopState(state: journey.state, plan: plan, location: journey.lastCheckpoint)

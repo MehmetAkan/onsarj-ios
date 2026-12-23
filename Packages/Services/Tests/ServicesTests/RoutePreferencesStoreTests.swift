@@ -23,7 +23,7 @@ struct RoutePreferencesStoreTests {
         await withStore { store in
             let preferences = RoutePreferences(
                 chargeStops: .fewest,
-                avoid: [.tolls, .borders],
+                avoid: [.tolls, .borders, .unpaved],
                 preferredNetworks: [network("b"), network("a")],
                 avoidedNetworks: [network("f"), network("c")]
             )
@@ -86,7 +86,7 @@ struct RoutePreferencesStoreTests {
         await withStore { store in
             write(
                 """
-                {"chargeStops":"fewer","avoid":["tolls","unpaved","ferries"],
+                {"chargeStops":"fewer","avoid":["tolls","volcanoes","ferries"],
                  "preferredNetworks":["4e0c7a10-0000-4000-8000-000000000001"],
                  "avoidedNetworks":["4e0c7a10-0000-4000-8000-000000000002"]}
                 """

@@ -7,6 +7,8 @@ import OnsarjDomain
 /// - **Tahmin:** etkin plana ait tahmin alt şeritte varış saatini ve sıradaki durağın bataryasını verir
 ///   (`NavigationSummary`). Tahmin gelmeyince (`nil`) son tahmin `LiveJourney.forecastLifetime` boyunca kullanılır,
 ///   sonra planın değerlerine dönülür; böylece değerler bir gelip bir gitmez.
+/// - **Bağlantı:** cihazın bağlantısı yokken (`isOffline`) alt şeritte tahminlerin güncel olmadığı yazar; bağlantı
+///   gelince kaybolur ve akış kendiliğinden yeniden eşitler (CLAUDE.md 5.5).
 /// - **Rezerv uyarısı:** tahmin kalan bir noktaya rezervin altında varılacağını söylerse plan başına bir kez yeni
 ///   plan istenir ve öneri olarak sunulur (`replanOnRoute`).
 /// - **Sunucunun bekleyen planı:** yolculukta bizim istemediğimiz bir `pending_plan_id` görülürse plan alınır ve
@@ -29,6 +31,7 @@ extension NavigationScreenModel {
     }
 
     func startLive() {
+        startConnectivity()
         liveTask?.cancel()
         let updates = liveUpdates.updates(for: sync.journey.id)
         liveTask = Task { [weak self] in
@@ -41,6 +44,18 @@ extension NavigationScreenModel {
     func stopLive() {
         liveTask?.cancel()
         liveTask = nil
+        connectivityTask?.cancel()
+        connectivityTask = nil
+    }
+
+    private func startConnectivity() {
+        connectivityTask?.cancel()
+        let updates = connectivity()
+        connectivityTask = Task { [weak self] in
+            for await isConnected in updates {
+                self?.isOffline = !isConnected
+            }
+        }
     }
 
     func receive(_ update: JourneyUpdate) async {

@@ -78,7 +78,7 @@ struct RemoteRoutePreferencesStoreTests {
     @Test("Okuma sözleşme alanlarını eşler, istasyonlar dahil; tanınmayan değerler atlanır")
     func loadMapsContract() async throws {
         let fields =
-            #""charge_stops":"fastest","avoid":["tolls","volcanoes","ferries"],"#
+            #""charge_stops":"fastest","avoid":["tolls","volcanoes","ferries","unpaved"],"#
             + #""preferred_network_ids":["\#(Self.zes.rawValue)"],"avoided_network_ids":["\#(Self.trugo.rawValue)"],"#
             + #""avoided_station_ids":["\#(Self.station.rawValue)"]"#
         let harness = try await Harness(server: Server(Self.storedJSON(fields)))
@@ -88,7 +88,7 @@ struct RemoteRoutePreferencesStoreTests {
         #expect(
             preferences
                 == RoutePreferences(
-                    chargeStops: .optimal, avoid: [.tolls, .ferries], preferredNetworks: [Self.zes],
+                    chargeStops: .optimal, avoid: [.tolls, .ferries, .unpaved], preferredNetworks: [Self.zes],
                     avoidedNetworks: [Self.trugo], avoidedStationIDs: [Self.station]))
         #expect(harness.recorder.recorded.map(\.path) == ["/me/route-preferences"])
         #expect(harness.methods == ["GET"])
@@ -104,12 +104,12 @@ struct RemoteRoutePreferencesStoreTests {
 
         let saved = try await harness.store.save(
             RoutePreferences(
-                chargeStops: .fewest, avoid: [.highways, .tolls], preferredNetworks: [Self.zes],
+                chargeStops: .fewest, avoid: [.unpaved, .highways, .tolls], preferredNetworks: [Self.zes],
                 avoidedNetworks: [Self.trugo], avoidedStationIDs: [Self.station, Self.station]))
 
         let body = try harness.lastBody()
         #expect(body["charge_stops"] as? String == "fewest")
-        #expect(body["avoid"] as? [String] == ["tolls", "highways"])
+        #expect(body["avoid"] as? [String] == ["tolls", "highways", "unpaved"])
         #expect(body["avoided_network_ids"] as? [String] == [Self.trugo.rawValue])
         #expect(body["avoided_station_ids"] as? [String] == [Self.station.rawValue])
         #expect(

@@ -2,12 +2,13 @@ import Foundation
 
 /// Kişinin adı ve soyadı, ayrı alanlar olarak.
 ///
-/// Backend adı tek alan olarak tutar (`full_name`, `UserAccount.fullName`); istemci iki alan gösterir. Kurallar
-/// (kayıttaki ad adımı ve Profili düzenle aynı kuralı kullanır, Android de):
-/// - Birleştirme: "Ad Soyad", tek boşlukla, her alan kırpılmış. Her alan en az bir harf içerir; birleşik ad
+/// Backend ad ve soyadı ayrı tutar (`given_name`, `family_name`, 1.5.0) ve `full_name`'i bunlardan üretir; istemci
+/// kaydederken iki alanı gönderir (`AccountRepository.updateName`). Kurallar (kayıttaki ad adımı ve Profili düzenle
+/// aynı kuralı kullanır, Android de):
+/// - Kayıt: her alan kırpılır ve en az bir harf içerir; birleşik ad ("Ad Soyad", tek boşlukla)
 ///   `UserAccount.nameLengthRange` sınırını aşamaz. Karakter süzülmez (kesme işareti, tire ve boşluk geçerlidir).
-/// - Ayırma: kayıtlı adın son kelimesi soyad, öncesi addır ("Mehmet Ali Yılmaz" → "Mehmet Ali" + "Yılmaz"); tek
-///   kelimede yalnızca ad dolar.
+/// - Ayırma (yalnızca ad ve soyadı ayrı kayıtlı olmayan eski hesaplarda, gösterim için): kayıtlı adın son kelimesi
+///   soyad, öncesi addır ("Mehmet Ali Yılmaz" → "Mehmet Ali" + "Yılmaz"); tek kelimede yalnızca ad dolar.
 public struct PersonName: Equatable, Sendable {
     public var first: String
     public var last: String
@@ -32,12 +33,19 @@ public struct PersonName: Equatable, Sendable {
         self.init(first: words.dropLast().joined(separator: " "), last: last)
     }
 
-    /// İki alan da geçerli ve birleşik ad sınır içindeyse backend'e gidecek ad; değilse `nil`.
+    /// İki alan da geçerli ve birleşik ad sınır içindeyse birleşik ad ("Ad Soyad"); değilse `nil`.
     public var fullName: String? {
         let first = Self.trimmed(first)
         let last = Self.trimmed(last)
         guard Self.isValid(first), Self.isValid(last), !isTooLong else { return nil }
         return "\(first) \(last)"
+    }
+
+    /// İki alan da geçerli ve birleşik ad sınır içindeyse kırpılmış hali (backend'e giden ad ve soyad); değilse
+    /// `nil`.
+    public var normalized: PersonName? {
+        guard fullName != nil else { return nil }
+        return PersonName(first: Self.trimmed(first), last: Self.trimmed(last))
     }
 
     /// Birleşik ad sınırı aşıyor.

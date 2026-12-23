@@ -57,11 +57,22 @@ final class AccountModel {
     /// Alanı kaydeder. Başarılıysa `true`; değilse uyarı gösterilir.
     @discardableResult
     func save(_ field: AccountField, value: String) async -> Bool {
-        do {
+        await save {
             switch field {
-            case .name: account = try await repository.updateName(value)
-            case .email: account = try await repository.updateEmail(value.isEmpty ? nil : value)
+            case .email: try await $0.updateEmail(value.isEmpty ? nil : value)
             }
+        }
+    }
+
+    /// Ad ve soyadı ayrı ayrı kaydeder. Başarılıysa `true`; değilse uyarı gösterilir.
+    @discardableResult
+    func saveName(_ name: PersonName) async -> Bool {
+        await save { try await $0.updateName(name) }
+    }
+
+    private func save(_ request: (any AccountRepository) async throws -> UserAccount) async -> Bool {
+        do {
+            account = try await request(repository)
             return true
         } catch {
             failure = Failure(kind: .save)

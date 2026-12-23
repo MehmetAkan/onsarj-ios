@@ -78,6 +78,7 @@ struct RoutePreferencesDTO: Codable, Equatable {
         case .highways: "highways"
         case .ferries: "ferries"
         case .borders: "borders"
+        case .unpaved: "unpaved"
         }
     }
 }
