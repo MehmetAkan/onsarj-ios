@@ -133,6 +133,29 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 135 — Logosuz istasyon pini koyu temada da yeşil
+2026-12-23
+
+**Ne yapıldı**
+- Logosuz istasyon pini koyu temada da açık temadaki gibi: yeşil (`green600`) daire, beyaz çerçeve, beyaz dolu şimşek
+  (proje sahibinin onayı). Koyu zeminde kümelerle (koyu daire, sayı) karışma riski de kalktı.
+
+**Dosyalar**
+- Değişen: `Packages/Core/Sources/DesignSystem/SemanticColors.swift` (`mapPinGenericFill`, `mapPinGenericIcon`)
+
+**Kararlar**
+- Yok.
+
+**Doğrulama**
+- `Tooling/Scripts/verify.sh quick`: lint 0:04 · build 0:20 · tests(Core) 0:05 · toplam 0:29.
+- Simülatörde koyu temada ekran görüntüsü (Antalya).
+
+**Bilinen eksikler**
+- Yok.
+
+**Sıradaki adım**
+- Kayıtlı yerleri ana sayfada öne çıkarma (ayrı görev).
+
 ## Adım 134 — Test sürümü eksikleri: kategori listesi, ev kısayolu, Kaydedilenler, yeni pinler
 2026-12-23
 
