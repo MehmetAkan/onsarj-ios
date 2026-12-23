@@ -28,6 +28,7 @@
 		0199C4DC30A9D14F00FCD31E /* StationService in Frameworks */ = {isa = PBXBuildFile; productRef = 0199C4DB30A9D14F00FCD31E /* StationService */; };
 		0199C4E030AA094400FCD31E /* GarageFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 0199C4DF30AA094400FCD31E /* GarageFeature */; };
 		01AD2ED230CD620300466C85 /* EntitlementService in Frameworks */ = {isa = PBXBuildFile; productRef = 01AD2ED130CD620300466C85 /* EntitlementService */; };
+		01FDF36430DAD625005B2F81 /* PlaceDetailFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 01FDF36330DAD625005B2F81 /* PlaceDetailFeature */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -106,6 +107,7 @@
 				0190ECF130C74C2F00B61DF6 /* ProfileFeature in Frameworks */,
 				0141738A30A8EC7600E77955 /* VehicleService in Frameworks */,
 				01224339307D649C00C5DF77 /* AuthFeature in Frameworks */,
+				01FDF36430DAD625005B2F81 /* PlaceDetailFeature in Frameworks */,
 				0146ED6230AC458700B9EDAC /* StationDetailFeature in Frameworks */,
 				01AD2ED230CD620300466C85 /* EntitlementService in Frameworks */,
 				011FEE2930D734CE00C4A04F /* SavedPlacesFeature in Frameworks */,
@@ -207,6 +209,7 @@
 				011FEE3E30D97CB800C4A04F /* Storage */,
 				011FEE4030D97CC200C4A04F /* TripService */,
 				011FEE4230D97CCB00C4A04F /* NavigationFeature */,
+				01FDF36330DAD625005B2F81 /* PlaceDetailFeature */,
 			);
 			productName = Onsarj;
 			productReference = 018CDE9A306EE71D0021EF7D /* Onsarj.app */;
@@ -788,6 +791,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0150A4DE3072506100D86AAB /* XCLocalSwiftPackageReference "Packages/Services" */;
 			productName = EntitlementService;
+		};
+		01FDF36330DAD625005B2F81 /* PlaceDetailFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0150A4DD3072504B00D86AAB /* XCLocalSwiftPackageReference "Packages/Features" */;
+			productName = PlaceDetailFeature;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
