@@ -315,6 +315,24 @@ public enum Theme {
 
     /// Ad rozetinin ince kenarı; açık temada beyaz zeminden ayırır.
     public static let avatarBorder = Color(light: Palette.gray200, dark: Palette.ink4)
+
+    // MARK: - Uygulama simgesi ve açılış efekti
+
+    /// Simgenin yarım halkası ve şimşeği (`BrandMarkShape`). Açık temada simgedeki lacivert; koyu temada siyah
+    /// zeminde görünmediği için beyaz (lacivert zeminli simgedeki gibi).
+    public static let brandMarkInk = Color(light: Palette.gray950, dark: .white)
+
+    /// Simgenin yeşil parçalarının renk geçişinin üst ucu.
+    public static let brandMarkGreenTop = Color(light: Palette.iconGreenTop, dark: Palette.iconGreenTop)
+
+    /// Simgenin yeşil parçalarının renk geçişinin alt ucu.
+    public static let brandMarkGreenBottom = Color(light: Palette.iconGreenBottom, dark: Palette.iconGreenBottom)
+
+    /// Açılış efektinde simgenin arkasındaki çok hafif, bulanık parıltı; simgeyi öne çıkarır, renklerini değiştirmez.
+    public static let launchGlow = Color(
+        light: Palette.iconGreenTop.opacity(0.12),
+        dark: Palette.iconGreenTop.opacity(0.14)
+    )
 }
 
 extension Color {

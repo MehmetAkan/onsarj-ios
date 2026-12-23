@@ -133,6 +133,82 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 133 — Açılış efekti
+2026-12-23
+
+**Ne yapıldı**
+- Uygulama sıfırdan açılırken ~1,4 sn'lik giriş efekti (`LaunchReveal`, proje sahibinin videosundaki hareket): simge
+  ortada çok hafif bir yeşil parıltıyla büyüyerek belirir, halka ve yeşil parçalar küçülüp kaybolur, kalan şimşek büyüyüp ekranı
+  kaplar ve ana sayfa şimşek biçimindeki pencereden görünür; ana sayfa 1,04 ölçekten yerine oturur. Pencere ile
+  şimşeğin rengi aynı çerçevede çizilir (büyürken tek şekil); renk 0,15 sn'de solar. Parıltı proje sahibinin isteğiyle
+  sadeleştirildi (opaklık %12–14, simge boyunda); yeşil tonlar SVG'deki değerlerle aynı (kayıttan ölçüldü).
+- Simge, proje sahibinin verdiği `onsarj-icon-color.svg`'den vektör şekil olarak aktarıldı (`BrandMarkShape`: yarım
+  halka, yeşil parçalar, şimşek). Açık temada lacivert (#050715) + yeşil geçiş (#69E71A → #34900A); koyu temada
+  halka ve şimşek beyaz. Pencere için şimşek seçildi (halka ortası boş olduğu için büyürken ekranı kaplamaz).
+- Efekt ayrı bir pencerede oynar (`LaunchRevealWindow`, bildirim penceresinin üstünde): dokunuş almaz,
+  erişilebilirlikten gizlidir; ana sayfa, karşılama ve yarım kalan yolculuk sorusu altta normal yüklenir ve efektle
+  birlikte ortaya çıkar. Yalnızca soğuk açılışta oynar; arka plandan dönüşte oynamaz.
+- İlk kare sistemin açılış ekranıyla aynı ton (`Theme.backgroundPrimary`, sistem temasını izler); açık ve koyu temada
+  renk sıçraması yok. Hareketi Azalt açıkken simge yerinde görünür ve sade bir solmayla kaybolur.
+- UI testlerinde (`-onsarjBackend fixture`) efekt kapalı; yalnızca `-onsarjLaunchReveal YES` ile açılır (Debug).
+
+**Dosyalar**
+- Eklenen: `Packages/Core/Sources/DesignSystem/Components/LaunchReveal.swift`,
+  `Packages/Core/Sources/DesignSystem/BrandMarkShape.swift`, `Packages/Core/Sources/DesignSystem/BrandMarkGeometry.swift`
+  (SVG yolları, betikle birebir aktarıldı), `App/Scenes/LaunchRevealWindow.swift`,
+  `OnsarjUITests/LaunchRevealPresentationTests.swift`
+- Değişen: `App/OnsarjApp.swift` (pencereyi kurar, ana sayfanın yerine oturması),
+  `Packages/Core/Sources/DesignSystem/ColorPalette.swift` (`iconGreenTop`, `iconGreenBottom`),
+  `Packages/Core/Sources/DesignSystem/SemanticColors.swift` (`brandMarkInk`, `brandMarkGreenTop/Bottom`, `launchGlow`)
+
+**Kararlar**
+- Efektin pencere şekli şimşek (proje sahibi kararı bana bıraktı). Package.swift, .xcconfig ve proje dosyasına
+  dokunulmadı; sistemin açılış ekranı (`UILaunchScreen_Generation`) değişmedi.
+
+**Doğrulama**
+- `Tooling/Scripts/verify.sh quick`: lint 0:17 · build 0:17 · toplam 0:35.
+- `verify.sh ui LaunchRevealPresentationTests` (iOS 27, iPhone 17): geçti; build 0:25 · ui 0:38 · toplam 1:04.
+- Simülatörde ekran kaydı: açık tema, koyu tema ve Hareketi Azalt; ilk karede sıçrama yok, efektten sonra menü açılıyor.
+
+**Bilinen eksikler**
+- Debug derlemesinde ilk açılışta uygulama ~2 sn hazırlanıyor; efekt ancak ondan sonra başlıyor ve ana iş parçacığı
+  meşgulken parıltının büyüme anı kısmen atlanabiliyor. Release'de gerçek cihazda ayrıca bakılmalı.
+- iOS 18 simülatörü kurulu olmadığı için iOS 18 denetimi yapılmadı (yalnızca SwiftUI API'leri, iOS 17 ile uyumlu).
+
+**Sıradaki adım**
+- Gerçek cihazda Release ile bakış, ardından arşiv ve TestFlight yüklemesi (Adım 127'deki adım listesi).
+
+## Adım 132 — Uygulama simgesi eklendi
+2026-12-23
+
+**Ne yapıldı**
+- Proje sahibinin verdiği beyaz zeminli simge (`onsarj-icon-beyaz.png`, 1024×1024) `AppIcon`'un varsayılan kutusuna
+  `AppIcon.png` olarak kondu.
+- Kaynak PNG'de alfa kanalı vardı (her pikselde tam opak). App Store Connect alfalı simgeyi reddettiği için görsel
+  CoreGraphics ile aynı sRGB renk uzayında, alfasız RGB olarak yeniden kaydedildi; renkler değişmedi.
+- Koyu ve renkli (tinted) kutular bilerek boş bırakıldı. Lacivert sürüm projeye konmadı.
+
+**Dosyalar**
+- Eklenen: `App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png`
+- Değişen: `App/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json` (varsayılan kutuya `filename`)
+
+**Kararlar**
+- Ana simge beyaz zeminli sürümdür (proje sahibi). Lacivert sürüm ileride gerekirse ayrıca istenecek.
+
+**Doğrulama**
+- `sips`: 1024×1024, `hasAlpha: no`, RGB.
+- Release derlemesi (`generic/platform=iOS`, imzasız): BUILD SUCCEEDED, simge veya asset kataloğu uyarısı yok;
+  paket `Assets.car`, `AppIcon60x60@2x.png` ve `CFBundleIconName = AppIcon` içeriyor.
+- iOS 27 simülatöründe (iPhone 17) ana ekranda simge doğru görünüyor.
+- `Tooling/Scripts/verify.sh quick`: lint 0:06 · build 0:24 · toplam 0:30.
+
+**Bilinen eksikler**
+- Koyu ve renkli simge kutuları boş; iOS 18+ koyu/renkli ana ekranda sistem varsayılan simgeden türetir.
+- Açılış efekti (proje sahibinin videosu bekleniyor) bu adımın kapsamında değil.
+
+**Sıradaki adım**
+- Açılış efekti, ardından Xcode'dan arşiv ve TestFlight yüklemesi (Adım 127'deki adım listesi).
+
 ## Adım 131 — Navigasyon: araç işareti alt kartların üstünde kalıyor
 
 **Tarih:** 2026-12-23
