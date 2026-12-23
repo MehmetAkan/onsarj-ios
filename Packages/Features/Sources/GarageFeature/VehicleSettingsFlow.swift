@@ -8,7 +8,6 @@ import SwiftUI
 @MainActor
 struct VehicleSettingsFlow {
     enum Destination: Hashable {
-        case connectors
         case profiles
         /// `nil`: yeni profil.
         case profileForm(DrivingProfile.ID?)
@@ -32,8 +31,6 @@ struct VehicleSettingsFlow {
     @ViewBuilder
     func destination(_ destination: Destination) -> some View {
         switch destination {
-        case .connectors:
-            ConnectorTypesView(model: model, onBack: pop, onClose: onClose)
         case .profiles:
             DrivingProfilesView(
                 model: model,
@@ -56,13 +53,19 @@ struct VehicleSettingsFlow {
 }
 
 extension View {
-    /// Araç ayarlarının değer modalı: hedef seçilince açılır, kaydedilince kapanır.
+    /// Araç ayarlarının değer modalı: hedef seçilince açılır, kaydedilince kapanır. Backend alanı reddederse açık
+    /// kalır ve hatayı kendi hata satırında gösterir; diğer hatalarda kapanır, hata bildirim şeridinde görünür.
     func vehicleValueEditor(_ target: Binding<ValueEditTarget?>, model: VehicleSettingsModel) -> some View {
-        sheet(item: target) { editTarget in
+        sheet(item: target, onDismiss: model.clearValueFieldError) { editTarget in
             if let vehicle = model.vehicle {
-                ValueEditorSheet(target: editTarget, vehicle: vehicle) { editor in
-                    _ = await model.save(editTarget, editor: editor)
-                    target.wrappedValue = nil
+                ValueEditorSheet(
+                    target: editTarget, vehicle: vehicle, serverError: model.valueFieldError,
+                    onEdit: model.clearValueFieldError
+                ) { editor in
+                    let saved = await model.save(editTarget, editor: editor)
+                    if saved || model.valueFieldError == nil {
+                        target.wrappedValue = nil
+                    }
                 }
             }
         }

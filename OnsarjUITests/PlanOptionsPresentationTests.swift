@@ -2,14 +2,18 @@ import XCTest
 
 /// Plan seçenekleri modalı: ana sayfadaki "Seçenekler"den açılır; şarj ağları ve ağ seçici aynı
 /// modal içinde yığınla açılır; geri, X ve aşağı çekme çalışır. Değişiklikler anında saklanır ve
-/// uygulama yeniden açıldığında korunur. Test sonunda tercihleri varsayılana döndürür.
+/// uygulama yeniden açıldığında korunur. Her test tercihler sıfırlanmış açılır (`-onsarjResetRoutePreferences`);
+/// kalıcılık testi ikinci açılışı argümansız yapar. Test sonunda tercihleri varsayılana döndürür.
 final class PlanOptionsPresentationTests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture"]
+        // Karşılama seçimi yapılmış sayılır (K-30).
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
+        app.launchArguments += Self.resetPreferencesArguments
         app.launch()
     }
 
@@ -62,6 +66,7 @@ final class PlanOptionsPresentationTests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 3))
 
         app.terminate()
+        app.launchArguments.removeLast(Self.resetPreferencesArguments.count)
         app.launch()
         openPlanOptions()
         XCTAssertTrue(app.buttons["En az"].isSelected)
@@ -89,6 +94,9 @@ final class PlanOptionsPresentationTests: XCTestCase {
         top.press(forDuration: 0.1, thenDragTo: bottom, withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(title.waitForNonExistence(timeout: 3))
     }
+
+    /// İlk açılışta saklı tercihleri siler (Debug); simülatörün verisine elle dokunulmaz.
+    private static let resetPreferencesArguments = ["-onsarjResetRoutePreferences", "YES"]
 
     private var title: XCUIElement {
         app.staticTexts["Plan seçenekleri"]

@@ -10,6 +10,10 @@ public enum BrandAsset {
     /// kendiliğinden doğru varyant seçilir.
     public static var logo: Image { Image("brand-logo", bundle: .module) }
 
+    /// Logonun yalnızca simgesi (halka ve şimşek), tek renkli şablon: rengi çizildiği yerden alır. Desenlerde
+    /// kullanılır (`BrandPatternBackdrop`).
+    public static var mark: Image { Image("brand-mark", bundle: .module) }
+
     /// Logonun gösterim yüksekliği. Genişlik en-boy oranından kendiliğinden hesaplanır.
     ///
     /// Görselin doğal boyutu (291×82 pt) ekranda fazla yer kaplar; logo her yerde

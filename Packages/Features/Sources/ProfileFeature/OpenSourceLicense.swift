@@ -11,13 +11,14 @@ struct OpenSourceLicense: Identifiable, Hashable, Sendable {
     /// Paketin adı; çevrilmez.
     let name: String
 
-    /// Uygulama derlemesine giren paketler (`Package.resolved`).
+    /// Uygulama derlemesine giren paketler (`Package.resolved`) ve DesignSystem'e kopyalanan simge seti.
     static let all = [
         OpenSourceLicense(id: "license-mapbox-maps-ios", name: "Mapbox Maps SDK for iOS"),
         OpenSourceLicense(id: "license-mapbox-core-maps-ios", name: "Mapbox Core Maps"),
         OpenSourceLicense(id: "license-mapbox-common-ios", name: "Mapbox Common"),
         OpenSourceLicense(id: "license-turf-swift", name: "Turf for Swift"),
         OpenSourceLicense(id: "license-phonenumberkit", name: "PhoneNumberKit"),
+        OpenSourceLicense(id: "license-tabler", name: "Tabler Icons"),
     ]
 
     /// Kaynak başlığını lisans metninden ayıran satır.

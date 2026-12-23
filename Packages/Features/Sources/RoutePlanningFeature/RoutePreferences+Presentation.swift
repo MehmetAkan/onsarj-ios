@@ -19,6 +19,7 @@ extension RouteAvoidance {
         case .highways: "plan.avoid.highways"
         case .ferries: "plan.avoid.ferries"
         case .borders: "plan.avoid.borders"
+        case .unpaved: "plan.avoid.unpaved"
         }
     }
 
@@ -28,6 +29,7 @@ extension RouteAvoidance {
         case .highways: .avoidHighways
         case .ferries: .avoidFerries
         case .borders: .avoidBorders
+        case .unpaved: .avoidUnpaved
         }
     }
 }

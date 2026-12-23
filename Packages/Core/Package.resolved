@@ -1,6 +1,15 @@
 {
-  "originHash" : "acf2b4b5520f68ef9e0c476908c4d278386b7f271db2f561bb46711b106754d8",
+  "originHash" : "0e9e65ae16861f224abe2671078b69a358199b1b36206b1457dd253a57cbe4d8",
   "pins" : [
+    {
+      "identity" : "grdb.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/groue/GRDB.swift",
+      "state" : {
+        "revision" : "ba709ef3c4976c5bde0eea7e997d6a7e31ac1c8d",
+        "version" : "7.12.1"
+      }
+    },
     {
       "identity" : "phonenumberkit",
       "kind" : "remoteSourceControl",

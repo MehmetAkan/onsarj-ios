@@ -80,4 +80,10 @@ struct RoutePlanTests {
         #expect(request(here).resolvedCoordinates == [here, GeoCoordinate(latitude: 37, longitude: 37)])
         #expect(request(here).startBatteryPercent == 100)
     }
+
+    @Test("Plan aşamaları sözleşmedeki sıradadır")
+    func stageOrder() {
+        #expect(RoutePlanStage.allCases == [.queued, .routing, .optimizing, .verifying])
+        #expect(RoutePlanStage.allCases == RoutePlanStage.allCases.sorted())
+    }
 }

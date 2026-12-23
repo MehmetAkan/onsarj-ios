@@ -1,5 +1,6 @@
 import Foundation
 import Localization
+import OnsarjCore
 import OnsarjDomain
 
 /// Plan sonucundaki sayıların yerelleştirilmiş biçimleri: süre ("14 sa. 21 dk."), yüzde ("%10"), mesafe ("954 km"),
@@ -7,8 +8,7 @@ import OnsarjDomain
 /// koda yazılmaz, `Foundation` biçimleyicilerinden gelir.
 enum PlanFormat {
     static func duration(minutes: Int, locale: Locale = .current) -> String {
-        Duration.seconds(minutes * 60)
-            .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(locale))
+        TravelFormat.duration(minutes: minutes, locale: locale)
     }
 
     static func percent(_ value: Int, locale: Locale = .current) -> String {
@@ -16,17 +16,11 @@ enum PlanFormat {
     }
 
     static func distance(km: Double, locale: Locale = .current) -> String {
-        Measurement(value: km.rounded(), unit: UnitLength.kilometers).formatted(wholeUnits(locale))
+        TravelFormat.distance(km: km, locale: locale)
     }
 
     static func energy(kwh: Double, locale: Locale = .current) -> String {
-        Measurement(value: kwh.rounded(), unit: UnitEnergy.kilowattHours).formatted(wholeUnits(locale))
-    }
-
-    /// Kısa birimli, ondalıksız ölçü biçimi ("954 km", "170 kWh").
-    private static func wholeUnits<UnitType: Dimension>(_ locale: Locale) -> Measurement<UnitType>.FormatStyle {
-        .measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))
-            .locale(locale)
+        Measurement(value: kwh.rounded(), unit: UnitEnergy.kilowattHours).formatted(TravelFormat.wholeUnits(locale))
     }
 
     /// Önerilen plana göre fark: kısa ise "−14 dk.", uzun ise "+38 dk.", eşitse "±0 dk.".

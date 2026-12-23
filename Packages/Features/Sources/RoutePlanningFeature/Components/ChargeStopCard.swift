@@ -22,12 +22,14 @@ struct ChargeStopCard: View {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 StopEditCardParts.label(label)
                 if let station = stop.station {
-                    Text(verbatim: station.network.name)
+                    Text(verbatim: station.network?.name ?? station.name)
                         .font(Typography.bodyStrong)
                         .foregroundStyle(Theme.textPrimary)
-                    Text(verbatim: station.name)
-                        .font(Typography.secondary)
-                        .foregroundStyle(Theme.textSecondary)
+                    if station.network != nil {
+                        Text(verbatim: station.name)
+                            .font(Typography.secondary)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
             }
             .padding(.trailing, headerTrailingInset)

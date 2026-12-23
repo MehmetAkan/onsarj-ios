@@ -6,4 +6,8 @@ public enum AccountRepositoryError: Error, Sendable, Equatable {
     case invalidName
     /// E-posta adresi geçersiz.
     case invalidEmail
+    /// Hesapta e-posta alanı yok (`AccountRepository.supportsEmail` `false`).
+    case emailUnsupported
+    /// İşlem kayıtlı hesap ister; misafir oturumu yetmez (`403 registration_required`).
+    case registrationRequired
 }

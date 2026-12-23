@@ -84,10 +84,12 @@ private struct DestinationsPreviewHost: View {
                 },
                 preferencesStore: PreviewPreferencesStore.empty,
                 networkCatalog: PreviewNetworkCatalog(),
-                stationRepository: PreviewStationRepository()
+                stationRepository: PreviewStationRepository(),
+                savedPlans: PreviewSavedPlans()
             ),
             actions: DestinationsActions(
-                onBack: {}, onPick: { _ in }, onAddVehicle: {}, onStartDriving: { _ in }, onPreviewChange: { _ in }),
+                onBack: {}, onPick: { _ in }, onAddVehicle: {}, onStartDriving: { _ in }, onPreviewChange: { _ in },
+                authorizePlan: { true }),
             stationDetail: { _, _ in EmptyView() }
         )
     }

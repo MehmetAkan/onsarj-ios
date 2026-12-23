@@ -11,9 +11,9 @@ struct StationListModelTests {
     private static let item = StationListItem(
         station: Station(
             id: Station.ID("st_001"), name: "Kepez",
-            network: ChargingNetwork(id: ChargingNetwork.ID("net_trugo"), name: "Trugo"),
+            network: ChargingNetwork(id: ChargingNetwork.ID("4e0c7a10-0000-4000-8000-000000000002"), name: "Trugo"),
             coordinate: origin, availability: .available),
-        maxPowerKw: 160, availableCount: 4, totalCount: 4, amenities: [], photoURL: nil, distanceKm: 1)
+        maxPowerKw: 160, unitCount: 4, distanceMeters: 1_000)
 
     private func model(
         repository: NearbyRecordingRepository,
@@ -51,7 +51,7 @@ struct StationListModelTests {
 
         model.filters.sort = .power
         model.filters.minimumSpeed = .fast
-        model.filters.minimumStalls = 4
+        model.filters.minimumUnits = 4
         #expect(model.state == .loading)
         await model.pendingLoad?.value
 
@@ -59,7 +59,7 @@ struct StationListModelTests {
         #expect(queries.count == 2, "Açılış + süzgeçlerin tek isteği")
         #expect(queries.last?.sort == .power)
         #expect(queries.last?.minimumSpeed == .fast)
-        #expect(queries.last?.minimumStalls == 4)
+        #expect(queries.last?.minimumUnits == 4)
         #expect(reported.count == 3, "Her değişiklik uygulama katmanına bildirilir (oturum belleği)")
         #expect(model.state == .loaded([Self.item]))
     }
@@ -168,7 +168,7 @@ actor NearbyRecordingRepository: StationRepository {
         failsNext = failsFirst
     }
 
-    func stations(in box: GeoBoundingBox) async throws -> [Station] { [] }
+    func stationMap(in box: GeoBoundingBox, zoom: Double) async throws -> StationMapContent { .stations([]) }
 
     func stationDetail(_ id: Station.ID) async throws -> StationDetail {
         throw StationRepositoryError.stationNotFound
@@ -182,8 +182,6 @@ actor NearbyRecordingRepository: StationRepository {
         }
         return items
     }
-
-    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
 }
 
 /// Boş ağ kataloğu.

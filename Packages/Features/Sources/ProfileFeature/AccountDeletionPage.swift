@@ -63,7 +63,7 @@ struct AccountDeletionPage: View {
         } message: {
             Text("account.delete.irreversible", bundle: .onsarj)
         }
-        .accountFailureAlert(model)
+        .accountFailureToast(model)
     }
 
     private func delete() {

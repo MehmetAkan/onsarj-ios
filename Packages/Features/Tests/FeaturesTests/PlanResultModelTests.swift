@@ -17,7 +17,9 @@ struct PlanResultModelTests {
             self.error = error
         }
 
-        func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
+        func plan(
+            _ request: RoutePlanRequest, onStage: @escaping @Sendable (RoutePlanStage) async -> Void
+        ) async throws -> [RoutePlan] {
             requests.append(request)
             if let error { throw error }
             return TestPlans.plans
@@ -110,6 +112,25 @@ struct PlanResultModelTests {
         failing.retry()
         try await settle()
         #expect(await failingPlanner.requests.count == 3)
+    }
+
+    @Test("Tercihler okunamazsa istek atılmaz, hata görünür; Tekrar dene tercihleri ister, gelince plan istenir")
+    func inputsUnavailable() async throws {
+        let planner = RecordingPlanner()
+        let model = makeModel(planner)
+        var retries = 0
+        model.inputsUnavailable { retries += 1 }
+        #expect(model.state == .failed(.other))
+
+        model.retry()
+        #expect(retries == 1)
+        model.request(try input(), currentLocation: Self.here)
+        try await settle()
+        #expect(await planner.requests.count == 1)
+        #expect(model.state == .loaded(TestPlans.plans))
+        model.retry()
+        try await settle()
+        #expect(retries == 1)
     }
 
     @Test("Alternatif seçimi model ile haritada aynıdır")

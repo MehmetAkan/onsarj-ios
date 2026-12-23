@@ -16,7 +16,9 @@ struct PreviewRoutePlanner: RoutePlanning {
 
     let content: Content
 
-    func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
+    func plan(
+        _ request: RoutePlanRequest, onStage: @escaping @Sendable (RoutePlanStage) async -> Void
+    ) async throws -> [RoutePlan] {
         switch content {
         case .plans:
             return Self.samplePlans

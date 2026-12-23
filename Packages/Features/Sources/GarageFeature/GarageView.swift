@@ -10,8 +10,8 @@ import SwiftUI
 ///   dönülünce yeniden içerik yüksekliğine iner.
 /// - `.addVehicle`: doğrudan markalarla, tam yükseklikte açılır; markalarda geri düğmesi yoktur.
 ///
-/// Araç seçilince veya eklenince `onClose` çağrılır; uygulama katmanı modalı kapatır ve ana sayfa
-/// kartını yeniden yükler.
+/// Araç seçilince `onClose`, eklenince `onAdded` çağrılır; uygulama katmanı modalı kapatır ve ana sayfa
+/// kartını yeniden yükler (eklemede ana haritada "Araç eklendi" bildirimi de gösterir).
 public struct GarageView: View {
     /// Modalın açıldığı yer.
     public enum Start: Sendable, Hashable {
@@ -27,22 +27,30 @@ public struct GarageView: View {
     @State private var fittedHeight: CGFloat?
     @State private var detent = PresentationDetent.large
     private let start: Start
+    private let onAdded: () -> Void
     private let onClose: () -> Void
 
     /// - Parameters:
     ///   - repository: Araç deposu; varsayılan seçme ve ekleme buradan yapılır.
     ///   - catalog: Araç kataloğu.
+    ///   - appConfig: Açılış yapılandırması; garaj sınırı (`limits.max_vehicles`) buradan okunur.
     ///   - start: Modalın ilk sayfası.
-    ///   - onClose: X'e dokunuldu, araç seçildi veya eklendi; modal kapatılmalı.
+    ///   - onAdded: Araç eklendi; modal kapatılmalı.
+    ///   - onClose: X'e dokunuldu veya araç seçildi; modal kapatılmalı.
     public init(
         repository: any VehicleRepository,
         catalog: any VehicleCatalog,
+        appConfig: any AppConfigProviding,
         start: Start,
+        onAdded: @escaping () -> Void,
         onClose: @escaping () -> Void
     ) {
         _garage = State(initialValue: GarageModel(repository: repository))
-        _catalog = State(initialValue: AddVehicleModel(repository: repository, catalog: catalog))
+        _catalog = State(
+            initialValue: AddVehicleModel(
+                repository: repository, catalog: catalog, limits: GarageLimits(config: appConfig)))
         self.start = start
+        self.onAdded = onAdded
         self.onClose = onClose
     }
 
@@ -50,7 +58,7 @@ public struct GarageView: View {
         NavigationStack(path: $path) {
             root.navigationDestination(for: AddVehicleFlow.Destination.self, destination: flow.destination)
         }
-        .garageNotice(garage.notice ?? catalog.notice) {
+        .garageNotice(garage.notice ?? catalog.notice, leadingButton: !path.isEmpty) {
             garage.dismissNotice()
             catalog.dismissNotice()
         }
@@ -74,7 +82,7 @@ public struct GarageView: View {
     }
 
     private var flow: AddVehicleFlow {
-        AddVehicleFlow(catalog: catalog, push: { path.append($0) }, pop: pop, onAdded: onClose, onClose: onClose)
+        AddVehicleFlow(catalog: catalog, push: { path.append($0) }, pop: pop, onAdded: onAdded, onClose: onClose)
     }
 
     /// Araç listesinde içerik yüksekliği, katalog sayfalarında tam yükseklik.

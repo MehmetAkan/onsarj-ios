@@ -14,8 +14,8 @@ import UIKit
 /// - **Şarj ağı logoları** uygulama hedefindeki `DebugFixtures/Media.xcassets` kataloğundandır.
 @MainActor
 enum FixtureImageExporter {
-    /// Fixture JSON'undaki araç görseli adı.
-    private static let vehicleImageName = "vehicle-empty-state"
+    /// Araç görselinin adı; garaj fixture'ı bu görselin adresini alır.
+    static let vehicleImageName = "vehicle-empty-state"
     /// İstasyon fixture'ındaki şarj ağı logo adları (`DebugFixtures/Media.xcassets`).
     private static let networkLogoNames = ["operator-togg", "operator-zes", "operator-esarj", "operator-shell"]
     /// `Caches` altındaki klasör.

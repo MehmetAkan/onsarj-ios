@@ -25,7 +25,7 @@ struct NetworkRow: View {
     /// Kalıcı kaçınılan istasyon.
     init(station: Station?, onRemove: @escaping () -> Void) {
         name = station?.name
-        detail = station?.network.name
+        detail = station?.network?.name
         unknownName = String(localized: "networks.unknownStation", bundle: .onsarj)
         self.onRemove = onRemove
     }

@@ -8,8 +8,8 @@ import OnsarjDomain
 @MainActor
 @Observable
 final class SettingsModel {
-    /// Araç bilgisi okunamadı; kullanıcıya tekrar deneme sunulur.
-    var isVehicleLoadFailed = false
+    /// Listenin üstündeki bildirim: araç okunamadı (tekrar deneme sunulur), araç eklendi, kimlik kopyalandı.
+    private(set) var notice: SettingsNotice?
 
     private let vehicleRepository: any VehicleRepository
     private var resolvedVehicleDestination: SettingsDestination?
@@ -23,14 +23,27 @@ final class SettingsModel {
         resolvedVehicleDestination = try? await Self.destination(for: vehicleRepository.vehicles())
     }
 
-    /// Araç eklendi veya silindi: önceden okunan hedef geçersizdir, yeniden okunur.
-    func vehiclesDidChange() async {
+    /// Araç eklendi veya silindi: önceden okunan hedef geçersizdir, yeniden okunur. Eklemede "Araç eklendi"
+    /// bildirimi gösterilir.
+    func vehiclesDidChange(_ change: SettingsVehicleChange) async {
+        if change == .added {
+            notice = SettingsNotice(kind: .vehicleAdded)
+        }
         resolvedVehicleDestination = nil
         await load()
     }
 
-    /// "Araç" satırının hedefi. Önceden okunmadıysa depodan okunur; okunamazsa `nil` döner ve
-    /// `isVehicleLoadFailed` açılır.
+    /// Destek kimliği panoya kopyalandı.
+    func supportIDCopied() {
+        notice = SettingsNotice(kind: .supportIDCopied)
+    }
+
+    func dismissNotice() {
+        notice = nil
+    }
+
+    /// "Araç" satırının hedefi. Önceden okunmadıysa depodan okunur; okunamazsa `nil` döner ve "Araç bilgisi
+    /// yüklenemedi" bildirimi gösterilir.
     func vehicleDestination() async -> SettingsDestination? {
         if let resolvedVehicleDestination { return resolvedVehicleDestination }
         do {
@@ -38,7 +51,7 @@ final class SettingsModel {
             resolvedVehicleDestination = destination
             return destination
         } catch {
-            isVehicleLoadFailed = true
+            notice = SettingsNotice(kind: .vehicleLoadFailed)
             return nil
         }
     }

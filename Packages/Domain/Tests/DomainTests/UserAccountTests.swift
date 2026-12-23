@@ -5,15 +5,15 @@ import Testing
 @Suite("Hesap: doğrulama kuralları")
 struct UserAccountTests {
     @Test(
-        "Ad soyad: kırpılmış uzunluk 2…60",
+        "Ad soyad: kırpılmış uzunluk 1…80 (sözleşme)",
         arguments: [
-            ("Ay", true),
+            ("A", true),
+            (" A ", true),
             ("  Mehmet Yılmaz  ", true),
-            (String(repeating: "a", count: 60), true),
-            ("A", false),
+            (String(repeating: "a", count: 80), true),
+            ("", false),
             ("   ", false),
-            (" A ", false),
-            (String(repeating: "a", count: 61), false),
+            (String(repeating: "a", count: 81), false),
         ]
     )
     func name(_ name: String, isValid: Bool) {

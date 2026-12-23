@@ -171,6 +171,13 @@ public enum Palette {
     public static let purple800 = Color(hex: 0x6E11B0)
     public static let purple900 = Color(hex: 0x59168B)
     public static let purple950 = Color(hex: 0x3C0366)
+
+    // MARK: - Uygulama simgesi
+
+    /// Uygulama simgesindeki yeşil parçaların renk geçişi (`onsarj-icon-color.svg`, proje sahibi). Yeşil ölçeğinden
+    /// daha doygun olduğu için ayrı tutulur; yalnızca simgenin çizildiği yerlerde kullanılır.
+    public static let iconGreenTop = Color(hex: 0x69E71A)
+    public static let iconGreenBottom = Color(hex: 0x34900A)
 }
 
 extension Color {

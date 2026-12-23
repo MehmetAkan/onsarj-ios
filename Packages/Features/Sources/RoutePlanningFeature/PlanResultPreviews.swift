@@ -41,6 +41,7 @@ struct PlanResultPagePreviews: PreviewProvider {
 private struct PlanResultPreviewHost: View {
     let scenario: PlanResultPagePreviews.Scenario
     @State private var model: PlanResultModel
+    @State private var saveModel = PlanSaveModel(source: PreviewSavedPlans())
     @State private var height: CGFloat?
 
     init(scenario: PlanResultPagePreviews.Scenario) {
@@ -64,7 +65,8 @@ private struct PlanResultPreviewHost: View {
             .ignoresSafeArea()
             .sheet(isPresented: .constant(true)) {
                 PlanResultPage(
-                    title: "Gaziantep", model: model, isExpanded: scenario == .stops,
+                    title: "Gaziantep", model: model, saveModel: saveModel, defaultSaveName: "Antalya → Gaziantep",
+                    isExpanded: scenario == .stops,
                     origin: RoutePoint(kind: .currentLocation), onBack: {}, onPlanOptions: {}, onAddVehicle: {},
                     onStartDriving: { _ in }, onSelectStop: { _ in }, onShowMap: {}, onInspectStop: { _ in },
                     onFindAlternatives: { _ in },

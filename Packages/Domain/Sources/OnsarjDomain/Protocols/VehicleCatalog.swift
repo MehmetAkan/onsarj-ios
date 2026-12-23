@@ -6,6 +6,6 @@ public protocol VehicleCatalog: Sendable {
     /// Markanın modelleri.
     func models(of brandID: VehicleBrand.ID) async throws -> [VehicleModel]
 
-    /// Modelin varyantları.
-    func variants(of modelID: VehicleModel.ID) async throws -> [VehicleVariant]
+    /// Modelin varyantları, yeni model yılından eskiye. Uç nokta markayı da ister; `model.brandID` kullanılır.
+    func variants(of model: VehicleModel) async throws -> [VehicleVariant]
 }

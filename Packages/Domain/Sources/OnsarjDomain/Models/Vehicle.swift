@@ -14,6 +14,9 @@ public struct Vehicle: Sendable, Equatable, Hashable, Identifiable {
         }
     }
 
+    /// Kullanıcının verdiği adın en çok karakter sayısı (sözleşmede `nickname` `maxLength`).
+    public static let nicknameMaxLength = 40
+
     public let id: ID
     /// Marka, örneğin "BYD".
     public let make: String
@@ -24,6 +27,9 @@ public struct Vehicle: Sendable, Equatable, Hashable, Identifiable {
     public let modelYear: Int
     /// Kullanıcının araca verdiği ad.
     public let nickname: String?
+    /// **Sağlık uygulanmış** kullanılabilir kapasite, kWh: backend `battery_capacity_kwh`'i batarya sağlığıyla
+    /// çarpılmış olarak verir (`UserVehicle`). Menzil hesabı sağlığı bu yüzden ikinci kez uygulamaz. Modelin nominal
+    /// kapasitesi sözleşmede yok (`Docs/Backend/api-inceleme.md` 8.1).
     public let batteryCapacityKwh: Double
     public let connectors: [ConnectorType]
     public let maxAcPowerKw: Double?
@@ -114,12 +120,13 @@ public struct Vehicle: Sendable, Equatable, Hashable, Identifiable {
     }
 
     /// Verilen batarya yüzdesiyle tahmini menzil, en yakın tam sayıya yuvarlanmış:
-    /// `kapasite × sağlık/100 × yüzde/100 ÷ (etkin profilin tüketimi / 100)`.
+    /// `kapasite × yüzde/100 ÷ (etkin profilin tüketimi / 100)`. Kapasite sağlık uygulanmış olduğundan sağlık yeniden
+    /// çarpılmaz.
     ///
     /// Saf hesaptır; kart çevrimdışıyken de anında güncellenir. Backend ileride sonucu kendisi
     /// verirse yalnızca bu işlev değişir.
     public func estimatedRangeKm(at level: BatteryLevel) -> Int {
-        let usableKwh = batteryCapacityKwh * Double(batteryHealthPercent) / 100 * Double(level.percent) / 100
+        let usableKwh = batteryCapacityKwh * Double(level.percent) / 100
         let kwhPerKm = activeProfile.consumptionKwhPer100Km / 100
         guard kwhPerKm > 0 else { return 0 }
         return Int((usableKwh / kwhPerKm).rounded())

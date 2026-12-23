@@ -22,6 +22,15 @@ public enum ChargingSpeed: Int, Sendable, Hashable, CaseIterable, Comparable {
         }
     }
 
+    /// Sınıfın alt sınırı (kW); normal sınıfın sınırı yoktur (`nil`). Backend süzgecinde `min_power_kw` olur.
+    public var minimumPowerKw: Double? {
+        switch self {
+        case .normal: nil
+        case .fast: Self.fastThresholdKw
+        case .ultraFast: Self.ultraFastThresholdKw
+        }
+    }
+
     /// Gösterilen şimşek sayısı.
     public var boltCount: Int { rawValue }
 

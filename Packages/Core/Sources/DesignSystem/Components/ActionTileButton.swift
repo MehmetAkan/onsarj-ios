@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Simge ve etiketi yatayda ortalayan, bulunduğu genişliği dolduran buton: ana sayfadaki
-/// "Seçenekler" ve "Kayıtlı planlar" gibi.
+/// "Araç ekle" gibi.
 ///
 /// Zemin `Theme.backgroundCard`, köşe `Radius.field` (aynı yükseklikteki arama alanıyla aynı),
 /// etiket `Typography.buttonSmall` ve `Theme.textPrimary`. Dokunma alanı en az
@@ -77,7 +77,7 @@ private struct ActionTileButtonStyle: ButtonStyle {
 #Preview("ActionTileButton") {
     HStack(spacing: Spacing.sm) {
         ActionTileButton("Options", icon: .options, action: {})
-        ActionTileButton("Saved plans", icon: .savedPlans, action: {})
+        ActionTileButton("Saved plans", icon: .saved, action: {})
     }
     .fixedSize(horizontal: false, vertical: true)
     .padding(Spacing.xl)

@@ -111,7 +111,7 @@ struct PlanStopRow: View {
             }
         case .charge(let station):
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                title(station.network.name, time: stop.arrivalTime)
+                title(station.network?.name ?? station.name, time: stop.arrivalTime)
                     .padding(.trailing, menu == nil ? 0 : Spacing.minTapTarget - Spacing.md)
                 if let charging = stop.charging {
                     ChargingPowerLabel(
@@ -211,7 +211,7 @@ struct PlanStopRow: View {
             ]
         case .charge(let station):
             parts = [
-                kind("charge"), station.network.name, station.name,
+                kind("charge"), station.network?.name, station.name,
                 stop.charging.map { PlanTimelineText.power($0.chargerPowerKw, locale: locale) },
                 text("routePlanning.timeline.arrival", time(stop.arrivalTime)),
                 text("routePlanning.timeline.batteryOnArrival", percent(stop.arrivalBatteryPercent)),

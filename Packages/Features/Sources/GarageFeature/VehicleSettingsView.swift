@@ -3,8 +3,8 @@ import Localization
 import OnsarjDomain
 import SwiftUI
 
-/// Araç ayarları modalının kökü: ayarlar, konnektör türleri, sürüş profilleri ve profil formu aynı
-/// modal içinde yığınla açılır; değerler küçük bir değer modalıyla düzenlenir.
+/// Araç ayarları modalının kökü: ayarlar, sürüş profilleri ve profil formu aynı modal içinde yığınla açılır;
+/// değerler küçük bir değer modalıyla düzenlenir.
 ///
 /// Uygulama katmanı bu görünümü sunar; ana sayfa onu bilmez (CLAUDE.md 5.3). Her sayfadaki X modalın
 /// tamamını kapatır. Araç silinince de `onClose` çağrılır. Tüm sayfalar aynı `VehicleSettingsModel`'i
@@ -17,10 +17,18 @@ public struct VehicleSettingsView: View {
 
     /// - Parameters:
     ///   - repository: Araç deposu; yazma işlemleri de buradan yapılır.
+    ///   - appConfig: Açılış yapılandırması; profil sınırı (`limits.max_profiles`) buradan okunur.
     ///   - vehicleID: Ayarları açılan araç.
     ///   - onClose: X'e dokunuldu veya araç silindi; modal kapatılmalı.
-    public init(repository: any VehicleRepository, vehicleID: Vehicle.ID, onClose: @escaping () -> Void) {
-        self.init(model: VehicleSettingsModel(repository: repository, vehicleID: vehicleID), onClose: onClose)
+    public init(
+        repository: any VehicleRepository,
+        appConfig: any AppConfigProviding,
+        vehicleID: Vehicle.ID,
+        onClose: @escaping () -> Void
+    ) {
+        let model = VehicleSettingsModel(
+            repository: repository, vehicleID: vehicleID, limits: GarageLimits(config: appConfig))
+        self.init(model: model, onClose: onClose)
     }
 
     init(model: VehicleSettingsModel, onClose: @escaping () -> Void) {
@@ -33,7 +41,7 @@ public struct VehicleSettingsView: View {
             flow.settings(onBack: nil, onEdit: { valueTarget = $0 })
                 .navigationDestination(for: VehicleSettingsFlow.Destination.self, destination: flow.destination)
         }
-        .garageNotice(model.notice, onDismiss: model.dismissNotice)
+        .garageNotice(model.notice, leadingButton: !path.isEmpty, onDismiss: model.dismissNotice)
         .vehicleValueEditor($valueTarget, model: model)
         .task { await model.load() }
     }

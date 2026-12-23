@@ -1,97 +1,57 @@
 # Araç kataloğu
 
-İstemci: `VehicleCatalog` (Domain), `VehicleBrandListDTO` / `VehicleModelListDTO` / `VehicleVariantListDTO` ve
-`VehicleCatalogMapper` (`Packages/Services/Sources/VehicleService`). Fixture: `FixtureVehicleCatalog`
-(yalnızca Debug). Release'de katalog boştur.
+Yetkili kaynak sözleşmedir: `Docs/Backend/onsarj-api.json` (K-10). API-3'ten (2026-12-12) önceki öneri biçimi
+(camelCase alanlar, `logoUrl`, `/models/{modelId}/variants` yolu) kaldırıldı.
 
-"Araç ekle" akışı marka → model → varyant ilerler; kullanıcı varyanta dokununca araç o varyanttan
-oluşturulur (`vehicles.md` → `POST /vehicles`). İstemci yanıtları akış boyunca bellekte tutar.
+İstemci:
+- Domain: `VehicleCatalog`, `VehicleBrand`, `VehicleModel`, `VehicleVariant`.
+- `Packages/Services/Sources/VehicleService`: `RemoteVehicleCatalog` (yanıtlar bellekte), `VehicleRequests`, DTO'lar
+  (`VehicleCatalogDTOs`) ve `VehicleCatalogMapper`.
+- Ekran: `GarageFeature` "Araç ekle" akışı. Marka → model → varyant ilerler; varyanta dokunmak aracı o varyanttan
+  ekler (`vehicles.md` → `POST /me/vehicles`).
 
-## Uç noktalar (öneri)
+## Uç noktalar
+
+Token istemez (`security: []`).
 
 | Yöntem | Yol | Yanıt |
 |---|---|---|
-| `GET` | `/vehicle-catalog/brands` | `200` Markalar, **ada göre sıralı** |
-| `GET` | `/vehicle-catalog/brands/{brandId}/models` | `200` Markanın modelleri |
-| `GET` | `/vehicle-catalog/models/{modelId}/variants` | `200` Modelin varyantları |
+| `GET` | `/vehicle-catalog/brands` | `200 {brands: [VehicleBrand]}` |
+| `GET` | `/vehicle-catalog/brands/{brand}/models` | `200 {models: [VehicleModel]}` |
+| `GET` | `/vehicle-catalog/brands/{brand}/models/{model}/variants` | `200 {variants: [VehicleVariant]}` |
 
-Marka araması **istemcide** yapılır (marka listesi küçüktür): Türkçe kurallarıyla büyük/küçük harf ve aksan
-duyarsız "içerir" eşleşmesi (`charging-networks.md` → Arama kurallarıyla aynı). Backend'den arama uç noktası
-beklenmez.
+`{brand}` marka kimliği, `{model}` model kimliğidir (test ortamında slug: `byd`, `atto-3`). Yol parçası yüzde
+kodlamayla gönderilir.
 
-## Markalar
+**Önbellek:** `RemoteVehicleCatalog` her yanıtı uygulama açık kaldığı sürece bellekte tutar (markalar bir kez, her
+marka ve model için bir kez). Başarısız yanıt tutulmaz; "Tekrar dene" yeniden ister. Cihaza yazılmaz.
 
-```json
-{
-  "brands": [
-    { "id": "brand_byd", "name": "BYD", "logoUrl": null, "modelCount": 3 },
-    { "id": "brand_togg", "name": "Togg", "logoUrl": null, "modelCount": 1 }
-  ]
-}
-```
+**Marka araması istemcidedir:** Türkçe kurallarıyla büyük/küçük harf ve aksan duyarsız "içerir" eşleşmesi.
+Backend'den arama uç noktası beklenmez.
 
-| Alan | Tip | Zorunlu | Açıklama | Kural |
-|---|---|---|---|---|
-| `id` | string | evet | Marka kimliği | |
-| `name` | string | evet | Gösterilen ad | |
-| `logoUrl` | string \| null | hayır | Logo; yoksa veya `https` değilse istemci genel araç simgesi gösterir | `https` |
-| `modelCount` | integer | evet | Markanın model sayısı ("3 model") | `models` yanıtındaki kayıt sayısına **eşit** |
+## Eşleme
 
-## Modeller
+| Şema | Alan | iOS |
+|---|---|---|
+| `VehicleBrand` | `id`, `name`, `model_count` | Zorunlu. Logo alanı yok; satırda genel simge (`api-inceleme.md` 2.3). |
+| `VehicleModel` | `id`, `brand_id`, `name`, `variant_count`, `body_type` | Tanınmayan kasa tipi `other`. |
+| `VehicleVariant` | `variant` | Ad; boşsa satırda yalnızca özet görünür ("2024 · 60,5 kWh · Type 2, CCS2"). |
+| | `model_year`, `battery_capacity_kwh`, `connectors`, `max_ac_power_kw`, `max_dc_power_kw` | Özet ve araç bilgisi. Tanınmayan konektör atlanır. |
+| | `consumption_wh_per_km` | **÷ 10**, bir ondalığa yuvarlanır: 183 Wh/km → 18,3 kWh/100 km (referans tüketim). |
+| | `image_url` | `http(s)` ise satırda küçük görsel; test ortamında hiçbir varyantta yok (8.3). |
+| | `attribution` | Kırpılır; boşsa `nil`. Listenin altında küçük ikincil metin: "Veri: …". Farklı her atıf bir kez, ilk görüldüğü sırayla. |
+| | `range_km`, `data_quality`, `revision`, `source`, `make`, `model` | Çözülüyor, ekranda kullanılmıyor. |
 
-```json
-{
-  "models": [
-    { "id": "model_byd_dolphin", "brandId": "brand_byd", "name": "Dolphin", "bodyType": "hatchback" }
-  ]
-}
-```
+Zorunlu alan eksikse eşleme, kaydın türünü, sırasını ve alanın JSON adını taşıyan hata verir; ekran "Katalog
+yüklenemedi" ve "Tekrar dene" gösterir.
 
-| Alan | Tip | Zorunlu | Açıklama | Kural |
-|---|---|---|---|---|
-| `id` | string | evet | Model kimliği | |
-| `brandId` | string | evet | Markası | yoldaki `brandId` |
-| `name` | string | evet | Model adı | |
-| `bodyType` | string \| null | hayır | Kasa tipi: `hatchback`, `sedan`, `suv`, `crossover`, `wagon`, `coupe`, `van`, `pickup`, `other`. Tanınmayan veya eksik değer istemcide `other` | |
+Test ortamında `source: "openev"` olan varyantların atfı "OpenEV Data (CDLA-Permissive-2.0)", `curated` olanlarınki
+`null`.
 
-## Varyantlar
+## Fixture (yalnızca Debug, `-onsarjBackend fixture`)
 
-```json
-{
-  "variants": [
-    {
-      "id": "variant_byd_dolphin_standard",
-      "modelId": "model_byd_dolphin",
-      "name": "Standart",
-      "modelYear": 2023,
-      "batteryCapacityKwh": 60.5,
-      "connectors": ["type2", "ccs2"],
-      "maxAcPowerKw": 11,
-      "maxDcPowerKw": 88,
-      "referenceConsumptionKwhPer100Km": 17.8,
-      "imageUrl": null
-    }
-  ]
-}
-```
-
-| Alan | Tip | Zorunlu | Açıklama | Kural |
-|---|---|---|---|---|
-| `id` | string | evet | Varyant kimliği; `POST /vehicles` gövdesindeki `variantId` | |
-| `modelId` | string | evet | Modeli | yoldaki `modelId` |
-| `name` | string | evet | Donanım paketi, "Comfort"; oluşan aracın `variant` alanı | |
-| `modelYear` | integer | evet | Model yılı | |
-| `batteryCapacityKwh` | number | evet | Kullanılabilir kapasite | > 0 |
-| `connectors` | string[] | evet | `type1`, `type2`, `ccs1`, `ccs2`, `chademo`, `nacs`; tanınmayan değer atlanır | en az 1 |
-| `maxAcPowerKw` | number \| null | hayır | En yüksek AC şarj gücü | |
-| `maxDcPowerKw` | number \| null | hayır | En yüksek DC şarj gücü | |
-| `referenceConsumptionKwhPer100Km` | number | evet | Oluşan aracın standart profilinin tüketimi | 5.0…50.0 |
-| `imageUrl` | string \| null | hayır | Araç görseli (K-24); oluşan aracın `imageUrl` alanı | `https` |
-
-Bir kaydın zorunlu alanı eksikse istemci tüm yanıtı geçersiz sayar ve "Katalog yüklenemedi" gösterir.
-
-## Fixture
-
-10 marka (BMW, BYD, Hyundai, Kia, Mercedes-Benz, MG, Renault, Tesla, Togg, Volkswagen), 20 model, 22 varyant.
-**Değerler örnektir; teknik doğruluk iddiası yoktur.** Logolar ve görseller `null`. BYD Dolphin "Standart"
-varyantı, mevcut fixture aracıyla aynı değerleri taşır.
+`FixtureVehicleBackend` katalog uç noktalarını sözleşme biçimindeki JSON'dan karşılar
+(`FixtureVehicleCatalogJSON.swift` ve `FixtureVehicleCatalogMoreVariantsJSON.swift`): 10 marka, 20 model. Markalar
+Türkçe sıralı döner, bilinmeyen marka `404` olur. Varyantlar modele `make` ve `model` adlarıyla bağlıdır ve yıla göre
+yeniden eskiye sıralanır. BYD, Hyundai, Kia ve MG varyantları `openev` atıflı, diğerleri `curated`. Renault Zoe'nun
+ilk varyantının adı bilerek boştur.

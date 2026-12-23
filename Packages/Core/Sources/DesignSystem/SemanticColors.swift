@@ -25,17 +25,18 @@ public enum Theme {
     /// Ana arka planın üzerinde yükselen yüzey: kartlar, alt sayfalar.
     public static let backgroundElevated = Color(light: .white, dark: Palette.ink1)
 
-    /// Alt sayfanın zemini.
+    /// Alt sayfanın ve sayfa olarak açılan ekranların zemini.
     ///
-    /// Açık temada hafif gri, içindeki kartlar beyaz: kartlar zeminden ayrılır.
-    public static let backgroundSheet = Color(light: Palette.gray100, dark: Palette.ink1)
+    /// Açık temada beyaz, içindeki kartlar açık gri: kartlar gölgeyle değil, tonla zeminden ayrılır.
+    public static let backgroundSheet = Color(light: .white, dark: Palette.ink1)
 
-    /// Alt sayfanın üzerindeki kartlar, arama alanı, çipler ve butonlar.
+    /// Alt sayfanın üzerindeki kartlar, gruplanmış satırlar, arama alanı, çipler ve butonlar.
     ///
-    /// `backgroundSheet`'ten bir basamak öndedir. Koyu temada zeminden bir basamak
-    /// açıktır; aksi halde (`backgroundElevated` gibi) ikisi aynı tona düşer ve
-    /// kartlar görünmez olur.
-    public static let backgroundCard = Color(light: .white, dark: Palette.ink2)
+    /// Açık temada beyaz zeminin üzerinde açık gri durur. Koyu temada zeminden bir
+    /// basamak açıktır; aksi halde (`backgroundElevated` gibi) ikisi aynı tona düşer
+    /// ve kartlar görünmez olur. Kartın içindeki yuvarlak simge zemini
+    /// `backgroundSheet` kullanır.
+    public static let backgroundCard = Color(light: Palette.gray100, dark: Palette.ink2)
 
     /// Hafif vurgulu yüzey: giriş alanları, pasif çipler, gruplanmış liste blokları.
     public static let backgroundSubtle = Color(light: Palette.gray100, dark: Palette.ink1)
@@ -53,6 +54,12 @@ public enum Theme {
     public static let shadowFloating = Color(
         light: .black.opacity(0.16),
         dark: .black.opacity(0.48)
+    )
+
+    /// Sayfanın üstünde açılan menünün arkasındaki karartma; arkadaki içeriğin etkileşime kapalı olduğunu gösterir.
+    public static let scrim = Color(
+        light: .black.opacity(0.24),
+        dark: .black.opacity(0.56)
     )
 
     // MARK: - Metin
@@ -178,6 +185,14 @@ public enum Theme {
     /// temada da aynı yeşille seçili görünür.
     public static let mapPinSelected = Color(light: Palette.green500, dark: Palette.green500)
 
+    /// Logosu olmayan istasyon pininin dairesi ve sapı. Beyaz daire içinde siyah şimşek haritanın kendi yer
+    /// simgelerine benziyordu (proje sahibi, 2026-12-23). İki temada da yeşil daire, beyaz çerçeve ve beyaz dolu
+    /// şimşek (proje sahibi, 2026-12-23); müsaitlik noktasının yeşilinden (`green500`) bir ton koyu.
+    public static let mapPinGenericFill = Color(light: Palette.green600, dark: Palette.green600)
+
+    /// Logosu olmayan istasyon pininin şarj simgesi.
+    public static let mapPinGenericIcon = Color(light: .white, dark: .white)
+
     /// Küme dairesinin dolgusu.
     public static let mapClusterFill = Color(light: Palette.gray950, dark: Palette.gray950)
 
@@ -200,6 +215,38 @@ public enum Theme {
     /// Seçili planlı rotanın çerçevesi; çizgiyi alternatiflerin ve yolların üstünde ayırır.
     public static let routePlannedCasing = Color(light: Palette.blue900, dark: Palette.blue950)
 
+    // MARK: - Navigasyon: trafik
+
+    /// Navigasyon alt şeridindeki yolculuk çubuğunda trafiğin açık olduğu kısım. Haritanın rota çizgisi gibi iki
+    /// temada aynı tonlardır.
+    public static let trafficLow = Color(light: Palette.green500, dark: Palette.green500)
+
+    /// Yolculuk çubuğunda orta yoğunluk.
+    public static let trafficModerate = Color(light: Palette.amber400, dark: Palette.amber400)
+
+    /// Yolculuk çubuğunda yoğun trafik.
+    public static let trafficHeavy = Color(light: Palette.red500, dark: Palette.red500)
+
+    /// Yolculuk çubuğunda çok yoğun trafik.
+    public static let trafficSevere = Color(light: Palette.red800, dark: Palette.red700)
+
+    /// Yolculuk çubuğunda trafik bilgisi olmayan kısım: haritadaki rota çizgisinin mavisi (SDK, bilgisi olmayan
+    /// parçayı rotanın kendi renginde çizer). Geçilen yolun grisinden ayrılır.
+    public static let trafficUnknown = Color(light: Palette.blue400, dark: Palette.blue400)
+
+    /// Yolculuk çubuğunun geçilmiş kısmı.
+    public static let routeTraveled = Color(light: Palette.gray200, dark: Palette.ink3)
+
+    /// Kalan sürenin yazısı: kalan yolda trafik açık. Yazı olduğu için çubuk renginden bir basamak koyu (açık tema)
+    /// ya da açık (koyu tema); beyaz ve koyu kart zemininde okunur.
+    public static let textTrafficLow = Color(light: Palette.green700, dark: Palette.green400)
+
+    /// Kalan sürenin yazısı: kalan yolda orta yoğunluk.
+    public static let textTrafficModerate = Color(light: Palette.amber700, dark: Palette.amber400)
+
+    /// Kalan sürenin yazısı: kalan yolda yoğun trafik.
+    public static let textTrafficHeavy = Color(light: Palette.red600, dark: Palette.red400)
+
     // MARK: - Bilgi
 
     /// Bilgi rozetinin zemini (ör. plan kartındaki "Önerilen"). Açık mavi; durum (yeşil, sarı) anlamı taşımaz.
@@ -207,6 +254,93 @@ public enum Theme {
 
     /// `infoSubtle` zemin üzerindeki metin.
     public static let onInfoSubtle = Color(light: Palette.blue700, dark: Palette.blue300)
+
+    // MARK: - Bildirim (StatusToast)
+
+    /// Bildirim kartı zemininin sağ ucu: yarı saydam koyu; arkasındaki bulanık içerik hafifçe seçilir. Sol uç türün
+    /// tonudur (`toastSuccessTint`, `toastWarningTint`, `toastErrorTint`). İki temada da aynı değerdir, böylece beyaz
+    /// sayfaların ve haritanın üstünde aynı netlikte ayrılır.
+    public static let toastBackground = Color(
+        light: Palette.ink1.opacity(0.85),
+        dark: Palette.ink1.opacity(0.85)
+    )
+
+    /// Başarı bildirimi kartının sol kenarındaki yeşil ton; zemin soldan sağa bu tondan `toastBackground`'a geçer.
+    public static let toastSuccessTint = Color(
+        light: Palette.green900.opacity(0.92),
+        dark: Palette.green900.opacity(0.92)
+    )
+
+    /// Hata bildirimi kartının sol kenarındaki kırmızı ton; zemin soldan sağa bu tondan `toastBackground`'a geçer.
+    public static let toastErrorTint = Color(
+        light: Palette.red900.opacity(0.92),
+        dark: Palette.red900.opacity(0.92)
+    )
+
+    /// Uyarı bildirimi kartının sol kenarındaki turuncu ton; zemin soldan sağa bu tondan `toastBackground`'a geçer.
+    public static let toastWarningTint = Color(
+        light: Palette.amber900.opacity(0.92),
+        dark: Palette.amber900.opacity(0.92)
+    )
+
+    /// Bildirim kartının ince kenarı; koyu kartı koyu zeminden ayırır.
+    public static let toastBorder = Color(
+        light: .white.opacity(0.12),
+        dark: .white.opacity(0.12)
+    )
+
+    /// Bildirim kartındaki başlık ve kapatma simgesi.
+    public static let onToast = Color(light: .white, dark: .white)
+
+    /// Bildirim kartındaki açıklama satırı.
+    public static let onToastSecondary = Color(light: Palette.ink5, dark: Palette.ink5)
+
+    /// Başarı bildiriminin halkalı onay simgesi; koyu kart üzerinde okunur yeşil.
+    public static let toastSuccess = Color(light: Palette.green400, dark: Palette.green400)
+
+    /// Uyarı bildiriminin üçgen simgesi; koyu kart üzerinde okunur turuncu.
+    public static let toastWarning = Color(light: Palette.amber400, dark: Palette.amber400)
+
+    /// Hata bildiriminin halkalı simgesi; koyu kart üzerinde okunur kırmızı.
+    public static let toastError = Color(light: Palette.red400, dark: Palette.red400)
+
+    /// Renkli simge karosunun (`IconTile`) üzerindeki simge.
+    public static let onIconTile = Color(light: .white, dark: .white)
+
+    // MARK: - Kayıt ve profil başlığı
+
+    /// Sayfa başındaki marka deseni (`BrandPatternBackdrop`); zeminden bir basamak koyu, aşağı doğru solar.
+    public static let backdropPattern = Color(light: Palette.gray200, dark: Palette.ink3)
+
+    /// Ad rozetinin nötr geçişinin üst tonu.
+    public static let avatarGradientStart = Color(light: Palette.gray50, dark: Palette.ink3)
+
+    /// Ad rozetinin nötr geçişinin alt tonu.
+    public static let avatarGradientEnd = Color(light: Palette.gray200, dark: Palette.ink2)
+
+    /// Ad rozetinin üzerindeki baş harfler ve simge.
+    public static let onAvatar = Color(light: Palette.gray700, dark: Palette.gray100)
+
+    /// Ad rozetinin ince kenarı; açık temada beyaz zeminden ayırır.
+    public static let avatarBorder = Color(light: Palette.gray200, dark: Palette.ink4)
+
+    // MARK: - Uygulama simgesi ve açılış efekti
+
+    /// Simgenin yarım halkası ve şimşeği (`BrandMarkShape`). Açık temada simgedeki lacivert; koyu temada siyah
+    /// zeminde görünmediği için beyaz (lacivert zeminli simgedeki gibi).
+    public static let brandMarkInk = Color(light: Palette.gray950, dark: .white)
+
+    /// Simgenin yeşil parçalarının renk geçişinin üst ucu.
+    public static let brandMarkGreenTop = Color(light: Palette.iconGreenTop, dark: Palette.iconGreenTop)
+
+    /// Simgenin yeşil parçalarının renk geçişinin alt ucu.
+    public static let brandMarkGreenBottom = Color(light: Palette.iconGreenBottom, dark: Palette.iconGreenBottom)
+
+    /// Açılış efektinde simgenin arkasındaki çok hafif, bulanık parıltı; simgeyi öne çıkarır, renklerini değiştirmez.
+    public static let launchGlow = Color(
+        light: Palette.iconGreenTop.opacity(0.12),
+        dark: Palette.iconGreenTop.opacity(0.14)
+    )
 }
 
 extension Color {

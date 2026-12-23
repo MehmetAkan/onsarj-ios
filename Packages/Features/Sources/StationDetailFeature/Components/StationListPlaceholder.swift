@@ -17,6 +17,6 @@ enum StationListPlaceholder {
                         id: ChargingNetwork.ID("placeholder"), name: String(repeating: "0", count: 8)),
                     coordinate: GeoCoordinate(latitude: 0, longitude: 0),
                     availability: .unknown),
-                maxPowerKw: 150, availableCount: nil, totalCount: 4, amenities: [], photoURL: nil, distanceKm: 1)
+                maxPowerKw: 150, unitCount: 4, distanceMeters: 1_000)
         }
 }

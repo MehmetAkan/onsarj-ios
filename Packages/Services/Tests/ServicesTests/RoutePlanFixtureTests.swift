@@ -1,4 +1,5 @@
 import Foundation
+import Networking
 import OnsarjDomain
 import StationService
 import Testing
@@ -22,15 +23,17 @@ struct RoutePlanFixtureTests {
     /// 9 Aralık 2026, 15:00 (İstanbul).
     private static let afternoon = Date(timeIntervalSince1970: 1_796_817_600)
 
-    private let vehicles = FixtureVehicleRepository()
+    private let vehicles = FixtureVehicleHarness().repository
 
     private func request(
         _ points: [RoutePoint], start: Int = 80, chargeStops: ChargeStopStrategy = .optimal, profileIndex: Int = 0
     ) async throws -> RoutePlanRequest {
-        let vehicle = try #require(Vehicle.activeVehicle(in: try await vehicles.vehicles()))
+        let current = try #require(Vehicle.activeVehicle(in: try await vehicles.vehicles()))
+        // Plan isteği profil taşımaz; backend aracın etkin profilini kullanır (`PlanCreate`).
+        let vehicle = try await vehicles.setActiveProfile(current.drivingProfiles[profileIndex].id, for: current.id)
         return RoutePlanRequest(
             draft: try #require(RouteDraft(points: points)), currentLocation: nil, vehicleID: vehicle.id,
-            drivingProfileID: vehicle.drivingProfiles[profileIndex].id, startBattery: BatteryLevel(percent: start),
+            drivingProfileID: vehicle.activeProfileID, startBattery: BatteryLevel(percent: start),
             preferences: RoutePreferences(chargeStops: chargeStops), departureTime: Self.afternoon)
     }
 
@@ -39,8 +42,8 @@ struct RoutePlanFixtureTests {
         scenario: FixtureRoutePlanScenario = .default,
         estimator: any RouteEstimating = FailingEstimator()
     ) async throws -> [RoutePlan] {
-        try await FixtureRoutePlanner(
-            vehicleRepository: vehicles, estimator: estimator, scenario: scenario, timeZone: Self.istanbul
+        try await RemoteRoutePlanner.fixture(
+            vehicles: vehicles, estimator: estimator, scenario: scenario, timeZone: Self.istanbul
         )
         .plan(request)
     }
@@ -155,6 +158,26 @@ struct RoutePlanFixtureTests {
         #expect(plans[0].label == .recommended)
     }
 
+    @Test("Plan, isteğin aracını, tercihlerini ve bu yolculukta kaçınılan istasyonlarını taşır (`Plan.request`)")
+    func basis() async throws {
+        var request = try await request([Self.antalya, Self.gaziantep], chargeStops: .fewest)
+        request.constraints = RoutePlanConstraints(
+            replacedStops: [], avoidedStationIDs: [Station.ID("st_999")], pinnedStationIDs: [Station.ID("st_050")])
+        let plans = try await plans(request)
+        #expect(plans.allSatisfy { $0.basis?.vehicleID == request.vehicleID })
+        #expect(plans.allSatisfy { $0.basis?.preferences.chargeStops == .fewest })
+        #expect(plans.allSatisfy { $0.basis?.avoidedStationIDs == [Station.ID("st_999")] })
+        // Yeni hedefe yalnızca kaçınılan istasyonlar gider; sabitlenen durak eski rotaya bağlıdır.
+        #expect(plans[0].basis?.constraints == RoutePlanConstraints(avoidedStationIDs: [Station.ID("st_999")]))
+    }
+
+    @Test("Garaj aracı ya da tercihler yoksa planın girdisi yoktur")
+    func basisWithoutVehicle() {
+        #expect(RoutePlanMapper.basis(from: nil) == nil)
+        #expect(RoutePlanMapper.basis(from: PlanRequestDTO(userVehicleID: nil, preferences: nil)) == nil)
+        #expect(RoutePlanMapper.basis(from: PlanRequestDTO(userVehicleID: "v1", preferences: nil)) == nil)
+    }
+
     @Test("Başlangıç yüzdesi varış yüzdelerini değiştirir; çok düşük yüzde ulaşılamaz")
     func startPercent() async throws {
         let high = try await plans(try await request([Self.antalya, Self.gaziantep], start: 90))[0]
@@ -166,6 +189,46 @@ struct RoutePlanFixtureTests {
         await #expect(throws: RoutePlanError.unreachable) {
             try await plans(try await request([Self.antalya, Self.gaziantep], start: 5))
         }
+    }
+
+    /// Bildirilen aşamaları sırayla tutar.
+    private actor StageRecorder {
+        private(set) var stages: [RoutePlanStage] = []
+
+        func record(_ stage: RoutePlanStage) {
+            stages.append(stage)
+        }
+    }
+
+    @Test("Aşamalar sırayla ve plan dönmeden önce bildirilir")
+    func stages() async throws {
+        let recorder = StageRecorder()
+        let planner = RemoteRoutePlanner.fixture(
+            vehicles: vehicles, estimator: FailingEstimator(), timeZone: Self.istanbul)
+        let plans = try await planner.plan(try await request([Self.antalya, Self.gaziantep])) { stage in
+            await recorder.record(stage)
+        }
+        #expect(!plans.isEmpty)
+        #expect(await recorder.stages == RoutePlanStage.allCases)
+    }
+
+    @Test("'failed' ve 'rateLimited' senaryoları istemcinin hatalarına düşer")
+    func failureScenarios() async throws {
+        let request = try await request([Self.antalya, Self.gaziantep])
+        await #expect(throws: RoutePlanError.failed(retryable: true)) { try await plans(request, scenario: .failed) }
+        await #expect(throws: RoutePlanError.rateLimited(retryAfter: .seconds(30))) {
+            try await plans(request, scenario: .rateLimited)
+        }
+        await #expect(throws: RoutePlanError.noRoute) { try await plans(request, scenario: .noRoute) }
+        await #expect(throws: RoutePlanError.offline) { try await plans(request, scenario: .offline) }
+    }
+
+    @Test("'warnings' senaryosunda önerilen planda yavaş şarj ve hava durumu uyarıları var, alternatiflerde yok")
+    func warningsScenario() async throws {
+        let request = try await request([Self.antalya, Self.gaziantep])
+        let result = try await plans(request, scenario: .warnings)
+        #expect(result.first?.warnings == [.slowChargersUsed, .weatherNotModeled])
+        #expect(result.dropFirst().allSatisfy { $0.warnings.isEmpty })
     }
 
     @Test("Profilin tüketimi enerjiyi ve varış yüzdesini değiştirir")
@@ -184,6 +247,7 @@ struct RoutePlanFixtureTests {
         await #expect(throws: RoutePlanError.unreachable) { try await plans(request, scenario: .unreachable) }
         #expect(FixtureRoutePlanScenario(value: "unreachable") == .unreachable)
         #expect(FixtureRoutePlanScenario(value: "slow") == .slow)
+        #expect(FixtureRoutePlanScenario(value: "rateLimited") == .rateLimited)
         #expect(FixtureRoutePlanScenario(value: "x") == .default)
     }
 
@@ -197,26 +261,27 @@ struct RoutePlanFixtureTests {
         #expect(fewest[0].chargeStopCount == optimal.map(\.chargeStopCount).min())
     }
 
-    @Test("Şarj adayları istasyon fixture'ındaki kayıtlarla aynıdır")
+    @Test("Şarj adayları istasyon fixture'ındaki kayıtlarla aynıdır: ad, ağ, konum, güç ve ünite sayıları")
     func chargersMatchStations() async throws {
-        let stations = FixtureStationRepository()
+        let backend = FixtureStationBackend(scenario: .default) { _ in nil }
+        let client = APIClient(
+            configuration: FixtureTransport.configuration, transport: FixtureTransport(routes: backend.routes),
+            tokens: StaticTokens())
+        let stations = RemoteStationRepository(fixtureClient: client)
         let records = try [FixtureRoutePlanBackend.chargersJSON, FixtureRoutePlanBackend.roadsideChargersJSON]
             .flatMap {
                 try JSONDecoder().decode(ChargerList.self, from: Data($0.utf8)).chargers
             }
         #expect(records.count == 40)
         for record in records {
-            let station = try RoutePlanMapper.station(from: record.station)
+            let station = try RoutePlanMapper.station(from: record.summary, at: 0)
             let detail = try await stations.stationDetail(station.id)
             #expect(detail.station.name == station.name)
-            #expect(detail.station.network.id == station.network.id)
+            #expect(detail.station.network?.id == station.network?.id)
             #expect(detail.station.coordinate == station.coordinate)
-            #expect(detail.station.availability == station.availability)
-            #expect(detail.availability == station.availability)
             #expect(detail.maxPowerKw == record.chargerPowerKw)
-            #expect(detail.availableCount == record.availableCount && detail.totalCount == record.totalCount)
-            #expect(detail.amenities.map(\.rawValue) == record.amenities)
-            #expect(detail.rating?.average == record.rating?.average && detail.rating?.count == record.rating?.count)
+            #expect(detail.unitCount == record.totalCount)
+            #expect(detail.availableUnitCount == record.availableCount)
         }
     }
 

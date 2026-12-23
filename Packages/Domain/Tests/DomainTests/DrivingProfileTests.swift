@@ -70,7 +70,6 @@ struct DrivingProfileTests {
     @Test("Araç güncellemesi doğrulaması")
     func updateValidation() {
         #expect(VehicleUpdate(nickname: "").validationError() == nil)
-        #expect(VehicleUpdate(connectors: []).validationError() == .atLeastOneConnectorRequired)
         #expect(VehicleUpdate(batteryHealthPercent: 49).validationError() == .invalidValue(.batteryHealth))
         #expect(VehicleUpdate(batteryHealthPercent: 50).validationError() == nil)
         #expect(VehicleUpdate(colorHex: "kırmızı").validationError() == .invalidValue(.colorHex))

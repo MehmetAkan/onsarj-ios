@@ -83,8 +83,37 @@ enum GarageText {
     }
 
     /// Hata satırı: "5 ile 50 arasında bir değer gir".
+    /// "Veri: OpenEV Data (CDLA-Permissive-2.0)"
+    static func attribution(_ attribution: String) -> String {
+        String.localizedStringWithFormat(localized("garage.attribution"), attribution)
+    }
+
     static func rangeError(_ editor: ValueEditor) -> String? {
-        guard editor.isOutOfRange, let bounds = editor.rangeBounds else { return nil }
+        editor.isOutOfRange ? rangeText(editor) : nil
+    }
+
+    /// Metin sınırı: "En çok 40 karakter kullan".
+    static func tooLongText(_ maxLength: Int) -> String {
+        String.localizedStringWithFormat(localized("drivingProfile.error.nameTooLong"), maxLength)
+    }
+
+    /// Değer modalında backend'in reddettiği alanın metni. Aralığı olan alanda alanın kendi aralık metni, ad
+    /// alanında karakter sınırı; tanınmayan alanda genel metin. Sunucunun `message` alanı gösterilmez.
+    static func serverFieldError(_ field: VehicleRepositoryError.Field, editor: ValueEditor) -> String {
+        switch (field, editor.kind) {
+        case (.consumption, .decimal), (.maxSpeed, .integer), (.batteryHealth, .integer):
+            if let range = rangeText(editor) { return range }
+        default:
+            break
+        }
+        return localized("vehicleSettings.error.invalidValue")
+    }
+
+    /// Alanın geçerli aralığı ("5,0 ile 50,0 arasında bir değer gir") ya da metin sınırı; backend değeri
+    /// reddettiğinde de gösterilir.
+    static func rangeText(_ editor: ValueEditor) -> String? {
+        if case .text(let maxLength) = editor.kind { return tooLongText(maxLength) }
+        guard let bounds = editor.rangeBounds else { return nil }
         let format = String(localized: "vehicleSettings.error.range", bundle: .onsarj)
         return String.localizedStringWithFormat(format, bounds.lower, bounds.upper)
     }

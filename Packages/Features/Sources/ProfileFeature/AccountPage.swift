@@ -3,24 +3,21 @@ import Localization
 import OnsarjDomain
 import SwiftUI
 
-/// Hesap: baş harf rozeti, ad ve telefon; ad soyad, telefon (salt okunur) ve e-posta satırları; "Çıkış yap" ve en
-/// altta "Hesabı sil".
+/// Hesap: "Temel bilgiler" bölümünde ad soyad, telefon (salt okunur) ve (hesap destekliyorsa) e-posta; altta kendi
+/// grubunda kırmızı "Hesabı sil". Ad ve profil rozeti Ayarlar listesinin profil kartındadır, "Çıkış yap" listenin
+/// sonundadır.
 ///
-/// Ad ve e-posta değer modalıyla düzenlenir. Telefon giriş kimliğidir, uygulamadan değiştirilemez. "Çıkış yap" onay
-/// ister; oturum kapanınca `onSignedOut` çağrılır. "Hesabı sil" önce ne silineceğini anlatan sayfayı açar.
+/// Ad soyad satırı Profili düzenle sayfasını açar (`onEditName`); e-posta değer modalıyla düzenlenir. Telefon giriş
+/// kimliğidir, uygulamadan değiştirilemez. "Hesabı sil" önce ne silineceğini anlatan sayfayı açar.
 struct AccountPage: View {
     let model: AccountModel
     let formatPhoneNumber: @MainActor (String) -> String
+    let onEditName: () -> Void
     let onOpenDeletion: () -> Void
-    let onSignedOut: () -> Void
     let onBack: () -> Void
     let onClose: () -> Void
 
-    @Environment(\.locale) private var locale
     @State private var editedField: AccountField?
-    @State private var isSignOutConfirmationPresented = false
-    /// Rozet yazıyla büyür (CLAUDE.md 6.7, `@ScaledMetric` istisnası).
-    @ScaledMetric(relativeTo: .title) private var badgeSize = Spacing.xxxl + Spacing.lg
 
     var body: some View {
         ScrollView {
@@ -44,67 +41,52 @@ struct AccountPage: View {
                 }
             }
         }
-        .alert(
-            Text("account.signOut.confirm", bundle: .onsarj),
-            isPresented: $isSignOutConfirmationPresented
-        ) {
-            Button(role: .destructive, action: signOut) {
-                Text("account.signOut", bundle: .onsarj)
-            }
-            Button(role: .cancel) {
-            } label: {
-                Text("common.cancel", bundle: .onsarj)
-            }
-        }
-        .accountFailureAlert(model)
+        .accountFailureToast(model)
     }
 
     private func content(_ account: UserAccount) -> some View {
         VStack(spacing: Spacing.xl) {
-            identity(account)
+            personalSection(account)
+            deleteGroup
+        }
+        .settingsContent()
+    }
+
+    /// "Temel bilgiler": ad soyad, telefon ve (hesap destekliyorsa) e-posta.
+    private func personalSection(_ account: UserAccount) -> some View {
+        SettingsSection("account.section.personal") {
             SettingsCard {
-                SettingsRow(title: Text("account.name", bundle: .onsarj), value: Text(verbatim: account.fullName)) {
-                    editedField = .name
-                }
+                SettingsRow(
+                    title: Text("account.name", bundle: .onsarj),
+                    value: Text(verbatim: account.fullName ?? ""),
+                    action: onEditName
+                )
                 InsetDivider()
                 SettingsInfoRow(
                     title: Text("account.phone", bundle: .onsarj),
                     value: Text(verbatim: formatPhoneNumber(account.phoneNumber)),
                     note: Text("account.phone.note", bundle: .onsarj)
                 )
-                InsetDivider()
-                SettingsRow(title: Text("account.email", bundle: .onsarj), value: emailValue(account)) {
-                    editedField = .email
+                if model.supportsEmail {
+                    InsetDivider()
+                    SettingsRow(title: Text("account.email", bundle: .onsarj), value: emailValue(account)) {
+                        editedField = .email
+                    }
                 }
             }
-            SettingsActionButton(titleKey: "account.signOut") { isSignOutConfirmationPresented = true }
-                .disabled(model.isEndingSession)
-            SettingsActionButton(titleKey: "account.delete", isDestructive: true, action: onOpenDeletion)
-                .padding(.top, Spacing.xl)
         }
-        .settingsContent()
     }
 
-    private func identity(_ account: UserAccount) -> some View {
-        VStack(spacing: Spacing.sm) {
-            Text(verbatim: AccountInitials.initials(of: account.fullName, locale: locale))
-                .font(Typography.title)
-                .foregroundStyle(Theme.onActionPrimary)
-                .frame(width: badgeSize, height: badgeSize)
-                .background(Theme.actionPrimary, in: Circle())
-                .accessibilityHidden(true)
-                .padding(.bottom, Spacing.xs)
-            Text(verbatim: account.fullName)
-                .font(Typography.headline)
-                .foregroundStyle(Theme.textPrimary)
-            Text(verbatim: formatPhoneNumber(account.phoneNumber))
-                .font(Typography.secondary)
-                .foregroundStyle(Theme.textSecondary)
+    /// Kendi grubunda kırmızı "Hesabı sil"; ne silineceğini anlatan sayfayı açar.
+    private var deleteGroup: some View {
+        SettingsCard {
+            SettingsRow(
+                title: Text("account.delete", bundle: .onsarj),
+                accessory: .none,
+                isDestructive: true,
+                action: onOpenDeletion
+            )
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, Spacing.md)
-        .accessibilityElement(children: .combine)
     }
 
     private func emailValue(_ account: UserAccount) -> Text {
@@ -127,37 +109,26 @@ struct AccountPage: View {
         }
         .padding(Spacing.screenMargin)
     }
-
-    private func signOut() {
-        Task {
-            if await model.signOut() { onSignedOut() }
-        }
-    }
 }
 
 extension View {
-    /// Hesap işlemi başarısız olunca gösterilen uyarı.
-    func accountFailureAlert(_ model: AccountModel) -> some View {
-        alert(
-            Text(model.failure?.titleKey ?? "common.saveFailed", bundle: .onsarj),
-            isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
-        ) {
-            Button(role: .cancel) {
-            } label: {
-                Text("common.ok", bundle: .onsarj)
-            }
-        } message: {
-            Text("account.failure.message", bundle: .onsarj)
-        }
+    /// Hesap işlemi başarısız olunca sayfanın üstünde, geri okunun yanında kırmızı bildirim (`StatusToast`).
+    func accountFailureToast(_ model: AccountModel) -> some View {
+        statusToast(
+            model.failure.map { StatusToast(.error, message: $0.kind.message, id: $0.id) },
+            placement: .modalHeader(leadingButton: true),
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: model.dismissFailure
+        )
     }
 }
 
-extension AccountModel.Failure {
-    var titleKey: LocalizedStringKey {
+extension AccountModel.Failure.Kind {
+    fileprivate var message: String {
         switch self {
-        case .save: "common.saveFailed"
-        case .signOut: "account.signOut.failed"
-        case .delete: "account.delete.failed"
+        case .save: String(localized: "account.failure.save", bundle: .onsarj)
+        case .signOut: String(localized: "account.failure.signOut", bundle: .onsarj)
+        case .delete: String(localized: "account.failure.delete", bundle: .onsarj)
         }
     }
 }

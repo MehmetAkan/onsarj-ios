@@ -20,6 +20,7 @@ public struct ModalHeader: View {
         let icon: AppIcon
         let label: Text
         let showsIndicator: Bool
+        let isEnabled: Bool
         let action: () -> Void
 
         /// - Parameters:
@@ -27,11 +28,19 @@ public struct ModalHeader: View {
         ///   - label: VoiceOver etiketi.
         ///   - showsIndicator: Sağ üstte küçük nokta (ör. bir filtre açık). VoiceOver'a ayrıca bildirilmez;
         ///     durumu etiket veya değer anlatır.
+        ///   - isEnabled: `false` ise düğme soluk çizilir ve dokunuşa tepki vermez (ör. değişiklik yokken "Kaydet").
         ///   - action: Dokunulduğunda.
-        public init(icon: AppIcon, label: Text, showsIndicator: Bool = false, action: @escaping () -> Void) {
+        public init(
+            icon: AppIcon,
+            label: Text,
+            showsIndicator: Bool = false,
+            isEnabled: Bool = true,
+            action: @escaping () -> Void
+        ) {
             self.icon = icon
             self.label = label
             self.showsIndicator = showsIndicator
+            self.isEnabled = isEnabled
             self.action = action
         }
     }
@@ -161,7 +170,7 @@ public struct ModalHeader: View {
 
     private func circleButton(_ action: CircleAction) -> some View {
         Button(action: action.action) {
-            Self.circle(action.icon)
+            Self.circle(action.icon, isEnabled: action.isEnabled)
                 .overlay(alignment: .topTrailing) {
                     if action.showsIndicator {
                         Circle()
@@ -171,14 +180,15 @@ public struct ModalHeader: View {
                 }
         }
         .buttonStyle(.plain)
+        .disabled(!action.isEnabled)
         .accessibilityLabel(action.label)
     }
 
     /// X ve soldaki eylem düğmesinin ortak yüzeyi: kart zemininde daire.
-    private static func circle(_ icon: AppIcon) -> some View {
+    private static func circle(_ icon: AppIcon, isEnabled: Bool = true) -> some View {
         icon
             .font(Typography.buttonSmall)
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.textDisabled)
             .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget)
             .background(Theme.backgroundCard, in: Circle())
             .contentShape(Circle())

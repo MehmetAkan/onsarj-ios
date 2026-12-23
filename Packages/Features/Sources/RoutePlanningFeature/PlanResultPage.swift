@@ -18,14 +18,23 @@ import SwiftUI
 /// **Alt düğmeler:** solda içeriği kadar "Haritada gör" (`onShowMap`, planı haritada durak durak gezer), kalan
 /// genişlikte "Sürüş"; vurgu Sürüş'tedir.
 ///
-/// **Şerit:** durak düzenlendikten sonra "Sürüş"ün hemen üstünde değişikliğin özeti ve "Geri al" görünür
-/// (`NoticeBanner`); birkaç saniye sonra kendiliğinden kapanır, VoiceOver açıkken kullanıcı kapatır.
+/// **Kaydet:** her kartın sağ üstündeki yer imi ad modalını (`PlanSaveSheet`) açar; kayıt `PlanSaveModel`'dedir.
+///
+/// **Bildirim:** durak düzenlendikten sonra sayfanın üstünde, geri okunun yanında değişikliğin özeti ve "Geri al"
+/// yeşil bildirimle görünür (`StatusToast`); birkaç saniye sonra kendiliğinden kapanır, VoiceOver açıkken kullanıcı
+/// kapatır. Seçili planda sorun anlatan bir uyarı varsa (`PlanWarningNotice`) turuncu uyarı bildirimiyle bir kez
+/// görünür.
+///
+/// **Bekleme:** iskelet kartın altında hesabın adımları (`PlanStageProgress`).
+///
+/// **Hatalar:** ulaşılamıyor → plan seçenekleri, araç yok → araç ekle, karayolu yok → geri (hedefleri düzenle),
+/// bağlantı yok / istek sınırı / diğer → tekrar dene.
 struct PlanResultPage: View {
-    /// Düzenleme şeridinin görünme süresi; eylemi olduğu için ortak varsayılandan uzundur.
-    private static let changeBannerDuration = Duration.seconds(6)
-
     let title: String
     @Bindable var model: PlanResultModel
+    let saveModel: PlanSaveModel
+    /// Kayıt adının önerisi ("Antalya → Gaziantep").
+    let defaultSaveName: String
     /// Büyük kademede mi; durak listesi yalnızca o zaman çizilir.
     let isExpanded: Bool
     /// İstekteki başlangıç noktası; durak listesindeki başlangıç kartının adı.
@@ -40,6 +49,8 @@ struct PlanResultPage: View {
     let onFindAlternatives: (Int) -> Void
     let onIdealHeightChange: (CGFloat) -> Void
     @Environment(\.locale) private var locale
+    /// Ad modalı açık olan alternatif.
+    @State private var naming: RoutePlan?
 
     var body: some View {
         Group {
@@ -52,6 +63,47 @@ struct PlanResultPage: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Theme.backgroundSheet.ignoresSafeArea())
         .hidesNavigationBar()
+        .statusToast(
+            toast,
+            placement: .modalHeader(leadingButton: true),
+            action: changeAction,
+            visibleDuration: model.change == nil ? StatusToast.defaultDuration : StatusToast.actionDuration,
+            closeLabel: Text("common.close", bundle: .onsarj),
+            onDismiss: dismissToast
+        )
+        .onChange(of: model.selectedID) { model.noticeWarning() }
+        .sheet(item: $naming) { plan in
+            PlanSaveSheet(
+                defaultName: defaultSaveName,
+                onSave: { await saveModel.save(plan, name: $0) },
+                onDone: { naming = nil }
+            )
+            .onsarjDynamicTypeRange()
+        }
+    }
+
+    /// Durak düzenlemesinin bildirimi; yoksa planın uyarısı, o da yoksa kaydın bildirimi.
+    private var toast: StatusToast? {
+        if let change = model.change {
+            return StatusToast(
+                change.kind == .failed ? .error : .success, message: StopEditText.banner(change, locale: locale),
+                id: change.id)
+        }
+        if let warning = model.warning {
+            return StatusToast(
+                .warning, message: warning.kind.message(locale), detail: warning.kind.detail(locale), id: warning.id)
+        }
+        return saveModel.toast
+    }
+
+    private func dismissToast() {
+        if model.change != nil {
+            model.dismissChange()
+        } else if model.warning != nil {
+            model.dismissWarning()
+        } else {
+            saveModel.toast = nil
+        }
     }
 
     private var header: some View {
@@ -114,6 +166,12 @@ struct PlanResultPage: View {
             message("routePlanning.error.unreachable", action: "plan.title", perform: onPlanOptions)
         case .failed(.noVehicle):
             message("routePlanning.error.noVehicle", action: "routePlanning.addVehicle", perform: onAddVehicle)
+        case .failed(.noRoute):
+            message("routePlanning.error.noRoute", action: "routePlanning.editDestinations", perform: onBack)
+        case .failed(.offline):
+            message("routePlanning.error.offline", action: "common.retry", perform: model.retry)
+        case .failed(.rateLimited):
+            message("routePlanning.error.rateLimited", action: "common.retry", perform: model.retry)
         case .failed(.other):
             message("routePlanning.error.failed", action: "common.retry", perform: model.retry)
         }
@@ -133,49 +191,26 @@ struct PlanResultPage: View {
         .disabled(model.selectedPlan == nil)
         .padding(.horizontal, Spacing.screenMargin)
         .padding(.vertical, Spacing.md)
-        .overlay(alignment: .top) {
-            // Sıfır yükseklikli çerçeve düğmenin üst kenarındadır; şerit altına hizalanıp yukarı taşar, düğmeyi
-            // örtmez ve sayfanın yüksekliğini değiştirmez.
-            if let change = model.change {
-                changeBanner(change)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(height: 0, alignment: .bottom)
-            }
-        }
     }
 
-    /// Son düzenlemenin özeti; geri alınabiliyorsa "Geri al".
-    private func changeBanner(_ change: PlanChange) -> some View {
-        NoticeBanner(
-            message: StopEditText.banner(change, locale: locale),
-            id: change.id,
-            visibleDuration: Self.changeBannerDuration,
-            action: change.canUndo
-                ? NoticeBanner.Action(
-                    Text("routePlanning.editStop.undo", bundle: .onsarj),
-                    accessibilityIdentifier: "routePlanning.editStop.undo",
-                    perform: model.undo)
-                : nil,
-            closeLabel: Text("common.close", bundle: .onsarj),
-            onDismiss: model.dismissChange
+    /// Son düzenlemenin bildirimindeki "Geri al"; yalnızca geri alınabiliyorsa. Düzenleme başarılıysa bildirim yeşil,
+    /// plan alınamadıysa kırmızıdır.
+    private var changeAction: StatusToastAction? {
+        guard model.change?.canUndo == true else { return nil }
+        return StatusToastAction(
+            Text("routePlanning.editStop.undo", bundle: .onsarj),
+            accessibilityIdentifier: "routePlanning.editStop.undo",
+            perform: model.undo
         )
-        .padding(.horizontal, Spacing.screenMargin)
-        .accessibilityIdentifier("routePlanning.editStop.banner")
     }
 
-    /// İskelet kart ve "Rota planlanıyor…". Haritada tahmini rota kalır.
+    /// İskelet kart ve hesabın adımları. Haritada tahmini rota kalır.
     private var loading: some View {
         VStack(spacing: Spacing.md) {
             PlanSummaryCard(plan: PlanResultPlaceholder.plan)
                 .redacted(reason: .placeholder)
                 .accessibilityHidden(true)
-            HStack(spacing: Spacing.sm) {
-                ProgressView()
-                Text("routePlanning.planning", bundle: .onsarj)
-                    .font(Typography.secondary)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
+            PlanStageProgress(stage: model.stage)
         }
         .padding(.horizontal, Spacing.screenMargin)
     }
@@ -185,11 +220,16 @@ struct PlanResultPage: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Spacing.sm) {
                     ForEach(plans) { plan in
-                        PlanSummaryCard(plan: plan)
-                            .containerRelativeFrame(.horizontal)
-                            .id(plan.id)
-                            .accessibilityElement(children: .contain)
-                            .accessibilityIdentifier("routePlanning.planCard")
+                        PlanSummaryCard(
+                            plan: plan,
+                            save: .init(
+                                isSaved: saveModel.isSaved(plan), isSaving: saveModel.savingID == plan.id,
+                                action: { naming = plan })
+                        )
+                        .containerRelativeFrame(.horizontal)
+                        .id(plan.id)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("routePlanning.planCard")
                     }
                 }
                 .scrollTargetLayout()

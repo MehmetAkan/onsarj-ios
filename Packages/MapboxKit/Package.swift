@@ -14,9 +14,10 @@ let package = Package(
     dependencies: [
         .package(path: "../Core"),
         .package(path: "../Domain"),
-        // CLAUDE.md 5.3 kural 4: Mapbox sürümleri yalnızca burada tanımlanır. Navigation SDK
-        // eklendiğinde Maps onun sabitlediği sürüme birlikte yükseltilir.
+        // CLAUDE.md 5.3 kural 4: Mapbox sürümleri yalnızca burada tanımlanır. Maps ve Navigation her zaman birlikte
+        // yükseltilir: Navigation SDK 3.33.1, Maps'i 11.33.1'e sabitler (Package.swift'indeki `mapsVersion`).
         .package(url: "https://github.com/mapbox/mapbox-maps-ios.git", exact: "11.33.1"),
+        .package(url: "https://github.com/mapbox/mapbox-navigation-ios.git", exact: "3.33.1"),
     ],
     targets: [
         .target(
@@ -35,6 +36,8 @@ let package = Package(
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "LocationKit", package: "Core"),
                 .product(name: "LiveActivityModels", package: "Core"),
+                .product(name: "MapboxNavigationCore", package: "mapbox-navigation-ios"),
+                .product(name: "MapboxDirections", package: "mapbox-navigation-ios"),
             ]
         ),
         .target(

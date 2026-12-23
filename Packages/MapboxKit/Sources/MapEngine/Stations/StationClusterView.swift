@@ -4,16 +4,16 @@ import SwiftUI
 /// Uzaklaşınca birleşen istasyonların kümesi (`Docs/Design/pin-taslak.png`): koyu daire, beyaz çerçeve,
 /// içinde istasyon sayısı, çevresinde yeşil hale. Pin gibi görsel olarak stile eklenir.
 struct StationClusterView: View {
-    /// Taslağın kaynak ölçüleri (pt).
+    /// Ölçüler (pt). Küçük pinle orantılı (proje sahibinin kararı, 2026-12-23; önceki çaplar 38, 46, 56).
     enum Metrics {
         /// Daire çapları (çerçeve dahil): 2–9, 10–99, 100 ve üstü.
-        static let smallDiameter: CGFloat = 38
-        static let mediumDiameter: CGFloat = 46
-        static let largeDiameter: CGFloat = 56
+        static let smallDiameter: CGFloat = 28
+        static let mediumDiameter: CGFloat = 32
+        static let largeDiameter: CGFloat = 40
         /// Beyaz çerçeve.
-        static let borderWidth: CGFloat = 3
+        static let borderWidth: CGFloat = 2
         /// Halenin daireden taşma payı (yarıçapa eklenir; çapa iki katı).
-        static let haloWidth: CGFloat = 6
+        static let haloWidth: CGFloat = 4
         /// Halenin opaklığı.
         static let haloOpacity: Double = 0.22
         /// Gösterilen en büyük sayı; üstü "999+" yazılır.
@@ -42,12 +42,12 @@ struct StationClusterView: View {
             }
         }
 
-        /// Taslakta 15 ve 18 pt kalın. Yazı boyutu `Typography`'den gelir (CLAUDE.md 6.6) ve görsel `large`
-        /// yazı boyutunda çizilir: 15 pt `buttonSmall`, büyük kümede 17 pt `headline` (18 pt'lik metin stili yok).
+        /// Kalın sayı. Yazı boyutu `Typography`'den gelir (CLAUDE.md 6.6) ve görsel `large` yazı boyutunda çizilir:
+        /// 12 pt `captionSmall`, büyük kümede ("999+") 13 pt `caption`.
         var font: Font {
             switch self {
-            case .small, .medium: Typography.buttonSmall.weight(.bold)
-            case .large: Typography.headline.weight(.bold)
+            case .small, .medium: Typography.captionSmall.weight(.bold)
+            case .large: Typography.caption.weight(.bold)
             }
         }
     }

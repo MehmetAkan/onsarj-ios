@@ -70,12 +70,12 @@ final class HomeMapModel {
         }
     }
 
-    /// Kamera durdu; görünen bölge `visible`. Bölgenin merkezi saklanır, istasyonlar istenir.
-    func cameraDidIdle(_ visible: GeoBoundingBox) {
+    /// Kamera durdu; görünen bölge `visible`, yakınlaşma `zoom`. Bölgenin merkezi saklanır, istasyonlar istenir.
+    func cameraDidIdle(_ visible: GeoBoundingBox, zoom: Double) {
         visibleCenter = GeoCoordinate(
             latitude: (visible.southWest.latitude + visible.northEast.latitude) / 2,
             longitude: (visible.southWest.longitude + visible.northEast.longitude) / 2)
-        stationFeed.cameraDidIdle(visible)
+        stationFeed.cameraDidIdle(visible, zoom: zoom)
     }
 
     /// Yakındaki istasyonların merkezi için konum bilgisi. Harita henüz hiç durmadıysa açılış bölgesinin merkezi;
@@ -94,7 +94,7 @@ final class HomeMapModel {
 
     /// Dokunulan pinin istasyonu; haritada yoksa `nil`.
     func station(withID id: Station.ID) -> Station? {
-        stationFeed.stations.first { $0.id == id }
+        stationFeed.station(withID: id)
     }
 
     /// İzin değişikliklerini dinler. Ekran görünür kaldıkça çalışır.

@@ -2,8 +2,8 @@ import DesignSystem
 import Localization
 import SwiftUI
 
-/// Ayarlar sayfalarının tam genişlikte eylem düğmesi: kart zeminli kapsül, ortada metin. Yıkıcı eylemde (hesabı
-/// silme) metin hata rengindedir.
+/// Ayarlar sayfalarının tam genişlikte eylem düğmesi: kendi grubunda duran tek satır (kartlarla aynı zemin ve köşe),
+/// ortada metin. Yıkıcı eylemde (hesabı silme) metin hata rengindedir.
 struct SettingsActionButton: View {
     let titleKey: LocalizedStringKey
     var isDestructive = false
@@ -18,9 +18,13 @@ struct SettingsActionButton: View {
                 .padding(.horizontal, Spacing.lg)
                 .padding(.vertical, Spacing.md)
                 .frame(maxWidth: .infinity, minHeight: Spacing.minTapTarget)
-                .background(Theme.backgroundCard, in: Capsule())
-                .contentShape(Capsule())
+                .background(Theme.backgroundCard, in: shape)
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
+    }
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
     }
 }

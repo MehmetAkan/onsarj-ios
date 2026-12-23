@@ -10,9 +10,9 @@ import SwiftUI
 ///   bir görünümün üstüne (`ZStack`) konur; yalnızca kendi alanındaki dokunuşları alır, geri
 ///   kalan alan alttaki görünüme (ör. harita) açıktır.
 /// - **Kademeler:** Küçük = sürükleme göstergesi + başlığın ölçülen yüksekliği + alt güvenli
-///   alan. Orta (en büyük kademe) içeriğin tamamını gösterecek kadar uzar: en az kullanılabilir
-///   yüksekliğin yarısı, en çok `maxMediumHeightRatio`'su; içerik bundan uzunsa kayar. Ölçüm
-///   değişince (yazı boyutu) kademeler de değişir.
+///   alan. Orta (en büyük kademe) içeriğe oturur: başlık ve içeriğin tamamı kadar uzar, en çok
+///   kullanılabilir yüksekliğin `maxMediumHeightRatio`'su; içerik bundan uzunsa kayar. İçerik ya da
+///   ölçüm değişince (ör. araç kartının hali, yazı boyutu) kademeler de değişir.
 /// - **Sürükleme:** Başlık her zaman sayfayı sürükler. İçerik orta kademede kayar; içerik ile
 ///   sayfa arasındaki devir `DetentSheetTracker`'da anlatılır. Bırakınca kademe
 ///   `DetentResolver` ile seçilir; sınırların ötesinde lastik direnci vardır.
@@ -41,9 +41,6 @@ public struct DetentSheet<Header: View, Content: View, Accessory: View>: View {
     @GestureState private var isDraggingHeader = false
     @GestureState private var isDraggingContent = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// Orta kademenin, güvenli alanlar dışındaki yüksekliğe en küçük oranı.
-    private static var mediumHeightRatio: CGFloat { 0.5 }
 
     /// Orta kademenin en büyük oranı: içerik ne kadar uzun olursa olsun haritanın ve üstündeki
     /// butonların görünür kalacağı sınır.
@@ -217,9 +214,8 @@ public struct DetentSheet<Header: View, Content: View, Accessory: View>: View {
         let collapsed = metrics.headerHeight + metrics.safeBottom
         let usable = metrics.screen.height - metrics.safeTop - metrics.safeBottom
         let fitted = metrics.headerHeight + metrics.contentHeight + metrics.safeBottom
-        let lower = usable * Self.mediumHeightRatio + metrics.safeBottom
         let upper = usable * Self.maxMediumHeightRatio + metrics.safeBottom
-        let medium = max(min(max(fitted, lower), upper), collapsed)
+        let medium = max(min(fitted, upper), collapsed)
         return SheetDetentHeights(collapsed: collapsed, medium: medium)
     }
 

@@ -4,54 +4,8 @@ import Testing
 
 @testable import ProfileFeature
 
-@Suite("Hesap: baş harfler")
-struct AccountInitialsTests {
-    private static let turkish = Locale(identifier: "tr_TR")
-
-    @Test(
-        "İlk ve son kelimenin ilk harfi; tek kelimede tek harf; Türkçe büyük harf",
-        arguments: [
-            ("Mehmet Yılmaz", "MY"),
-            ("ayşe nur kaya", "AK"),
-            ("  Deniz  ", "D"),
-            ("ilker ışık", "İI"),
-            ("ırmak", "I"),
-            ("", ""),
-        ]
-    )
-    func initials(_ name: String, expected: String) {
-        #expect(AccountInitials.initials(of: name, locale: Self.turkish) == expected)
-    }
-
-    @Test("İngilizcede i harfi noktasız büyür")
-    func englishUppercase() {
-        #expect(AccountInitials.initials(of: "ilker", locale: Locale(identifier: "en_US")) == "I")
-    }
-}
-
 @Suite("Hesap: alan düzenleme")
 struct AccountFieldEditorTests {
-    @Test("Ad: değişmemiş ad kaydedilemez; kısa ad hata gösterir; boş ad yalnızca Kaydet'i kapatır")
-    func name() {
-        var editor = AccountFieldEditor(field: .name, initialValue: "Mehmet Yılmaz")
-        #expect(!editor.canSave)
-
-        editor.text = " Mehmet Yılmaz  "
-        #expect(!editor.canSave, "Kırpılınca aynı")
-
-        editor.text = "M"
-        #expect(editor.showsError)
-        #expect(!editor.canSave)
-
-        editor.text = "   "
-        #expect(!editor.showsError)
-        #expect(!editor.canSave)
-
-        editor.text = "Ayşe Kaya "
-        #expect(editor.canSave)
-        #expect(editor.trimmed == "Ayşe Kaya")
-    }
-
     @Test("E-posta: boş bırakmak kaldırmaktır; geçersiz adres hata gösterir")
     func email() {
         var added = AccountFieldEditor(field: .email, initialValue: "")
@@ -110,26 +64,26 @@ struct AccountModelTests {
         await model.load()
         #expect(model.phase == .loaded)
 
-        await model.save(.name, value: "Ayşe Kaya")
+        await model.saveName(PersonName(first: "Ayşe", last: "Kaya"))
         #expect(model.account?.fullName == "Ayşe Kaya")
         await model.save(.email, value: "")
         #expect(await repository.emailRequests == [nil])
         #expect(model.failure == nil)
     }
 
-    @Test("Okuma başarısızsa hata hali; başarısız işlemler uyarı açar ve false döner")
+    @Test("Okuma başarısızsa hata hali; başarısız işlemler hata bildirimi açar ve false döner")
     func failures() async {
         let repository = ScriptedAccountRepository(fails: true)
         let model = AccountModel(repository: repository)
         await model.load()
         #expect(model.phase == .failed)
 
-        await model.save(.name, value: "Ayşe Kaya")
-        #expect(model.failure == .save)
+        await model.saveName(PersonName(first: "Ayşe", last: "Kaya"))
+        #expect(model.failure?.kind == .save)
         #expect(await model.signOut() == false)
-        #expect(model.failure == .signOut)
+        #expect(model.failure?.kind == .signOut)
         #expect(await model.deleteAccount() == false)
-        #expect(model.failure == .delete)
+        #expect(model.failure?.kind == .delete)
         #expect(!model.isEndingSession)
     }
 
@@ -142,10 +96,69 @@ struct AccountModelTests {
     }
 }
 
+@Suite("Profili düzenle: model")
+@MainActor
+struct EditProfileModelTests {
+    private func loadedAccount() async -> AccountModel {
+        let model = AccountModel(repository: ScriptedAccountRepository())
+        await model.load()
+        return model
+    }
+
+    @Test("Kayıtlı ad iki alana ayrılır; değişmemiş ya da eksik ad kaydedilemez")
+    func fieldsAndCanSave() async {
+        let model = EditProfileModel(account: await loadedAccount())
+        #expect(model.firstName == "Mehmet")
+        #expect(model.lastName == "Yılmaz")
+        #expect(!model.canSave, "Değişmemiş")
+
+        model.updateLastName("")
+        #expect(!model.canSave, "Soyad boş")
+
+        model.updateLastName("Kaya")
+        #expect(model.canSave)
+    }
+
+    @Test("Kaydetme ad ve soyadı ayrı gönderir ve true döner")
+    func save() async {
+        let repository = ScriptedAccountRepository()
+        let account = AccountModel(repository: repository)
+        await account.load()
+        let model = EditProfileModel(account: account)
+        model.updateFirstName("Ayşe Nur ")
+        model.updateLastName(" Kaya")
+        #expect(await model.save())
+        #expect(await repository.nameRequests == [PersonName(first: "Ayşe Nur", last: "Kaya")])
+        #expect(account.account?.fullName == "Ayşe Nur Kaya")
+        #expect(!model.isSaving)
+    }
+
+    @Test("Ad ve soyad ayrı kayıtlıysa alanlar onlarla dolar; iki adlı soyad tahminle bölünmez")
+    func separateNames() async {
+        let account = AccountModel(
+            repository: ScriptedAccountRepository(given: "Ayşe Nur", family: "Kaya Demir"))
+        await account.load()
+        let model = EditProfileModel(account: account)
+        #expect(model.firstName == "Ayşe Nur")
+        #expect(model.lastName == "Kaya Demir")
+        #expect(!model.canSave)
+    }
+
+    @Test("Birleşik ad sınırı aşarsa uyarı ve Kaydet kapalı")
+    func tooLong() async {
+        let model = EditProfileModel(account: await loadedAccount())
+        model.updateFirstName(String(repeating: "a", count: 60))
+        model.updateLastName(String(repeating: "b", count: 30))
+        #expect(model.isTooLong)
+        #expect(!model.canSave)
+    }
+}
+
 /// Hesap deposu: sabit hesap döner veya her istekte hata verir.
 private actor ScriptedAccountRepository: AccountRepository {
     struct Failure: Error {}
 
+    nonisolated let supportsEmail = true
     private let fails: Bool
     private var current = UserAccount(
         id: UserAccount.ID("usr_test"),
@@ -156,9 +169,16 @@ private actor ScriptedAccountRepository: AccountRepository {
         createdAt: Date(timeIntervalSince1970: 0)
     )
     private(set) var emailRequests: [String?] = []
+    private(set) var nameRequests: [PersonName] = []
 
-    init(fails: Bool = false) {
+    init(fails: Bool = false, given: String? = nil, family: String? = nil) {
         self.fails = fails
+        if let given {
+            current = UserAccount(
+                id: current.id, supportID: current.supportID, fullName: "\(given) \(family ?? "")", givenName: given,
+                familyName: family, phoneNumber: current.phoneNumber, email: current.email,
+                createdAt: current.createdAt)
+        }
     }
 
     func account() async throws -> UserAccount {
@@ -166,11 +186,13 @@ private actor ScriptedAccountRepository: AccountRepository {
         return current
     }
 
-    func updateName(_ fullName: String) async throws -> UserAccount {
+    func updateName(_ name: PersonName) async throws -> UserAccount {
         if fails { throw Failure() }
+        nameRequests.append(name.normalized ?? name)
         current = UserAccount(
-            id: current.id, supportID: current.supportID, fullName: fullName, phoneNumber: current.phoneNumber,
-            email: current.email, createdAt: current.createdAt)
+            id: current.id, supportID: current.supportID, fullName: name.fullName, givenName: name.normalized?.first,
+            familyName: name.normalized?.last, phoneNumber: current.phoneNumber, email: current.email,
+            createdAt: current.createdAt)
         return current
     }
 

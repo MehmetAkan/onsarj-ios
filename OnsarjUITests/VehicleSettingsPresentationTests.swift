@@ -1,15 +1,18 @@
 import XCTest
 
-/// Araç ayarları: karttaki dişliyle açılır; profil değiştirince kartın alt başlığı ve menzili
-/// değişir; değer modalı geçersiz değerde Kaydet'i pasif tutar; aracı silince kart "Araç ekle"ye
-/// döner. Fixture değişiklikleri bellektedir; her açılışta fixture'a döner.
+/// Araç ayarları: Menü → Ayarlar → Araç ile açılır (karttaki düğme artık plan seçeneklerini açar). Profil
+/// değiştirince kartın alt başlığı ve menzili değişir; konnektör satırı salt okunurdur; değer modalı geçersiz değerde
+/// Kaydet'i pasif tutar; aracı silince Ayarlar listesine dönülür, modal kapanınca kart "Araç ekle" gösterir. Fixture
+/// değişiklikleri bellektedir; her açılışta fixture'a döner.
 final class VehicleSettingsPresentationTests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture"]
+        // Karşılama seçimi yapılmış sayılır (K-30).
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
         app.launch()
     }
 
@@ -20,6 +23,8 @@ final class VehicleSettingsPresentationTests: XCTestCase {
 
         openSettings()
         attachScreenshot("1-ayarlar")
+        XCTAssertTrue(element(containing: "Konnektör türleri").exists)
+        XCTAssertFalse(element(containing: "Konnektör türleri", type: .button).exists, "Konnektör satırı salt okunur")
         app.buttons["Otoyol"].tap()
         XCTAssertTrue(app.buttons["Otoyol"].waitForSelection())
         XCTAssertTrue(element(containing: "20,5 kWh/100 km").waitForExistence(timeout: 3))
@@ -56,15 +61,20 @@ final class VehicleSettingsPresentationTests: XCTestCase {
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))
         attachScreenshot("3-silme-onayi")
         app.alerts.firstMatch.buttons["Sil"].tap()
+        XCTAssertTrue(app.buttons["Rotalama"].waitForExistence(timeout: 5), "Silince Ayarlar listesine dönülmeli")
+        app.buttons["Kapat"].tap()
         XCTAssertTrue(app.buttons["Araç ekle"].waitForExistence(timeout: 5))
         attachScreenshot("4-arac-ekle")
     }
 
     @MainActor
     private func openSettings() {
-        let gear = app.buttons["Araç ayarları"]
-        XCTAssertTrue(gear.waitForExistence(timeout: 15))
-        gear.tap()
+        let menu = app.buttons["Menü"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15))
+        menu.tap()
+        let vehicleRow = app.buttons["Araç"]
+        XCTAssertTrue(vehicleRow.waitForExistence(timeout: 5))
+        vehicleRow.tap()
         XCTAssertTrue(app.staticTexts["BYD Dolphin"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Standart"].waitForExistence(timeout: 5))
     }

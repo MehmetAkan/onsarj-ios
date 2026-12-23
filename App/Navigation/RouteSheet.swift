@@ -1,3 +1,4 @@
+import AuthFeature
 import DesignSystem
 import LocationKit
 import OnsarjDomain
@@ -10,10 +11,14 @@ import SwiftUI
 /// olması `DestinationsView`'dadır). Sayfanın üst kenarı haritaya bildirilir; rota onun üstüne sığdırılır.
 /// Nokta seçimi için arama, bu sayfanın üstünde seçim kipinde açılır. Plan sonucu aynı modalın yığınındadır;
 /// şarj durağının istasyon detayı da oraya itilir ("Yol tarifi al" yok, solda geri). Araç yoksa "Araç ekle"
-/// Hedefler'i kapatır ve garajı açar. "Sürüş" navigasyon yazıldığında bağlanacak; istek boş.
+/// Hedefler'i kapatır ve garajı açar. "Sürüş" seçili planı bırakır ve Hedefler'i kapatır; navigasyon ardından açılır
+/// (`DriveCoordinator`). "Plan" yalnızca kayıtlı
+/// kullanıcıya açıktır (K-30): misafirde kayıt/giriş modalı bu sayfanın üstünde açılır.
 struct RouteSheet: View {
     let dependencies: AppDependencies
     @Bindable var router: AppRouter
+    /// "Sürüş"e dokunuldu; seçili plan verilir.
+    let onStartDriving: (RoutePlan) -> Void
 
     var body: some View {
         if let current = router.routeDraft {
@@ -29,22 +34,24 @@ struct RouteSheet: View {
                     },
                     preferencesStore: dependencies.routePreferencesStore,
                     networkCatalog: dependencies.chargingNetworkCatalog,
-                    stationRepository: dependencies.stationRepository
+                    stationRepository: dependencies.stationRepository,
+                    savedPlans: dependencies.savedPlans
                 ),
                 actions: DestinationsActions(
                     onBack: router.closeRoute,
                     onPick: { router.routePick = $0 },
                     onAddVehicle: router.addVehicleFromRoute,
-                    onStartDriving: { _ in },
-                    onPreviewChange: { router.routePreview = $0 }
+                    onStartDriving: onStartDriving,
+                    onPreviewChange: { router.routePreview = $0 },
+                    authorizePlan: authorizePlan
                 ),
+                launch: router.routeLaunch,
                 stationDetail: { station, onBack in
                     StationDetailView(
                         station: station,
-                        repository: dependencies.stationRepository,
+                        sources: dependencies.stationDetailSources,
                         onBack: onBack,
-                        onClose: router.closeRoute,
-                        onShowReviews: { _ in }
+                        onClose: router.closeRoute
                     )
                     // İstasyon listesindeki gibi: detayın kendi başlık şeridi var; sistem çubuğu ikinci geri oku çizer.
                     .hidesNavigationBar()
@@ -59,8 +66,15 @@ struct RouteSheet: View {
             .sheet(item: $router.routePick) { target in
                 routePickSheet(target, in: router.routeDraft ?? current)
             }
+            .signInModal(dependencies: dependencies)
             .onsarjDynamicTypeRange()
         }
+    }
+
+    /// "Plan" (K-30): misafirde ya da adsız oturumda kayıt/giriş modalı Hedefler'in üstünde açılır; başarılıysa plan
+    /// kaldığı yerden başlar. Misafir ana haritadan Hedefler'e ulaşamaz (K-30 ek notu); kapı yine de korur.
+    private func authorizePlan() async -> Bool {
+        await dependencies.authGate.authorizePlan()
     }
 
     /// Taslağın bağı. Sayfa kapanırken taslak `nil` olur ama içerik kapanış hareketi boyunca bir süre daha çizilir;
@@ -81,9 +95,6 @@ struct RouteSheet: View {
             onClose: { router.routePick = nil },
             onSubmit: { _ in },
             onSelect: router.pickSelected,
-            onSetHome: {},
-            onSetWork: {},
-            onAddSaved: {},
             mode: .pick(
                 title: Self.pickTitle(target.purpose(in: draft)),
                 offersCurrentLocation: target.offersCurrentLocation(in: draft)

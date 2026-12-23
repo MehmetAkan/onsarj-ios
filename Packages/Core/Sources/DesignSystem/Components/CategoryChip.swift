@@ -12,9 +12,8 @@ import SwiftUI
 /// CategoryChip("category.cafe", icon: .categoryCafe, bundle: .onsarj) { select(.cafe) }
 /// ```
 public struct CategoryChip: View {
-    private let titleKey: LocalizedStringKey
+    private let title: Text
     private let icon: AppIcon
-    private let bundle: Bundle?
     private let action: () -> Void
 
     @Environment(\.isSheetDragInProgress) private var isSheetDragInProgress
@@ -30,9 +29,17 @@ public struct CategoryChip: View {
         bundle: Bundle? = nil,
         action: @escaping () -> Void
     ) {
-        self.titleKey = titleKey
+        self.init(Text(titleKey, bundle: bundle), icon: icon, action: action)
+    }
+
+    /// Hazır metinli çip; etiket veriden geldiğinde (ör. kayıtlı yerin adı).
+    /// - Parameters:
+    ///   - title: Etiket.
+    ///   - icon: Etiketin solundaki simge.
+    ///   - action: Dokunulduğunda çağrılır.
+    public init(_ title: Text, icon: AppIcon, action: @escaping () -> Void) {
+        self.title = title
         self.icon = icon
-        self.bundle = bundle
         self.action = action
     }
 
@@ -40,7 +47,7 @@ public struct CategoryChip: View {
         Button(action: trigger) {
             HStack(spacing: Spacing.xs) {
                 icon
-                Text(titleKey, bundle: bundle)
+                title
                     .lineLimit(1)
             }
             .font(Typography.secondary)

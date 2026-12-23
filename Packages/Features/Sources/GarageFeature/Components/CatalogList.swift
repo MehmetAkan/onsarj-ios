@@ -68,12 +68,15 @@ struct VariantRow: View {
         Button(action: action) {
             HStack(spacing: Spacing.md) {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(verbatim: variant.name)
+                    // Adı olmayan varyantta satır yalnızca özettir ("2023 · 60,5 kWh · CCS2, Type 2").
+                    Text(verbatim: variant.name ?? summary)
                         .font(Typography.body)
                         .foregroundStyle(isEnabled || isAdding ? Theme.textPrimary : Theme.textDisabled)
-                    Text(verbatim: summary)
-                        .font(Typography.caption)
-                        .foregroundStyle(Theme.textSecondary)
+                    if variant.name != nil {
+                        Text(verbatim: summary)
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if isAdding {

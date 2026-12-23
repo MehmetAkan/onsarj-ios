@@ -52,18 +52,19 @@ struct VehicleTests {
         #expect(Self.vehicle().displayName == "BYD Dolphin")
     }
 
-    @Test("Menzil: kapasite × sağlık × yüzde ÷ etkin tüketim", arguments: [(30, 97), (0, 0), (100, 323)])
+    @Test("Menzil: sağlık uygulanmış kapasite × yüzde ÷ etkin tüketim", arguments: [(30, 102), (0, 0), (100, 340)])
     func estimatedRange(percent: Int, expected: Int) {
+        // 60,5 × 0,30 ÷ 0,178 = 101,97; 60,5 ÷ 0,178 = 339,89
         #expect(Self.vehicle().estimatedRangeKm(at: BatteryLevel(percent: percent)) == expected)
     }
 
-    @Test("Menzil sağlık ve etkin profil değişince değişir")
-    func rangeDependsOnHealthAndProfile() {
+    @Test("Menzil etkin profille değişir; sağlık kapasitede olduğu için ikinci kez çarpılmaz")
+    func rangeDependsOnProfileNotHealthTwice() {
         let level = BatteryLevel(percent: 30)
-        // 60,5 × 1,00 × 0,30 ÷ 0,178 = 101,97
-        #expect(Self.vehicle(health: 100).estimatedRangeKm(at: level) == 102)
-        // 60,5 × 0,95 × 0,30 ÷ 0,205 = 84,11
-        #expect(Self.vehicle(active: Self.highway.id).estimatedRangeKm(at: level) == 84)
+        let healthy = Self.vehicle(health: 100).estimatedRangeKm(at: level)
+        #expect(healthy == Self.vehicle(health: 80).estimatedRangeKm(at: level))
+        // 60,5 × 0,30 ÷ 0,205 = 88,54
+        #expect(Self.vehicle(active: Self.highway.id).estimatedRangeKm(at: level) == 89)
     }
 
     @Test("Etkin profil kimliğiyle bulunur")

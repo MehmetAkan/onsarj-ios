@@ -3,7 +3,7 @@ import Localization
 import OnsarjDomain
 import SwiftUI
 
-/// Hesap alanının (ad soyad, e-posta) değer modalı: doğrulamayı `AccountFieldEditor`'den alır ve DesignSystem'deki
+/// Hesap alanının (e-posta) değer modalı: doğrulamayı `AccountFieldEditor`'den alır ve DesignSystem'deki
 /// kabuğa (`ValueEditSheet`) verir. E-posta alanı boş kaydedilirse e-posta kaldırılır.
 struct AccountValueSheet: View {
     let onSave: (String) async -> Void
@@ -31,12 +31,7 @@ struct AccountValueSheet: View {
 
     private var errorText: String {
         switch editor.field {
-        case .name:
-            let range = UserAccount.nameLengthRange
-            let format = String(localized: "account.name.error", bundle: .onsarj)
-            return String.localizedStringWithFormat(format, range.lowerBound, range.upperBound)
-        case .email:
-            return String(localized: "account.email.error", bundle: .onsarj)
+        case .email: String(localized: "account.email.error", bundle: .onsarj)
         }
     }
 }

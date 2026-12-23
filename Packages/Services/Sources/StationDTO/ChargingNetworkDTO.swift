@@ -1,5 +1,7 @@
-/// Şarj ağı listesi yanıtı: `{"networks": [ ... ]}`.
-package struct ChargingNetworkListDTO: Decodable {
+// Şema: `ChargingNetwork` (`Docs/Backend/onsarj-api.json`, K-10 ek notu).
+
+/// `GET /charging-networks` yanıtı: `{"networks": [ ... ]}`.
+package struct ChargingNetworkListDTO: Codable {
     package let networks: [ChargingNetworkDTO]
 
     package init(networks: [ChargingNetworkDTO]) {
@@ -7,17 +9,22 @@ package struct ChargingNetworkListDTO: Decodable {
     }
 }
 
-/// Backend'in şarj ağı kaydı, JSON'daki haliyle. Alanlar isteğe bağlı çözülür; eksik alan
-/// eşlemede (`ChargingNetworkMapper`) yakalanır.
+/// `ChargingNetwork`: şarj ağı. Alanlar isteğe bağlı çözülür; eksik alan eşlemede (`ChargingNetworkMapper`)
+/// yakalanır.
 package struct ChargingNetworkDTO: Codable {
     package let id: String?
     package let name: String?
     /// Logo adresi (`https`); yoksa `null`.
-    package let logoUrl: String?
+    package let logoURL: String?
 
-    package init(id: String?, name: String?, logoUrl: String?) {
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case logoURL = "logo_url"
+    }
+
+    package init(id: String?, name: String?, logoURL: String?) {
         self.id = id
         self.name = name
-        self.logoUrl = logoUrl
+        self.logoURL = logoURL
     }
 }

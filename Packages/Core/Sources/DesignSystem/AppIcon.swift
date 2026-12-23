@@ -13,144 +13,188 @@ import SwiftUI
 ///     .font(Typography.buttonSmall)
 /// ```
 ///
-/// **Kaynaklar**
-/// - SF Symbols (varsayılan). Her sembolün iOS 17'de var olduğu doğrulanmıştır; yanında
-///   ilk çıktığı sürüm yazar.
-/// - Tasarımcının SVG'leri (`Resources/Media.xcassets`). Tek renkli olanlar şablon olarak
-///   çizilir ve rengini çevresindeki `foregroundStyle`'dan alır; renkli olanlar özgün
-///   renkleriyle çizilir.
-public enum AppIcon: Sendable, Hashable {
-    /// Arama alanı. `magnifyingglass` (iOS 13)
+/// **Kaynaklar** (proje sahibinin kararı, 2026-12-22; önceki varsayılan Lucide'dı)
+/// - Tabler (varsayılan): ince çizgili set, `Resources/Media.xcassets/Tabler` altında `tabler-<ad>` şablon SVG'leri
+///   (@tabler/icons 3.61.0, MIT). Çizgi (outline) hali kullanılır; dolu hali gereken simgelerde `-filled` sürümü
+///   vardır. Rengini çevresindeki `foregroundStyle`'dan alır; yazı boyutuyla SF Symbols gibi büyür (`AssetIcon`).
+/// - SF Symbols: yalnızca Tabler'da karşılığı olmayan teknik çizimler (şarj soketleri). Her sembolün iOS 17'de var
+///   olduğu doğrulanmıştır; yanında ilk çıktığı sürüm yazar.
+/// - Tasarımcının renkli SVG'leri (ör. yapay zekâ simgesi) özgün renkleriyle çizilir.
+public enum AppIcon: Sendable, Hashable, CaseIterable {
+    /// Arama alanı. Tabler `search`
     case search
-    /// Seçenekler butonu. `slider.horizontal.3` (iOS 13)
+    /// Seçenekler butonu. Tabler `adjustments-horizontal`
     case options
-    /// Kayıtlı planlar butonu. `heart` (iOS 13)
-    case savedPlans
+    /// Kaydedilenler (kayıtlı yerler ve planlar) ve "Kaydet". Tabler `bookmarks`
+    case saved
+    /// Kaydedilmiş; navigasyonun alt menüsünde Kaydedilenler. Tabler `bookmarks` (dolu)
+    case savedSelected
+    /// Düzenle (ör. kaydı yeniden adlandır). Tabler `pencil`
+    case edit
+    /// Kartın seçenekleri (yatay üç nokta). Tabler `dots`
+    case more
+    /// Silme. Tabler `trash`
+    case delete
+    /// Kayıtlı yerin konumunu değiştirme. Tabler `map-pin-cog`
+    case changeLocation
+    /// Kaydı açma (ör. planı aç). Tabler `arrow-right`
+    case open
     /// Yapay zekâ asistanı. Renkli SVG: `icon-assistant`
     case assistant
-    /// Ayarlar (ör. araç ayarları). `gearshape` (iOS 14)
+    /// Ayarlar (ör. araç ayarları). Tabler `settings`
     case settings
-    /// Açılır seçim (ör. araç değiştirme). `chevron.down` (iOS 13)
+    /// Açılır seçim (ör. araç değiştirme). Tabler `chevron-down`
     case dropdown
-    /// Sayfayı kapatma. `xmark` (iOS 13)
+    /// Sayfayı kapatma. Tabler `x`
     case close
-    /// Metin alanını temizleme. `xmark.circle.fill` (iOS 13)
+    /// Metin alanını temizleme. Tabler `circle-x`
     case clearText
-    /// Ev adresi. `house.fill` (iOS 13)
+    /// Ev adresi. Tabler `smart-home`
     case home
-    /// İş adresi. `briefcase.fill` (iOS 13)
+    /// İş adresi. Tabler `briefcase`
     case work
-    /// Ekleme. `plus` (iOS 13)
+    /// Ekleme. Tabler `plus`
     case add
-    /// Geçmiş. `clock.arrow.circlepath` (iOS 14)
+    /// Azaltma. Tabler `minus`
+    case decrease
+    /// Geçmiş. Tabler `history`
     case history
-    /// Yer, konum önerisi. `mappin.and.ellipse` (iOS 14)
+    /// Yer, konum önerisi. Tabler `map-pin`
     case place
-    /// Şarj istasyonu. `bolt.fill` (iOS 13)
+    /// Şarj istasyonu. Tabler `bolt`
     case charger
-    /// Bir önceki sayfaya dönme. `chevron.left` (iOS 13)
+    /// Haritada logosu olmayan istasyonun pini. Tabler `bolt` (dolu)
+    case mapPinCharger
+    /// Bir önceki sayfaya dönme. Tabler `chevron-left`
     case back
-    /// Satırın başka bir sayfa veya modal açtığını gösteren ok. `chevron.right` (iOS 13)
+    /// Satırın başka bir sayfa veya modal açtığını gösteren ok. Tabler `chevron-right`
     case disclosure
-    /// Genel araç (ör. logosu olmayan marka). `car.fill` (iOS 13)
+    /// Genel araç (ör. logosu olmayan marka). Tabler `car`
     case vehicle
-    /// Listeden kaldırma. `xmark` (iOS 13)
+    /// Listeden kaldırma. Tabler `x`
     case remove
-    /// Eklendi, seçildi. `checkmark` (iOS 13)
+    /// Eklendi, seçildi. Tabler `check`
     case checkmark
 
-    /// Geçiş ücretleri. `creditcard` (iOS 13)
+    /// Geçiş ücretleri. Tabler `credit-card`
     case avoidTolls
-    /// Otoyollar. `road.lanes` (iOS 16)
+    /// Otoyollar. Tabler `road`
     case avoidHighways
-    /// Feribotlar ve araba trenleri. `ferry` (iOS 16)
+    /// Feribotlar ve araba trenleri. Tabler `ship`
     case avoidFerries
-    /// Ülke sınırları. `flag` (iOS 13)
+    /// Ülke sınırları. Tabler `flag`
     case avoidBorders
+    /// Toprak (asfaltsız) yollar. Tabler `tractor`
+    case avoidUnpaved
 
-    /// `fork.knife` (iOS 15)
+    /// Tabler `tools-kitchen-2`
     case categoryRestaurant
-    /// `cup.and.saucer` (iOS 15)
+    /// Tabler `coffee`
     case categoryCafe
-    /// Tek renkli SVG: `icon-category-mosque`. SF Symbols'ta cami simgesi yok.
+    /// Tabler `building-mosque`
     case categoryMosque
-    /// `cart` (iOS 13)
+    /// Tabler `shopping-cart`
     case categoryMarket
-    /// `cross.case` (iOS 14)
+    /// Tabler `pill`
     case categoryPharmacy
-    /// `bed.double` (iOS 13)
+    /// Tabler `bed`
     case categoryHotel
-    /// `banknote` (iOS 14)
+    /// Tabler `cash`
     case categoryATM
 
-    // Harita düğmeleri: çizgi (dolu olmayan) simgeler; dokununca veya durum değişince değişmez.
-    /// Ana menü. `line.3.horizontal` (iOS 15)
+    // Harita düğmeleri: dolu simgeler (proje sahibi, 2026-12-22). Çizgiden oluşan simgelerin (menü, artı, eksi,
+    // kapat) Tabler'da ayrı dolu hali yoktur; çizgi halleri kullanılır. Yalnızca "konumuma dön" durumla yön değiştirir.
+    /// Ana menü. Tabler `menu-2`
     case menu
-    /// Yakındaki şarj istasyonları. `bolt` (iOS 13)
+    /// Yakındaki şarj istasyonları. Tabler `bolt` (dolu)
     case nearbyChargers
-    /// Konumuma dön; kamera konumu izlerken de aynı simge. `scope` (iOS 13)
+    /// Konumuma dön. Tabler `navigation` (dolu): kamera konumu izlerken sivri uç yukarı bakar, izleme bozulunca
+    /// sağ üste döner (`FloatingMapButton.recenterRotation(isFollowing:)`).
     case recenter
 
+    /// Harita yakınlaştırma ("+"). Tabler `plus`, çizgisi kalınlaştırılmış (2 → 2,5; proje sahibi, 2026-12-23)
+    case zoomIn
+    /// Harita uzaklaştırma ("−"). Tabler `minus`, çizgisi kalınlaştırılmış (2 → 2,5)
+    case zoomOut
+    /// Navigasyonda rotanın tamamını göster. Tabler `route`
+    case routeOverview
+
     // Ayarlar listesi: çizgi (dolu olmayan) simgeler.
-    /// Araç ayarları. `car` (iOS 13)
+    /// Araç ayarları. Tabler `car`
     case settingsVehicle
-    /// Şarj ayarları (şarj ağları). `bolt` (iOS 13)
+    /// Şarj ayarları (şarj ağları). Tabler `bolt`
     case settingsCharging
-    /// Rotalama ayarları (plan seçenekleri). `arrow.triangle.branch` (iOS 14)
+    /// Rotalama ayarları (plan seçenekleri). Tabler `arrow-fork`
     case settingsRouting
-    /// Ekran ve görünüm. `laptopcomputer.and.iphone` (iOS 14)
+    /// Ekran ve görünüm. Tabler `devices`
     case settingsDisplay
-    /// Hesap. `person.crop.circle` (iOS 13)
+    /// Hesap. Tabler `user-circle`
     case settingsAccount
-    /// Gizlilik ve veri. `checkmark.shield` (iOS 13)
+    /// Adı henüz girilmemiş kişi rozeti. Tabler `user`
+    case person
+    /// Gizlilik ve veri. Tabler `shield-check`
     case settingsPrivacy
-    /// Destek merkezi. `questionmark.circle` (iOS 13)
+    /// Destek merkezi. Tabler `heart-handshake`
     case settingsSupport
-    /// Hakkında, bilgi. `info.circle` (iOS 13)
+    /// Hakkında, bilgi. Tabler `info-circle`
     case about
-    /// Satırın uygulamadan çıkıp tarayıcıyı veya iOS Ayarlar'ı açtığını gösterir. `arrow.up.right.square` (iOS 13)
+    /// Oturumu kapatma (çıkış yap). Tabler `logout`
+    case signOut
+    /// Satırın uygulamadan çıkıp tarayıcıyı veya iOS Ayarlar'ı açtığını gösterir. Tabler `external-link`
     case externalLink
 
-    /// Paylaşma. `square.and.arrow.up` (iOS 13)
+    /// Paylaşma. Tabler `share-2`
     case share
-    /// Panoya kopyalama. `doc.on.doc` (iOS 13)
+    /// Panoya kopyalama. Tabler `copy`
     case copy
-    /// Çalışma saatleri, zaman bilgisi. `clock` (iOS 13)
+    /// Çalışma saatleri, zaman bilgisi. Tabler `clock`
     case time
-    /// Adres. `mappin` (iOS 13)
+    /// Adres. Tabler `map-pin`
     case address
-    /// Yol tarifi. `location.north.fill` (iOS 13)
+    /// Telefon numarası (aranabilir). Tabler `phone`
+    case phone
+    /// Web sitesi. Tabler `world`
+    case website
+    /// Yol tarifi. Tabler `navigation` (dolu)
     case directions
-    /// Uyarı, kısıtlama. `exclamationmark.triangle` (iOS 13)
+    /// Uyarı, kısıtlama. Tabler `alert-triangle`
     case warning
-    /// Puan yıldızı. `star.fill` (iOS 13)
+    /// Hata ve uyarı bildirimi (`StatusToast`). Tabler `alert-circle`
+    case failure
+    /// Başarı bildirimi (`StatusToast`). Tabler `circle-check`
+    case success
+    /// Puan yıldızı. Tabler `star` (dolu)
     case rating
+    /// Favoriye ekle (boş kalp). Tabler `heart`
+    case favorite
+    /// Favoride (dolu kalp). Tabler `heart` (dolu)
+    case favoriteSelected
 
-    /// Rotada kullanıcının konumu ("Benim konumum"). `scope` (iOS 13)
+    /// Rotada kullanıcının konumu ("Benim konumum"). Tabler `current-location`
     case currentLocation
-    /// Rotada bir yer veya ara durak (iğne). `mappin` (iOS 13)
+    /// Rotada bir yer veya ara durak (iğne). Tabler `map-pin`
     case routeStop
-    /// Rotanın hedefi (bayrak). `flag.fill` (iOS 13)
+    /// Rotanın hedefi (bayrak). Tabler `flag` (dolu)
     case routeDestination
-    /// Sürükleyerek sıralama tutamacı. `line.3.horizontal` (iOS 15)
+    /// Sürükleyerek sıralama tutamacı. Tabler `grip-horizontal`
     case reorder
-    /// Rotayı ters çevirme. `arrow.up.arrow.down` (iOS 13)
+    /// Rotayı ters çevirme. Tabler `arrows-down-up`
     case reverseRoute
-    /// Plan özeti: sürüş süresi. `car` (iOS 13.1)
+    /// Plan özeti: sürüş süresi. Tabler `car`
     case planDriving
-    /// Plan özeti: şarj süresi. `battery.100.bolt` (iOS 14)
+    /// Plan özeti: şarj süresi. Tabler `battery-charging`
     case planCharging
-    /// Plan özeti: mesafe. `point.topleft.down.to.point.bottomright.curvepath` (iOS 17)
+    /// Plan özeti: mesafe. Tabler `route`
     case planDistance
-    /// Plan özeti: şarj durağı sayısı; "daha az durak" avantajı. `ev.charger` (iOS 17)
+    /// Plan özeti: şarj durağı sayısı; "daha az durak" avantajı. Tabler `charging-pile`
     case planChargeStops
-    /// Plan özeti: enerji. `bolt` (iOS 13)
+    /// Plan özeti: enerji. Tabler `bolt`
     case planEnergy
-    /// Plan durak listesi: durakta batarya yüzdesi. `battery.50` (iOS 13)
+    /// Plan durak listesi: durakta batarya yüzdesi. Tabler `battery-2`
     case planBattery
-    /// Plan karşılaştırması: enerji tasarrufu. `leaf` (iOS 14)
+    /// Plan karşılaştırması: enerji tasarrufu. Tabler `leaf`
     case planEnergySaving
-    /// Plan karşılaştırması: daha hızlı. `hare` (iOS 13)
+    /// Plan karşılaştırması: daha hızlı. Tabler `rocket`
     case planFaster
 
     /// Type 1 soketi. `ev.plug.ac.type.1` (iOS 17)
@@ -166,135 +210,185 @@ public enum AppIcon: Sendable, Hashable {
     /// NACS soketi. `ev.plug.dc.nacs` (iOS 17)
     case connectorNACS
 
-    /// Temassız ödeme. `wave.3.right.circle` (iOS 14)
+    /// Temassız ödeme. Tabler `nfc`
     case paymentContactless
-    /// Kartla ödeme. `creditcard` (iOS 13)
+    /// Kartla ödeme. Tabler `credit-card`
     case paymentCard
-    /// Uygulamayla ödeme. `iphone` (iOS 14)
+    /// Uygulamayla ödeme. Tabler `device-mobile`
     case paymentApp
-    /// RFID kartıyla ödeme. `person.text.rectangle` (iOS 15)
+    /// RFID kartıyla ödeme. Tabler `id`
     case paymentRFID
 
-    /// Tuvalet. `toilet` (iOS 16)
+    /// Tuvalet. Tabler `toilet-paper`
     case amenityRestroom
-    /// Kablosuz internet. `wifi` (iOS 13)
+    /// Kablosuz internet. Tabler `wifi`
     case amenityWifi
-    /// Otopark. `parkingsign` (iOS 15)
+    /// Otopark. Tabler `parking`
     case amenityParking
-    /// Oyun alanı. `figure.play` (iOS 16)
+    /// Oyun alanı. Tabler `horse-toy`
     case amenityPlayground
+    /// İstasyonda yenilenebilir enerji. Tabler `leaf`
+    case greenEnergy
 
     // Durağı düzenle
-    /// Durağın seçenekleri (⋮). `ellipsis` (iOS 13), dikey çizilir; dikey sembol iOS 17'de yok.
+    /// Durağın seçenekleri (⋮). Tabler `dots-vertical`
     case stopOptions
-    /// Durağı başka bir istasyonla değiştir. `arrow.triangle.2.circlepath` (iOS 14)
+    /// Durağı başka bir istasyonla değiştir. Tabler `refresh`
     case replaceStop
-    /// İstasyondan kaçın. `nosign` (iOS 13)
+    /// İstasyondan kaçın. Tabler `ban`
     case avoidStation
-    /// Son değişikliği geri al. `arrow.uturn.backward` (iOS 14)
+    /// Son değişikliği geri al. Tabler `arrow-back-up`
     case undo
-    /// Rotadan sapma. `arrow.turn.up.right` (iOS 13)
+    /// Rotadan sapma. Tabler `corner-up-right`
     case detour
-    /// İstasyonun yola göre yönü. `arrow.triangle.turn.up.right.diamond` (iOS 14)
+    /// İstasyonun yola göre yönü. Tabler `sign-right`
     case roadSide
-    /// Planı haritada durak durak gezme. `map` (iOS 13)
+    /// Planı haritada durak durak gezme. Tabler `map`
     case planMap
-    /// Durağı haritada yakından incele. `plus.magnifyingglass` (iOS 13)
+    /// Durağı haritada yakından incele. Tabler `zoom-in`
     case inspectStop
+    /// Kaydedilecek yeri haritada iğneyle seçme. Tabler `map`
+    case chooseOnMap
+    /// Navigasyon manevrası: düz devam. Tabler `arrow-up`
+    case maneuverStraight
+    /// Navigasyon manevrası: hafif sola, sol çıkış. Tabler `arrow-bear-left`
+    case maneuverSlightLeft
+    /// Navigasyon manevrası: hafif sağa, sağ çıkış. Tabler `arrow-bear-right`
+    case maneuverSlightRight
+    /// Navigasyon manevrası: sola dön. Tabler `corner-up-left`
+    case maneuverLeft
+    /// Navigasyon manevrası: sağa dön. Tabler `corner-up-right`
+    case maneuverRight
+    /// Navigasyon manevrası: U dönüşü. Tabler `u-turn-left`
+    case maneuverUTurn
+    /// Navigasyon manevrası: döner kavşak. Tabler `arrow-rotary-straight`
+    case maneuverRoundabout
+    /// Navigasyon manevrası: şerit birleşmesi. Tabler `arrow-merge`
+    case maneuverMerge
 
     fileprivate enum Source {
         case symbol(String)
-        /// Sembol, verilen açıyla döndürülmüş.
-        case rotatedSymbol(String, degrees: Double)
+        /// Tabler simgesi; asset adı `tabler-<ad>`, şablon olarak çizilir.
+        case tabler(String)
         case asset(String, Image.TemplateRenderingMode)
     }
 
     fileprivate var source: Source {
         switch self {
-        case .search: .symbol("magnifyingglass")
-        case .options: .symbol("slider.horizontal.3")
-        case .savedPlans: .symbol("heart")
+        case .search: .tabler("search")
+        case .options: .tabler("adjustments-horizontal")
+        case .saved: .tabler("bookmarks")
+        case .savedSelected: .tabler("bookmarks-filled")
+        case .edit: .tabler("pencil")
+        case .more: .tabler("dots")
+        case .delete: .tabler("trash")
+        case .changeLocation: .tabler("map-pin-cog")
+        case .open: .tabler("arrow-right")
         case .assistant: .asset("icon-assistant", .original)
-        case .settings: .symbol("gearshape")
-        case .dropdown: .symbol("chevron.down")
-        case .close: .symbol("xmark")
-        case .clearText: .symbol("xmark.circle.fill")
-        case .home: .symbol("house.fill")
-        case .work: .symbol("briefcase.fill")
-        case .add: .symbol("plus")
-        case .history: .symbol("clock.arrow.circlepath")
-        case .place: .symbol("mappin.and.ellipse")
-        case .charger: .symbol("bolt.fill")
-        case .back: .symbol("chevron.left")
-        case .disclosure: .symbol("chevron.right")
-        case .vehicle: .symbol("car.fill")
-        case .remove: .symbol("xmark")
-        case .checkmark: .symbol("checkmark")
-        case .avoidTolls: .symbol("creditcard")
-        case .avoidHighways: .symbol("road.lanes")
-        case .avoidFerries: .symbol("ferry")
-        case .avoidBorders: .symbol("flag")
-        case .categoryRestaurant: .symbol("fork.knife")
-        case .categoryCafe: .symbol("cup.and.saucer")
-        case .categoryMosque: .asset("icon-category-mosque", .template)
-        case .categoryMarket: .symbol("cart")
-        case .categoryPharmacy: .symbol("cross.case")
-        case .categoryHotel: .symbol("bed.double")
-        case .categoryATM: .symbol("banknote")
-        case .menu: .symbol("line.3.horizontal")
-        case .nearbyChargers: .symbol("bolt")
-        case .recenter: .symbol("scope")
-        case .settingsVehicle: .symbol("car")
-        case .settingsCharging: .symbol("bolt")
-        case .settingsRouting: .symbol("arrow.triangle.branch")
-        case .settingsDisplay: .symbol("laptopcomputer.and.iphone")
-        case .settingsAccount: .symbol("person.crop.circle")
-        case .settingsPrivacy: .symbol("checkmark.shield")
-        case .settingsSupport: .symbol("questionmark.circle")
-        case .about: .symbol("info.circle")
-        case .externalLink: .symbol("arrow.up.right.square")
-        case .share: .symbol("square.and.arrow.up")
-        case .copy: .symbol("doc.on.doc")
-        case .time: .symbol("clock")
-        case .address: .symbol("mappin")
-        case .directions: .symbol("location.north.fill")
-        case .warning: .symbol("exclamationmark.triangle")
-        case .rating: .symbol("star.fill")
-        case .currentLocation: .symbol("scope")
-        case .routeStop: .symbol("mappin")
-        case .routeDestination: .symbol("flag.fill")
-        case .reorder: .symbol("line.3.horizontal")
-        case .reverseRoute: .symbol("arrow.up.arrow.down")
-        case .planDriving: .symbol("car")
-        case .planCharging: .symbol("battery.100.bolt")
-        case .planDistance: .symbol("point.topleft.down.to.point.bottomright.curvepath")
-        case .planChargeStops: .symbol("ev.charger")
-        case .planEnergy: .symbol("bolt")
-        case .planBattery: .symbol("battery.50")
-        case .planEnergySaving: .symbol("leaf")
-        case .planFaster: .symbol("hare")
+        case .settings: .tabler("settings")
+        case .dropdown: .tabler("chevron-down")
+        case .close: .tabler("x")
+        case .clearText: .tabler("circle-x")
+        case .home: .tabler("smart-home")
+        case .work: .tabler("briefcase")
+        case .add: .tabler("plus")
+        case .decrease: .tabler("minus")
+        case .history: .tabler("history")
+        case .place: .tabler("map-pin")
+        case .charger: .tabler("bolt")
+        case .mapPinCharger: .tabler("bolt-filled")
+        case .back: .tabler("chevron-left")
+        case .disclosure: .tabler("chevron-right")
+        case .vehicle: .tabler("car")
+        case .remove: .tabler("x")
+        case .checkmark: .tabler("check")
+        case .avoidTolls: .tabler("credit-card")
+        case .avoidHighways: .tabler("road")
+        case .avoidFerries: .tabler("ship")
+        case .avoidBorders: .tabler("flag")
+        case .avoidUnpaved: .tabler("tractor")
+        case .categoryRestaurant: .tabler("tools-kitchen-2")
+        case .categoryCafe: .tabler("coffee")
+        case .categoryMosque: .tabler("building-mosque")
+        case .categoryMarket: .tabler("shopping-cart")
+        case .categoryPharmacy: .tabler("pill")
+        case .categoryHotel: .tabler("bed")
+        case .categoryATM: .tabler("cash")
+        case .menu: .tabler("menu-2")
+        case .nearbyChargers: .tabler("bolt-filled")
+        case .recenter: .tabler("navigation-filled")
+        case .zoomIn: .tabler("plus-bold")
+        case .zoomOut: .tabler("minus-bold")
+        case .routeOverview: .tabler("route")
+        case .settingsVehicle: .tabler("car")
+        case .settingsCharging: .tabler("bolt")
+        case .settingsRouting: .tabler("arrow-fork")
+        case .settingsDisplay: .tabler("devices")
+        case .settingsAccount: .tabler("user-circle")
+        case .person: .tabler("user")
+        case .settingsPrivacy: .tabler("shield-check")
+        case .settingsSupport: .tabler("heart-handshake")
+        case .about: .tabler("info-circle")
+        case .signOut: .tabler("logout")
+        case .externalLink: .tabler("external-link")
+        case .share: .tabler("share-2")
+        case .copy: .tabler("copy")
+        case .time: .tabler("clock")
+        case .address: .tabler("map-pin")
+        case .phone: .tabler("phone")
+        case .website: .tabler("world")
+        case .directions: .tabler("navigation-filled")
+        case .warning: .tabler("alert-triangle")
+        case .failure: .tabler("alert-circle")
+        case .success: .tabler("circle-check")
+        case .rating: .tabler("star-filled")
+        case .favorite: .tabler("heart")
+        case .favoriteSelected: .tabler("heart-filled")
+        case .currentLocation: .tabler("current-location")
+        case .routeStop: .tabler("map-pin")
+        case .routeDestination: .tabler("flag-filled")
+        case .reorder: .tabler("grip-horizontal")
+        case .reverseRoute: .tabler("arrows-down-up")
+        case .planDriving: .tabler("car")
+        case .planCharging: .tabler("battery-charging")
+        case .planDistance: .tabler("route")
+        case .planChargeStops: .tabler("charging-pile")
+        case .planEnergy: .tabler("bolt")
+        case .planBattery: .tabler("battery-2")
+        case .planEnergySaving: .tabler("leaf")
+        case .planFaster: .tabler("rocket")
         case .connectorType1: .symbol("ev.plug.ac.type.1")
         case .connectorType2: .symbol("ev.plug.ac.type.2")
         case .connectorCCS1: .symbol("ev.plug.dc.ccs1")
         case .connectorCCS2: .symbol("ev.plug.dc.ccs2")
         case .connectorCHAdeMO: .symbol("ev.plug.dc.chademo")
         case .connectorNACS: .symbol("ev.plug.dc.nacs")
-        case .paymentContactless: .symbol("wave.3.right.circle")
-        case .paymentCard: .symbol("creditcard")
-        case .paymentApp: .symbol("iphone")
-        case .paymentRFID: .symbol("person.text.rectangle")
-        case .amenityRestroom: .symbol("toilet")
-        case .amenityWifi: .symbol("wifi")
-        case .amenityParking: .symbol("parkingsign")
-        case .amenityPlayground: .symbol("figure.play")
-        case .stopOptions: .rotatedSymbol("ellipsis", degrees: 90)
-        case .replaceStop: .symbol("arrow.triangle.2.circlepath")
-        case .avoidStation: .symbol("nosign")
-        case .undo: .symbol("arrow.uturn.backward")
-        case .detour: .symbol("arrow.turn.up.right")
-        case .roadSide: .symbol("arrow.triangle.turn.up.right.diamond")
-        case .planMap: .symbol("map")
-        case .inspectStop: .symbol("plus.magnifyingglass")
+        case .paymentContactless: .tabler("nfc")
+        case .paymentCard: .tabler("credit-card")
+        case .paymentApp: .tabler("device-mobile")
+        case .paymentRFID: .tabler("id")
+        case .amenityRestroom: .tabler("toilet-paper")
+        case .amenityWifi: .tabler("wifi")
+        case .amenityParking: .tabler("parking")
+        case .amenityPlayground: .tabler("horse-toy")
+        case .greenEnergy: .tabler("leaf")
+        case .stopOptions: .tabler("dots-vertical")
+        case .replaceStop: .tabler("refresh")
+        case .avoidStation: .tabler("ban")
+        case .undo: .tabler("arrow-back-up")
+        case .detour: .tabler("corner-up-right")
+        case .roadSide: .tabler("sign-right")
+        case .planMap: .tabler("map")
+        case .chooseOnMap: .tabler("map")
+        case .inspectStop: .tabler("zoom-in")
+        case .maneuverStraight: .tabler("arrow-up")
+        case .maneuverSlightLeft: .tabler("arrow-bear-left")
+        case .maneuverSlightRight: .tabler("arrow-bear-right")
+        case .maneuverLeft: .tabler("corner-up-left")
+        case .maneuverRight: .tabler("corner-up-right")
+        case .maneuverUTurn: .tabler("u-turn-left")
+        case .maneuverRoundabout: .tabler("arrow-rotary-straight")
+        case .maneuverMerge: .tabler("arrow-merge")
         }
     }
 }
@@ -302,11 +396,12 @@ public enum AppIcon: Sendable, Hashable {
 extension AppIcon {
     /// Simgenin `Image` hali. Sistem menüsü (`Menu`) öğenin simgesini yalnızca `Image` olarak tanır; başka bir görünüm
     /// verilirse öğeyi barındırılmış görünüm olarak çizer ve öğenin VoiceOver etiketi kaybolur (iOS 27'de ölçüldü).
-    /// Döndürülmüş semboller döndürülmeden verilir; menüde yalnızca düz simgeler kullanılır.
     public var image: Image {
         switch source {
-        case .symbol(let name), .rotatedSymbol(let name, _):
+        case .symbol(let name):
             Image(systemName: name)
+        case .tabler(let name):
+            Image("tabler-\(name)", bundle: .module).renderingMode(.template)
         case .asset(let name, let renderingMode):
             Image(name, bundle: .module).renderingMode(renderingMode)
         }
@@ -319,10 +414,8 @@ extension AppIcon: View {
         case .symbol(let name):
             Image(systemName: name)
                 .accessibilityHidden(true)
-        case .rotatedSymbol(let name, let degrees):
-            Image(systemName: name)
-                .rotationEffect(.degrees(degrees))
-                .accessibilityHidden(true)
+        case .tabler(let name):
+            AssetIcon(name: "tabler-\(name)", renderingMode: .template)
         case .asset(let name, let renderingMode):
             AssetIcon(name: name, renderingMode: renderingMode)
         }
@@ -354,31 +447,3 @@ private struct AssetIcon: View {
             .accessibilityHidden(true)
     }
 }
-
-#if DEBUG
-#Preview("AppIcon") {
-    let icons: [AppIcon] = [
-        .search, .options, .savedPlans, .assistant, .settings, .dropdown,
-        .close, .clearText, .home, .work, .add, .history, .place, .charger,
-        .back, .disclosure, .vehicle, .remove, .checkmark,
-        .avoidTolls, .avoidHighways, .avoidFerries, .avoidBorders,
-        .categoryRestaurant, .categoryCafe, .categoryMosque, .categoryMarket,
-        .categoryPharmacy, .categoryHotel, .categoryATM,
-        .menu, .nearbyChargers, .recenter, .settingsVehicle, .settingsCharging, .settingsRouting, .settingsDisplay,
-        .about, .externalLink, .share, .copy, .time, .address, .directions, .warning,
-        .rating, .currentLocation, .routeStop, .routeDestination, .reorder, .reverseRoute, .planDriving, .planCharging,
-        .planDistance, .planChargeStops, .planEnergy, .planEnergySaving, .planFaster, .connectorType1,
-        .connectorType2, .connectorCCS1, .connectorCCS2, .connectorCHAdeMO,
-        .connectorNACS, .paymentContactless, .paymentCard, .paymentApp, .paymentRFID, .amenityRestroom,
-        .amenityWifi, .amenityParking, .amenityPlayground, .stopOptions, .replaceStop, .avoidStation, .undo,
-        .detour, .roadSide,
-    ]
-    return HStack(spacing: Spacing.md) {
-        ForEach(icons, id: \.self) { $0 }
-    }
-    .font(Typography.body)
-    .foregroundStyle(Theme.textPrimary)
-    .padding(Spacing.xl)
-    .background(Theme.backgroundSheet)
-}
-#endif

@@ -1,77 +1,124 @@
+// Şemalar: `StationDetail`, `Evse`, `Connector`, `RatingSummary` (`Docs/Backend/onsarj-api.json`, K-10 ek notu).
 import StationDTO
 
-/// İstasyon detayı yanıtı (`GET /stations/{id}`): istasyon özetinin alanları ve detay alanları aynı nesnede.
-/// Alanlar isteğe bağlı çözülür; eksik zorunlu alan eşlemede (`StationDetailMapper`) yakalanır.
-struct StationDetailDTO: Decodable {
-    let summary: StationDTO
-    let address: String?
-    /// IANA saat dilimi (ör. `Europe/Istanbul`).
-    let timeZone: String?
-    let openingHours: OpeningHoursDTO?
-    let access: AccessDTO?
-    /// ISO 8601, UTC.
-    let lastSuccessfulChargeAt: String?
-    let connectors: [ConnectorGroupDTO]?
-    let tariffs: [TariffDTO]?
-    let amenities: [String]?
-    let rating: RatingDTO?
+/// `StationDetail`: özet (`StationSummary`) alanlarının üstüne adres, erişim, üniteler, puan ve kaynak bilgisi. Özet
+/// alanları aynı JSON nesnesindedir (`allOf`). `country_code`, `time_zone`, `source`, `source_updated_at` ve
+/// `updated_at` çözülür ama Domain'e taşınmaz: ekranda karşılıkları yok.
+struct StationDetailDTO: Codable {
+    var summary: StationSummaryDTO
+    var address: String?
+    var city: String?
+    var countryCode: String?
+    var timeZone: String?
+    /// `public | restricted | unknown`.
+    var accessType: String?
+    var operatorName: String?
+    var greenEnergy: Bool?
+    var isFavorite: Bool?
+    var rating: RatingSummaryDTO?
+    var myRating: Int?
+    var evses: [EvseDTO]?
+    var source: String?
+    var attribution: String?
+    /// RFC 3339; eşlemede çözülür, geçersizse yok sayılır.
+    var sourceUpdatedAt: String?
+    var lastVerifiedAt: String?
+    var updatedAt: String?
 
-    private enum CodingKeys: String, CodingKey {
-        case address, timeZone, openingHours, access, lastSuccessfulChargeAt, connectors, tariffs, amenities, rating
+    enum CodingKeys: String, CodingKey {
+        case address, city, rating, evses, source, attribution
+        case countryCode = "country_code"
+        case timeZone = "time_zone"
+        case accessType = "access_type"
+        case operatorName = "operator_name"
+        case greenEnergy = "green_energy"
+        case isFavorite = "is_favorite"
+        case myRating = "my_rating"
+        case sourceUpdatedAt = "source_updated_at"
+        case lastVerifiedAt = "last_verified_at"
+        case updatedAt = "updated_at"
+    }
+
+    init(summary: StationSummaryDTO) {
+        self.summary = summary
     }
 
     init(from decoder: any Decoder) throws {
-        summary = try StationDTO(from: decoder)
+        summary = try StationSummaryDTO(from: decoder)
         let container = try decoder.container(keyedBy: CodingKeys.self)
         address = try container.decodeIfPresent(String.self, forKey: .address)
+        city = try container.decodeIfPresent(String.self, forKey: .city)
+        countryCode = try container.decodeIfPresent(String.self, forKey: .countryCode)
         timeZone = try container.decodeIfPresent(String.self, forKey: .timeZone)
-        openingHours = try container.decodeIfPresent(OpeningHoursDTO.self, forKey: .openingHours)
-        access = try container.decodeIfPresent(AccessDTO.self, forKey: .access)
-        lastSuccessfulChargeAt = try container.decodeIfPresent(String.self, forKey: .lastSuccessfulChargeAt)
-        connectors = try container.decodeIfPresent([ConnectorGroupDTO].self, forKey: .connectors)
-        tariffs = try container.decodeIfPresent([TariffDTO].self, forKey: .tariffs)
-        amenities = try container.decodeIfPresent([String].self, forKey: .amenities)
-        rating = try container.decodeIfPresent(RatingDTO.self, forKey: .rating)
+        accessType = try container.decodeIfPresent(String.self, forKey: .accessType)
+        operatorName = try container.decodeIfPresent(String.self, forKey: .operatorName)
+        greenEnergy = try container.decodeIfPresent(Bool.self, forKey: .greenEnergy)
+        isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite)
+        rating = try container.decodeIfPresent(RatingSummaryDTO.self, forKey: .rating)
+        myRating = try container.decodeIfPresent(Int.self, forKey: .myRating)
+        evses = try container.decodeIfPresent([EvseDTO].self, forKey: .evses)
+        source = try container.decodeIfPresent(String.self, forKey: .source)
+        attribution = try container.decodeIfPresent(String.self, forKey: .attribution)
+        sourceUpdatedAt = try container.decodeIfPresent(String.self, forKey: .sourceUpdatedAt)
+        lastVerifiedAt = try container.decodeIfPresent(String.self, forKey: .lastVerifiedAt)
+        updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        try summary.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(address, forKey: .address)
+        try container.encode(city, forKey: .city)
+        try container.encode(countryCode, forKey: .countryCode)
+        try container.encode(timeZone, forKey: .timeZone)
+        try container.encode(accessType, forKey: .accessType)
+        try container.encode(operatorName, forKey: .operatorName)
+        try container.encode(greenEnergy, forKey: .greenEnergy)
+        try container.encode(isFavorite, forKey: .isFavorite)
+        try container.encode(rating, forKey: .rating)
+        try container.encode(myRating, forKey: .myRating)
+        try container.encode(evses, forKey: .evses)
+        try container.encode(source, forKey: .source)
+        try container.encode(attribution, forKey: .attribution)
+        try container.encode(sourceUpdatedAt, forKey: .sourceUpdatedAt)
+        try container.encode(lastVerifiedAt, forKey: .lastVerifiedAt)
+        try container.encode(updatedAt, forKey: .updatedAt)
     }
 }
 
-/// `{"alwaysOpen": true}` ya da `{"alwaysOpen": false, "weekly": [...]}`.
-struct OpeningHoursDTO: Decodable {
-    let alwaysOpen: Bool?
-    let weekly: [OpeningIntervalDTO]?
+/// `Evse`: aynı anda tek aracı şarj eden ünite; birden çok konnektörü olabilir.
+struct EvseDTO: Codable {
+    var id: String?
+    /// `StationStatus`.
+    var status: String?
+    var statusObservedAt: String?
+    var connectors: [ConnectorDTO]?
+
+    enum CodingKeys: String, CodingKey {
+        case id, status, connectors
+        case statusObservedAt = "status_observed_at"
+    }
 }
 
-/// `{"day": "mon", "opens": "08:00", "closes": "22:00"}`.
-struct OpeningIntervalDTO: Decodable {
-    let day: String?
-    let opens: String?
-    let closes: String?
+/// `Connector`: ünitedeki bir konnektör.
+struct ConnectorDTO: Codable {
+    var id: String?
+    var connectorType: String?
+    /// `CurrentType`; ekranda karşılığı yok.
+    var currentType: String?
+    var maxPowerKw: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case connectorType = "connector_type"
+        case currentType = "current_type"
+        case maxPowerKw = "max_power_kw"
+    }
 }
 
-/// `{"type": "public"}` ya da `{"type": "restricted", "note": "..."}`.
-struct AccessDTO: Decodable {
-    let type: String?
-    let note: String?
-}
-
-struct ConnectorGroupDTO: Decodable {
-    let type: String?
-    let maxPowerKw: Double?
-    let total: Int?
-    /// Canlı veri yoksa `null`.
-    let available: Int?
-}
-
-/// Fiyatlar dizgedir (`"14.98"`): kayan noktaya çevrilmeden `Decimal` olarak çözülür.
-struct TariffDTO: Decodable {
-    let name: String?
-    let paymentMethods: [String]?
-    let pricePerKwh: String?
-    let pricePerMinute: String?
-    let currency: String?
-}
-
-struct RatingDTO: Decodable {
-    let average: Double?
-    let count: Int?
+/// `RatingSummary`: topluluk oyları. `distribution` "1"…"5" puanının oy sayısıdır; yalnızca oy sayfası kullanır.
+struct RatingSummaryDTO: Codable {
+    var average: Double?
+    var count: Int?
+    var distribution: [String: Int]?
 }

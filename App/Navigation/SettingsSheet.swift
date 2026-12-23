@@ -11,12 +11,14 @@ import SwiftUI
 ///
 /// Başka özelliklerin sayfaları (araç, şarj ağları, plan seçenekleri) Ayarlar'ın yığınında, o özelliklerin yığınsız
 /// girişiyle açılır (CLAUDE.md 5.3 notu): Ayarlar yalnızca `SettingsDestination` bildirir, görünümü burası üretir ve
-/// ona Ayarlar'ın yolunu, "araçlar değişti" kapanışını ve modalı kapatan kapanışı verir. Geri okuyla listeye dönülür,
+/// ona Ayarlar'ın yolunu, "araç eklendi/silindi" kapanışlarını ve modalı kapatan kapanışı verir. Geri okuyla
+/// listeye dönülür,
 /// X Ayarlar'ın tamamını kapatır; araç eklenince veya silinince Ayarlar listesine dönülür. Modal kapanınca ana
 /// sayfadaki araç kartı yeniden yüklenir (`RootView`).
 ///
 /// Ayarlar'ın tanımadığı modüllerden gelenler burada çevrilir: konum izni (`LocationKit`), telefon numarasının
-/// biçimi (`PhoneNumbers`) ve Info.plist'teki dış bağlantı adresleri.
+/// biçimi (`PhoneNumbers`) ve Info.plist'teki dış bağlantı adresleri. Ayarlar yalnızca kayıtlı kullanıcıya açılır
+/// (K-30 ek notu); misafir menü düğmesine dokununca küçük modal açılır.
 struct SettingsSheet: View {
     let dependencies: AppDependencies
     let onSignedOut: () -> Void
@@ -28,6 +30,8 @@ struct SettingsSheet: View {
         SettingsView(
             vehicleRepository: dependencies.vehicleRepository,
             accountRepository: dependencies.accountRepository,
+            appConfig: dependencies.appConfig,
+            consentRepository: dependencies.consentRepository,
             links: SettingsLinks(infoDictionary: Bundle.main.infoDictionary ?? [:]),
             locationAccess: locationAccess,
             formatPhoneNumber: formatPhoneNumber,
@@ -55,7 +59,7 @@ struct SettingsSheet: View {
     private func destination(
         _ destination: SettingsDestination,
         path: Binding<NavigationPath>,
-        onVehiclesChanged: @escaping () -> Void
+        onVehiclesChanged: @escaping (SettingsVehicleChange) -> Void
     ) -> some View {
         switch destination {
         case .vehicleSettings(let vehicleID):
@@ -72,14 +76,16 @@ struct SettingsSheet: View {
     private func garageFlow(
         _ entry: GarageHostedFlow.Entry,
         path: Binding<NavigationPath>,
-        onVehiclesChanged: @escaping () -> Void
+        onVehiclesChanged: @escaping (SettingsVehicleChange) -> Void
     ) -> some View {
         GarageHostedFlow(
             entry: entry,
             repository: dependencies.vehicleRepository,
             catalog: dependencies.vehicleCatalog,
+            appConfig: dependencies.appConfig,
             path: path,
-            onVehiclesChanged: onVehiclesChanged,
+            onAdded: { onVehiclesChanged(.added) },
+            onDeleted: { onVehiclesChanged(.deleted) },
             onClose: onClose
         )
     }

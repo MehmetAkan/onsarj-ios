@@ -32,7 +32,8 @@ extension View {
     }
 }
 
-/// Ayarlar sayfasında başlıklı bölüm: başlık ve altında içerik (ör. kart).
+/// Ayarlar sayfasında başlıklı bölüm: kartın üstünde, satır metniyle aynı hizada küçük gri başlık ve altında içerik
+/// (ör. kart).
 struct SettingsSection<Content: View>: View {
     let titleKey: LocalizedStringKey
     @ViewBuilder let content: () -> Content
@@ -43,10 +44,11 @@ struct SettingsSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
             Text(titleKey, bundle: .onsarj)
-                .font(Typography.headline)
-                .foregroundStyle(Theme.textPrimary)
+                .font(Typography.secondary)
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, Spacing.lg)
                 .accessibilityAddTraits(.isHeader)
             content()
         }

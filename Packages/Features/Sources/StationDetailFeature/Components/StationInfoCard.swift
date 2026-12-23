@@ -2,17 +2,26 @@ import DesignSystem
 import OnsarjDomain
 import SwiftUI
 
-/// Bilgi kartı: çalışma durumu, erişim rozeti, son başarılı şarj ve kopyalanabilen adres.
+/// Bilgi kartı: çalışma durumu, erişim rozeti, son başarılı şarj, kopyalanabilen adres ve yenilenebilir enerji.
+/// Verisi olmayan satır çizilmez; hiçbiri yoksa kart da çizilmez (`hasContent`).
 struct StationInfoCard: View {
     let detail: StationDetail
     let now: Date
     /// Adresi panoya yazar.
-    let onCopyAddress: () -> Void
+    let onCopyAddress: (String) -> Void
     @Environment(\.locale) private var locale
+
+    /// Kartta en az bir satır var mı.
+    static func hasContent(_ detail: StationDetail) -> Bool {
+        detail.openingHours != nil || detail.access != .unknown || detail.lastSuccessfulChargeAt != nil
+            || detail.fullAddress != nil || detail.greenEnergy == true
+    }
 
     var body: some View {
         DetailCard {
-            openingStatus
+            if let hours = detail.openingHours {
+                openingStatus(hours)
+            }
             accessBadge
             if let lastCharge = detail.lastSuccessfulChargeAt {
                 Label {
@@ -25,14 +34,24 @@ struct StationInfoCard: View {
                 }
                 .foregroundStyle(Theme.textPrimary)
             }
-            address
+            if let address = detail.fullAddress {
+                addressRow(address)
+            }
+            if detail.greenEnergy == true {
+                Label {
+                    Text(StationDetailText.localized("stationDetail.greenEnergy"))
+                } icon: {
+                    AppIcon.greenEnergy
+                }
+                .foregroundStyle(Theme.textPrimary)
+            }
         }
         .font(Typography.body)
     }
 
-    private var openingStatus: some View {
-        let status = detail.openingHours.status(at: now)
-        return Text(StationDetailText.openingStatus(status, in: detail.openingHours, now: now, locale: locale))
+    private func openingStatus(_ hours: OpeningHours) -> some View {
+        let status = hours.status(at: now)
+        return Text(StationDetailText.openingStatus(status, in: hours, now: now, locale: locale))
             .font(Typography.bodyStrong)
             .foregroundStyle(status.isOpen ? Theme.availabilityAvailable : Theme.availabilityUnavailable)
     }
@@ -44,12 +63,12 @@ struct StationInfoCard: View {
             badge(
                 Text(StationDetailText.localized("stationDetail.access.public")), icon: .checkmark,
                 background: Theme.positiveSubtle, foreground: Theme.onPositiveSubtle)
-        case .restricted(let note):
+        case .restricted:
             badge(
-                Text(verbatim: note), icon: .warning, background: Theme.cautionSubtle,
-                foreground: Theme.onCautionSubtle
-            )
-            .accessibilityLabel(StationDetailText.format("stationDetail.access.restricted", note))
+                Text(StationDetailText.localized("stationDetail.access.restricted")), icon: .warning,
+                background: Theme.cautionSubtle, foreground: Theme.onCautionSubtle)
+        case .unknown:
+            EmptyView()
         }
     }
 
@@ -62,17 +81,13 @@ struct StationInfoCard: View {
             .background(background, in: RoundedRectangle(cornerRadius: Radius.field))
     }
 
-    private var address: some View {
+    private func addressRow(_ address: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.sm) {
-            Label(title: { Text(verbatim: detail.address) }, icon: { AppIcon.address })
+            Label(title: { Text(verbatim: address) }, icon: { AppIcon.address })
                 .foregroundStyle(Theme.textPrimary)
                 .textSelection(.enabled)
             Spacer(minLength: Spacing.sm)
-            CopyButton(
-                Text(StationDetailText.localized("stationDetail.copyAddress")),
-                copiedLabel: Text(StationDetailText.localized("stationDetail.addressCopied")),
-                onCopy: onCopyAddress
-            )
+            CopyButton(Text(StationDetailText.localized("stationDetail.copyAddress"))) { onCopyAddress(address) }
         }
     }
 }

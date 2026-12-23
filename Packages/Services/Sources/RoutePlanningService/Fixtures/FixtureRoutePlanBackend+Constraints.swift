@@ -14,19 +14,20 @@ extension FixtureRoutePlanBackend {
         let departureTargets: [String: Int]
         let sameSideOnly: Bool
 
-        /// Kısıt yoksa boş. Aralık dışı değer (yüzde 0…100 dışı, eksi süre) isteği geçersiz kılar: `unavailable`.
-        init(_ dto: RoutePlanConstraintsDTO?, permanentlyAvoided: [String]) throws {
-            let minutes = dto?.minimumStopMinutes ?? [:]
-            let targets = dto?.departureTargetPercent ?? [:]
-            guard minutes.values.allSatisfy({ $0 >= 0 }), targets.values.allSatisfy({ (0...100).contains($0) })
+        /// Kısıt yoksa boş. Saniyeler dakikaya, kesirler yüzdeye çevrilir. Aralık dışı değer (kesir 0…1 dışı, eksi
+        /// süre) isteği geçersiz kılar: `unavailable`.
+        init(_ dto: PlanConstraintsDTO?, permanentlyAvoided: [String]) throws {
+            let seconds = dto?.minStopDurationS ?? [:]
+            let fractions = dto?.departSocFraction ?? [:]
+            guard seconds.values.allSatisfy({ $0 >= 0 }), fractions.values.allSatisfy({ (0...1).contains($0) })
             else { throw RoutePlanError.unavailable }
             replacements = Dictionary(
-                (dto?.replacedStops ?? []).map { ($0.originalStationId, $0.replacementStationId) },
+                (dto?.replaceStations ?? []).map { ($0.originalStationID, $0.replacementStationID) },
                 uniquingKeysWith: { _, last in last })
-            avoided = Set((dto?.avoidedStationIds ?? []) + permanentlyAvoided)
-            pinned = Set(dto?.pinnedStationIds ?? [])
-            minimumMinutes = minutes
-            departureTargets = targets
+            avoided = Set((dto?.avoidStationIDs ?? []) + permanentlyAvoided)
+            pinned = Set(dto?.pinnedStationIDs ?? [])
+            minimumMinutes = seconds.mapValues { $0 / 60 }
+            departureTargets = fractions.mapValues { Int(($0 * 100).rounded()) }
             sameSideOnly = dto?.sameSideOnly ?? false
         }
 
@@ -51,9 +52,9 @@ extension FixtureRoutePlanBackend {
     /// backend hesaplar.
     static func roadSide(of stationID: String) -> String {
         switch stationID.unicodeScalars.reduce(0, { $0 + Int($1.value) }) % 4 {
-        case 2: StopAlternativeDTO.oppositeSide
-        case 3: "unknown"
-        default: StopAlternativeDTO.sameSide
+        case 2: ChargeStopAlternativeDTO.oppositeSide
+        case 3: ChargeStopAlternativeDTO.unknownSide
+        default: ChargeStopAlternativeDTO.sameSide
         }
     }
 }
@@ -72,7 +73,7 @@ extension FixtureRoutePlanCalculator.Route {
             if forced.contains(charger.id) { return true }
             if removed.contains(charger.id) { return false }
             return !constraints.sameSideOnly
-                || FixtureRoutePlanBackend.roadSide(of: charger.id) != StopAlternativeDTO.oppositeSide
+                || FixtureRoutePlanBackend.roadSide(of: charger.id) != ChargeStopAlternativeDTO.oppositeSide
         }
         var route = self
         route.chargers = (chargers + added).filter(allowed).sorted { $0.km < $1.km }

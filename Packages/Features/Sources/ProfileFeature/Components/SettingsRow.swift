@@ -2,8 +2,8 @@ import DesignSystem
 import Localization
 import SwiftUI
 
-/// Ayarlar kartındaki satır: solda isteğe bağlı çizgi simge, ad, adın altında isteğe bağlı açıklama, isteğe bağlı değer
-/// ve sağda ok ya da dış bağlantı simgesi. Satırın tamamı dokunulabilir.
+/// Ayarlar kartındaki satır: solda isteğe bağlı renkli simge karosu (`IconTile`), ad, adın altında isteğe bağlı
+/// açıklama, isteğe bağlı değer ve sağda ok ya da dış bağlantı simgesi. Satırın tamamı dokunulabilir.
 ///
 /// Büyük yazıda değer adın altına iner; taşmaz. VoiceOver adı etiket, değeri değer olarak okur; dış bağlantı satırı
 /// uygulamadan çıkıldığını ipucuyla söyler.
@@ -13,25 +13,27 @@ struct SettingsRow: View {
         case disclosure
         /// Uygulamadan çıkar (tarayıcı, iOS Ayarlar).
         case external(hint: LocalizedStringKey)
+        /// Sayfa açmayan eylem (ör. "Hesabı sil" onayı); sağda simge yok.
+        case none
     }
 
     let title: Text
     var icon: AppIcon?
+    /// Simge karosunun rengi; `icon` yoksa kullanılmaz.
+    var iconTone = IconTile.Tone.gray
     /// Adın altındaki ikincil satır (ör. konum izninin durumu).
     var subtitle: Text?
     var value: Text?
     var accessory = Accessory.disclosure
+    /// Geri alınamayan eylem (ör. "Hesabı sil"); ad hata rengindedir.
+    var isDestructive = false
     let action: () -> Void
-
-    /// Simge sütununun genişliği; simgeler farklı genişlikte olsa da adlar aynı hizadan başlar. Simge yazıyla
-    /// büyüdüğü için sütun da büyür (CLAUDE.md 6.7, `@ScaledMetric` istisnası).
-    @ScaledMetric(relativeTo: .body) private var iconWidth = Spacing.xl
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.md) {
                 if let icon {
-                    icon.frame(width: iconWidth)
+                    IconTile(icon, tone: iconTone)
                 }
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     label
@@ -47,7 +49,7 @@ struct SettingsRow: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             .font(Typography.body)
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(isDestructive ? Theme.textError : Theme.textPrimary)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, Spacing.md)
@@ -83,12 +85,13 @@ struct SettingsRow: View {
         switch accessory {
         case .disclosure: AppIcon.disclosure
         case .external: AppIcon.externalLink
+        case .none: EmptyView()
         }
     }
 
     private var hint: Text {
         switch accessory {
-        case .disclosure: Text(verbatim: "")
+        case .disclosure, .none: Text(verbatim: "")
         case .external(let hint): Text(hint, bundle: .onsarj)
         }
     }
@@ -136,6 +139,6 @@ struct SettingsCard<Content: View>: View {
         VStack(spacing: 0) {
             content()
         }
-        .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.card))
+        .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
     }
 }

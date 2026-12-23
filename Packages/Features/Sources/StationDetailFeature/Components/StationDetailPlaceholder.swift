@@ -5,16 +5,11 @@ import OnsarjDomain
 /// biçimi görünür; metinleri kullanıcıya ulaşmaz.
 enum StationDetailPlaceholder {
     static func detail(for station: Station) -> StationDetail {
-        StationDetail(
-            station: station,
-            address: String(repeating: "0", count: 32),
-            openingHours: OpeningHours(schedule: .alwaysOpen, timeZone: .current),
-            access: .public,
-            lastSuccessfulChargeAt: nil,
-            connectorGroups: [ConnectorGroup(type: .ccs2, maxPowerKw: 150, total: 4, available: nil)],
-            tariffs: [],
-            amenities: [],
-            rating: nil
-        )
+        let unit = StationUnit(
+            availability: .unknown, connectors: [StationUnit.Connector(type: .ccs2, maxPowerKw: 150)])
+        return StationDetail(
+            station: station, address: String(repeating: "0", count: 32), city: nil, access: .public,
+            operatorName: nil, greenEnergy: nil, maxPowerKw: 150, units: Array(repeating: unit, count: 4),
+            rating: nil, myRating: nil, isFavorite: false, attribution: nil, lastVerifiedAt: nil)
     }
 }

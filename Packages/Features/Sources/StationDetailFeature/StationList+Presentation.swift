@@ -1,52 +1,34 @@
 import DesignSystem
 import Foundation
+import OnsarjCore
 import OnsarjDomain
 import SwiftUI
 
 /// Yakındaki istasyonlar listesindeki metinler ve biçimler.
 enum StationListText {
-    /// Metrenin yuvarlandığı basamak (850 m).
-    static let meterRounding: Double = 10
-    /// Bu uzaklığın altında kilometre bir ondalıkla, üstünde tam sayıyla yazılır.
-    static let wholeKilometerThreshold: Double = 10
-
-    /// "850 m", "1,2 km", "14 km"; `width: .wide` VoiceOver için ("1 kilometre"). Birim yerel ayarla değişmez.
+    /// "850 m", "1,2 km", "14 km" (`TravelFormat.nearbyDistance`); `width: .wide` VoiceOver için.
     static func distance(
         _ kilometers: Double, width: Measurement<UnitLength>.FormatStyle.UnitWidth, locale: Locale
-    )
-        -> String
-    {
-        let meters = (kilometers * 1_000 / meterRounding).rounded() * meterRounding
-        if meters < 1_000 {
-            return Measurement(value: max(meters, meterRounding), unit: UnitLength.meters)
-                .formatted(.measurement(width: width, usage: .asProvided).locale(locale))
-        }
-        let fraction = kilometers < wholeKilometerThreshold ? 0...1 : 0...0
-        return Measurement(value: kilometers, unit: UnitLength.kilometers)
-            .formatted(
-                .measurement(
-                    width: width, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(fraction))
-                )
-                .locale(locale))
+    ) -> String {
+        TravelFormat.nearbyDistance(km: kilometers, width: width, locale: locale)
     }
 
-    /// Kartın VoiceOver etiketi: "Trugo, Kepez Moda Düğün Salonu, 1 kilometre, çok hızlı 160 kilovat, 4 soketin
-    /// 4 tanesi müsait".
+    /// Kartın VoiceOver etiketi: "Trugo, Kepez Moda Düğün Salonu, 1 kilometre, çok hızlı 160 kilovat, 4 ünite,
+    /// müsait". Ağ, uzaklık ve güç bilinmiyorsa atlanır.
     static func cardAccessibility(_ item: StationListItem, locale: Locale) -> String {
-        let power = Measurement(value: item.maxPowerKw, unit: UnitPower.kilowatts)
-            .formatted(.measurement(width: .wide, usage: .asProvided).locale(locale))
-        let speedPower = StationDetailText.format(
-            "stationList.card.speedPower.accessibility",
-            StationDetailText.localized(item.speed.nameKey).lowercased(with: locale), power)
-        let ratio = StationDetailText.ratioAccessibility(available: item.availableCount, total: item.totalCount)
-        guard let kilometers = item.distanceKm else {
+        let speedPower = item.maxPowerKw.map { kilowatts in
+            let power = Measurement(value: kilowatts, unit: UnitPower.kilowatts)
+                .formatted(.measurement(width: .wide, usage: .asProvided).locale(locale))
             return StationDetailText.format(
-                "stationList.card.accessibilityNoDistance", item.station.network.name, item.station.name, speedPower,
-                ratio)
+                "stationList.card.speedPower.accessibility",
+                StationDetailText.localized(ChargingSpeed(powerKw: kilowatts).nameKey).lowercased(with: locale), power)
         }
-        return StationDetailText.format(
-            "stationList.card.accessibility", item.station.network.name, item.station.name,
-            distance(kilometers, width: .wide, locale: locale), speedPower, ratio)
+        let units = StationDetailText.format(
+            "stationList.card.units.accessibility", item.unitCount, StationDetailText.status(item.availability))
+        let distance = item.distanceMeters.map { distance($0 / 1_000, width: .wide, locale: locale) }
+        return [item.station.network?.name, item.station.name, distance, speedPower, units]
+            .compactMap { $0 }
+            .joined(separator: StationDetailText.localized("stationList.card.separator"))
     }
 
     /// Çipin başlığı: varsayılanda adı ("Sırala"), değilse adı ve değeri ("Sırala: Güç").
@@ -64,9 +46,9 @@ enum StationListText {
         }
     }
 
-    static func stallOption(_ stalls: Int?) -> String {
-        guard let stalls else { return StationDetailText.localized("common.all") }
-        return StationDetailText.format("stationList.stalls.minimum", stalls)
+    static func unitOption(_ units: Int?) -> String {
+        guard let units else { return StationDetailText.localized("common.all") }
+        return StationDetailText.format("stationList.units.minimum", units)
     }
 }
 

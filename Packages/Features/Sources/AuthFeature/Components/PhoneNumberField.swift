@@ -73,7 +73,7 @@ struct PhoneNumberField: View {
         .accessibilityLabel(Text("signup.phone.accessibility.clear", bundle: .onsarj))
     }
 
-    private var fieldShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Radius.field)
+    private var fieldShape: Capsule {
+        Capsule()
     }
 }

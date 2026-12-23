@@ -7,21 +7,24 @@ import SwiftUI
 ///
 /// Haller (`VehicleCardModel.State`):
 /// - **Yükleniyor:** kartın alanı korunur, içerik görünmez.
-/// - **Araç var:** üstte araç adı (dokununca araç değiştirme) ve ayarlar; ortada yüzde, menzil ve
+/// - **Araç var:** üstte araç adı (dokununca araç değiştirme) ve plan seçenekleri simgesi; ortada yüzde, menzil ve
 ///   araç görseli; altta çubuk. Görsel yoksa, yüklenemezse veya yazı boyutu `xxxLarge` ve
 ///   üstündeyse görsel alanı hiç çizilmez, yazılar tüm genişliği kullanır.
-/// - **Araç yok:** boş garaj görseli soluk ve bulanık (`Effects.Muted`), üstünde "Araç ekle".
+/// - **Araç yok:** kart zemini çizilmez; sayfa zemininde örtülü araç görseli (`Illustration.addVehiclePrompt`) ve
+///   altında tam genişlikte, açık zeminli "Araç ekle" düğmesi (`ActionTileButton`) durur; yazı boyutu `xxxLarge` ve
+///   üstündeyse yalnızca düğme kalır.
 /// - **Hata:** kısa açıklama ve "Tekrar dene".
 ///
-/// Tüm haller aynı yüksekliği korur: kart, dolu halin satırlarıyla aynı yazı tiplerinden oluşan
-/// görünmez bir ölçü iskeletinin (`sizer`) boyutunu alır; böylece haller arasında yer atlamaz ve
-/// yükseklik yazı boyutuyla birlikte değişir.
+/// Araç yok dışındaki haller aynı yüksekliği korur: kart, dolu halin satırlarıyla aynı yazı tiplerinden oluşan
+/// görünmez bir ölçü iskeletinin (`sizer`) boyutunu alır; böylece yükleme, hata ve dolu hal arasında yer atlamaz ve
+/// yükseklik yazı boyutuyla birlikte değişir. Araç yok hali kendi yüksekliğindedir; araç eklenince dolu kart onun
+/// yerine geçer ve sayfa yüksekliği bir kez değişir.
 ///
 /// Kart ekran açmaz; kullanıcının isteği kapanışlarla dışarı bildirilir.
 struct VehicleCard: View {
     let model: VehicleCardModel
     let onSwitchVehicle: () -> Void
-    let onVehicleSettings: (Vehicle.ID) -> Void
+    let onOptions: () -> Void
     let onAddVehicle: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -30,28 +33,30 @@ struct VehicleCard: View {
     @State private var readoutHeight: CGFloat = 0
 
     var body: some View {
-        content
+        switch model.state {
+        case .empty:
+            empty
+        case .loading:
+            card { sizer }
+        case .loaded(let vehicle, let level):
+            card {
+                ZStack(alignment: .topLeading) {
+                    sizer
+                    loaded(vehicle, level: level)
+                }
+            }
+        case .failed:
+            card { sizer.overlay { failed } }
+        }
+    }
+
+    private func card(@ViewBuilder _ content: () -> some View) -> some View {
+        content()
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, Spacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.backgroundCard, in: cardShape)
             .clipShape(cardShape)
-    }
-
-    @ViewBuilder private var content: some View {
-        switch model.state {
-        case .loading:
-            sizer
-        case .loaded(let vehicle, let level):
-            ZStack(alignment: .topLeading) {
-                sizer
-                loaded(vehicle, level: level)
-            }
-        case .empty:
-            sizer.overlay { empty }
-        case .failed:
-            sizer.overlay { failed }
-        }
     }
 
     private var cardShape: RoundedRectangle {
@@ -94,7 +99,10 @@ struct VehicleCard: View {
                     vehicleImage(url)
                 }
             }
-            BatteryLevelSlider(level: level, onChange: model.updateLevel) {
+            BatteryLevelSlider(
+                percent: level.percent, fillColor: Self.batteryColor(level),
+                accessibilityLabel: Text("vehicleCard.batteryLevel", bundle: .onsarj), onChange: model.updateLevel
+            ) {
                 Task { await model.commitLevel() }
             }
         }
@@ -105,18 +113,23 @@ struct VehicleCard: View {
             switchVehicleButton(vehicle)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button {
-                onVehicleSettings(vehicle.id)
-            } label: {
-                AppIcon.settings
-                    .font(Typography.headline)
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("vehicleCard.settings", bundle: .onsarj))
+            optionsButton
         }
+    }
+
+    /// Plan seçenekleri: kartın gri zemininde beyaz daire içinde simge (`SavedPlaceTile`'daki simge dairesi gibi).
+    /// `CircleIconButton` kart zemininde çizildiği için burada görünmezdi.
+    private var optionsButton: some View {
+        Button(action: onOptions) {
+            AppIcon.options
+                .font(Typography.button)
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget)
+                .background(Theme.backgroundSheet, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.floatingMap)
+        .accessibilityLabel(Text("home.action.options", bundle: .onsarj))
     }
 
     /// Araç adının altındaki satır: etkin sürüş profilinin adı. Donanım paketi araç ayarlarında görünür.
@@ -152,7 +165,7 @@ struct VehicleCard: View {
 
     private func readout(_ vehicle: Vehicle, level: BatteryLevel) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(percentText(level))
+            Text(PercentText.emphasized(level.percent, locale: locale))
                 .font(Typography.numericLarge)
                 .foregroundStyle(Theme.textPrimary)
             Text(rangeText(vehicle, level: level))
@@ -181,14 +194,13 @@ struct VehicleCard: View {
         .accessibilityHidden(true)
     }
 
-    /// Yüzde, yerel biçimde ("30%", Türkçede "%30"); yüzde işareti rakamlardan küçük.
-    private func percentText(_ level: BatteryLevel) -> AttributedString {
-        var text = level.percent.formatted(.percent.locale(locale).attributed)
-        let symbolRanges = text.runs.filter { $0.numberSymbol == .percent }.map(\.range)
-        for range in symbolRanges {
-            text[range].font = Typography.sectionTitle
+    /// Çubuğun dolgusu: `BatteryLevel.band`'den; eşikler Domain'de.
+    static func batteryColor(_ level: BatteryLevel) -> Color {
+        switch level.band {
+        case .low: Theme.batteryLow
+        case .medium: Theme.batteryMedium
+        case .high: Theme.batteryHigh
         }
-        return text
     }
 
     private func rangeText(_ vehicle: Vehicle, level: BatteryLevel) -> String {
@@ -196,20 +208,31 @@ struct VehicleCard: View {
         return String.localizedStringWithFormat(format, vehicle.estimatedRangeKm(at: level))
     }
 
-    // MARK: - Araç yok, hata
+    // MARK: - Araç yok
 
+    /// Örtülü araç görseli ve altında "Araç ekle". Kart zemini yoktur: düğmenin zemini kartla aynı tondadır
+    /// (`Theme.backgroundCard`) ve kartın içinde kaybolurdu. Görsel doğal ölçüsünü aşmaz, dar ekranda küçülür; yazı
+    /// boyutu `xxxLarge` ve üstündeyse görsel çizilmez, yalnızca düğme kalır.
     private var empty: some View {
-        ZStack {
-            Illustration.vehicleEmptyState
-                .resizable()
-                .scaledToFit()
-                .blur(radius: Effects.Muted.blurRadius)
-                .opacity(Effects.Muted.opacity)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityHidden(true)
-            PrimaryButton("vehicleCard.addVehicle", bundle: .onsarj, action: onAddVehicle)
+        VStack(spacing: Spacing.md) {
+            if dynamicTypeSize < .xxxLarge {
+                Illustration.addVehiclePrompt
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: Self.illustrationMaxWidth)
+                    .accessibilityHidden(true)
+            }
+            // Düğme dikeyde genişleyebilir (`ActionTileButton`); kendi yüksekliğinde kalır.
+            ActionTileButton("vehicleCard.addVehicle", icon: .add, bundle: .onsarj, action: onAddVehicle)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity)
     }
+
+    /// Görselin en geniş hali: asset'in doğal genişliği (pt). Büyütülmez, büyük telefonda bulanıklaşmaz.
+    private static let illustrationMaxWidth: CGFloat = 280
+
+    // MARK: - Hata
 
     private var failed: some View {
         VStack(spacing: Spacing.md) {
@@ -273,7 +296,7 @@ struct VehicleCardPreviews: PreviewProvider {
             repository: PreviewVehicleRepository(content: item.content),
             batteryStore: PreviewBatteryLevelStore(percent: item.percent)
         )
-        return VehicleCard(model: model, onSwitchVehicle: {}, onVehicleSettings: { _ in }, onAddVehicle: {})
+        return VehicleCard(model: model, onSwitchVehicle: {}, onOptions: {}, onAddVehicle: {})
             .task { await model.load() }
             .padding(Spacing.screenMargin)
             .frame(maxHeight: .infinity)

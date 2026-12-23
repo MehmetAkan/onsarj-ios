@@ -26,12 +26,6 @@ struct SearchRowView: View {
             AppIcon.history
                 .font(Typography.body)
                 .foregroundStyle(Theme.textSecondary)
-        case .charger:
-            AppIcon.charger
-                .font(Typography.secondary)
-                .foregroundStyle(Theme.onActionPrimary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.actionPrimary, in: Circle())
         }
     }
 
@@ -39,7 +33,6 @@ struct SearchRowView: View {
         switch row.kind {
         case .place: Text("search.accessibility.kind.place", bundle: .onsarj)
         case .history: Text("search.accessibility.kind.history", bundle: .onsarj)
-        case .charger: Text("search.accessibility.kind.charger", bundle: .onsarj)
         }
     }
 }
@@ -51,6 +44,17 @@ struct CurrentLocationRowView: View {
             title: Text("routePlanning.currentLocation", bundle: .onsarj), accessibilityValue: nil, isBusy: false
         ) {
             AppIcon.currentLocation
+                .font(Typography.body)
+                .foregroundStyle(Theme.textSecondary)
+        }
+    }
+}
+
+/// Kayıt kipinin ilk satırı: "Haritada seç".
+struct ChooseOnMapRowView: View {
+    var body: some View {
+        SearchRowLayout(title: Text("mapPicker.choose", bundle: .onsarj), accessibilityValue: nil, isBusy: false) {
+            AppIcon.chooseOnMap
                 .font(Typography.body)
                 .foregroundStyle(Theme.textSecondary)
         }

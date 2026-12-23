@@ -5,8 +5,9 @@
 import Foundation
 import OnsarjDomain
 
-/// `POST /routes/plan` uç noktasının bellekteki karşılığı: istek gövdesini bir backend gibi çözer, doğrular,
-/// alternatifleri hesaplar (`FixtureRoutePlanCalculator`) ve yanıt gövdesini üretir.
+/// `POST /plans` uç noktasının bellekteki karşılığı: `PlanCreate` gövdesini bir backend gibi çözer, doğrular,
+/// alternatifleri hesaplar (`FixtureRoutePlanCalculator`) ve bitmiş planın `Plan` gövdesini üretir. Plan çıkmazsa
+/// gövde `no_feasible_plan_found` ve sebebi anlatan uyarıyı taşır.
 ///
 /// - **Seçenekler:** her alternatif bir şarj hedefi ve yedektir (`targets`). Önerilen plan tercih edilen durak
 ///   sıklığının seçeneğidir (`optimal` %80, `fewer` %90, `fewest` %100 hedef; %10 yedek); diğerleri (%70 hedef ve
@@ -16,44 +17,56 @@ import OnsarjDomain
 ///   iç yol) alternatifler bu rotalardır; her rota önerilen hedefle bir kez denenir.
 /// - **Etiketler:** ilk plan `recommended`; diğerlerinden önerilenden kısa sürenin en kısası `fastest`, daha az
 ///   duraklının en azı `fewest_stops`. Aynı durak dizisini veren seçenekler bir kez sayılır.
-/// - **Karşılaştırma:** `deltaMinutes` önerilene göre süre farkı; `advantage` sırasıyla daha az durak, daha az
+/// - **Karşılaştırma:** `delta_duration_s` önerilene göre süre farkı; `advantage` sırasıyla daha az durak, daha az
 ///   enerji (en az 0,5 kWh), daha kısa süre.
 /// - **Kısıtlar:** her rota isteğin durak kısıtlarıyla daraltılır (`Constraints`, `+Constraints`); hesap zorunlu
 ///   duraklara, çıkış yüzdelerine ve mola sürelerine uyar.
 enum FixtureRoutePlanBackend {
-    /// Fixture'ın zamanları yazdığı saat dilimi.
-    static let timeZone = TimeZone(identifier: "Europe/Istanbul") ?? .gmt
     /// Enerji farkının avantaj sayılması için en küçük değer (kWh).
     private static let energySavingThresholdKwh: Double = 0.5
 
     /// İstek gövdesini işler ve yanıt gövdesini döner.
     /// - Parameters:
+    ///   - jobID: İşin kimliği; önerilen planın kimliğidir, alternatifler ondan türetilir.
     ///   - vehicles: Kullanıcının araçları (backend'in araç kaydı).
     ///   - legs: Gerçek bacaklar (`legs(for:vehicles:scenario:)` ile istenenler). Bir planın bütün bacakları varsa
     ///     plan bunlarla yeniden hesaplanır ve çizgisi bacakların çizgisidir; yoksa fixture çizgisi kalır.
     static func respond(
         to body: Data,
+        jobID: String,
         vehicles: [Vehicle],
         scenario: FixtureRoutePlanScenario,
         legs: [FixtureRoutePlanReplay.Leg: RouteEstimate] = [:]
     ) throws -> Data {
         let request = try validated(body, vehicles: vehicles)
-        let (computed, count) = try candidates(for: request, scenario: scenario)
+        let computed: [Candidate]
+        let count: Int
+        do {
+            (computed, count) = try candidates(for: request, scenario: scenario)
+        } catch RoutePlanError.unreachable {
+            return try JSONEncoder().encode(infeasiblePlanDTO(id: jobID, warning: .noReachableCharger))
+        } catch RoutePlanError.noRoute {
+            return try JSONEncoder().encode(infeasiblePlanDTO(id: jobID, warning: .noRoadRoute))
+        }
         let candidates = computed.map {
             $0.replayed(with: legs, vehicle: request.vehicle, minimumMinutes: request.constraints.minimumMinutes)
                 ?? $0
         }
-        guard let recommended = candidates.first else { throw RoutePlanError.unreachable }
+        guard let recommended = candidates.first else {
+            return try JSONEncoder().encode(infeasiblePlanDTO(id: jobID, warning: .noReachableCharger))
+        }
         let others = Array(candidates.dropFirst().sorted { $0.totalMinutes < $1.totalMinutes }.prefix(count - 1))
-        let plans =
-            [planDTO(recommended, index: 0, label: "recommended", comparedTo: nil, request: request)]
-            + others.enumerated()
+        let alternatives = others.enumerated()
             .map { offset, candidate in
-                planDTO(
-                    candidate, index: offset + 1, label: label(for: candidate, among: others, recommended: recommended),
+                resultDTO(
+                    candidate, planID: planID(job: jobID, index: offset + 1),
+                    label: label(for: candidate, among: others, recommended: recommended),
                     comparedTo: recommended, request: request)
             }
-        return try JSONEncoder().encode(RoutePlanResponseDTO(plans: plans))
+        let result = resultDTO(
+            recommended, planID: nil, label: "recommended", comparedTo: nil, request: request,
+            warnings: scenario == .warnings ? [.slowChargersUsed, .weatherNotModeled] : [])
+        return try JSONEncoder().encode(planDTO(id: jobID, recommended: result, alternatives: alternatives, body: body))
     }
 
     /// Yanıttaki planların gerçek bacak olarak istenecek durak çiftleri (tekrarsız).
@@ -74,6 +87,7 @@ enum FixtureRoutePlanBackend {
         -> (candidates: [Candidate], count: Int)
     {
         if scenario == .unreachable { throw RoutePlanError.unreachable }
+        if scenario == .noRoute { throw RoutePlanError.noRoute }
         let routes = try routes(for: request.coordinates).map { $0.constrained(by: request.constraints) }
         let targets = targets(for: request.chargeStops)
         // Alternatif rotası olan istekte her rota bir kez (önerilen hedefle) denenir; yoksa hedefler denenir.
@@ -101,6 +115,8 @@ enum FixtureRoutePlanBackend {
 
     struct ValidRequest {
         let coordinates: [GeoCoordinate]
+        /// Noktaların istekteki adları; yanıtta aynen döner.
+        let names: [String?]
         let vehicle: FixtureRoutePlanCalculator.Vehicle
         let startPercent: Int
         let departure: Date
@@ -108,30 +124,33 @@ enum FixtureRoutePlanBackend {
         let constraints: Constraints
     }
 
-    /// En az iki dolu ve aralıkta nokta, bilinen araç ve profili, 0…100 yüzde ve çözülebilen kalkış zamanı.
+    /// Başlangıç ve hedef dolu ve aralıkta, bilinen araç, istekteki (yoksa etkin) profili aracın profillerinden biri,
+    /// 0…1 batarya ve çözülebilen kalkış zamanı. Profil aracın değilse backend'deki gibi `422`.
     /// Geçersiz istek `unavailable` (gerçek backend `422`/`404` döner; istemcide ikisi de "Rota planlanamadı").
     static func validated(_ body: Data, vehicles: [Vehicle]) throws -> ValidRequest {
-        guard let dto = try? JSONDecoder().decode(RoutePlanRequestDTO.self, from: body) else {
+        guard let dto = try? JSONDecoder().decode(PlanCreateDTO.self, from: body) else {
             throw RoutePlanError.unavailable
         }
-        let coordinates = dto.points.compactMap { point -> GeoCoordinate? in
-            guard let latitude = point.latitude, let longitude = point.longitude else { return nil }
-            let coordinate = GeoCoordinate(latitude: latitude, longitude: longitude)
-            return coordinate.isValid ? coordinate : nil
-        }
-        guard coordinates.count == dto.points.count, coordinates.count >= 2,
-            let vehicle = vehicles.first(where: { $0.id.rawValue == dto.vehicleId }),
-            let profile = vehicle.drivingProfiles.first(where: { $0.id.rawValue == dto.drivingProfileId }),
-            let startPercent = dto.startBatteryPercent, (0...100).contains(startPercent),
-            let departure = dto.departureTime.flatMap(RoutePlanTime.date(from:))
+        let waypoints = dto.waypoints
+        let coordinates = waypoints.compactMap { $0?.coordinate }
+        guard coordinates.count == waypoints.count,
+            let vehicle = vehicles.first(where: { $0.id.rawValue == dto.userVehicleID }),
+            let profile = vehicle.drivingProfiles.first(where: {
+                $0.id.rawValue == dto.drivingProfileID ?? vehicle.activeProfileID.rawValue
+            }),
+            let startPercent = RoutePlanMapper.percent(dto.startSocFraction),
+            let departure = dto.departureTime.flatMap(PlanTime.date(from:))
         else { throw RoutePlanError.unavailable }
-        let constraints = try Constraints(dto.constraints, permanentlyAvoided: dto.preferences?.avoidedStationIds ?? [])
+        let constraints = try Constraints(
+            dto.constraints, permanentlyAvoided: dto.preferences?.avoidedStationIDs ?? [])
         return ValidRequest(
-            coordinates: coordinates,
+            coordinates: coordinates, names: waypoints.map { $0?.name },
             vehicle: FixtureRoutePlanCalculator.Vehicle(
-                usableKwh: vehicle.batteryCapacityKwh * Double(vehicle.batteryHealthPercent) / 100,
+                // Kapasite sağlık uygulanmış gelir (`Vehicle.batteryCapacityKwh`); sağlık yeniden çarpılmaz.
+                usableKwh: vehicle.batteryCapacityKwh,
                 kwhPer100Km: profile.consumptionKwhPer100Km, maxDcPowerKw: vehicle.maxDcPowerKw),
-            startPercent: startPercent, departure: departure, chargeStops: dto.preferences?.chargeStops ?? "optimal",
+            startPercent: startPercent, departure: departure,
+            chargeStops: dto.preferences?.chargeStops ?? "optimal",
             constraints: constraints)
     }
 

@@ -5,17 +5,18 @@ import OnsarjDomain
 public struct StationListFilters: Sendable, Equatable {
     /// "Hız" çipindeki seçenekler: tümü, hızlı ve üstü, yalnızca çok hızlı.
     static let speedOptions: [ChargingSpeed?] = [nil, .fast, .ultraFast]
-    /// "Soket" çipindeki seçenekler: tümü, 2+, 4+, 6+.
-    static let stallOptions: [Int?] = [nil, 2, 4, 6]
+    /// "Ünite" çipindeki seçenekler: tümü, 2+, 4+, 6+.
+    static let unitOptions: [Int?] = [nil, 2, 4, 6]
 
     public var sort: StationSort = .distance
     /// En düşük hız sınıfı; `nil` ise tümü.
     public var minimumSpeed: ChargingSpeed?
-    /// En az soket sayısı; `nil` ise tümü.
-    public var minimumStalls: Int?
+    /// En az ünite sayısı; `nil` ise tümü.
+    public var minimumUnits: Int?
     /// Seçili ağlar; boşsa tümü.
     public var networkIDs: Set<ChargingNetwork.ID> = []
-    /// Ek filtre: yalnızca boş soketi olanlar.
+    /// Ek filtre: yalnızca boş ünitesi olanlar. Backend canlı veri yokken boş döner; liste o zaman boş durumunu
+    /// gösterir.
     public var onlyAvailable = false
     /// Ek filtre: yalnızca etkin aracın konnektörlerinden birine sahip olanlar.
     public var matchesVehicle = false
@@ -32,7 +33,7 @@ public struct StationListFilters: Sendable, Equatable {
             origin: origin,
             sort: sort,
             minimumSpeed: minimumSpeed,
-            minimumStalls: minimumStalls,
+            minimumUnits: minimumUnits,
             networkIDs: networkIDs,
             onlyAvailable: onlyAvailable,
             connectorTypes: matchesVehicle ? Set(vehicleConnectors ?? []) : []

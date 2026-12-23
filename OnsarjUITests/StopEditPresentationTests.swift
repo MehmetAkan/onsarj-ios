@@ -28,16 +28,23 @@ final class StopEditPresentationTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments =
             [
-                "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjRouteEstimator", "fixture",
-                "-onsarjPlaceSearch", "fixture",
+                "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture",
+                "-onsarjRouteEstimator", "fixture",
             ] + Self.batteryArguments(percent: 80)
+        // Karşılama seçimi yapılmış sayılır (K-30); Plan ve Hesap kayıtlı oturum ister.
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
+        // Kaçınılan istasyon hesapta kalır; yarıda kalan çalıştırmanın kaydı sonraki planı değiştirmesin.
+        app.launchArguments += ["-onsarjResetRoutePreferences", "YES"]
     }
+
+    /// Fixture garajının ilk aracı (`FixtureVehicleBackend`, varsayılan araç).
+    private static let fixtureVehicleID = "6f1c2a4e-0b7d-4c55-9a31-000000000001"
 
     /// Fixture aracının batarya kaydını (`UserDefaultsBatteryLevelStore` biçimi) bu çalıştırma için verir.
     private static func batteryArguments(percent: Int) -> [String] {
         let json = "{\"percent\":\(percent),\"recordedAt\":\(Date().timeIntervalSinceReferenceDate)}"
         let hex = Data(json.utf8).map { String(format: "%02x", $0) }.joined()
-        return ["-onsarj.batteryLevel.veh_fixture_01", "<\(hex)>"]
+        return ["-onsarj.batteryLevel.\(fixtureVehicleID)", "<\(hex)>"]
     }
 
     @MainActor
@@ -80,6 +87,9 @@ final class StopEditPresentationTests: XCTestCase {
         always.tap()
         XCTAssertTrue(undo.waitForExistence(timeout: 10))
         XCTAssertNotEqual(firstChargeStop.label, original, "Kaçınılan istasyonda durulmaz")
+        // Bildirim sayfanın üstünde, "Plan seçenekleri" düğmesinin üzerinde durur; kendiliğinden kapanması beklenir.
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 15))
+        pause(1)
 
         app.buttons["Plan seçenekleri"].firstMatch.tap()
         let edit = app.buttons["Düzenle"]

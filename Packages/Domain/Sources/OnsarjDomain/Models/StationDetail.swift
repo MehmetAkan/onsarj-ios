@@ -1,62 +1,102 @@
 import Foundation
 
-/// Bir istasyonun detayı: haritadaki özetin (`Station`) üstüne adres, saatler, erişim, soketler, tarifeler,
-/// olanaklar ve puan. Ayrı bir istekle gelir (`StationRepository.stationDetail(_:)`).
+/// Bir istasyonun detayı (`GET /stations/{id}`): haritadaki özetin (`Station`) üstüne adres, erişim, üniteler,
+/// puan ve kaynak bilgisi.
+///
+/// Backend'in henüz vermediği bölümler (çalışma saatleri, tarifeler, olanaklar, son başarılı şarj) isteğe
+/// bağlıdır; `nil` olan bölüm ekranda çizilmez.
 public struct StationDetail: Sendable, Hashable {
     public let station: Station
-    public let address: String
-    public let openingHours: OpeningHours
+    /// Sokak adresi; bilinmiyorsa `nil`.
+    public let address: String?
+    public let city: String?
     public let access: StationAccess
-    /// İstasyonda son başarılı şarjın zamanı; bilinmiyorsa `nil`.
-    public let lastSuccessfulChargeAt: Date?
-    public let connectorGroups: [ConnectorGroup]
-    public let tariffs: [Tariff]
-    public let amenities: [Amenity]
+    /// İstasyonu işleten şirket; ağdan (`Station.network`) farklı olabilir.
+    public let operatorName: String?
+    /// Yenilenebilir enerji kullanılıyor mu; bilinmiyorsa `nil`.
+    public let greenEnergy: Bool?
+    /// İstasyondaki en yüksek güç (kW); bilinmiyorsa `nil`.
+    public let maxPowerKw: Double?
+    public let units: [StationUnit]
     /// Kullanıcı puanı; henüz değerlendirme yoksa `nil`.
     public let rating: RatingSummary?
+    /// Kullanıcının kendi puanı (1–5); vermediyse `nil`.
+    public let myRating: Int?
+    public let isFavorite: Bool
+    /// Verinin kaynağının gösterilmesi gereken atıf metni.
+    public let attribution: String?
+    /// Kaydın kaynakta son doğrulandığı an.
+    public let lastVerifiedAt: Date?
+    public let openingHours: OpeningHours?
+    /// İstasyonda son başarılı şarjın zamanı; bilinmiyorsa `nil`.
+    public let lastSuccessfulChargeAt: Date?
+    public let tariffs: [Tariff]?
+    public let amenities: [Amenity]?
 
     public init(
         station: Station,
-        address: String,
-        openingHours: OpeningHours,
+        address: String?,
+        city: String?,
         access: StationAccess,
-        lastSuccessfulChargeAt: Date?,
-        connectorGroups: [ConnectorGroup],
-        tariffs: [Tariff],
-        amenities: [Amenity],
-        rating: RatingSummary?
+        operatorName: String?,
+        greenEnergy: Bool?,
+        maxPowerKw: Double?,
+        units: [StationUnit],
+        rating: RatingSummary?,
+        myRating: Int?,
+        isFavorite: Bool,
+        attribution: String?,
+        lastVerifiedAt: Date?,
+        openingHours: OpeningHours? = nil,
+        lastSuccessfulChargeAt: Date? = nil,
+        tariffs: [Tariff]? = nil,
+        amenities: [Amenity]? = nil
     ) {
         self.station = station
         self.address = address
-        self.openingHours = openingHours
+        self.city = city
         self.access = access
+        self.operatorName = operatorName
+        self.greenEnergy = greenEnergy
+        self.maxPowerKw = maxPowerKw
+        self.units = units
+        self.rating = rating
+        self.myRating = myRating
+        self.isFavorite = isFavorite
+        self.attribution = attribution
+        self.lastVerifiedAt = lastVerifiedAt
+        self.openingHours = openingHours
         self.lastSuccessfulChargeAt = lastSuccessfulChargeAt
-        self.connectorGroups = connectorGroups
         self.tariffs = tariffs
         self.amenities = amenities
-        self.rating = rating
     }
 
-    /// Gruplardaki en yüksek güç (kW); soket yoksa `nil`.
-    public var maxPowerKw: Double? { connectorGroups.map(\.maxPowerKw).max() }
+    /// Konnektörler tür ve güce göre gruplu (`[StationUnit].connectorGroups`).
+    public var connectorGroups: [ConnectorGroup] { units.connectorGroups }
 
     /// En yüksek güce göre hız sınıfı.
     public var speed: ChargingSpeed? { maxPowerKw.map(ChargingSpeed.init(powerKw:)) }
 
-    /// Toplam soket sayısı.
-    public var totalCount: Int { connectorGroups.reduce(0) { $0 + $1.total } }
+    /// Ünite sayısı.
+    public var unitCount: Int { units.count }
 
-    /// Toplam boş soket sayısı; bir grubun bile canlı verisi yoksa `nil`.
-    public var availableCount: Int? {
-        connectorGroups.reduce(Optional(0)) { sum, group in
-            guard let sum, let available = group.available else { return nil }
-            return sum + available
-        }
+    /// Boş ünite sayısı; hiçbir ünitenin durumu bilinmiyorsa `nil`.
+    public var availableUnitCount: Int? { units.availableCount }
+
+    /// Ünitelere göre müsaitlik: en az biri boş → müsait, hiçbiri → müsait değil, bilinmiyor → gri.
+    public var availability: StationAvailability {
+        StationAvailability(availableUnits: availableUnitCount)
     }
 
-    /// Soketlere göre müsaitlik; pinlerdeki kuralla aynı.
-    public var availability: StationAvailability {
-        StationAvailability(available: availableCount, total: totalCount)
+    /// "Adres, Şehir"; ikisi de yoksa `nil`. Şehir adreste zaten geçiyorsa tekrarlanmaz.
+    public var fullAddress: String? {
+        switch (address, city) {
+        case (let address?, let city?):
+            address.localizedCaseInsensitiveContains(city) ? address : "\(address), \(city)"
+        case (let address?, nil): address
+        case (nil, let city?): city
+        case (nil, nil): nil
+        }
     }
 }
 
@@ -64,8 +104,10 @@ public struct StationDetail: Sendable, Hashable {
 public enum StationAccess: Sendable, Hashable {
     /// Tüm elektrikli araçlara açık.
     case `public`
-    /// Kısıtlı; açıklama backend'den gelir (ör. "Yalnızca otel müşterilerine").
-    case restricted(note: String)
+    /// Kısıtlı (ör. yalnızca müşterilere); ayrıntı backend'de yok.
+    case restricted
+    /// Bilinmiyor; ekranda satır çizilmez.
+    case unknown
 }
 
 /// Kullanıcı puanlarının özeti.

@@ -44,10 +44,11 @@ extension FixtureRoutePlanBackend {
     static let generatedChargerSpacingKm: Double = 70
     /// Üretilen adayların ağları: kimlik, ad, logo adı (şarj ağı kataloğuyla aynı kimlikler).
     private static let generatedNetworks = [
-        ChargingNetworkDTO(id: "net_zes", name: "ZES", logoUrl: "operator-zes"),
-        ChargingNetworkDTO(id: "net_trugo", name: "Trugo", logoUrl: "operator-togg"),
-        ChargingNetworkDTO(id: "net_esarj", name: "Eşarj", logoUrl: "operator-esarj"),
-        ChargingNetworkDTO(id: "net_shell", name: "Shell Recharge", logoUrl: "operator-shell"),
+        ChargingNetworkDTO(id: "4e0c7a10-0000-4000-8000-000000000001", name: "ZES", logoURL: "operator-zes"),
+        ChargingNetworkDTO(id: "4e0c7a10-0000-4000-8000-000000000002", name: "Trugo", logoURL: "operator-togg"),
+        ChargingNetworkDTO(id: "4e0c7a10-0000-4000-8000-000000000004", name: "Eşarj", logoURL: "operator-esarj"),
+        ChargingNetworkDTO(
+            id: "4e0c7a10-0000-4000-8000-000000000003", name: "Shell Recharge", logoURL: "operator-shell"),
     ]
     private static let generatedPowers: [Double] = [60, 120, 180, 300]
     /// Hazır rotada, adaylar dışındaki fixture istasyonlarının yakın sayılması için çizgiye en çok uzaklık (km).
@@ -132,12 +133,12 @@ extension FixtureRoutePlanBackend {
         let availabilities: [(String, Int?)] = [("available", total), ("partial", total / 2), ("unknown", nil)]
         let (availability, available) = availabilities[(seed + 2 * index) % availabilities.count]
         return FixtureChargerRecord(
-            station: StationDTO(
+            station: FixtureChargerRecord.StationRecord(
                 id: isRestArea ? "st_plan_\(seed)_\(number)r" : "st_plan_\(seed)_\(number)",
                 name: "\(network.name ?? "") \(isRestArea ? "Dinlenme Tesisi" : "Yol Üstü") \(number)",
+                availability: availability,
                 network: network,
-                coordinate: CoordinateDTO(latitude: coordinate.latitude, longitude: coordinate.longitude),
-                availability: availability),
+                coordinate: RouteCoordinateDTO(latitude: coordinate.latitude, longitude: coordinate.longitude)),
             chargerPowerKw: generatedPowers[(seed + index) % generatedPowers.count], availableCount: available,
             totalCount: total, amenities: (seed + index).isMultiple(of: 2) ? ["food", "restroom"] : ["parking"],
             rating: nil)

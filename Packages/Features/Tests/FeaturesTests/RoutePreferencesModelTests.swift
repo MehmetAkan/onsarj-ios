@@ -3,17 +3,43 @@ import Testing
 
 @testable import RoutePlanningFeature
 
-/// Kayıtları sayan tercih deposu.
+/// Kayıtları sayan tercih deposu. Okuma ve yazma başarısız kılınabilir; yazma, backend gibi düzeltilmiş hali döndürür
+/// (`correction`) ve istenirse bekler (`saveDuration`, iptal edilebilir).
 actor SpyPreferencesStore: RoutePreferencesStoring {
     private let initial: RoutePreferences
     private(set) var saved: [RoutePreferences] = []
+    /// `save` çağrıları; bekleme sırasında iptal edilenler dahil.
+    private(set) var started = 0
+    var loadFails = false
+    var saveFails = false
+    private let correction: @Sendable (RoutePreferences) -> RoutePreferences
+    private let saveDuration: Duration
 
-    init(initial: RoutePreferences = .default) {
+    init(
+        initial: RoutePreferences = .default,
+        saveDuration: Duration = .zero,
+        correction: @escaping @Sendable (RoutePreferences) -> RoutePreferences = { $0 }
+    ) {
         self.initial = initial
+        self.saveDuration = saveDuration
+        self.correction = correction
     }
 
-    func load() async -> RoutePreferences { initial }
-    func save(_ preferences: RoutePreferences) async { saved.append(preferences) }
+    func setLoadFails(_ value: Bool) { loadFails = value }
+    func setSaveFails(_ value: Bool) { saveFails = value }
+
+    func load() async throws -> RoutePreferences {
+        if loadFails { throw RoutePreferencesError.offline }
+        return initial
+    }
+
+    func save(_ preferences: RoutePreferences) async throws -> RoutePreferences {
+        started += 1
+        try await Task.sleep(for: saveDuration)
+        if saveFails { throw RoutePreferencesError.unavailable }
+        saved.append(preferences)
+        return correction(preferences)
+    }
 }
 
 /// Sonucu ayarlanabilen ağ kataloğu.
@@ -50,14 +76,17 @@ struct RoutePreferencesModelTests {
     private let store = SpyPreferencesStore()
     private let catalog = FakeNetworkCatalog()
 
-    private func loadedModel() async -> RoutePreferencesModel {
-        let model = RoutePreferencesModel(store: store, catalog: catalog, stationRepository: PlanTestStations())
+    private func loadedModel(
+        _ store: SpyPreferencesStore? = nil, saveDelay: Duration = .milliseconds(20)
+    ) async -> RoutePreferencesModel {
+        let model = RoutePreferencesModel(
+            store: store ?? self.store, catalog: catalog, stationRepository: PlanTestStations(), saveDelay: saveDelay)
         await model.load()
         return model
     }
 
-    @Test("Her değişiklik save'i bir kez çağırır, son kayıt son haldir")
-    func eachChangeSavesOnce() async {
+    @Test("Art arda değişiklikler birleşir: tek kayıt, son hal")
+    func changesAreCoalesced() async {
         let model = await loadedModel()
 
         model.setChargeStops(.fewest)
@@ -65,11 +94,67 @@ struct RoutePreferencesModelTests {
         model.prefer(FakeNetworkCatalog.zes)
         model.avoid(FakeNetworkCatalog.trugo)
         model.remove(FakeNetworkCatalog.trugo.id)
+        #expect(model.preferences.chargeStops == .fewest)
         await model.waitForPendingSave()
 
         let saved = await store.saved
-        #expect(saved.count == 5)
+        #expect(saved.count == 1)
         #expect(saved.last == model.preferences)
+        #expect(await store.started == 1)
+    }
+
+    @Test("Süren kayıt yeni değişiklikle iptal edilir; ekrana yalnızca son kaydın sonucu yansır")
+    func inFlightSaveIsCancelled() async throws {
+        let store = SpyPreferencesStore(saveDuration: .milliseconds(300))
+        let model = await loadedModel(store, saveDelay: .zero)
+
+        model.setChargeStops(.fewer)
+        while await store.started == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        model.setChargeStops(.fewest)
+        await model.waitForPendingSave()
+
+        #expect(await store.started == 2)
+        #expect(await store.saved == [RoutePreferences(chargeStops: .fewest)])
+        #expect(model.preferences.chargeStops == .fewest)
+    }
+
+    @Test("Saklanan (düzeltilmiş) hal ekrana yansır")
+    func correctedResponseIsApplied() async {
+        let store = SpyPreferencesStore { preferences in
+            RoutePreferences(chargeStops: preferences.chargeStops, avoid: preferences.avoid)
+        }
+        let model = await loadedModel(store)
+
+        model.setChargeStops(.fewer)
+        model.avoid(FakeNetworkCatalog.zes)
+        #expect(model.preferences.avoidedNetworks == [FakeNetworkCatalog.zes.id])
+        await model.waitForPendingSave()
+
+        #expect(model.preferences == RoutePreferences(chargeStops: .fewer))
+        #expect(model.saveFailure == nil)
+    }
+
+    @Test("Saklanamazsa ekran son saklanan hale döner ve şerit görünür")
+    func failedSaveReverts() async {
+        let store = SpyPreferencesStore(initial: RoutePreferences(chargeStops: .fewer))
+        let model = await loadedModel(store)
+        await store.setSaveFails(true)
+
+        model.setChargeStops(.fewest)
+        model.toggle(.highways)
+        await model.waitForPendingSave()
+
+        #expect(model.preferences == RoutePreferences(chargeStops: .fewer))
+        let failure = model.saveFailure
+        #expect(failure != nil)
+        model.dismissSaveFailure()
+        #expect(model.saveFailure == nil)
+
+        await store.setSaveFails(false)
+        model.toggle(.tolls)
+        await model.waitForPendingSave()
+        #expect(model.preferences == RoutePreferences(chargeStops: .fewer, avoid: [.tolls]))
+        #expect(model.saveFailure == nil)
     }
 
     @Test("Sonucu değiştirmeyen işlem kaydetmez")
@@ -78,14 +163,33 @@ struct RoutePreferencesModelTests {
 
         model.setChargeStops(.optimal)
         model.remove(FakeNetworkCatalog.zes.id)
+        await model.waitForPendingSave()
+        #expect(await store.started == 0)
         model.prefer(FakeNetworkCatalog.zes)
         await model.waitForPendingSave()
-        let afterFirstAdd = await store.saved.count
         model.prefer(FakeNetworkCatalog.zes)
         await model.waitForPendingSave()
 
-        #expect(afterFirstAdd == 1)
         #expect(await store.saved.count == 1)
+    }
+
+    @Test("Okunamazsa hata hali; değişiklik yapılmaz; Tekrar dene okur")
+    func loadFailureThenRetry() async {
+        let store = SpyPreferencesStore(initial: RoutePreferences(chargeStops: .fewest))
+        await store.setLoadFails(true)
+        let model = await loadedModel(store)
+
+        #expect(model.loadState == .failed)
+        #expect(!model.isLoaded)
+        model.setChargeStops(.fewer)
+        await model.waitForPendingSave()
+        #expect(model.preferences == .default)
+        #expect(await store.started == 0)
+
+        await store.setLoadFails(false)
+        await model.load()
+        #expect(model.loadState == .loaded)
+        #expect(model.preferences.chargeStops == .fewest)
     }
 
     @Test("Kayıtlı ağların adları çözülür; çözülemeyen nil kalır")
@@ -96,8 +200,7 @@ struct RoutePreferencesModelTests {
                 avoidedNetworks: [ChargingNetwork.ID("yok")]
             )
         )
-        let model = RoutePreferencesModel(store: store, catalog: catalog, stationRepository: PlanTestStations())
-        await model.load()
+        let model = await loadedModel(store)
 
         #expect(model.name(for: FakeNetworkCatalog.zes.id) == "ZES")
         #expect(model.name(for: ChargingNetwork.ID("yok")) == nil)

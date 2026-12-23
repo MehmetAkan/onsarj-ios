@@ -1,18 +1,21 @@
 import Foundation
 import Observation
+import OnsarjDomain
 
-/// Ad ve soyad ekranının durumu: girilen iki alan ve geçerlilikleri.
+/// Ad ve soyad ekranının durumu: girilen iki alan, geçerlilikleri ve kaydetme.
 ///
-/// Doğrulama bilerek gevşektir. Karakter süzülmez: isimlerde kesme işareti, tire ve boşluk
-/// bulunabilir; katı bir kural geçerli isimleri reddeder.
+/// Doğrulama ve birleştirme kuralları `PersonName`'dedir (Profili düzenle aynı kuralı kullanır). Doğrulama bilerek
+/// gevşektir: karakter süzülmez, katı bir kural geçerli isimleri reddeder.
 @MainActor
 @Observable
 final class NameEntryModel {
-    /// Bir alanın, boşluklar kırpıldıktan sonraki en az uzunluğu.
-    static let minLength = 2
+    /// Adı kaydeden kapanış; başarılıysa `true`.
+    typealias SaveHandler = @MainActor (_ name: PersonName) async -> Bool
 
-    /// Bir alanın en fazla uzunluğu. Fazlası alana girmez.
-    static let maxLength = 50
+    /// Birleşik adın en fazla uzunluğu. Tek alan da bunu aşamaz; fazlası alana girmez.
+    static var maxLength: Int {
+        PersonName.maxLength
+    }
 
     /// Girilen ad, yazıldığı gibi; en fazla `maxLength` karakter.
     private(set) var firstName: String
@@ -20,9 +23,27 @@ final class NameEntryModel {
     /// Girilen soyad, yazıldığı gibi; en fazla `maxLength` karakter.
     private(set) var lastName: String
 
-    init(firstName: String = "", lastName: String = "") {
+    /// Kaydetme sürüyor.
+    private(set) var isSaving = false
+
+    /// Kaydetme başarısız; üstte kırmızı bildirim gösterilir. Her başarısızlıkta yeni kimlik, kapanınca `nil`.
+    private(set) var saveFailure: UUID?
+
+    /// Kayıttaki rıza (şartların kabulü); `nil` ise (önizlemeler, rıza kaynağı verilmemiş akış) not görünmez.
+    let agreement: ConsentAgreementModel?
+
+    @ObservationIgnored private let onSave: SaveHandler
+
+    init(
+        firstName: String = "",
+        lastName: String = "",
+        agreement: ConsentAgreementModel? = nil,
+        onSave: @escaping SaveHandler
+    ) {
         self.firstName = Self.limited(firstName)
         self.lastName = Self.limited(lastName)
+        self.agreement = agreement
+        self.onSave = onSave
     }
 
     func updateFirstName(_ value: String) {
@@ -33,28 +54,42 @@ final class NameEntryModel {
         lastName = Self.limited(value)
     }
 
-    /// İki alan da geçerliyse kırpılmış değerler; değilse `nil`.
-    var validName: (firstName: String, lastName: String)? {
-        let first = Self.trimmed(firstName)
-        let last = Self.trimmed(lastName)
-        guard Self.isValid(first), Self.isValid(last) else { return nil }
-        return (first, last)
+    /// İki alan da geçerli ve birleşik ad sınır içindeyse backend'e gidecek ad; değilse `nil`.
+    var fullName: String? {
+        name.fullName
+    }
+
+    /// Birleşik ad sınırı aşıyor; alanın altında uyarı gösterilir.
+    var isTooLong: Bool {
+        name.isTooLong
     }
 
     var canContinue: Bool {
-        validName != nil
+        fullName != nil && !isSaving
+    }
+
+    /// Önce şartların kabulünü, sonra adı kaydeder; biri başarısızsa hata bildirimi gösterilir ve ekranda kalınır.
+    /// Rızalar önce yazılır: ad kaydedilince akış biter, rıza kaydı yarım kalmasın.
+    func save() async {
+        guard canContinue else { return }
+        isSaving = true
+        defer { isSaving = false }
+        if let agreement, await !agreement.record() {
+            saveFailure = UUID()
+            return
+        }
+        saveFailure = await onSave(name) ? nil : UUID()
+    }
+
+    func dismissSaveFailure() {
+        saveFailure = nil
     }
 
     private static func limited(_ value: String) -> String {
         String(value.prefix(maxLength))
     }
 
-    private static func trimmed(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Kırpılmış değer en az `minLength` karakterdir ve en az bir harf içerir.
-    private static func isValid(_ trimmed: String) -> Bool {
-        trimmed.count >= minLength && trimmed.contains(where: \.isLetter)
+    private var name: PersonName {
+        PersonName(first: firstName, last: lastName)
     }
 }

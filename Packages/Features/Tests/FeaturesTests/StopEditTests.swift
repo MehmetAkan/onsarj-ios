@@ -18,7 +18,9 @@ struct StopEditTests {
             self.failsAfter = failsAfter
         }
 
-        func plan(_ request: RoutePlanRequest) async throws -> [RoutePlan] {
+        func plan(
+            _ request: RoutePlanRequest, onStage: @escaping @Sendable (RoutePlanStage) async -> Void
+        ) async throws -> [RoutePlan] {
             requests.append(request)
             if let failsAfter, requests.count > failsAfter { throw RoutePlanError.unreachable }
             let constraints = request.constraints

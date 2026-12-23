@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ekran üst çubuğu: solda geri oku, ortada başlık.
+/// Ekran üst çubuğu: solda geri oku, ortada başlık. Geri dönülemeyen ekranlarda yalnızca başlık.
 ///
 /// Sistem gezinme çubuğu yerine kullanılır; ekran `.hidesNavigationBar()` ile çubuğu gizler
 /// ve bu bileşeni üst kenara yerleştirir. Böylece geri oku iOS sürümünden bağımsız olarak
@@ -19,9 +19,13 @@ import SwiftUI
 /// ```
 public struct ScreenHeader: View {
     private let titleKey: LocalizedStringKey
-    private let backLabelKey: LocalizedStringKey
+    private let back: Back?
     private let bundle: Bundle?
-    private let onBack: () -> Void
+
+    private struct Back {
+        let labelKey: LocalizedStringKey
+        let action: () -> Void
+    }
 
     /// - Parameters:
     ///   - titleKey: Başlığın String Catalog anahtarı.
@@ -35,9 +39,18 @@ public struct ScreenHeader: View {
         onBack: @escaping () -> Void
     ) {
         self.titleKey = titleKey
-        self.backLabelKey = backLabel
+        back = Back(labelKey: backLabel, action: onBack)
         self.bundle = bundle
-        self.onBack = onBack
+    }
+
+    /// Geri oku olmayan çubuk: ekrandan geri dönülemez (ör. kayıt akışının ad adımı).
+    /// - Parameters:
+    ///   - titleKey: Başlığın String Catalog anahtarı.
+    ///   - bundle: Metinlerin bulunduğu paket; özellik modülleri `.onsarj` verir.
+    public init(_ titleKey: LocalizedStringKey, bundle: Bundle? = nil) {
+        self.titleKey = titleKey
+        back = nil
+        self.bundle = bundle
     }
 
     public var body: some View {
@@ -50,8 +63,10 @@ public struct ScreenHeader: View {
                 // Başlık ortada kalır ve iki yanda geri okuna yer bırakır.
                 .padding(.horizontal, Spacing.minTapTarget)
 
-            backButton
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if let back {
+                backButton(back)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .frame(minHeight: Spacing.minTapTarget)
         .padding(.horizontal, Spacing.screenMargin)
@@ -60,15 +75,15 @@ public struct ScreenHeader: View {
 
     /// Ok görsel olarak küçüktür; dokunma alanı `Spacing.minTapTarget` karesidir. Ok bu karenin
     /// soluna yaslanır, böylece ekran içeriğiyle aynı kenar boşluğundan başlar.
-    private var backButton: some View {
-        Button(action: onBack) {
+    private func backButton(_ back: Back) -> some View {
+        Button(action: back.action) {
             Image(systemName: "chevron.left")
                 .font(Typography.buttonSmall)
                 .foregroundStyle(Theme.textPrimary)
                 .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text(backLabelKey, bundle: bundle))
+        .accessibilityLabel(Text(back.labelKey, bundle: bundle))
     }
 }
 

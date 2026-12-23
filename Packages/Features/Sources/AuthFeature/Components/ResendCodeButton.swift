@@ -22,7 +22,7 @@ struct ResendCodeButton: View {
                     question
                     button(remaining: remainingSeconds(context.date))
                 }
-                VStack(alignment: .leading, spacing: Spacing.xs) {
+                VStack(spacing: Spacing.xs) {
                     question
                     button(remaining: remainingSeconds(context.date))
                 }

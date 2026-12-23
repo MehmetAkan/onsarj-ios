@@ -1,21 +1,24 @@
 import CoreLocation
 import XCTest
 
-/// Ayarlar → Hesap ve Gizlilik ve veri: liste (yeni gruplar, destek kimliği ve kopyalama) → Hesap → ad soyadı değer
+/// Ayarlar → Hesap ve Gizlilik ve veri: liste (profil kartı ve gruplar) → profil kartı (Hesap) → ad soyadı değer
 /// modalında değiştir → geri → Gizlilik ve veri (konum izninin durumu) → X.
 ///
-/// Hesap Debug fixture'ından gelir; değişiklik bellektedir, uygulama her açılışta fixture'a döner. Her adımda ekran
-/// görüntüsü eklenir.
+/// Hesap kayıtlı oturumun fixture backend'inden gelir (`-onsarjAuthScenario registered`, `GET /me`); değişiklik
+/// bellektedir, uygulama her açılışta fixture'a döner. Sözleşmede kısa destek kimliği ve e-posta olmadığı için alt
+/// bilgi ve e-posta satırı yoktur. Her adımda ekran görüntüsü eklenir.
 final class AccountSettingsPresentationTests: XCTestCase {
     private var app: XCUIApplication!
 
     private let location = CLLocation(latitude: 36.8849, longitude: 30.7046)
-    private let newName = "Deniz Kaya"
+    private let newLastName = "Kaya"
 
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-onsarjBackend", "fixture"]
+        // Karşılama seçimi yapılmış sayılır (K-30); Plan ve Hesap kayıtlı oturum ister.
+        app.launchArguments += ["-onsarjSkipOnboarding", "YES", "-onsarjAuthScenario", "registered"]
     }
 
     @MainActor
@@ -60,7 +63,7 @@ final class AccountSettingsPresentationTests: XCTestCase {
         app.buttons["Aracı sil"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))
         app.alerts.firstMatch.buttons["Sil"].tap()
-        XCTAssertTrue(app.buttons["Hesap"].waitForExistence(timeout: 5), "Silince Ayarlar listesine dönülmeli")
+        XCTAssertTrue(app.buttons["Rotalama"].waitForExistence(timeout: 5), "Silince Ayarlar listesine dönülmeli")
         XCTAssertFalse(app.buttons["Geri"].exists)
         attachScreenshot("arac-silindi-liste")
 
@@ -72,7 +75,7 @@ final class AccountSettingsPresentationTests: XCTestCase {
         let variant = element(containing: "V1 RWD", type: .button)
         XCTAssertTrue(variant.waitForExistence(timeout: 5))
         variant.tap()
-        XCTAssertTrue(app.buttons["Hesap"].waitForExistence(timeout: 5), "Ekleyince Ayarlar listesine dönülmeli")
+        XCTAssertTrue(app.buttons["Rotalama"].waitForExistence(timeout: 5), "Ekleyince Ayarlar listesine dönülmeli")
         attachScreenshot("arac-eklendi-liste")
 
         app.buttons["Araç"].tap()
@@ -80,49 +83,52 @@ final class AccountSettingsPresentationTests: XCTestCase {
         attachScreenshot("yeni-arac-ayarlari")
     }
 
-    /// Menü → Ayarlar: gruplar, destek kimliği ve kopyalama geri bildirimi.
+    /// Menü → Ayarlar: gruplar; destek kimliği alt bilgisi yok (sözleşmede alan yok).
     @MainActor
     private func openSettingsList() {
         let menu = app.buttons["Menü"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
         XCTAssertTrue(app.staticTexts["Ayarlar"].waitForExistence(timeout: 5))
-        for row in ["Hesap", "Araç", "Şarj", "Rotalama", "Ekran ve görünüm", "Gizlilik ve veri", "Hakkında"] {
+        XCTAssertTrue(app.buttons["settings.profile"].waitForExistence(timeout: 5), "Profil kartı yok")
+        XCTAssertTrue(app.buttons["Profili düzenle"].exists)
+        for row in ["Araç", "Şarj", "Rotalama", "Ekran ve görünüm", "Gizlilik ve veri", "Hakkında", "Çıkış yap"] {
             XCTAssertTrue(app.buttons[row].exists, "\(row) satırı yok")
         }
-        let supportID = app.staticTexts["Destek için hesap kimliğiniz: 3052735"]
-        XCTAssertTrue(supportID.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Hesap kimliğini kopyala"].exists)
         attachScreenshot("1-liste")
-
-        app.buttons["Hesap kimliğini kopyala"].tap()
-        XCTAssertTrue(app.staticTexts["Kopyalandı"].waitForExistence(timeout: 2))
-        attachScreenshot("2-kopyalandi")
     }
 
-    /// Hesap → Ad soyad → yeni ad → Kaydet; sayfa yeni adı gösterir.
+    /// Profil kartı → Hesap → Ad soyad → yeni ad → Kaydet; sayfa yeni adı gösterir.
     @MainActor
     private func editName() {
-        app.buttons["Hesap"].tap()
+        app.buttons["settings.profile"].tap()
         let nameRow = app.buttons["Ad soyad"]
         XCTAssertTrue(nameRow.waitForExistence(timeout: 5))
         XCTAssertEqual(nameRow.value as? String, "Mehmet Yılmaz")
         XCTAssertTrue(app.staticTexts["Numara değişikliği için destekle iletişime geç"].exists)
-        XCTAssertTrue(app.buttons["Çıkış yap"].exists)
+        XCTAssertFalse(app.buttons["Çıkış yap"].exists, "Çıkış yap Ayarlar listesinde")
         XCTAssertTrue(app.buttons["Hesabı sil"].exists)
+        XCTAssertFalse(app.buttons["E-posta"].exists, "Sözleşmede e-posta yok; satır gizli")
         attachScreenshot("3-hesap")
 
+        // Ad soyad satırı Profili düzenle sayfasını açar; soyad değişince onay düğmesi açılır.
         nameRow.tap()
-        let field = app.textFields["Ad soyad"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        let current = (field.value as? String) ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
-        field.typeText(newName)
+        XCTAssertTrue(app.staticTexts["Profili düzenle"].waitForExistence(timeout: 5))
         let save = app.buttons["Kaydet"]
+        XCTAssertFalse(save.isEnabled, "Değişmemiş ad kaydedilemez")
+        let lastName = app.textFields["Soyad"]
+        XCTAssertEqual(lastName.value as? String, "Yılmaz")
+        attachScreenshot("4-profili-duzenle")
+        lastName.tap()
+        let current = (lastName.value as? String) ?? ""
+        lastName.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        lastName.typeText(newLastName)
         XCTAssertTrue(save.isEnabled)
         save.tap()
-        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(nameRow.value as? String, newName, "Hesap sayfası yeni adı göstermeli")
-        attachScreenshot("4-ad-degisti")
+        XCTAssertTrue(lastName.waitForNonExistence(timeout: 5), "Kaydedince Hesap sayfasına dönülmeli")
+        XCTAssertEqual(nameRow.value as? String, "Mehmet \(newLastName)", "Hesap sayfası yeni adı göstermeli")
+        attachScreenshot("4b-ad-degisti")
     }
 
     private func element(containing text: String, type: XCUIElement.ElementType) -> XCUIElement {

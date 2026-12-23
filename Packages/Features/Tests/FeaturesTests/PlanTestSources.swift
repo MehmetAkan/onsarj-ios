@@ -35,17 +35,24 @@ struct PlanTestBattery: BatteryLevelStoring {
 struct PlanTestStations: StationRepository {
     var stations: [Station] = []
 
-    func stations(in box: GeoBoundingBox) async throws -> [Station] { stations }
+    func stationMap(in box: GeoBoundingBox, zoom: Double) async throws -> StationMapContent { .stations(stations) }
 
     func stationDetail(_ id: Station.ID) async throws -> StationDetail {
         guard let station = stations.first(where: { $0.id == id }) else {
             throw StationRepositoryError.stationNotFound
         }
-        return StationDetail(
-            station: station, address: "Adres", openingHours: OpeningHours(schedule: .alwaysOpen, timeZone: .gmt),
-            access: .public, lastSuccessfulChargeAt: nil, connectorGroups: [], tariffs: [], amenities: [], rating: nil)
+        return .minimal(station)
     }
 
     func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
-    func searchStations(matching query: String, limit: Int) async throws -> [Station] { [] }
+}
+
+extension StationDetail {
+    /// Testlerde yalnızca istasyonu taşıyan detay: adres, ünite ve diğer bilgiler yok.
+    static func minimal(_ station: Station) -> StationDetail {
+        StationDetail(
+            station: station, address: "Adres", city: nil, access: .public, operatorName: nil, greenEnergy: nil,
+            maxPowerKw: nil, units: [], rating: nil, myRating: nil, isFavorite: false, attribution: nil,
+            lastVerifiedAt: nil)
+    }
 }

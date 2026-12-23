@@ -5,18 +5,18 @@ import UIKit
 /// İstasyon pinlerini ve kümelerini SwiftUI ile bir kez çizer, sonucu önbellekte tutar.
 ///
 /// Harita her karede görsel çizmez: stile eklenen görseli kullanır. Görsel, harita onu ilk kez
-/// istediğinde (eksik görsel olayı) üretilir; ağ × müsaitlik × seçili ve küme yazısı başına bir kez.
+/// istediğinde (eksik görsel olayı) üretilir; ağ ve logo × müsaitlik × seçili ve küme yazısı başına bir kez.
 /// Stil yeniden yüklenince harita görselleri yeniden ister ve önbellekten verilir.
 ///
-/// **Logolar** ağın `logoURL`'sinden bir kez yüklenir (`file://` veya `https`). Logo gelmeden istenen
-/// pin şimşekle çizilir; logo gelince o ağın görselleri yeniden çizilir ve `onImagesChanged` haber verir.
+/// **Logolar** ağın `logoURL`'sinden adres başına bir kez yüklenir (`file://` veya `https`). Logo gelmeden istenen
+/// pin şimşekle çizilir; logo gelince o adresin görselleri yeniden çizilir ve `onImagesChanged` haber verir.
 @MainActor
 final class StationImageFactory {
     /// Bir ağın logosu yüklendiğinde, yeniden çizilen görsellerin adlarıyla çağrılır.
     var onImagesChanged: (([StationImageKey: UIImage]) -> Void)?
 
     private var images: [StationImageKey: UIImage] = [:]
-    private var logos: [ChargingNetwork.ID: UIImage] = [:]
+    private var logos: [URL: UIImage] = [:]
     private var requestedLogos: Set<URL> = []
     private let displayScale: CGFloat
 
@@ -35,30 +35,23 @@ final class StationImageFactory {
 
     /// İstasyonların ağ logolarını, daha önce istenmediyse yükler.
     func loadLogos(for stations: [Station]) {
-        var networks: [ChargingNetwork.ID: URL] = [:]
-        for station in stations {
-            if let url = station.network.logoURL, !requestedLogos.contains(url) {
-                networks[station.network.id] = url
-            }
-        }
-        for (network, url) in networks {
+        let urls = Set(stations.compactMap { $0.network?.logoURL }).subtracting(requestedLogos)
+        for url in urls {
             requestedLogos.insert(url)
-            Task { await loadLogo(for: network, from: url) }
+            Task { await loadLogo(from: url) }
         }
     }
 
-    private func loadLogo(for network: ChargingNetwork.ID, from url: URL) async {
+    private func loadLogo(from url: URL) async {
         guard let (data, _) = try? await URLSession.shared.data(from: url), let logo = UIImage(data: data) else {
             return
         }
-        logos[network] = logo
+        logos[url] = logo
         var redrawn: [StationImageKey: UIImage] = [:]
-        for key in images.keys {
-            if case .pin(network, _, _) = key {
-                let image = render(key)
-                images[key] = image
-                redrawn[key] = image
-            }
+        for key in images.keys where key.logo == url {
+            let image = render(key)
+            images[key] = image
+            redrawn[key] = image
         }
         if !redrawn.isEmpty {
             onImagesChanged?(redrawn)
@@ -67,9 +60,11 @@ final class StationImageFactory {
 
     private func render(_ key: StationImageKey) -> UIImage? {
         switch key {
-        case .pin(let network, let availability, let isSelected):
-            let logo = logos[network].map { Image(uiImage: $0) }
-            return render(StationPinView(availability: availability, logo: logo, isSelected: isSelected))
+        case .pin(_, let url, let availability, let isSelected):
+            let logo = url.flatMap { logos[$0] }.map { Image(uiImage: $0) }
+            return isSelected
+                ? render(StationPinView(availability: availability, logo: logo, isSelected: true))
+                : render(StationCompactPinView(availability: availability, logo: logo))
         case .cluster(let label):
             let count = Int(label.filter(\.isNumber)) ?? 0
             return render(StationClusterView(label: label, size: .init(count: count)))

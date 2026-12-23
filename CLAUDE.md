@@ -84,7 +84,9 @@ kod yazılmaz. `PROGRESS.md`'nin en üstündeki "Şu an neredeyiz" bölümü, pr
 olduğunu söyler.
 
 **Asla dokunulmayacaklar:**
-- Git: `init`, `add`, `commit`, `push`, `pull`, `merge`, dal açma, PR. Hiçbiri yapılmaz.
+- Git: `init`, `pull`, `merge`, dal açma, PR, `main` dalına herhangi bir işlem. Hiçbiri yapılmaz.
+  `add`, `commit` ve etkin dala (`main` dışı) `push` yalnızca proje sahibi o görev için açıkça onay verirse
+  yapılır (bkz. 2.7).
 - `Onsarj.xcodeproj` ve `project.pbxproj`. Proje dosyası yalnızca Xcode arayüzünden değişir.
 - `Package.swift` dosyalarındaki **bağımlılık listeleri.** Yeni hedef veya bağımlılık eklemek
   mimari karardır.
@@ -121,11 +123,12 @@ zorunlu olarak içerir:
 doğrulama sonuçları, kuralla çatıştığı için yapılmayan şeyler, ve proje sahibinin karar vermesi
 gereken açık noktalar. Rapor dışında ek iş yapılmaz.
 
-### 2.7 Git işlemleri yapılmaz
-- `git push`, `git pull`, `git merge`, dal (branch) oluşturma, birleştirme isteği (PR) açma
-  işlemlerini **yalnızca proje sahibi yapar.**
-- Asistan yerel dosya değişikliği yapar ve ne değiştiğini bildirir. Commit dahi önerilse de
-  kendiliğinden atılmaz.
+### 2.7 Git işlemleri onaya bağlıdır
+- `git pull`, `git merge`, dal (branch) oluşturma, birleştirme isteği (PR) açma ve `main` dalına her türlü işlem
+  **yalnızca proje sahibi tarafından yapılır.**
+- Asistan yerel dosya değişikliği yapar ve ne değiştiğini bildirir. `commit` ve etkin dala (`main` dışı) `push`
+  yalnızca proje sahibi o iş için **açıkça onay verdiğinde** yapılır; onay bir sonraki işe taşınmaz.
+  Commit mesajı yapılan adımı (PROGRESS.md adım numarasıyla) anlatır. `main`'e alma proje sahibinin denetimindedir.
 - Uzak depoya, CI'ya veya dağıtım ortamlarına hiçbir işlem gönderilmez.
 
 ### 2.8 Değişikliğin etkisini bildir
@@ -178,7 +181,7 @@ iOS 18 simülatörü; iOS 17 ve 26.x için SDK notları ve dokümantasyon esas a
 | Bağımlılık yönetimi | Yalnızca Swift Package Manager | CocoaPods kullanılmaz |
 | Modülerlik | Yerel Swift Package'lar | Bölüm 5'teki modül haritasına uyulur |
 | Ağ | URLSession + async/await | Harici ağ kütüphanesi eklenmez |
-| API istemcisi | swift-openapi-generator | Backend'in OpenAPI dosyasından üretilir; elle yazılmaz |
+| API istemcisi | Elle yazılan DTO'lar | Kod üretimi yok; her DTO `Docs/Backend/onsarj-api.json`'daki şemaya bağlanır (K-10 ek notu) |
 | Oturum | Keychain | Token'lar **yalnızca** Keychain'de |
 | Ayarlar | UserDefaults / `@AppStorage` | Tema, birim, dil gibi basit tercihler |
 | Yerel önbellek | *Karar bekliyor* (SwiftData / GRDB) | Karar defteri K-06 |
@@ -345,8 +348,7 @@ onsarj-ios/
 │   │   │   ├── Localization/
 │   │   │   │   └── Resources/Localizable.xcstrings
 │   │   │   ├── Networking/
-│   │   │   │   ├── openapi.yaml       backend sözleşmesi (K-10)
-│   │   │   │   ├── openapi-generator-config.yaml
+│   │   │   │   ├── (sözleşme burada değil: Docs/Backend/onsarj-api.json, K-10 ek notu)
 │   │   │   │   └── Middleware/        token ekleme, yenileme, tekrar deneme, log
 │   │   │   ├── Storage/               Keychain · SwiftData · UserDefaults
 │   │   │   ├── LocationKit/           izin akışı, konum akışı, arka plan yapılandırması
@@ -400,8 +402,7 @@ onsarj-ios/
 ├── Tooling/Scripts/
 │   ├── bootstrap.sh                   yeni geliştirici kurulumu
 │   ├── verify.sh                      görev sonu doğrulaması: quick / tests / ui (6.7)
-│   ├── verify-ios.sh                  tek paketi iOS için ayrı derleme (K-18)
-│   └── generate-api-client.sh
+│   └── verify-ios.sh                  tek paketi iOS için ayrı derleme (K-18)
 │
 ├── ci_scripts/                        Xcode Cloud (kökte olmak ZORUNDA)
 │   ├── ci_post_clone.sh               Mapbox token → .netrc, SwiftLint kurulumu
@@ -457,7 +458,11 @@ StationDetailFeature/
   yeni kodda kullanılmaz. Arayüz güncellemeleri `@MainActor` üzerindedir.
 - Zorla açma (`!`) kullanılmaz. Tek istisna: derleme zamanında garanti edilen kaynak erişimleri
   ve testler.
-- `print` kullanılmaz; `OnsarjCore` içindeki loglama arayüzü kullanılır.
+- `print` kullanılmaz; `OnsarjCore` içindeki loglama arayüzü (`Log`, `os.Logger` sarmalayıcısı) kullanılır. Token,
+  istek/yanıt gövdesi, telefon numarası ve konum asla loglanmaz; ağ isteğinde yalnızca yöntem, yol (sorgu
+  parametreleri olmadan), durum kodu, süre ve `X-Request-ID` yazılır. Yol, sözleşmedeki **şablon** olarak yazılır
+  (`/places/retrieve/{id}`, `/stations/{id}`, `/me/vehicles/{id}`…); gerçek kimlik yazılmaz. `Log` cihazdaki yerel günlüktür; K-19'daki
+  `Telemetry`'den (çökme ve analitik) ayrıdır.
 - Erişim seviyesi en dar olacak şekilde yazılır. Modül dışına açılan her tip bilinçli bir karardır.
 - Kullanıcıya görünen hiçbir metin koda gömülmez; String Catalog üzerinden gelir.
 - Renk, yazı tipi ve boşluk değerleri koda gömülmez; `DesignSystem` token'ları kullanılır.
@@ -524,7 +529,7 @@ Sistem yazı tipi kullanılır, özel yazı tipi yoktur.
 **Simülatör kuralı** (proje sahibinin kararı, 2026-12-07):
 - Asıl test: makinedeki iki iOS 27 simülatörü.
 - Alt sürüm denetimi: tek bir iOS 18 simülatörü (standart boyutlu iPhone).
-- Başka iOS sürümü veya simülatör **indirilmez**; 26.x denetimi yapılmaz.
+- Başka çalışma ortamı indirilmez; kurulu ortamla tek bir iOS 18 cihazı tutulur. 26.x denetimi yapılmaz.
 - UI testleri görev sonunda bir kez koşulur; iOS 18'de yalnızca o görevin ekranları denetlenir.
 - Yukarıdaki SE / Pro Max × yazı boyutu matrisi SwiftUI önizlemeleriyle sağlanır, simülatörle değil.
 
@@ -545,15 +550,17 @@ Sistem yazı tipi kullanılır, özel yazı tipi yoktur.
 Simgeler `DesignSystem` içindeki `AppIcon` anlamsal adlarından gelir (`.search`, `.settings`,
 `.savedPlans`), kaynağından değil. Kaynak, `AppIcon`'un içinde gizlidir:
 
-- **Varsayılan kaynak SF Symbols'tur.** Bağımlılık gerektirmez, yazı boyutuyla ve ağırlıkla
-  ölçeklenir.
-- **Marka açısından kritik simgeler ve SF Symbols'ta karşılığı olmayanlar** (yapay zekâ
-  simgesi, cami gibi) tasarımcının verdiği SVG'den gelir. Bunlar `DesignSystem` asset
-  kataloğuna girer; tek renkli olanlar şablon (template) olarak işlenir ve rengi `Theme`
-  token'ından alır.
+- **Varsayılan kaynak Tabler Icons'tır** (proje sahibinin kararı, 2026-12-22; önceki varsayılanlar Lucide ve SF Symbols).
+  İnce çizgili set, `DesignSystem` asset kataloğunda `Tabler/` klasöründe `tabler-<ad>` şablon SVG'leri olarak durur
+  (@tabler/icons, MIT; lisansı Hakkında > Açık kaynak lisansları'nda). Bağımlılık değildir; simgeler elle kopyalanır.
+  Şablon olarak işlenir, rengini `Theme` token'ından alır ve `AppIcon` içindeki ölçü kutusuyla yazı boyutuyla büyür.
+  Aynı anlama gelen birden çok simge varsa daha modern olanı seçilir (ör. ev için `smart-home`).
+- **Çizgi (outline) hali varsayılandır.** Dolu (`-filled`) hal yalnızca proje sahibinin belirlediği yerlerde kullanılır.
+- **Tabler'da karşılığı olmayan teknik çizimler** (şarj soketleri) SF Symbols'tan gelir; **marka simgeleri** (yapay
+  zekâ simgesi gibi) tasarımcının verdiği SVG'den gelir.
 - Ekranlar `Image(systemName:)` veya doğrudan asset adı **yazmaz**; yalnızca `AppIcon`.
-  Kaynak ileride değişirse (SF Symbols → özel set) tek dosya değişir.
-- **Her SF Symbol'ün iOS 17'de var olduğu doğrulanır.** Daha yeni sürüm gerektiren simge
+  Kaynak ileride değişirse tek dosya değişir.
+- **Kullanılan her SF Symbol'ün iOS 17'de var olduğu doğrulanır.** Daha yeni sürüm gerektiren simge
   kullanılmaz; yerine SVG kullanılır (2.9).
 
 ### 6.8 Platform koruması ve paket doğrulaması
@@ -669,8 +676,13 @@ Kural: Bir adım, `PROGRESS.md` güncellenmeden tamamlanmış sayılmaz.
 | K-26 ek notu | Yeni veya değişen her DTO ve fixture, aynı görevde `Docs/Backend/` altındaki ilgili belgeyi günceller. | 2026-11-15 |
 | K-28 | **Tahmini rota Mapbox Directions'tan gelir** (kapalı). Hedefler ekranındaki ön rota (şarj hesabı içermeyen "tahmini rota") istemci tarafından doğrudan Mapbox Directions API'den alınır; kod yalnızca `MapboxKit`'te durur. K-26'ya tek istisnadır. Şarj duraklı EV planı (R2 ve sonrası) backend'den gelir. **Uygulama zamanı:** backend bağlantı aşaması. O zamana kadar fixture kalır. | 2026-12-07 |
 | K-29 | **Yer araması Mapbox Search Box'tan gelir** (kapalı). Yer araması istemciden doğrudan Mapbox Search Box REST API'ye (suggest + retrieve, oturum belirteciyle) yapılır; kod yalnızca `MapboxKit/SearchEngine`'de. K-26'ya ikinci istisnadır (K-28 gibi). Şarj istasyonları aramaya backend'den katılır. **Saklama** (Mapbox Product Terms 2026-10-20, 1.9(v), 2.7.2): Search Box sonuçları geçicidir; önbelleğe alınmaz, saklanmaz. Arama geçmişinde yalnızca istasyonlar tutulur. **Açık:** (1) Mapbox'tan, yer geçmişinde `mapbox_id` ve seçilen satır metninin cihazda saklanabilmesi için yazılı doğrulama. (2) Maliyet: ücretsiz kota ayda 500 oturum; yayından önce sağlayıcı ve mimari (istemci / backend üzerinden) yeniden değerlendirilecek. | 2026-12-10 |
+| K-29 ek notu | Yer araması artık backend üzerinden yapılır (`/places/suggest`, `/places/retrieve/{id}`; oturum belirteci istemcide üretilir). İstemcinin doğrudan Mapbox Search Box'a bağlandığı kod kaldırıldı. Saklama kuralı aynen geçerli: yer sonuçları cihazda kalıcı saklanmaz (belge: "Sonuçlar cihazda kalıcı saklanmaz"). Tahmini rota için Mapbox Directions (K-28) değişmez. | 2026-12-13 |
 | K-17 | `.xcodeproj` **depoda tutulur**, proje üretici araç (Tuist/XcodeGen) kullanılmaz. Gerekçe: Xcode projesinde yalnızca 4 hedef var (uygulama, widget, 2 test); kodun tamamı SPM paketlerinde olduğu için dosya ekleme proje dosyasına dokunmaz; tüm derleme ayarları xcconfig'te durur. **Geçiş eşiği:** şu üçünden biri olursa XcodeGen'e geçilir — proje dosyasında 3 kez git çakışması yaşanması, Xcode hedef sayısının 6'yı geçmesi, ekibin 4 kişiyi aşması. | 2026-09 |
 | K-18 | Geliştirme ortamı: **kod yazımı VS Code**, geri kalan her şey **Xcode**. Xcode'da kalanlar: simülatör, gerçek cihaz ve CarPlay testi, kod imzalama ve yetkiler, proje/şema ayarları, Instruments ile performans ölçümü, String Catalog düzenleme. **Doğrulama komutu ayrımı:** `swift build` ana makine (macOS) için derler, `.iOS(.v17)` bildirimi orada sınanmaz. Bu yüzden `swift build` yalnızca platformdan bağımsız modüllerde (`Domain`, `Services`, `Core`'un UIKit kullanmayan kısımları) hızlı geri bildirim aracıdır. UIKit, CarPlay, ActivityKit veya Mapbox kullanan her modülün doğrulaması `xcodebuild -destination 'generic/platform=iOS Simulator'` ile yapılır; komut `Tooling/Scripts/verify-ios.sh` içine sarılır ve elle yazılmaz. **Günlük akış:** kod VS Code'da yazılır, Xcode açık kalır ve ikinci ekranda SwiftUI önizleme kanvası durur; VS Code'da kaydedilen dosyayı Xcode diskten yeniden yükler ve önizleme yenilenir. Hot reload aracı (InjectionNext, HotSwiftUI vb.) **kullanılmaz**: her SwiftUI görünümüne yalnızca geliştirme aracı için satır eklemeyi gerektirir ve bu, bölüm 2.3'teki "üretim kodunda geliştirme artığı bulunmaz" kuralıyla çatışır. | 2026-09 |
+| K-10 | OpenAPI sözleşmesi teslim edildi (kapalı). | 2026-12-12 |
+| K-10 ek notu | Sözleşme `Docs/Backend/onsarj-api.json` (OpenAPI 3.0.3). Kod üretimi kullanılmaz; DTO'lar elle yazılır ve her biri belgedeki şemaya bağlanır (dosya başında şema adı). | 2026-12-12 |
+| K-14 | **Uzaktan yapılandırma ve özellik bayrakları** (kapalı). Kaynak backend'in `GET /app-config` uç noktasıdır (iOS ve Android ortak). iOS'ta `EntitlementService` içinde tutulur; bellekte, son bilinen değer cihazda (gizli bilgi içermez). Kapalı özelliğin arayüzü gösterilmez. Ayrı bir üçüncü parti uzaktan yapılandırma servisi kullanılmaz. **Açık:** `features` ve `limits` anahtar listesi backend belgesinde yok (`Docs/Backend/api-inceleme.md`). | 2026-12-12 |
+| K-30 | **Plan için üyelik gerekir** (kapalı). Karar: Uygulama misafir oturumuyla açılır; harita, istasyonlar ve arama misafire açıktır. Rota planı (Hedefler'deki "Plan" ve plan başlatan her yol) yalnızca kayıtlı kullanıcıya açıktır. Misafir "Plan"a bastığında kayıt/giriş modalı açılır; başarılı olunca kaldığı yerden plan başlar. Backend misafire plan izni verse de bu bir ürün kararıdır (proje sahibi). Ayrıca backend herhangi bir istekte `403 registration_required` dönerse aynı modal açılır. Açılış: kayıtlı oturum yoksa ve misafir seçimi yapılmadıysa karşılama ekranı atlanamaz; misafir olarak devam etmenin tek yolu telefon ekranındaki "Misafir olarak devam et" düğmesidir. Seçim cihazda saklanır; çıkış veya hesap silmede sıfırlanır. | 2026-12-12 |
 | K-18 ek notu | Görev sonu doğrulaması `Tooling/Scripts/verify.sh` ile yapılır (6.7). `verify-ios.sh` yalnızca bir paketi tek başına denemek için kalır. | 2026-12-07 |
 
 | K-19 | `Telemetry` modülü **yalnızca protokol** barındırır, hiçbir SDK'ya bağlanmaz. K-12/K-13 ile araç seçildiğinde SDK ayrı bir `TelemetryAdapters` hedefine konur ve yalnızca `App/Composition/` oradan bağlar. Aksi halde `Telemetry`'ye bağlı 11 modül dolaylı olarak o SDK'ya bağlanmış olurdu. Telemetry bağımlılığı: tüm servisler + `Networking`. Özelliklere eklenmez; ekran görüntüleme olayları `AppRouter` üzerinden tek noktadan kaydedilir. | 2026-09 |
@@ -681,11 +693,9 @@ Kural: Bir adım, `PROGRESS.md` güncellenmeden tamamlanmış sayılmaz.
 | No | Konu | Ne zaman gerekli | Durum |
 |---|---|---|---|
 | K-06 | Yerel önbellek: SwiftData mı GRDB mi? | Storage modülü doldurulurken | Açık |
-| K-10 | OpenAPI sözleşmesinin teslimi | Networking modülü kurulurken | Backend'den bekleniyor |
 | K-11 | Navigasyon sırasında canlı veri kanalı (sorgulama / WebSocket / push) | LiveUpdateService yazılırken | Backend ile görüşülecek |
 | K-12 | Çökme takibi aracı (Sentry / Crashlytics) | Telemetry adaptörü yazılırken | Android ekibiyle ortak |
 | K-13 | Analitik aracı | Telemetry adaptörü yazılırken | Android ekibiyle ortak |
-| K-14 | Uzaktan yapılandırma ve özellik bayrakları | EntitlementService doldurulurken | Android ekibiyle ortak |
 | K-15 | Tasarım token'larının ortak kaynağı | DesignSystem doldurulurken | Android ekibiyle ortak |
 | K-16 | Çeviri metinlerinin ortak kaynağı | Localization doldurulurken | Android ekibiyle ortak |
 

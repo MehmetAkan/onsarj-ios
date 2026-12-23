@@ -7,18 +7,16 @@ import OnsarjDomain
 struct HomeSheetActions {
     /// Arama alanına dokunuldu.
     var search: () -> Void
-    /// Yapay zekâ asistanı butonuna dokunuldu.
-    var assistant: () -> Void
+    /// Arama alanının yanındaki "Kayıtlı planlar" butonuna dokunuldu.
+    var savedPlans: () -> Void
+    /// Kategori şeridinin başındaki "Ev" çipine dokunuldu.
+    var home: (SavedPlace) -> Void
     /// Kategori şeridinde bir çipe dokunuldu.
     var category: (PlaceCategory) -> Void
-    /// "Seçenekler" butonuna dokunuldu.
+    /// Araç kartındaki seçenekler simgesine dokunuldu.
     var options: () -> Void
-    /// "Kayıtlı planlar" butonuna dokunuldu.
-    var savedPlans: () -> Void
     /// Araç kartında araç adına dokunuldu.
     var switchVehicle: () -> Void
-    /// Araç kartında ayarlar simgesine dokunuldu; kartın aracıyla.
-    var vehicleSettings: (Vehicle.ID) -> Void
     /// Araç yokken "Araç ekle"ye dokunuldu.
     var addVehicle: () -> Void
 }

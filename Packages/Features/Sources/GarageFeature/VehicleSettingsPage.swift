@@ -122,10 +122,11 @@ struct VehicleSettingsPage: View {
                 value: Text(verbatim: GarageText.vehicleDescription(vehicle))
             )
             InsetDivider()
+            // Salt okunur: sözleşmede konnektör güncelleme alanı yok (`UserVehicleUpdate`).
             SettingsRow(
                 label: Text("vehicleSettings.connectors", bundle: .onsarj),
-                value: Text(verbatim: GarageText.connectors(model.connectors))
-            ) { onOpen(.connectors) }
+                value: Text(verbatim: GarageText.connectors(vehicle.connectors))
+            )
             InsetDivider()
             SettingsRow(
                 label: Text("vehicleSettings.batteryDegradation", bundle: .onsarj),
