@@ -30,12 +30,33 @@ Dil `Accept-Language` ile gider; ikisi de oturumun token'ıyla.
   400 ms beklenip istenir. Yanıttan yalnızca ad ve adres alınır; kaydedilen koordinat kullanıcının iğnesidir. Adsız
   yanıt ya da `404` "bulunamadı" sayılır; bulunamazsa veya istek başarısızsa (bağlantı yok dahil) nokta "Seçilen
   konum" adıyla, adressiz kaydedilebilir. Sonuç saklanmaz; kayıtlı yer kullanıcının kendi kaydıdır.
-- Kategoriler bu adımın kapsamında değil.
+- Kategoriler aşağıda (Adım 134).
+
+## Yakındaki yerler: `GET /places/categories/{category}` (Adım 134)
+
+**Durum:** Bağlı. Ana sayfadaki kategori çipleri (Restoranlar, Kafeler, Camiler, Market, Eczane, ATM, Otel) bu isteği
+atar. İstemci: `PlaceCategorySearching` (Domain), `RemotePlaceSearch.places(in:near:)`, `PlaceMapper.nearby`, model
+`NearbyPlace`; ekran `CategoryPlacesView` (`PlaceDetailFeature`).
+
+| Sorgu | Değer |
+|---|---|
+| `longitude`, `latitude` | Kullanıcının konumu; konum yoksa haritanın ortası |
+| `limit` | 25 |
+
+- **Eşleme:** kimliği, adı veya geçerli koordinatı olmayan yer atlanır; `distance_m` km'ye çevrilir; liste mesafeye
+  göre sıralanır, mesafesizler sonda. Satır: ad, adres, mesafe ("850 m", "1,2 km", "14 km").
+- **Durumlar:** boş liste "Yakında bu türde yer bulunamadı."; hata "Yerler yüklenemedi." ve "Tekrar dene"; bağlantı
+  yokken ayrı metin.
+  `401` oturum katmanına bırakılır.
+- Satıra dokununca yer kartı (`/places/details`) açılır.
+- **Saklama:** sonuçlar cihazda kalıcı saklanmaz (K-29).
 
 ## Fixture
 
 `FixturePlaceBackend` sözleşmedeki doğrulamayı uygular (`q` 2–200, `session_token` uuid → aksi `422`), adı veya adresi
 sorguyu içeren birkaç örnek yer döner (Gaziantep, Karaman, Ankara, İzmir, Raw Coffe), bilinmeyen kimlikte `404`.
+Kategori isteğinde istenen noktanın çevresinde her kategori için üç örnek yer döner (eczane boş liste: boş durum
+denemesi için); geçersiz kategori veya koordinatta `422`.
 Ters geocoding 25 km içindeki en yakın örnek adresi (Antalya'da üç mahalle ve yukarıdaki yerler) döner; yakında adres
 yoksa `404`, koordinat sınır dışıysa `422`.
 

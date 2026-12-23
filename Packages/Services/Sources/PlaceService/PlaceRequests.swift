@@ -25,6 +25,21 @@ enum PlaceRequests {
             query: [URLQueryItem(name: "session_token", value: sessionToken.uuidString.lowercased())])
     }
 
+    /// `GET /places/categories/{category}?longitude=&latitude=&limit=` → `200 { places }`, koordinatlı ve mesafeli.
+    /// Oturum belirteci yok.
+    static func category(_ category: PlaceCategory, near center: GeoCoordinate) -> APIRequest<PlaceListDTO> {
+        APIRequest(
+            method: .get, path: "/places/categories/{category}", pathParameters: ["category": category.id],
+            query: [
+                URLQueryItem(name: "longitude", value: number(center.longitude)),
+                URLQueryItem(name: "latitude", value: number(center.latitude)),
+                URLQueryItem(name: "limit", value: String(categoryLimit)),
+            ])
+    }
+
+    /// Kategori listesinde istenen en çok yer (sözleşme sınırı 25).
+    static let categoryLimit = 25
+
     /// `GET /places/reverse?longitude=&latitude=` → `200 Place`: koordinata en yakın adres. Oturum belirteci yok.
     static func reverse(_ coordinate: GeoCoordinate) -> APIRequest<PlaceDTO> {
         APIRequest(

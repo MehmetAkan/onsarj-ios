@@ -3,7 +3,8 @@ import OnsarjDomain
 import SwiftUI
 
 /// Haritadaki istasyon pini (`Docs/Design/pin-taslak.png`): beyaz daire içinde ağ logosu, altında kısa
-/// sap, sapın ucunda müsaitlik noktası ve halesi. Pinin üstünde metin yoktur.
+/// sap, sapın ucunda müsaitlik noktası ve halesi. Pinin üstünde metin yoktur. Logosu olmayan istasyonda daire ve
+/// sap koyudur, içinde yeşil şarj simgesi durur: haritanın kendi yer simgelerinden ayrılır.
 ///
 /// Haritaya görünüm olarak değil, bir kez çizilip stile eklenen görsel olarak girer (CLAUDE.md 5.4,
 /// `StationImageFactory`). Pinin konum noktası müsaitlik noktasının merkezidir (`Metrics.anchorFromBottom`).
@@ -47,7 +48,7 @@ struct StationPinView: View {
     }
 
     let availability: StationAvailability
-    /// Ağ logosu; yoksa daire içinde şimşek çizilir.
+    /// Ağ logosu; yoksa `mapPinGenericFill` daire içinde dolu şimşek çizilir.
     let logo: Image?
     let isSelected: Bool
 
@@ -68,11 +69,17 @@ struct StationPinView: View {
 
     private var scale: CGFloat { isSelected ? Metrics.selectedScale : 1 }
 
-    private var borderColor: Color { isSelected ? Theme.mapPinSelected : Theme.mapPinBorder }
+    private var borderColor: Color {
+        if isSelected { return Theme.mapPinSelected }
+        return logo == nil ? Theme.onMapCluster : Theme.mapPinBorder
+    }
+
+    /// Dairenin ve sapın dolgusu: logo beyaz zemin için tasarlanır; logosuz pin koyudur.
+    private var surfaceColor: Color { logo == nil ? Theme.mapPinGenericFill : Theme.mapPinSurface }
 
     private var circle: some View {
         Circle()
-            .fill(Theme.mapPinSurface)
+            .fill(surfaceColor)
             .overlay {
                 Circle()
                     .strokeBorder(
@@ -92,9 +99,9 @@ struct StationPinView: View {
                 .frame(width: Metrics.logoDiameter, height: Metrics.logoDiameter)
                 .clipShape(Circle())
         } else {
-            AppIcon.charger
+            AppIcon.mapPinCharger
                 .font(Typography.sectionTitle)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.mapPinGenericIcon)
         }
     }
 
@@ -103,7 +110,7 @@ struct StationPinView: View {
         let top = Metrics.circleTop + Metrics.circleDiameter - Metrics.borderWidth * 2
         let tip = Metrics.dotCenterY - Metrics.dotDiameter / 2
         return StemShape()
-            .fill(isSelected ? Theme.mapPinSelected : Theme.mapPinSurface)
+            .fill(isSelected ? Theme.mapPinSelected : surfaceColor)
             .overlay { StemShape().stroke(borderColor, lineWidth: Metrics.borderWidth / 2) }
             .frame(width: Metrics.stemTopWidth, height: tip - top)
             .offset(y: top)

@@ -6,7 +6,7 @@ import SwiftUI
 /// Kayıtlı yerler satırındaki kart: yuvarlak içinde simge, ad ve adres.
 ///
 /// - **Kayıtlı yer:** dokunmak o yere rota oluşturur; sağ üstteki üç nokta seçenekleri açar.
-/// - **Boş ev/iş ve "Yer ekle":** soluk çizilir; dokunmak kaydedilecek yerin seçimini başlatır.
+/// - **Boş ev/iş:** soluk çizilir; dokunmak kaydedilecek yerin seçimini başlatır.
 struct SavedPlaceTile: View {
     enum Content {
         case place(SavedPlace)
@@ -49,7 +49,7 @@ struct SavedPlaceTile: View {
     }
 
     private var icon: some View {
-        (isPlaceholder && kind == .other ? AppIcon.add : SavedText.icon(of: kind))
+        SavedText.icon(of: kind)
             .font(Typography.body)
             .foregroundStyle(isPlaceholder ? Theme.textSecondary : Theme.textPrimary)
             .padding(Spacing.sm)
@@ -86,7 +86,7 @@ struct SavedPlaceTile: View {
         switch kind {
         case .home: "savedPlaces.home"
         case .work: "savedPlaces.work"
-        case .other: isPlaceholder ? "savedPlaces.add" : "savedPlaces.place"
+        case .other: "savedPlaces.place"
         }
     }
 }

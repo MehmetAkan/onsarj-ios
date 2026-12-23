@@ -83,6 +83,11 @@ final class AppDependencies {
         backend.placeSearch
     }
 
+    /// Ana sayfadaki kategori çiplerinin listesi: çevredeki belirli türdeki yerler.
+    var placeCategories: any PlaceCategorySearching {
+        backend.placeCategories
+    }
+
     /// Kayıtlı yerler (`/me/saved-places`).
     var savedPlaces: any SavedPlaces {
         backend.savedPlaces

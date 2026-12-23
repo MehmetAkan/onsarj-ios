@@ -176,6 +176,19 @@ final class AppRouter {
     }
 
     /// Şimşek düğmesi: yakındaki istasyonlar listesi. Haritadaki seçim kalkar.
+    /// Ana sayfada bir kategori çipine dokunuldu: yakındaki o türdeki yerler listesi açılır.
+    func openPlaces(_ category: PlaceCategory, near center: GeoCoordinate) {
+        guard !isRouteOpen else { return }
+        selectedStation = nil
+        stationSheet = .places(category, center: center)
+    }
+
+    /// Kategori listesinde bir yer seçildi: aynı sayfada yer kartı açılır.
+    func categoryPlaceSelected(_ point: RoutePoint) {
+        placeDetailsPhase = .searching
+        stationSheet = .place(point)
+    }
+
     func openNearbyStations(from origin: StationListOrigin) {
         guard !isRouteOpen else { return }
         selectedStation = nil
@@ -254,6 +267,11 @@ final class AppRouter {
         isSavedItemsPresented = false
     }
 
+    /// Ana sayfadaki "Ev" çipine dokunuldu: Hedefler "Benim konumum → Ev" ile hemen açılır (kapanacak modal yok).
+    func homeShortcutSelected(_ point: RoutePoint) {
+        routeDraft = RouteDraft(fromCurrentLocationTo: point)
+    }
+
     /// "Kaydedilenler"de yer ekleme: kaydedilecek yerin türü; "Kaydedilenler"in üstünde arama kayıt kipinde açılır.
     /// `nil` ise kapalı.
     var placeSave: PlaceSaveRequest?
@@ -265,6 +283,13 @@ final class AppRouter {
     func placeSaved() {
         placeSave = nil
         savedPlacesRevision += 1
+    }
+
+    /// Kayıtlı yerlerin değişebildiği bir modal (arama, "Kaydedilenler") kapandı: ana sayfadaki "Ev" çipi yeniden
+    /// yüklenir (ev eklenmiş, taşınmış ya da silinmiş olabilir); bekleyen taslak varsa Hedefler açılır.
+    func savedPlacesSheetClosed() {
+        savedPlacesRevision += 1
+        presentPendingRoute()
     }
 
     /// Önceki sayfa kapandı; bekleyen taslak varsa Hedefler açılır.
@@ -362,6 +387,9 @@ enum StationSheet: Equatable {
     case list(StationListOrigin)
     /// Haritada dokunulan yerin kartı (hastane, müze, AVM…).
     case place(RoutePoint)
+    /// Kategori çipinden açılan yakındaki yerler listesi ("Yakındaki restoranlar"); `center` arama noktası. Bir yere
+    /// dokununca aynı sayfada yer kartı açılır.
+    case places(PlaceCategory, center: GeoCoordinate)
 }
 
 /// Yer kartının ayrıntı bölümünün durumu (`PlaceDetailsSection.Status`).

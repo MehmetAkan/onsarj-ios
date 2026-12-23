@@ -67,6 +67,8 @@ struct BackendDependencies: Sendable {
     let routePreferencesStore: any RoutePreferencesStoring
     /// Yer araması (`/places`). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
     let placeSearch: any PlaceSearching
+    /// Bir noktanın çevresindeki belirli türdeki yerler (`/places/categories/{category}`); oturumsuz, ayrı örnek.
+    let placeCategories: any PlaceCategorySearching
     /// Haritada dokunulan yerin ayrıntısı (`/places/details`); saklanmaz.
     let placeDetails: any PlaceDetailsProviding
     /// Kayıtlı yerler (`/me/saved-places`).
@@ -136,6 +138,7 @@ struct BackendDependencies: Sendable {
         consentRepository = RemoteConsentRepository(client: client)
         routePreferencesStore = RemoteRoutePreferencesStore(client: client, local: localRoutePreferences)
         placeSearch = RemotePlaceSearch(client: client)
+        placeCategories = RemotePlaceSearch(client: client)
         placeDetails = RemotePlaceDetails(client: client)
         savedPlaces = RemoteSavedPlaces(client: client)
     }

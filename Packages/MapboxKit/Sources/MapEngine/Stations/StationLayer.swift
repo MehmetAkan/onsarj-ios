@@ -45,12 +45,32 @@ final class StationLayer {
         static let expansionZoom = "expansion_zoom"
     }
 
-    /// Kümeleme: birleşme yarıçapı (pt) ve kümelemenin süreceği en büyük yakınlaşma. 15 sokak düzeyidir
-    /// (`MapCamera.followZoom`); orada her istasyon tek başına görünür.
+    /// Kümeleme: birleşme yarıçapı (pt) ve kümelemenin süreceği en büyük yakınlaşma. Yarıçap küçük pinin boyu
+    /// kadardır: yalnızca üst üste binen pinler birleşir. Mapbox kümeleri tam sayı yakınlaşmada hesaplar (12,9'da
+    /// 12'nin kümeleri görünür); 12 ve üstünde (şehir içi, birkaç km'lik görünüm) her istasyon tek başına görünür
+    /// (proje sahibinin kararı, 2026-12-23; önceki değerler 50 pt ve 14).
     private enum Clustering {
-        static let radius: Double = 50
-        static let maxZoom: Double = 14
+        static let radius: Double = 28
+        static let maxZoom: Double = 11
     }
+
+    /// Küçük pinin (`StationCompactPinView`) yakınlaşmaya göre boyu, görselin katı olarak: 11'de ~22 pt, 14'te
+    /// ~26 pt, 16 ve sonrasında görselin kendi boyu (30 pt); arası doğrusal.
+    private static var compactPinSize: Exp {
+        Exp(.interpolate) {
+            Exp(.linear)
+            Exp(.zoom)
+            11.0
+            0.73
+            14.0
+            0.87
+            16.0
+            1.0
+        }
+    }
+
+    /// Pine yakın dokunuşun kabul edildiği kare (pt): dokunma alanı en az `Spacing.minTapTarget` kalır.
+    private static let tapTolerance: CGFloat = 44
 
     /// Kümeye dokununca yakınlaşma geçişinin süresi (sn).
     private static let expansionDuration: TimeInterval = 0.5
@@ -154,13 +174,19 @@ final class StationLayer {
         applyVisibility()
     }
 
+    /// Pin katmanı. Seçili pin büyük çizimdir (sap ve müsaitlik noktası; konum noktası sapın ucu), diğerleri küçük
+    /// dairedir (konum noktası merkez) ve yakınlaşmayla büyür.
     private func pinLayer(id: String, source: String, isSelected: Bool) -> SymbolLayer {
         var layer = SymbolLayer(id: id, source: source)
         layer.filter = pinFilter(excluding: nil)
         layer.iconImage = .expression(Exp(.get) { Property.image })
-        layer.iconAnchor = .constant(.bottom)
-        let anchor = Double(StationPinView.Metrics.anchorFromBottom(isSelected: isSelected))
-        layer.iconOffset = .constant([0, anchor])
+        if isSelected {
+            layer.iconAnchor = .constant(.bottom)
+            layer.iconOffset = .constant([0, Double(StationPinView.Metrics.anchorFromBottom(isSelected: true))])
+        } else {
+            layer.iconAnchor = .constant(.center)
+            layer.iconSize = .expression(Self.compactPinSize)
+        }
         layer.iconAllowOverlap = .constant(true)
         layer.iconIgnorePlacement = .constant(true)
         layer.iconEmissiveStrength = .constant(1)
@@ -268,11 +294,40 @@ final class StationLayer {
         cancelables.append(
             AnyCancelable(
                 map.addInteraction(
-                    TapInteraction { [weak self] _ in
-                        self?.onMapTapped?()
+                    TapInteraction { [weak self] context in
+                        self?.handleTapNearPins(at: context.point)
                         return false
                     }
                 )))
+    }
+
+    /// Hiçbir pinin üstüne denk gelmeyen dokunuş: küçük pinin dokunma alanı `tapTolerance` kadardır. Bu karenin
+    /// içinde pin varsa dokunulan noktaya (ekranda) en yakın olanı seçilir; yoksa boş haritaya dokunulmuştur.
+    private func handleTapNearPins(at point: CGPoint) {
+        guard let map = mapView?.mapboxMap, !isHidden else {
+            onMapTapped?()
+            return
+        }
+        let side = Self.tapTolerance
+        let rect = CGRect(x: point.x - side / 2, y: point.y - side / 2, width: side, height: side)
+        let options = RenderedQueryOptions(layerIds: [ID.pins], filter: nil)
+        map.queryRenderedFeatures(with: rect, options: options) { [weak self, weak map] result in
+            guard let self else { return }
+            let nearest = (try? result.get())?
+                .compactMap { queried -> (id: String, distance: CGFloat)? in
+                    let feature = queried.queriedFeature.feature
+                    guard case .string(let id)? = feature.properties?[Property.stationID],
+                        case .point(let pin)? = feature.geometry, let screen = map?.point(for: pin.coordinates)
+                    else { return nil }
+                    return (id, hypot(screen.x - point.x, screen.y - point.y))
+                }
+                .min { $0.distance < $1.distance }
+            if let nearest {
+                onStationTapped?(Station.ID(nearest.id))
+            } else {
+                onMapTapped?()
+            }
+        }
     }
 
     /// İstemcinin ve backend'in kümelerine dokunma: ikisi de kümenin açıldığı yakınlaşmaya gider; istemci kümesinde

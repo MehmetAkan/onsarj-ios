@@ -3,10 +3,10 @@ import Foundation
 import Networking
 import OnsarjDomain
 
-/// `-onsarjBackend fixture` için `GET /places/suggest`, `GET /places/retrieve/{id}`, `GET /places/reverse` ve
-/// `GET /places/details` (`FixturePlaceDetails`; K-23, K-26): bir backend gibi
-/// davranır, yanıtlar sözleşmedeki `Place` şemasındadır. Gerçek depo (`RemotePlaceSearch`) ve eşleme kodu böylece UI
-/// testlerinde de çalışır; internete çıkılmaz.
+/// `-onsarjBackend fixture` için `GET /places/suggest`, `GET /places/retrieve/{id}`, `GET /places/reverse`,
+/// `GET /places/details` (`FixturePlaceDetails`) ve `GET /places/categories/{category}` (`FixtureCategoryPlaces`;
+/// K-23, K-26): bir backend gibi davranır, yanıtlar sözleşmedeki `Place` şemasındadır. Gerçek depo
+/// (`RemotePlaceSearch`) ve eşleme kodu böylece UI testlerinde de çalışır; internete çıkılmaz.
 ///
 /// Doğrulama sözleşmedeki gibidir (`422 validation_failed`): `q` 2–200 karakter, `session_token` UUID. Öneriler adı
 /// veya adresi sorguyu içeren yerlerdir (büyük-küçük harf ve aksan duyarsız); koordinat taşımaz, konum verildiyse kuş
@@ -66,6 +66,9 @@ public struct FixturePlaceBackend: Sendable {
             .init(.get, "/places/retrieve/{id}") { self.retrieve($0) },
             .init(.get, "/places/reverse") { self.reverse($0) },
             .init(.get, "/places/details") { FixturePlaceDetails.respond(to: Self.query(of: $0)) },
+            .init(.get, "/places/categories/{category}") {
+                FixtureCategoryPlaces.respond(to: $0, query: Self.query(of: $0))
+            },
         ]
     }
 

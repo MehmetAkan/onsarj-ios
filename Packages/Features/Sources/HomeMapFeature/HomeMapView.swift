@@ -31,6 +31,7 @@ import UIKit
 public struct HomeMapView: View {
     @State private var model: HomeMapModel
     @State private var vehicleCard: VehicleCardModel
+    @State private var homeShortcut: HomeShortcutModel
     @Environment(\.openURL) private var openURL
     /// Haritanın alt kenarı ve sayfanın üstündeki butonların üst kenarı (global); aradaki şerit haritanın
     /// kapanan kısmıdır. Butonların alt kenarı (konumuma dön) Mapbox'ın bilgi butonunu hizalar.
@@ -42,7 +43,10 @@ public struct HomeMapView: View {
 
     private let onMenu: () -> Void
     private let onSearchTapped: () -> Void
-    private let onCategory: (PlaceCategory) -> Void
+    private let onCategory: (PlaceCategory, GeoCoordinate) -> Void
+    private let onSavedPlace: (RoutePoint) -> Void
+    private let savedPlacesRevision: Int
+    private let showsHomeShortcut: Bool
     private let onOptions: () -> Void
     private let onSavedPlans: () -> Void
     private let onNearbyChargers: (NearbyStationsOrigin) -> Void
@@ -63,7 +67,12 @@ public struct HomeMapView: View {
     ///   - stationRepository: Haritadaki şarj istasyonlarının kaynağı.
     ///   - onMenu: Sağ üstteki menü butonuna dokunulduğunda çağrılır.
     ///   - onSearchTapped: Arama alanına dokunulduğunda çağrılır; arama ayrı bir ekranda açılır.
-    ///   - onCategory: Kategori şeridindeki bir çipe dokunulduğunda, o kategoriyle çağrılır.
+    ///   - savedPlaces: Kayıtlı yerler; kayıtlı ev varsa kategori şeridinin başında "Ev" çipi durur.
+    ///   - savedPlacesRevision: Kayıtlı yerlerin sürümü; değişince ev yeniden yüklenir.
+    ///   - showsHomeShortcut: "Ev" çipi gösterilir mi; misafirde `false` (kayıtlı yerler hesaplı kullanıcıya açık).
+    ///   - onSavedPlace: "Ev" çipine dokunulduğunda evin noktasıyla ("Ev" adıyla) çağrılır.
+    ///   - onCategory: Kategori şeridindeki bir çipe dokunulduğunda, o kategori ve arama noktasıyla (kullanıcının
+    ///     konumu, bilinmiyorsa harita merkezi) çağrılır.
     ///   - onOptions: Araç kartındaki seçenekler simgesine dokunulduğunda çağrılır; plan seçenekleri açılır.
     ///   - onSavedPlans: Arama alanının yanındaki "Kayıtlı planlar" butonuna dokunulduğunda çağrılır.
     ///   - onNearbyChargers: Şimşek butonuna dokunulduğunda, kullanıcının konumu ve harita merkeziyle çağrılır.
@@ -88,9 +97,13 @@ public struct HomeMapView: View {
         vehicleRepository: any VehicleRepository,
         batteryLevelStore: any BatteryLevelStoring,
         stationRepository: any StationRepository,
+        savedPlaces: any SavedPlaces,
+        savedPlacesRevision: Int,
+        showsHomeShortcut: Bool,
         onMenu: @escaping () -> Void,
         onSearchTapped: @escaping () -> Void,
-        onCategory: @escaping (PlaceCategory) -> Void,
+        onSavedPlace: @escaping (RoutePoint) -> Void,
+        onCategory: @escaping (PlaceCategory, GeoCoordinate) -> Void,
         onOptions: @escaping () -> Void,
         onSavedPlans: @escaping () -> Void,
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void,
@@ -107,8 +120,12 @@ public struct HomeMapView: View {
         self.init(
             model: HomeMapModel(locationSource: locationSource, stationRepository: stationRepository),
             vehicleCard: VehicleCardModel(repository: vehicleRepository, batteryStore: batteryLevelStore),
+            homeShortcut: HomeShortcutModel(savedPlaces: savedPlaces),
+            savedPlacesRevision: savedPlacesRevision,
+            showsHomeShortcut: showsHomeShortcut,
             onMenu: onMenu,
             onSearchTapped: onSearchTapped,
+            onSavedPlace: onSavedPlace,
             onCategory: onCategory,
             onOptions: onOptions,
             onSavedPlans: onSavedPlans,
@@ -128,9 +145,13 @@ public struct HomeMapView: View {
     init(
         model: HomeMapModel,
         vehicleCard: VehicleCardModel,
+        homeShortcut: HomeShortcutModel = HomeShortcutModel(savedPlaces: nil),
+        savedPlacesRevision: Int = 0,
+        showsHomeShortcut: Bool = false,
         onMenu: @escaping () -> Void = {},
         onSearchTapped: @escaping () -> Void = {},
-        onCategory: @escaping (PlaceCategory) -> Void = { _ in },
+        onSavedPlace: @escaping (RoutePoint) -> Void = { _ in },
+        onCategory: @escaping (PlaceCategory, GeoCoordinate) -> Void = { _, _ in },
         onOptions: @escaping () -> Void = {},
         onSavedPlans: @escaping () -> Void = {},
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void = { _ in },
@@ -146,8 +167,12 @@ public struct HomeMapView: View {
     ) {
         _model = State(initialValue: model)
         _vehicleCard = State(initialValue: vehicleCard)
+        _homeShortcut = State(initialValue: homeShortcut)
+        self.savedPlacesRevision = savedPlacesRevision
+        self.showsHomeShortcut = showsHomeShortcut
         self.onMenu = onMenu
         self.onSearchTapped = onSearchTapped
+        self.onSavedPlace = onSavedPlace
         self.onCategory = onCategory
         self.onOptions = onOptions
         self.onSavedPlans = onSavedPlans
@@ -183,7 +208,10 @@ public struct HomeMapView: View {
             menuButton
 
             if !hidesSheet {
-                HomeBottomSheet(detent: $model.sheetDetent, actions: sheetActions, vehicleCard: vehicleCard) {
+                HomeBottomSheet(
+                    detent: $model.sheetDetent, actions: sheetActions, vehicleCard: vehicleCard,
+                    homeShortcut: homeShortcut
+                ) {
                     bottomButtons
                         .onGeometryChange(for: CGRect.self) {
                             $0.frame(in: .global)
@@ -199,6 +227,9 @@ public struct HomeMapView: View {
         .task { await model.observeAuthorization() }
         .task { await model.observeLocation() }
         .task { await vehicleCard.load() }
+        .task(id: HomeShortcutModel.Trigger(revision: savedPlacesRevision, isEnabled: showsHomeShortcut)) {
+            await homeShortcut.load(isEnabled: showsHomeShortcut)
+        }
         .task(id: presentedSheetTop) { await settleSheetTop() }
         .onChange(of: vehicleRevision) {
             Task { await vehicleCard.refresh() }
@@ -324,7 +355,11 @@ public struct HomeMapView: View {
         HomeSheetActions(
             search: onSearchTapped,
             savedPlans: onSavedPlans,
-            category: onCategory,
+            home: { onSavedPlace($0.routePoint(named: String(localized: "saved.places.home", bundle: .onsarj))) },
+            category: { category in
+                let origin = model.nearbyOrigin
+                onCategory(category, origin.userLocation ?? origin.mapCenter)
+            },
             options: onOptions,
             switchVehicle: onSwitchVehicle,
             addVehicle: onAddVehicle

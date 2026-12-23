@@ -62,7 +62,9 @@ final class StationImageFactory {
         switch key {
         case .pin(_, let url, let availability, let isSelected):
             let logo = url.flatMap { logos[$0] }.map { Image(uiImage: $0) }
-            return render(StationPinView(availability: availability, logo: logo, isSelected: isSelected))
+            return isSelected
+                ? render(StationPinView(availability: availability, logo: logo, isSelected: true))
+                : render(StationCompactPinView(availability: availability, logo: logo))
         case .cluster(let label):
             let count = Int(label.filter(\.isNumber)) ?? 0
             return render(StationClusterView(label: label, size: .init(count: count)))

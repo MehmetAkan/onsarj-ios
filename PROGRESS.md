@@ -133,6 +133,78 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 134 — Test sürümü eksikleri: kategori listesi, ev kısayolu, Kaydedilenler, yeni pinler
+2026-12-23
+
+**Ne yapıldı**
+- Ana sayfadaki kategori çipleri çalışıyor: dokununca "Yakındaki restoranlar" gibi bir liste açılır
+  (`GET /places/categories/{category}`, kullanıcının konumu, yoksa harita ortası; 25 sonuç, mesafeye göre). Satıra
+  dokununca yer kartı açılır. Boş, hata ve bağlantı yok durumları "Tekrar dene" ile.
+- Kayıtlı kullanıcı ev kaydettiyse çiplerin başında "Ev" görünür; dokununca evin rotası (Hedefler) açılır. Kaydedilenler
+  sayfası kapanınca kısayol yenilenir.
+- Kaydedilenler: "Yer ekle" artık "Kayıtlı yerler" başlığının sağında her zaman görünen "+" düğmesi (kaydırma sonundaki
+  kutucuk kaldırıldı). Navigasyondaki "Kayıtlı" düğmesi tam Kaydedilenler sayfasını (yerler, kayıtlı planlar, son
+  planlar) açar; plana dokununca planın varış noktası durak olarak önerilir.
+- Kaydedilenler simgesi her yerde Tabler `bookmarks` (seçiliyken `bookmarks-filled`); eski `bookmark` simgeleri silindi.
+  Araç kartındaki seçenek simgesi 44 pt beyaz bir dairenin içinde.
+- Harita pinleri ABRP'ye yakın küçüldü: seçili olmayan istasyon 30 pt yuvarlak (logo 22 pt, sağ altta durum noktası),
+  yakınlaşmayla 0,73–1,0 ölçek; seçili pin eski büyük iğne. Logosuz istasyon artık beyaz zeminli harita yerleriyle
+  karışmıyor: açık temada yeşil (`green600`) daire, beyaz çerçeve ve beyaz dolu şimşek (Tabler `bolt-filled`, yeni
+  `AppIcon.mapPinCharger`); koyu temada koyu daire, yeşil dolu şimşek (koyu tema proje sahibine soruluyor). Kümeleme yarıçapı 50 → 28 pt, kümeleme 14 → 11 yakınlaşmasına kadar;
+  küme daireleri 28/32/40 pt. Pinin çevresindeki 44 pt alana dokununca en yakın istasyon seçilir.
+- Araç görselleri incelendi: katalogdaki 721 varyantın tamamında `image_url` boş (X-Request-ID
+  `2a1960f5-7257-4969-8561-2788ecc2a95b`); uygulama tarafında değişiklik gerekmiyor, backend'den istendi (B-18).
+
+**Dosyalar**
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/NearbyPlace.swift`,
+  `Packages/Domain/Sources/OnsarjDomain/Protocols/PlaceCategorySearching.swift`,
+  `Packages/Services/Sources/PlaceService/Fixtures/FixtureCategoryPlaces.swift`,
+  `Packages/Features/Sources/PlaceDetailFeature/CategoryPlacesModel.swift`,
+  `Packages/Features/Sources/PlaceDetailFeature/CategoryPlacesView.swift`,
+  `Packages/Features/Sources/HomeMapFeature/HomeShortcutModel.swift`,
+  `Packages/MapboxKit/Sources/MapEngine/Stations/StationCompactPinView.swift`,
+  `Packages/Services/Tests/ServicesTests/RemotePlaceCategoryTests.swift`,
+  `Packages/Features/Tests/FeaturesTests/HomeShortcutAndCategoryTests.swift`,
+  `DesignSystem/Resources/Media.xcassets/Tabler/tabler-bookmarks(.imageset, -filled.imageset)`
+- Silinen: `Tabler/tabler-bookmark.imageset`, `Tabler/tabler-bookmark-filled.imageset`
+- Değişen: `PlaceService` (`PlaceRequests`, `PlaceMapper`, `RemotePlaceSearch`, `FixturePlaceBackend`),
+  `App/Composition/{AppDependencies,BackendDependencies}.swift`, `App/Navigation/{AppRouter,MapSheetContent,
+  DriveSavedPlacesSheet}.swift`, `App/RootView.swift`, `HomeMapFeature` (`HomeMapView`, `HomeBottomSheet`,
+  `HomeSheetActions`, `CategoryChipStrip`, `VehicleCard`), `SavedPlacesFeature` (`SavedItemsView`,
+  `SavedPlacesSection`, `SavedPlaceTile`, `SavedSectionTitle`), `StationList+Presentation.swift`,
+  `OnsarjCore/TravelFormat.swift` (`nearbyDistance`), `DesignSystem/{AppIcon,SemanticColors}.swift`
+  (`mapPinGenericFill`, `mapPinGenericIcon`), `Localizable.xcstrings`, `MapEngine/Stations/{StationLayer,
+  StationImageFactory,StationPinView,StationClusterView}.swift`, `OnsarjUITests/NavigationPresentationTests.swift`,
+  `FeaturesTests/SavedPlacesSectionTests.swift`, `Docs/Backend/places.md`, `Docs/Backend/stations.md`
+
+**Kararlar**
+- Domain'e `PlaceCategorySearching` ve `NearbyPlace` eklenmesi ve yeni `StationSheet.places` geçişi proje sahibinin
+  onayıyla (2026-12-23). Package.swift, .xcconfig ve proje dosyasına dokunulmadı.
+- Kategori sonuçları ve aranan yerler saklanmaz (K-29); navigasyondaki Kaydedilenler sayfasında "son aranan yerler"
+  bu yüzden yok, son planlar ve kayıtlı planlar var.
+
+**Doğrulama**
+- `Tooling/Scripts/verify.sh quick` (yeşil pin sonrası): lint 0:04 · build 0:20 · tests(Core) 0:05 ·
+  tests(MapboxKit) 0:18 · toplam 0:48. Önceki koşu: lint 0:04 · build 0:10 · toplam 0:14 (testler önceki koşularda geçti: Features,
+  Services 237, MapboxKit 22; son koşuda aynı içerik olduğu için atlandı).
+- `verify.sh ui SavedPlansPresentationTests NavigationPresentationTests/testSavedPlaceAddStop` (iOS 27, iPhone 17):
+  geçti; build 0:15 · ui 3:12 · toplam 3:27.
+- Simülatörde (Kepez, Antalya) açık ve koyu temada pinler ve kümeler, kategori listesi → yer kartı, Kaydedilenler "+"
+  ve Ev çipi elle denendi.
+
+**Bilinen eksikler**
+- Denenen bölgedeki istasyonların hepsinin durumu "bilinmiyor" (gri nokta) olduğu için yeşil müsaitlik noktası yeşil
+  pinde simülatörde görülmedi; noktanın beyaz halkası onu daireden ayırır.
+- Kategori listesinden seçilen yer kartından listeye geri dönüş yok; kart kapanınca ana sayfaya dönülür. Harita da
+  seçilen yere kaymıyor.
+- Koyu temada logosuz pin ile küme ikisi de koyu daire; içerik (şimşek / sayı) ve kümedeki yeşil hale ile ayrılıyor.
+  Sahada karışıyorsa logosuz pinin rengi yeniden ele alınmalı.
+- `HomeMapView.swift` önizlemelerle ~440 satır (tip ~360); bir sonraki dokunuşta bölünmeli.
+- iOS 18 simülatörü kurulu olmadığı için iOS 18 denetimi yapılmadı.
+
+**Sıradaki adım**
+- Proje sahibinin simülatör/cihaz değerlendirmesi; onay gelirse commit ve `api` dalına push.
+
 ## Adım 133 — Açılış efekti
 2026-12-23
 

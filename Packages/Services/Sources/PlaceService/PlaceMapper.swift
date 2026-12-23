@@ -13,6 +13,22 @@ enum PlaceMapper {
         }
     }
 
+    /// Kategori araması: kimliği, adı veya geçerli koordinatı olmayan yer atlanır; yakından uzağa sıralanır
+    /// (uzaklığı bilinmeyen sona).
+    static func nearby(_ list: PlaceListDTO) -> [NearbyPlace] {
+        list.places
+            .compactMap { dto -> NearbyPlace? in
+                guard let id = text(dto.id), let name = text(dto.name), let latitude = dto.latitude,
+                    let longitude = dto.longitude, (-90...90).contains(latitude), (-180...180).contains(longitude)
+                else { return nil }
+                return NearbyPlace(
+                    id: id, name: name, address: text(dto.address),
+                    coordinate: GeoCoordinate(latitude: latitude, longitude: longitude),
+                    distanceKm: dto.distanceMeters.flatMap { $0 >= 0 ? $0 / 1_000 : nil })
+            }
+            .sorted { ($0.distanceKm ?? .infinity) < ($1.distanceKm ?? .infinity) }
+    }
+
     static func routePoint(_ dto: PlaceDTO) throws(PlaceSearchError) -> RoutePoint {
         guard let name = text(dto.name) else { throw .invalidResponse }
         guard let latitude = dto.latitude, let longitude = dto.longitude,

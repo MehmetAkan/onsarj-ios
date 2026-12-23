@@ -185,6 +185,15 @@ public enum Theme {
     /// temada da aynı yeşille seçili görünür.
     public static let mapPinSelected = Color(light: Palette.green500, dark: Palette.green500)
 
+    /// Logosu olmayan istasyon pininin dairesi ve sapı. Beyaz daire içinde siyah şimşek haritanın kendi yer
+    /// simgelerine benziyordu (proje sahibi, 2026-12-23). Açık temada yeşil daire, beyaz çerçeve ve beyaz dolu
+    /// şimşek (proje sahibi, 2026-12-23); müsaitlik noktasının yeşilinden (`green500`) bir ton koyu. Koyu temada
+    /// koyu daire, yeşil şimşek.
+    public static let mapPinGenericFill = Color(light: Palette.green600, dark: Palette.gray950)
+
+    /// Logosu olmayan istasyon pininin şarj simgesi.
+    public static let mapPinGenericIcon = Color(light: .white, dark: Palette.green400)
+
     /// Küme dairesinin dolgusu.
     public static let mapClusterFill = Color(light: Palette.gray950, dark: Palette.gray950)
 

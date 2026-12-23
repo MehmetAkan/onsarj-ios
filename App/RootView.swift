@@ -78,10 +78,10 @@ struct RootView: View {
             GuestPromptView(onChoose: router.guestPromptChose, onClose: { router.isGuestPromptPresented = false })
                 .onsarjDynamicTypeRange()
         }
-        .sheet(isPresented: $router.isSearchPresented, onDismiss: router.presentPendingRoute) {
+        .sheet(isPresented: $router.isSearchPresented, onDismiss: router.savedPlacesSheetClosed) {
             searchSheet
         }
-        .sheet(isPresented: $router.isSavedItemsPresented, onDismiss: router.presentPendingRoute) {
+        .sheet(isPresented: $router.isSavedItemsPresented, onDismiss: router.savedPlacesSheetClosed) {
             SavedItemsSheet(dependencies: dependencies, router: router)
         }
         .sheet(isPresented: $router.isPlanOptionsPresented) {
@@ -113,7 +113,7 @@ struct RootView: View {
             canResume: router.flow == .home && dependencies.authGate.access == .registered)
     }
 
-    /// Ana harita. Butonların açacağı ekranlardan yazılmamış olanın (kategoriler) isteği boştur. Arama sayfası büyük
+    /// Ana harita. Kategori çipi yakındaki yerler listesini istasyon sayfasında açar. Arama sayfası büyük
     /// bir modal olarak açılır (K-25). Misafirde harita kaydırılır, yakınlaşır ve "Konumuma dön" çalışır; diğer her
     /// aksiyon küçük modalı açar (`performHomeAction`).
     private var homeMap: some View {
@@ -122,9 +122,13 @@ struct RootView: View {
             vehicleRepository: dependencies.vehicleRepository,
             batteryLevelStore: dependencies.batteryLevelStore,
             stationRepository: dependencies.stationRepository,
+            savedPlaces: dependencies.savedPlaces,
+            savedPlacesRevision: router.savedPlacesRevision,
+            showsHomeShortcut: dependencies.authGate.access == .registered,
             onMenu: { performHomeAction { router.isSettingsPresented = true } },
             onSearchTapped: { performHomeAction { router.isSearchPresented = true } },
-            onCategory: { _ in performHomeAction {} },
+            onSavedPlace: { point in performHomeAction { router.homeShortcutSelected(point) } },
+            onCategory: { category, center in performHomeAction { router.openPlaces(category, near: center) } },
             onOptions: { performHomeAction { router.isPlanOptionsPresented = true } },
             onSavedPlans: { performHomeAction { router.isSavedItemsPresented = true } },
             onNearbyChargers: { origin in
@@ -226,7 +230,7 @@ struct RootView: View {
         case .detail: .enabled(upThrough: .medium)
         case .place:
             .enabled(upThrough: stationSheetDetents.contains(.medium) ? .medium : stationSheetDetents.first ?? .medium)
-        case .list, nil: .disabled
+        case .list, .places, nil: .disabled
         }
     }
 

@@ -3,24 +3,14 @@ import Localization
 import OnsarjDomain
 import SwiftUI
 
-/// "Kaydedilenler": ana sayfadaki yer imi düğmesiyle açılan modal. Üstte başlık ve X; altında tek kaydırılan sayfada
-/// önce kayıtlı yerler (yan yana kartlar), sonra kayıtlı planlar, en altta son planlar (backend'deki liste; kaldırma
-/// onay sormaz, plan silinmez).
+/// "Kaydedilenler": ana sayfadaki yer imi düğmesiyle ve navigasyonun alt menüsünden açılan modal. Üstte başlık ve X;
+/// altında tek kaydırılan sayfada önce kayıtlı yerler (yan yana kartlar), sonra kayıtlı planlar, en altta son planlar
+/// (backend'deki liste; kaldırma onay sormaz, plan silinmez).
 ///
 /// Kartların üç noktası gruplanmış seçenekler menüsünü (`ActionMenu`) açar; silme onay sorusundan sonra yapılır.
 /// Yalnızca hesaplı kullanıcıya açılır (K-30). Plan ya da yer açmak, yer eklemek dışarı bildirilir; geçişler uygulama
 /// katmanının işidir (CLAUDE.md 5.3 kural 1).
-///
-/// Navigasyon sürerken yalnızca yerler gösterilir (`Scope.places`): bir planı açmak yolculuğu değiştirmez.
 public struct SavedItemsView: View {
-    /// Gösterilen kayıtlar.
-    public enum Scope: Sendable {
-        /// Yerler, planlar ve son planlar (ana sayfa).
-        case placesAndPlans
-        /// Yalnızca yerler (navigasyon).
-        case places
-    }
-
     /// Silinmek üzere onay bekleyen kayıt.
     enum Deletion {
         case plan(SavedPlan)
@@ -35,23 +25,19 @@ public struct SavedItemsView: View {
     @State private var pendingDelete: Deletion?
     private let actions: SavedItemsActions
     private let placesRevision: Int
-    private let scope: Scope
 
     /// - Parameters:
     ///   - placesRevision: Ekranın dışında bir yer kaydedilince artar; yerler yeniden yüklenir ve yeşil bildirim çıkar.
-    ///   - scope: Gösterilen kayıtlar.
     public init(
         sources: SavedItemsSources,
         actions: SavedItemsActions,
-        placesRevision: Int = 0,
-        scope: Scope = .placesAndPlans
+        placesRevision: Int = 0
     ) {
         _places = State(initialValue: SavedPlacesModel(source: SavedListSource(sources.savedPlaces)))
         _plans = State(initialValue: SavedPlansModel(source: SavedListSource(sources.savedPlans)))
         _recent = State(initialValue: RecentPlansModel(source: SavedListSource(sources.recentPlans)))
         self.actions = actions
         self.placesRevision = placesRevision
-        self.scope = scope
     }
 
     public var body: some View {
@@ -65,7 +51,6 @@ public struct SavedItemsView: View {
         .task(id: placesRevision) { await places.load() }
         .onChange(of: placesRevision) { places.toast = .success(SavedText.localized("saved.places.saved")) }
         .task {
-            guard scope == .placesAndPlans else { return }
             async let plansLoaded: Void = plans.load()
             await recent.load()
             await plansLoaded
@@ -105,21 +90,17 @@ public struct SavedItemsView: View {
                 SavedPlacesSection(
                     model: places, onOpen: open, onAdd: actions.onAddPlace,
                     onMore: { menu = placeMenu($0) })
-                if scope == .placesAndPlans {
-                    SavedPlansSection(model: plans, onOpen: actions.onOpenPlan, onMore: { menu = planMenu($0) })
-                    RecentPlansSection(
-                        model: recent, onOpen: actions.onOpenRecentPlan, onMore: { menu = recentMenu($0) })
-                }
+                SavedPlansSection(model: plans, onOpen: actions.onOpenPlan, onMore: { menu = planMenu($0) })
+                RecentPlansSection(
+                    model: recent, onOpen: actions.onOpenRecentPlan, onMore: { menu = recentMenu($0) })
             }
             .padding(.bottom, Spacing.xl)
         }
         .refreshable {
             async let placesLoaded: Void = places.load()
-            if scope == .placesAndPlans {
-                async let plansLoaded: Void = plans.load()
-                await recent.load()
-                await plansLoaded
-            }
+            async let plansLoaded: Void = plans.load()
+            await recent.load()
+            await plansLoaded
             await placesLoaded
         }
     }

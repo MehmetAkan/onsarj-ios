@@ -5,9 +5,10 @@ import SavedPlacesFeature
 import SearchFeature
 import SwiftUI
 
-/// Navigasyon sürerken "Kaydedilenler" (alt menü): yalnızca kayıtlı yerler. Yer seçilince sayfa kapanır ve yer
-/// navigasyonun yer kartında açılır ("Uğra"). Yer eklemek ana sayfadaki gibi: arama bu sayfanın üstünde kayıt kipinde
-/// açılır, kayıttan sonra yerler yeniden yüklenir.
+/// Navigasyon sürerken "Kaydedilenler" (alt menü): ana sayfadakiyle aynı sayfa (kayıtlı yerler, kayıtlı planlar, son
+/// planlar). Yer seçilince sayfa kapanır ve yer navigasyonun yer kartında açılır ("Uğra", "Buraya"). Plan seçmek
+/// yolculuğu değiştirmez: planın hedefi aynı yer kartında açılır, sürücü değişikliği kartta onaylar. Yer eklemek ana
+/// sayfadaki gibi: arama bu sayfanın üstünde kayıt kipinde açılır, kayıttan sonra yerler yeniden yüklenir.
 struct DriveSavedPlacesSheet: View {
     let dependencies: AppDependencies
     let context: NavigationMenuContext
@@ -22,13 +23,12 @@ struct DriveSavedPlacesSheet: View {
                 recentPlans: dependencies.recentPlans),
             actions: SavedItemsActions(
                 onClose: context.dismiss,
-                onOpenPlan: { _ in },
-                onOpenRecentPlan: { _ in },
+                onOpenPlan: { showDestination(of: $0.routeDraft) },
+                onOpenRecentPlan: { showDestination(of: $0.routeDraft) },
                 onOpenPlace: context.showPlace,
                 onAddPlace: { placeSave = PlaceSaveRequest(kind: $0) }
             ),
-            placesRevision: placesRevision,
-            scope: .places
+            placesRevision: placesRevision
         )
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()
@@ -47,5 +47,11 @@ struct DriveSavedPlacesSheet: View {
             .presentationDragIndicator(.visible)
             .onsarjDynamicTypeRange()
         }
+    }
+
+    /// Planın hedefi (taslağın son noktası) navigasyonun yer kartında açılır.
+    private func showDestination(of draft: RouteDraft?) {
+        guard let destination = draft?.points.last else { return }
+        context.showPlace(destination)
     }
 }

@@ -4,7 +4,8 @@ import OnsarjCore
 import OnsarjDomain
 
 /// Yer araması, backend üzerinden (`GET /places/suggest`, `GET /places/retrieve/{id}`; K-29 ek notu); haritada
-/// seçilen noktanın adresi `GET /places/reverse` ile.
+/// seçilen noktanın adresi `GET /places/reverse` ile; bir noktanın çevresindeki belirli türdeki yerler
+/// `GET /places/categories/{category}` ile (oturumsuz).
 ///
 /// **Oturum:** belirteç istemcide üretilir (UUID). Sayfa açılınca (`beginSession()`) yenisi üretilir; o sayfadaki
 /// bütün öneriler ve seçimi bitiren `retrieve` aynı belirteci gönderir; başarılı `retrieve`'den sonra yenilenir. Eş
@@ -18,7 +19,7 @@ import OnsarjDomain
 /// **Hatalar** (`PlaceSearchError`): bağlantı yok `offline`, zaman aşımı `timedOut`, 401/403 `unauthorized`, 429
 /// `rateLimited`, 400/422 `invalidRequest`, 404, koordinatsız `retrieve` veya adsız `reverse` `notFound`, 503 ve
 /// diğerleri `unavailable`, çözülemeyen gövde `invalidResponse`. İptal `CancellationError` olarak geçer.
-public actor RemotePlaceSearch: PlaceSearching {
+public actor RemotePlaceSearch: PlaceSearching, PlaceCategorySearching {
     private let client: APIClient
     private let log = Log(.places)
     private var sessionToken = UUID()
@@ -46,6 +47,10 @@ public actor RemotePlaceSearch: PlaceSearching {
 
     public func address(at coordinate: GeoCoordinate) async throws -> RoutePoint {
         try PlaceMapper.address(try await send(PlaceRequests.reverse(coordinate)), at: coordinate)
+    }
+
+    public func places(in category: PlaceCategory, near center: GeoCoordinate) async throws -> [NearbyPlace] {
+        PlaceMapper.nearby(try await send(PlaceRequests.category(category, near: center)))
     }
 
     private func send<Response>(_ request: APIRequest<Response>) async throws -> Response {

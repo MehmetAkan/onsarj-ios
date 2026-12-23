@@ -3516,6 +3516,186 @@
         }
       }
     },
+    "placeCategory.empty" : {
+      "comment" : "Kategori listesi: yakında bu türde yer yok.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No places of this type nearby."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakında bu türde yer bulunamadı."
+          }
+        }
+      }
+    },
+    "placeCategory.loadFailed" : {
+      "comment" : "Kategori listesi yüklenemedi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load places. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerler yüklenemedi. Tekrar deneyin."
+          }
+        }
+      }
+    },
+    "placeCategory.offline" : {
+      "comment" : "Kategori listesi: bağlantı yok.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Check your connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı yok. Bağlantınızı kontrol edip tekrar deneyin."
+          }
+        }
+      }
+    },
+    "placeCategory.title.atm" : {
+      "comment" : "Kategori listesi başlığı: yakındaki atm'ler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby ATMs"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakındaki ATM'ler"
+          }
+        }
+      }
+    },
+    "placeCategory.title.cafe" : {
+      "comment" : "Kategori listesi başlığı: yakındaki kafeler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby cafés"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakındaki kafeler"
+          }
+        }
+      }
+    },
+    "placeCategory.title.hotel" : {
+      "comment" : "Kategori listesi başlığı: yakındaki oteller.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby hotels"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakındaki oteller"
+          }
+        }
+      }
+    },
+    "placeCategory.title.market" : {
+      "comment" : "Kategori listesi başlığı: yakındaki marketler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby markets"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakındaki marketler"
+          }
+        }
+      }
+    },
+    "placeCategory.title.mosque" : {
+      "comment" : "Kategori listesi başlığı: yakındaki camiler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby mosques"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakındaki camiler"
+          }
+        }
+      }
+    },
+    "placeCategory.title.pharmacy" : {
+      "comment" : "Kategori listesi başlığı: yakındaki eczaneler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby pharmacies"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakındaki eczaneler"
+          }
+        }
+      }
+    },
+    "placeCategory.title.restaurant" : {
+      "comment" : "Kategori listesi başlığı: yakındaki restoranlar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby restaurants"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakındaki restoranlar"
+          }
+        }
+      }
+    },
     "placeDetail.directions" : {
       "comment" : "Haritada dokunulan yerin kartı: birincil düğme.",
       "extractionState" : "manual",

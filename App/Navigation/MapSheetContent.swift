@@ -4,7 +4,8 @@ import StationDetailFeature
 import SwiftUI
 
 /// Haritanın üstündeki sayfanın içeriği: pinden açılan istasyon detayı, şimşekten açılan yakındaki istasyonlar
-/// listesi ya da haritada dokunulan yerin kartı (ayrıntısı backend'den, `PlaceDetailsSection`).
+/// listesi, kategori çipinden açılan yakındaki yerler listesi ya da haritada dokunulan yerin kartı (ayrıntısı
+/// backend'den, `PlaceDetailsSection`).
 /// Sunumu (kademe, arkadaki harita) `RootView` yapar.
 struct MapSheetContent: View {
     let dependencies: AppDependencies
@@ -56,6 +57,14 @@ struct MapSheetContent: View {
                     if !isPlaceExpanded { onPlaceCardHeightChange(height) }
                 }
                 .id(point.id)
+            case .places(let category, let center):
+                CategoryPlacesView(
+                    model: CategoryPlacesModel(
+                        category: category, center: center, source: dependencies.placeCategories),
+                    onSelect: router.categoryPlaceSelected,
+                    onClose: router.closeStationSheet
+                )
+                .id(category)
             case nil:
                 EmptyView()
             }

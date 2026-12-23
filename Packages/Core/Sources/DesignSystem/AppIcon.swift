@@ -25,9 +25,9 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case search
     /// Seçenekler butonu. Tabler `adjustments-horizontal`
     case options
-    /// Kaydedilenler (kayıtlı yerler ve planlar) ve "Kaydet". Tabler `bookmark`
+    /// Kaydedilenler (kayıtlı yerler ve planlar) ve "Kaydet". Tabler `bookmarks`
     case saved
-    /// Kaydedilmiş; navigasyonun alt menüsünde Kaydedilenler. Tabler `bookmark` (dolu)
+    /// Kaydedilmiş; navigasyonun alt menüsünde Kaydedilenler. Tabler `bookmarks` (dolu)
     case savedSelected
     /// Düzenle (ör. kaydı yeniden adlandır). Tabler `pencil`
     case edit
@@ -63,6 +63,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case place
     /// Şarj istasyonu. Tabler `bolt`
     case charger
+    /// Haritada logosu olmayan istasyonun pini. Tabler `bolt` (dolu)
+    case mapPinCharger
     /// Bir önceki sayfaya dönme. Tabler `chevron-left`
     case back
     /// Satırın başka bir sayfa veya modal açtığını gösteren ok. Tabler `chevron-right`
@@ -275,8 +277,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         switch self {
         case .search: .tabler("search")
         case .options: .tabler("adjustments-horizontal")
-        case .saved: .tabler("bookmark")
-        case .savedSelected: .tabler("bookmark-filled")
+        case .saved: .tabler("bookmarks")
+        case .savedSelected: .tabler("bookmarks-filled")
         case .edit: .tabler("pencil")
         case .more: .tabler("dots")
         case .delete: .tabler("trash")
@@ -294,6 +296,7 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .history: .tabler("history")
         case .place: .tabler("map-pin")
         case .charger: .tabler("bolt")
+        case .mapPinCharger: .tabler("bolt-filled")
         case .back: .tabler("chevron-left")
         case .disclosure: .tabler("chevron-right")
         case .vehicle: .tabler("car")

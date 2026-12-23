@@ -9,6 +9,8 @@ struct HomeSheetActions {
     var search: () -> Void
     /// Arama alanının yanındaki "Kayıtlı planlar" butonuna dokunuldu.
     var savedPlans: () -> Void
+    /// Kategori şeridinin başındaki "Ev" çipine dokunuldu.
+    var home: (SavedPlace) -> Void
     /// Kategori şeridinde bir çipe dokunuldu.
     var category: (PlaceCategory) -> Void
     /// Araç kartındaki seçenekler simgesine dokunuldu.

@@ -113,16 +113,23 @@ struct VehicleCard: View {
             switchVehicleButton(vehicle)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button(action: onOptions) {
-                AppIcon.options
-                    .font(Typography.headline)
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("home.action.options", bundle: .onsarj))
+            optionsButton
         }
+    }
+
+    /// Plan seçenekleri: kartın gri zemininde beyaz daire içinde simge (`SavedPlaceTile`'daki simge dairesi gibi).
+    /// `CircleIconButton` kart zemininde çizildiği için burada görünmezdi.
+    private var optionsButton: some View {
+        Button(action: onOptions) {
+            AppIcon.options
+                .font(Typography.button)
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: Spacing.minTapTarget, height: Spacing.minTapTarget)
+                .background(Theme.backgroundSheet, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.floatingMap)
+        .accessibilityLabel(Text("home.action.options", bundle: .onsarj))
     }
 
     /// Araç adının altındaki satır: etkin sürüş profilinin adı. Donanım paketi araç ayarlarında görünür.

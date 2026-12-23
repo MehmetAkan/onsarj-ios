@@ -4,7 +4,8 @@ import OnsarjDomain
 import SwiftUI
 
 /// "Kayıtlı yerler": yan yana kaydırılan kartlar. Ev ve iş her zaman ilk iki karttır (kayıtlı değilse "Ev ekle" ve
-/// "İş ekle"), ardından diğer yerler eklenme sırasıyla, en sonda "Yer ekle".
+/// "İş ekle"), ardından diğer yerler eklenme sırasıyla. "Yer ekle" başlığın sağındaki düğmedir: kartların sonunda
+/// durduğunda ev ve iş kayıtlıyken ekranın dışında kalıyor, yer eklenemiyormuş gibi görünüyordu.
 struct SavedPlacesSection: View {
     let model: SavedPlacesModel
     let onOpen: (SavedPlace) -> Void
@@ -13,7 +14,12 @@ struct SavedPlacesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            SavedSectionTitle("saved.places.title")
+            SavedSectionTitle(
+                "saved.places.title",
+                action: SavedSectionTitle.Action(
+                    icon: .add, accessibilityLabel: Text("saved.places.add", bundle: .onsarj),
+                    identifier: "savedPlaces.add", perform: { onAdd(.other) })
+            )
             switch model.state {
             case .loading:
                 ProgressView()
@@ -53,11 +59,11 @@ struct SavedPlacesSection: View {
         }
     }
 
-    /// Kart sırası: ev, iş, diğerleri, "Yer ekle".
+    /// Kart sırası: ev, iş, diğerleri.
     static func contents(of places: [SavedPlace]) -> [SavedPlaceTile.Content] {
         let fixed = [SavedPlace.Kind.home, .work].map { content(of: $0, in: places) }
         let others = places.filter { $0.kind == .other }.map(SavedPlaceTile.Content.place)
-        return fixed + others + [.add(.other)]
+        return fixed + others
     }
 
     /// Ev ya da iş: kayıtlıysa kendisi, değilse ekleme kartı.

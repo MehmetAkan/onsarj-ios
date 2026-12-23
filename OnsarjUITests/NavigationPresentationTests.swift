@@ -176,7 +176,7 @@ final class NavigationPresentationTests: XCTestCase {
         saved.tap()
         let home = app.buttons["savedPlaces.home"]
         XCTAssertTrue(home.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Kayıtlı planlar"].exists, "Navigasyonda planlar gösterilmemeli")
+        XCTAssertTrue(app.staticTexts["Kayıtlı planlar"].exists, "Navigasyonda tam Kaydedilenler sayfası açılmalı")
         home.tap()
         XCTAssertTrue(app.staticTexts["Ev konumunu seç"].waitForExistence(timeout: 5))
         app.typeText("Karaman")

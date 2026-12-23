@@ -69,10 +69,10 @@ struct SavedPlacesSectionTests {
     private let work = SavedPlaceSamples.place("w", .work, name: "Ofis", address: "Levent")
     private let gym = SavedPlaceSamples.place("g", .other, name: "Spor salonu")
 
-    @Test("Kart sırası: ev, iş, diğerleri, Yer ekle; kayıtlı olmayan ev Ev ekle kartıdır")
+    @Test("Kart sırası: ev, iş, diğerleri; Yer ekle kart değil başlık düğmesidir; kayıtlı olmayan ev Ev ekle kartıdır")
     func tileOrder() {
         let ids = SavedPlacesSection.contents(of: [gym, work]).map(\.id)
-        #expect(ids == ["add-home", "place-w", "place-g", "add-other"])
+        #expect(ids == ["add-home", "place-w", "place-g"])
     }
 
     @Test("Ev ve işte ad türden, alt satır kayıt adından; diğerinde ad kayıttan, alt satır adresten")
