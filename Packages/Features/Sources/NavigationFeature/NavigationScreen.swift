@@ -22,9 +22,9 @@ public struct NavigationScreen<MenuPage: View>: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    /// Üst bandın ve alt şeridin yüksekliği; harita kamerası ve süsleri bunların arasında kalır.
-    @State private var topHeight: CGFloat = 0
-    @State private var bottomHeight: CGFloat = 0
+    /// Haritanın üstünü ve altını kapatan her şey (durum çubuğu, üst bant, alt şerit, alt menü, ana ekran çizgisi);
+    /// harita kamerası ve süsleri bunların arasında kalır.
+    @State private var coveredInsets = EdgeInsets()
 
     /// - Parameters:
     ///   - model: Ekranın durumu.
@@ -55,15 +55,14 @@ public struct NavigationScreen<MenuPage: View>: View {
                 NavigationMapControls(camera: model.camera, visibility: model.mapControls)
             }
         }
+        .onGeometryChange(for: EdgeInsets.self, of: \.safeAreaInsets) { coveredInsets = $0 }
         .safeAreaInset(edge: .top, spacing: 0) {
             topContent
                 .padding(.horizontal, Spacing.screenMargin)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { topHeight = $0 }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Spacing.sm) {
                 bottomContent
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { bottomHeight = $0 }
                 if showsMenu {
                     NavigationMenuBar(items: menuItems, onSelect: select)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -116,9 +115,11 @@ public struct NavigationScreen<MenuPage: View>: View {
         !menuItems.isEmpty && model.allowsMenu && (model.mapControls.isRevealed || isVoiceOverOn)
     }
 
-    /// Şeritlerin kapattığı alan ve aralarında bir boşluk; alt menü dahil değildir.
+    /// Kapalı alan ve bir boşluk. Güvenli alan ekleri (`safeAreaInset`) üst bandı, alt şeridi ve açıksa alt menüyü
+    /// içerir; takip kamerası araç işaretini alt sınırın hemen üstüne koyduğundan araç kartların üstünde kalır.
     private var obscuredInsets: EdgeInsets {
-        EdgeInsets(top: topHeight + Spacing.sm, leading: 0, bottom: bottomHeight + Spacing.sm, trailing: 0)
+        EdgeInsets(
+            top: coveredInsets.top + Spacing.sm, leading: 0, bottom: coveredInsets.bottom + Spacing.xl, trailing: 0)
     }
 
     @ViewBuilder

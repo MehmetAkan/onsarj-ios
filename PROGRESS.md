@@ -133,6 +133,54 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 131 — Navigasyon: araç işareti alt kartların üstünde kalıyor
+
+**Tarih:** 2026-12-23
+
+**Ne yapıldı**
+- Sorun: navigasyonda araç işareti alttaki yolculuk kartının arkasında (alt menü açıkken) ya da tam sınırında
+  (kapalıyken) kalıyordu. Neden: haritanın alt boşluğu yalnızca yolculuk kartının yüksekliğiydi, alt menü sayılmıyordu;
+  boşluğa eklenen pay da (`Spacing.sm`) SDK'nın araç işaretini alt sınırın 7 pt üstüne koymasına
+  (`MobileViewportDataSource.anchor`) yetmiyordu. Adım 130'daki harita ışığı değişikliğiyle ilgisi yok.
+- `NavigationScreen` kapalı alanı ZStack'in güvenli alan eklerinden alır (`onGeometryChange(\.safeAreaInsets)`):
+  durum çubuğu, üst bant, alt şerit, açıksa alt menü ve ana ekran çizgisi dahil, ekranın kenarından. Altta
+  `Spacing.xl`, üstte `Spacing.sm` pay eklenir. Menü açılıp kapanınca kamera da kayar.
+- `NavigationMap`: SDK'nın takip kamerası (`NavigationMapView.viewportPadding`) ve harita süsleri boşluğu güvenli alana
+  ekleyerek ölçer; kapsayıcı ekran kenarından gelen değerden güvenli alanı düşüp öyle verir, güvenli alan değişince
+  yeniden uygular (`safeAreaInsetsDidChange`). Mapbox logosu artık menünün arkasında kalmıyor (CLAUDE.md 7).
+- Konuma dönüş düğmesi, yukarı çıkan kaynak gösterimiyle (i) çakışmasın diye `Spacing.lg` yukarı alındı.
+- UI testi `testMapControls` düğmeleri göstermek için haritanın ortasına dokunuyordu; kamera değişince orada bir yer
+  simgesi (otel, kafe) olabiliyor, dokunuş yer kartını açıp takibi bırakıyordu ve test "Takipteyken konuma dönüş de
+  kaybolmalı" adımında düşüyordu. `revealControls` simgeye denk gelirse kartı kapatır, takibe döner ve başka bir
+  noktada dener.
+
+**Dosyalar**
+- `Packages/Features/Sources/NavigationFeature/NavigationScreen.swift`
+- `Packages/Features/Sources/NavigationFeature/Components/NavigationMapControls.swift`
+- `Packages/MapboxKit/Sources/NavigationEngine/NavigationMap.swift`
+- `OnsarjUITests/NavigationPresentationTests.swift`
+
+**Kararlar**
+- Yok. Menü açıkken kameranın yukarı kayması bilinçli: araç hep görünür kalır.
+
+**Doğrulama**
+- `verify.sh quick`: lint 0:03 · build 0:10 · tests(Features) 0:20 · toplam 0:35, geçti (MapboxKit değişikliğinde
+  lint 0:04 · build 0:13 · tests(MapboxKit) 0:18 · toplam 0:36).
+- `verify.sh ui NavigationPresentationTests/testMapControls` (iPhone 17, iOS 27): build 0:09 · ui 1:06 · toplam 1:15,
+  geçti (art arda üç koşu geçti). Görüntülerde araç menü kapalı ve açıkken, "+" ile yakınlaştırınca ve konuma dönünce
+  kartların üstünde.
+
+**Bilinen eksikler**
+- Küçük ekranlı iPhone simülatörde denenmedi (tek simülatör kuralı, CLAUDE.md 6.7); hesap ekran boyundan bağımsız,
+  ekranın gerçek güvenli alanından yapılır.
+- Önceki bir koşuda "Düğmeler başta gizli olmalı" adımı da düşmüştü; sonraki koşularda tekrarlanmadı, nedeni
+  bulunamadı.
+
+**Sıradaki adım**
+- Mehmet'in simülatörde denemesi.
+
+---
+
 ## Adım 130 — Navigasyon: sade yön oku, çizgi alt menü, kalın "+"/"−"
 
 2026-12-23

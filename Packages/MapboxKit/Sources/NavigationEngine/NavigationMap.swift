@@ -26,8 +26,8 @@ public struct NavigationMap: UIViewRepresentable {
     private let camera: NavigationCameraControl
     private let onInteraction: () -> Void
     private let onPlaceTapped: ((RoutePoint) -> Void)?
-    /// Haritanın üstünü ve altını kapatan şeritler; kamera konumu ve haritanın süsleri (pusula, Mapbox logosu ve
-    /// kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
+    /// Haritanın üstünü ve altını kapatan alan, ekranın kenarından ölçülür; kamera konumu ve haritanın süsleri
+    /// (pusula, Mapbox logosu ve kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
     private let obscuredInsets: SwiftUI.EdgeInsets
 
     public init(
@@ -102,22 +102,47 @@ public final class NavigationMapContainer: UIView {
         }
     }
 
+    /// Kapalı alan, ekranın kenarından ölçülür (haritanın kendi kamerası da böyle ölçer).
     var viewportPadding: UIEdgeInsets = .zero {
         didSet {
             guard viewportPadding != oldValue else { return }
-            mapView?.viewportPadding = viewportPadding
-            placeOrnaments()
+            applyPadding()
         }
     }
 
+    /// Kapalı alanın güvenli alanın dışında kalan kısmı. SDK'nın takip kamerası (`NavigationMapView.viewportPadding`)
+    /// ve harita süsleri boşluğu güvenli alana ekleyerek ölçer; ekran kenarından verilen değer olduğu gibi geçilirse
+    /// durum çubuğu ve ana ekran çizgisi iki kez sayılır.
+    private var paddingInsideSafeArea: UIEdgeInsets {
+        UIEdgeInsets(
+            top: max(viewportPadding.top - safeAreaInsets.top, 0),
+            left: max(viewportPadding.left - safeAreaInsets.left, 0),
+            bottom: max(viewportPadding.bottom - safeAreaInsets.bottom, 0),
+            right: max(viewportPadding.right - safeAreaInsets.right, 0))
+    }
+
+    private func applyPadding() {
+        guard let mapView else { return }
+        let padding = paddingInsideSafeArea
+        if mapView.viewportPadding != padding {
+            mapView.viewportPadding = padding
+        }
+        placeOrnaments(padding)
+    }
+
     /// Pusula üst şeridin, logo ve kaynak gösterimi alt şeridin hemen dışına alınır; yatay boşluklar SDK'nınkidir.
-    private func placeOrnaments() {
+    private func placeOrnaments(_ padding: UIEdgeInsets) {
         guard let map = mapView?.mapView else { return }
         var options = map.ornaments.options
-        options.compass.margins.y = viewportPadding.top
-        options.logo.margins.y = viewportPadding.bottom
-        options.attributionButton.margins.y = viewportPadding.bottom
+        options.compass.margins.y = padding.top
+        options.logo.margins.y = padding.bottom
+        options.attributionButton.margins.y = padding.bottom
         map.ornaments.options = options
+    }
+
+    override public func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        applyPadding()
     }
 
     /// Standard stilinin ışığını temaya uydurur. Stil yeniden kurulmaz (`mapStyle` atamak SDK'nın navigasyon
@@ -148,7 +173,6 @@ public final class NavigationMapContainer: UIView {
             routeProgress: navigation.routeProgress.map { $0?.routeProgress }.eraseToAnyPublisher(),
             routeRefreshing: navigation.routeRefreshing)
         mapView.showsAlternatives = false
-        mapView.viewportPadding = viewportPadding
         if let initialCenter {
             mapView.mapView.mapboxMap.setCamera(
                 to: CameraOptions(
@@ -165,7 +189,7 @@ public final class NavigationMapContainer: UIView {
         self.mapView = mapView
         observeStyleLoads(on: mapView.mapView.mapboxMap)
         applyLightPreset()
-        placeOrnaments()
+        applyPadding()
         observeGestures(on: mapView.mapView)
         observeRoutes(of: core, on: mapView)
         observePlaceTaps(on: mapView.mapView.mapboxMap)

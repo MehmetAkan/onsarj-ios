@@ -23,8 +23,9 @@ struct NavigationMapControls: View {
             }
             if showsRecenter {
                 recenterButton
-                    // Mapbox kaynak gösterimi (i) sağ altta görünür ve dokunulabilir kalır (CLAUDE.md 7).
-                    .padding(.bottom, Spacing.xxl)
+                    // Mapbox kaynak gösterimi (i) sağ altta, alt şeridin `Spacing.xl` üstünde (NavigationScreen
+                    // `obscuredInsets`); görünür ve dokunulabilir kalır (CLAUDE.md 7).
+                    .padding(.bottom, Spacing.xxl + Spacing.lg)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(.opacity)
             }

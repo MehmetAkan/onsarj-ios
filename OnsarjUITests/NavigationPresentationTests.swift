@@ -86,7 +86,7 @@ final class NavigationPresentationTests: XCTestCase {
         XCTAssertFalse(zoomIn.exists, "Düğmeler başta gizli olmalı")
         attachScreenshot("1-dugmeler-gizli")
 
-        map.tap()
+        revealControls(on: map)
         XCTAssertTrue(zoomIn.waitForExistence(timeout: 3), "Dokununca düğmeler görünmeli")
         XCTAssertTrue(app.buttons["navigation.zoomOut"].exists)
         XCTAssertTrue(recenter.exists)
@@ -335,6 +335,21 @@ final class NavigationPresentationTests: XCTestCase {
     @MainActor
     private func toggle(_ row: XCUIElement) {
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+    }
+
+    /// Haritanın boş bir yerine dokunur. Simgeli bir yere (otel, kafe…) denk gelinirse yer kartı açılır ve takip
+    /// bırakılır; kart kapatılır, takibe dönülür ve başka bir noktada yeniden denenir.
+    @MainActor
+    private func revealControls(on map: XCUIElement) {
+        let cancel = app.buttons["navigation.place.cancel"]
+        for offset in [CGVector(dx: 0.5, dy: 0.5), CGVector(dx: 0.3, dy: 0.35), CGVector(dx: 0.7, dy: 0.6)] {
+            map.coordinate(withNormalizedOffset: offset).tap()
+            guard cancel.waitForExistence(timeout: 1) else { return }
+            cancel.tap()
+            app.buttons["navigation.recenter"].tap()
+            waitForDisappearance(of: app.buttons["navigation.zoomIn"], timeout: 8, "Düğmeler yeniden kaybolmalı")
+        }
+        XCTFail("Haritada simgesiz bir yer bulunamadı")
     }
 
     @MainActor
