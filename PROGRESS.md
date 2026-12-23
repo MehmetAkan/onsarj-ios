@@ -133,6 +133,60 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 136 — CarPlay 1. adım: CarPlay sahnesi
+2026-12-24
+
+**Ne yapıldı**
+- CarPlay planı onaylandı (Mehmet, 2026-12-23): navigasyon kategorisi, kendi CarPlay şablonlarımız (Mapbox
+  `CarPlayManager` değil), 9 adım (5b: araçta Ev, İş ve kayıtlı yerlere tek dokunuşla rota). Plan ve başvuru metni:
+  https://claude.ai/artifact/7QKywBAL21NY2ZYNG5VNZv. Apple başvurusunu Mehmet yapacak.
+- CarPlay sahnesi `AppDelegate` (`@UIApplicationDelegateAdaptor`) içinde tanımlanıyor: `.carTemplateApplication`
+  rolüne `CarPlaySceneDelegate`. `Info.plist`'e yazılan sahne tanımı denendi ama hedefin
+  `INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES` ayarı onu eziyor; `Info.plist` değişmedi.
+- `CarPlaySceneDelegate` bağlanınca `CarPlayInterface`'i kurar: pencerenin kökünde taban görünüm
+  (`CarPlayMapViewController`, şimdilik `Theme.backgroundPrimary` zemin; adım 2'de harita), şablon kökünde boş
+  `CPMapTemplate`. Bağlantı kesilince bırakılır.
+- Backend hazırlığı telefon penceresinden bağımsız: CarPlay sahnesi de `startBackend()` çağırıyor (ilk çağrı çalışır).
+  Bunun için `AppDependencies.shared` tek bağımlılık kökü oldu; `OnsarjApp` aynı örneği kullanıyor.
+- Yetki `com.apple.developer.carplay-maps` yalnızca simülatör derlemesine bağlı
+  (`CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]`, `App.xcconfig`).
+- Mehmet `CarPlayFeature` ürününü Xcode'da uygulama hedefine ekledi (`project.pbxproj`).
+
+**Dosyalar**
+- Eklenen: `App/AppDelegate.swift`, `App/Scenes/CarPlaySceneDelegate.swift`, `App/Support/Onsarj.entitlements`,
+  `Packages/Features/Sources/CarPlayFeature/CarPlayInterface.swift`,
+  `Packages/MapboxKit/Sources/CarPlayKit/CarPlayMapViewController.swift`
+- Değişen: `App/OnsarjApp.swift`, `App/Composition/AppDependencies.swift`, `Config/App.xcconfig`,
+  `Onsarj.xcodeproj/project.pbxproj` (Mehmet, Xcode'dan)
+- Silinen: `CarPlayFeature/CarPlayFeature.swift`, `CarPlayKit/CarPlayKit.swift` (yer tutucular)
+
+**Kararlar**
+- Telefon sahnesi SwiftUI'da kalır, `PhoneSceneDelegate` yazılmaz (plan sorusu 7, onaylandı). CLAUDE.md 5.3 kural 8 ve
+  5.6 ağacıyla ayrışma; CLAUDE.md'nin güncellenmesi proje sahibinde.
+- `AppDependencies.shared`: CarPlay sahne temsilcisini UIKit sınıf adından kurduğu için `init` ile bağımlılık
+  verilemiyor; 5.3 kural 7'nin tek istisnası, yalnızca `App/` içinde.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, değişen paket testleri atlandı (değişen hedeflerin testi yok).
+  `lint 0:05 · build 0:17 · toplam 0:23`. `verify-ios.sh --package Features` ve `--package MapboxKit` ✓.
+- Simülatör derlemesinin imzasında `com.apple.developer.carplay-maps` var (gömülü yetki okundu).
+- Release, `generic/platform=iOS` derlemesi ✓; imzada CarPlay yetkisi yok, `CODE_SIGN_ENTITLEMENTS` boş. Cihaz,
+  Archive ve TestFlight imzası etkilenmiyor.
+- Telefon uygulaması iOS 27 simülatöründe her zamanki gibi açılıyor (ana harita ekran görüntüsü).
+- **CarPlay penceresi denenemedi.** Xcode 27'nin Device Hub'ında simülatör için "External Displays > CarPlay"
+  seçeneği yok (Apple forumu da doğruluyor); Device Hub'daki CarPlay Simulator yalnızca USB ile bağlı gerçek iPhone'la
+  çalışıyor, o da Apple yetkisini istiyor. `simctl io` dış ekranları listeliyor ama bağlayamıyor.
+
+**Bilinen eksikler**
+- CarPlay sahnesinin bağlandığı ekranda görülmedi (yukarıdaki araç eksikliği). Planın "izin gelmeden simülatörde
+  deneme" varsayımı Xcode 27'de tutmadı.
+
+**Sıradaki adım**
+- Mehmet'in kararı: CarPlay ekranını izin gelmeden görmenin yolu (Xcode 26'nın Simulator uygulaması) ya da izni
+  beklerken kodu birim testleriyle ilerletmek. Sonra CarPlay 2. adım: harita.
+
+---
+
 ## Adım 135 — Logosuz istasyon pini koyu temada da yeşil
 2026-12-23
 

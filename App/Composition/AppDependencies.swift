@@ -18,6 +18,11 @@ import VehicleService
 /// Somut nesneler yalnızca burada oluşturulur ve ekranlara `init` ile verilir.
 @MainActor
 final class AppDependencies {
+    /// Uygulamanın tek bağımlılık kökü. Telefon sahnesi (SwiftUI) ve CarPlay sahnesi aynı örneği kullanır: CarPlay
+    /// sahnesinin temsilcisini UIKit sınıf adından kurar, ona `init` ile bağımlılık verilemez (CLAUDE.md 5.3 kural
+    /// 7'nin tek istisnası; yalnızca `App/` hedefinden görünür).
+    static let shared = AppDependencies()
+
     /// Backend bağlantısı: oturum, açılış yapılandırması ve garaj. Açılışta `startBackend()` ile bir kez başlar.
     private(set) lazy var backend = makeBackend()
     private var backendStart: Task<Void, Never>?

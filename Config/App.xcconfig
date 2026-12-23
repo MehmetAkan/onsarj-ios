@@ -16,3 +16,9 @@
 // Dosya `App/` senkronize klasöründedir; Onsarj hedefine ÜYE DEĞİLDİR. Üye olursa
 // kaynak olarak da kopyalanır ve derleme "Multiple commands produce Info.plist" verir.
 INFOPLIST_FILE = App/Support/Info.plist
+
+// ─── CarPlay ────────────────────────────────────────────────
+// Navigasyon yetkisi (`com.apple.developer.carplay-maps`) App/Support/Onsarj.entitlements'ta. Apple onayı gelene
+// kadar yalnızca simülatör derlemesine bağlanır: simülatörün CarPlay penceresinde geliştirme yapılır, cihaz,
+// Archive ve TestFlight imzası etkilenmez. Onay ve CarPlay profili gelince koşul kaldırılır (CarPlay planı, adım 8).
+CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*] = App/Support/Onsarj.entitlements
