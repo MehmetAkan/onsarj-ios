@@ -6,6 +6,9 @@ import SwiftUI
 /// "Kayıtlı yerler": yan yana kaydırılan kartlar. Ev ve iş her zaman ilk iki karttır (kayıtlı değilse "Ev ekle" ve
 /// "İş ekle"), ardından diğer yerler eklenme sırasıyla. "Yer ekle" başlığın sağındaki düğmedir: kartların sonunda
 /// durduğunda ev ve iş kayıtlıyken ekranın dışında kalıyor, yer eklenemiyormuş gibi görünüyordu.
+///
+/// Her kart genişliğin 4/11'idir: kenar boşluğuyla iki kart tam, üçüncünün yarısı kadarı görünür; kesik kart satırın
+/// kaydığını belli eder.
 struct SavedPlacesSection: View {
     let model: SavedPlacesModel
     let onOpen: (SavedPlace) -> Void
@@ -42,7 +45,7 @@ struct SavedPlacesSection: View {
             HStack(alignment: .top, spacing: Spacing.md) {
                 ForEach(Self.contents(of: places), id: \.id) { content in
                     tile(content)
-                        .containerRelativeFrame(.horizontal, count: 9, span: 4, spacing: Spacing.md)
+                        .containerRelativeFrame(.horizontal, count: 11, span: 4, spacing: Spacing.md)
                 }
             }
             .padding(.horizontal, Spacing.screenMargin)

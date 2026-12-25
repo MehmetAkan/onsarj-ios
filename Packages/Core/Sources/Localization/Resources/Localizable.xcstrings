@@ -2408,6 +2408,78 @@
         }
       }
     },
+    "navigation.maneuver.note.arrivalLeft" : {
+      "comment" : "Navigasyonda yön kartının ek bilgi satırı: hedef yolun solunda.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destination on the left"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedef solda"
+          }
+        }
+      }
+    },
+    "navigation.maneuver.note.arrivalRight" : {
+      "comment" : "Navigasyonda yön kartının ek bilgi satırı: hedef yolun sağında.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destination on the right"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedef sağda"
+          }
+        }
+      }
+    },
+    "navigation.maneuver.note.roundaboutExit" : {
+      "comment" : "Navigasyonda yön kartının ek bilgi satırı: dönel kavşakta alınacak çıkış. %lld = çıkış sırası.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take exit %lld at the roundabout"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dönel kavşakta %lld. çıkış"
+          }
+        }
+      }
+    },
+    "navigation.maneuver.note.then" : {
+      "comment" : "Navigasyonda yön kartının ek bilgi satırı: sıradaki manevradan hemen sonra ikinci bir manevra var; yanında onun oku durur.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hemen ardından"
+          }
+        }
+      }
+    },
     "navigation.map.recenter" : {
       "comment" : "Navigasyon haritasında sağ alttaki düğmenin VoiceOver etiketi. Kamerayı aracın konumuna ve gidiş yönüne döndürür.",
       "extractionState" : "manual",
@@ -3215,6 +3287,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bağlantı yok"
+          }
+        }
+      }
+    },
+    "navigation.speed.current" : {
+      "comment" : "Navigasyonda hız göstergesi, VoiceOver: aracın hızı. %lld = km/sa.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speed %lld km/h"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hız %lld km/sa"
+          }
+        }
+      }
+    },
+    "navigation.speed.limit" : {
+      "comment" : "Navigasyonda hız göstergesi, VoiceOver: yolun hız sınırı. %lld = km/sa.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speed limit %lld km/h"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hız sınırı %lld km/sa"
+          }
+        }
+      }
+    },
+    "navigation.speed.overLimit" : {
+      "comment" : "Navigasyonda hız göstergesi, VoiceOver: araç hız sınırının üstünde.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over the speed limit"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hız sınırı aşıldı"
           }
         }
       }

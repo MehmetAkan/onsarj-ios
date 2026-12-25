@@ -6,7 +6,8 @@ import XCTest
 /// üç nokta menüsünden yeniden adlandırılır ve onayla silinir; karta dokunmak Hedefler'i kaydın noktalarıyla açar ve
 /// plan kendiliğinden hesaplanır. "Ev ekle" kartı aramayı kayıt kipinde açar; seçilen yer ev olarak kaydedilir ve
 /// kartı Hedefler'i açar. Başlatılan plan "Son planlar"da görünür; karta dokunmak planı yeniden hesaplar, üç nokta
-/// menüsünden listeden kaldırılır. Her adımda ekran görüntüsü eklenir.
+/// menüsünden listeden kaldırılır. Planlar iki sekmededir (Kayıtlı planlar, Son planlar). Her adımda ekran görüntüsü
+/// eklenir.
 ///
 /// Konum Antalya'dadır; plan ve kayıt fixture backend'den gelir (Antalya → Gaziantep).
 ///
@@ -76,6 +77,7 @@ final class SavedPlansPresentationTests: XCTestCase {
         closeDestinations()
 
         openSaved()
+        openRecentTab()
         let card = app.descendants(matching: .any).matching(identifier: "recentPlans.card").firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertTrue(card.label.contains("Gaziantep"))
@@ -91,6 +93,7 @@ final class SavedPlansPresentationTests: XCTestCase {
         closeDestinations()
 
         openSaved()
+        openRecentTab()
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         if !card.isHittable { app.swipeUp() }
         XCTAssertEqual(
@@ -136,6 +139,63 @@ final class SavedPlansPresentationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Hedefler"].waitForExistence(timeout: 10), "Ev kartı rota açar")
         pause(1)
         attachScreenshot("p5-eve-rota")
+    }
+
+    /// Kayıtlı yerler satırı ve plan sekmeleri: üç yer kaydedilince üçüncü kart yarım görünür (satır kaydırılabilir);
+    /// açılışta "Kayıtlı planlar" seçilidir, "Son planlar"a geçince başlatılan plan görünür.
+    @MainActor
+    func testPlaceRowAndPlanTabs() {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+
+        savePlan(named: "Doğu turu")
+        closeDestinations()
+
+        openSaved()
+        savePlace(from: app.buttons["savedPlaces.home"], query: "Gaziantep", result: "Gaziantep, Türkiye")
+        savePlace(from: app.buttons["savedPlaces.work"], query: "Karaman", result: "Karaman, Türkiye")
+        savePlace(from: app.buttons["savedPlaces.add"], query: "İzmir", result: "İzmir, Türkiye")
+
+        let tabs = app.descendants(matching: .any).matching(identifier: "savedItems.planTabs").firstMatch
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Kayıtlı planlar"].isSelected, "Açılışta kayıtlı planlar seçili")
+        let saved = app.descendants(matching: .any).matching(identifier: "savedPlans.card").firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        let place = app.buttons["savedPlaces.place"].firstMatch
+        XCTAssertTrue(place.exists)
+        XCTAssertGreaterThan(place.frame.maxX, app.frame.maxX, "Üçüncü kart ekranın kenarında kesik")
+        XCTAssertLessThan(place.frame.minX, app.frame.maxX)
+        pause(1)
+        attachScreenshot("t1-kayitli-planlar")
+
+        openRecentTab()
+        XCTAssertTrue(app.buttons["Son planlar"].isSelected)
+        let recent = app.descendants(matching: .any).matching(identifier: "recentPlans.card").firstMatch
+        XCTAssertTrue(recent.waitForExistence(timeout: 5))
+        XCTAssertFalse(saved.exists, "Kayıtlı planlar gizlenir")
+        pause(1)
+        attachScreenshot("t2-son-planlar")
+    }
+
+    /// Kayıtlı yer kartı ya da "Yer ekle" → arama → sonuç; yer kaydedilir.
+    @MainActor
+    private func savePlace(from button: XCUIElement, query: String, result: String) {
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        button.tap()
+        app.typeText(query)
+        let row = app.buttons[result]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Yer kaydedildi."].waitForExistence(timeout: 10))
+        pause(1)
+    }
+
+    @MainActor
+    private func openRecentTab() {
+        let tab = app.buttons["Son planlar"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        tab.tap()
     }
 
     /// Kartın üç noktası: gruplanmış seçenekler menüsü açılır.

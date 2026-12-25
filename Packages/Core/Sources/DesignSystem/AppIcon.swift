@@ -29,6 +29,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case saved
     /// Kaydedilmiş; navigasyonun alt menüsünde Kaydedilenler. Tabler `bookmarks` (dolu)
     case savedSelected
+    /// Kaydedilenler'deki "Kayıtlı planlar" sekmesi. Tabler `heart`
+    case savedPlansTab
     /// Düzenle (ör. kaydı yeniden adlandır). Tabler `pencil`
     case edit
     /// Kartın seçenekleri (yatay üç nokta). Tabler `dots`
@@ -301,6 +303,7 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .options: .tabler("adjustments-horizontal")
         case .saved: .tabler("bookmarks")
         case .savedSelected: .tabler("bookmarks-filled")
+        case .savedPlansTab: .tabler("heart")
         case .edit: .tabler("pencil")
         case .more: .tabler("dots")
         case .delete: .tabler("trash")

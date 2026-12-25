@@ -12,6 +12,12 @@ struct NavigationTracker {
         let legDistanceRemaining: Double
         let legDurationRemaining: TimeInterval
         let stepDistanceRemaining: Double
+        /// Sıradaki manevradan sonra girilen yolun adımı (yön kartındaki yol adı).
+        let upcomingStep: RouteStep?
+        /// Sıradaki manevradan sonraki adım; iki manevra arka arkayaysa yön kartında "hemen ardından" olarak yazılır.
+        let followOnStep: RouteStep?
+        /// Sıradaki manevraya kalan süre.
+        let stepDurationRemaining: TimeInterval
         let distanceRemaining: Double
         let durationRemaining: TimeInterval
         /// Rotanın toplam uzunluğu; yeniden rota alındığında değişir ve yeni rotanın ilk ilerlemesini ayırt eder.
@@ -28,6 +34,9 @@ struct NavigationTracker {
             legDistanceRemaining = progress.currentLegProgress.distanceRemaining
             legDurationRemaining = progress.currentLegProgress.durationRemaining
             stepDistanceRemaining = progress.currentLegProgress.currentStepProgress.distanceRemaining
+            upcomingStep = progress.currentLegProgress.upcomingStep
+            followOnStep = progress.currentLegProgress.followOnStep
+            stepDurationRemaining = progress.currentLegProgress.currentStepProgress.durationRemaining
             distanceRemaining = progress.distanceRemaining
             durationRemaining = progress.durationRemaining
             routeDistance = progress.route.distance
@@ -45,6 +54,7 @@ struct NavigationTracker {
     var progress: Progress?
     var banner: VisualInstructionBanner?
     var location: GeoCoordinate?
+    var speed = NavigationSpeed.unknown
 
     func status(phase: NavigationStatus.Phase) -> NavigationStatus {
         NavigationStatus(
@@ -56,12 +66,13 @@ struct NavigationTracker {
             distanceRemainingMeters: progress?.distanceRemaining,
             drivingTimeRemaining: progress?.durationRemaining,
             routePosition: progress.map(\.routePosition),
-            location: location)
+            location: location,
+            speed: speed)
     }
 
     private var maneuver: NavigationManeuver? {
         guard let banner else { return nil }
-        return ManeuverMapper.maneuver(from: banner, distanceMeters: progress?.stepDistanceRemaining ?? 0)
+        return ManeuverMapper.maneuver(from: banner, progress: progress)
     }
 
     private func isGuiding(_ phase: NavigationStatus.Phase) -> Bool {

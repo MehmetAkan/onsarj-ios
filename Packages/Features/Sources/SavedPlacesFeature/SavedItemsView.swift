@@ -4,8 +4,9 @@ import OnsarjDomain
 import SwiftUI
 
 /// "Kaydedilenler": ana sayfadaki yer imi düğmesiyle ve navigasyonun alt menüsünden açılan modal. Üstte başlık ve X;
-/// altında tek kaydırılan sayfada önce kayıtlı yerler (yan yana kartlar), sonra kayıtlı planlar, en altta son planlar
-/// (backend'deki liste; kaldırma onay sormaz, plan silinmez).
+/// altında tek kaydırılan sayfada önce kayıtlı yerler (yan yana kartlar), sonra iki sekme: kayıtlı planlar ve son
+/// planlar (backend'deki liste; kaldırma onay sormaz, plan silinmez). Açılışta kayıtlı planlar seçilidir; iki liste
+/// birlikte yüklenir, sekme değiştirmek beklemez.
 ///
 /// Kartların üç noktası gruplanmış seçenekler menüsünü (`ActionMenu`) açar; silme onay sorusundan sonra yapılır.
 /// Yalnızca hesaplı kullanıcıya açılır (K-30). Plan ya da yer açmak, yer eklemek dışarı bildirilir; geçişler uygulama
@@ -17,9 +18,16 @@ public struct SavedItemsView: View {
         case place(SavedPlace)
     }
 
+    /// Planlar bölümünün sekmesi.
+    enum PlanTab: Hashable {
+        case saved
+        case recent
+    }
+
     @State private var places: SavedPlacesModel
     @State private var plans: SavedPlansModel
     @State private var recent: RecentPlansModel
+    @State private var planTab: PlanTab = .saved
     @State private var menu: ActionMenu?
     @State private var renaming: SavedRenameSheet.Target?
     @State private var pendingDelete: Deletion?
@@ -90,9 +98,7 @@ public struct SavedItemsView: View {
                 SavedPlacesSection(
                     model: places, onOpen: open, onAdd: actions.onAddPlace,
                     onMore: { menu = placeMenu($0) })
-                SavedPlansSection(model: plans, onOpen: actions.onOpenPlan, onMore: { menu = planMenu($0) })
-                RecentPlansSection(
-                    model: recent, onOpen: actions.onOpenRecentPlan, onMore: { menu = recentMenu($0) })
+                planLists
             }
             .padding(.bottom, Spacing.xl)
         }
@@ -102,6 +108,28 @@ public struct SavedItemsView: View {
             await recent.load()
             await plansLoaded
             await placesLoaded
+        }
+    }
+
+    private var planLists: some View {
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            SegmentedControl(
+                selection: $planTab,
+                segments: [
+                    .init(.saved, title: "saved.plans.title", icon: .savedPlansTab),
+                    .init(.recent, title: "saved.recent.title", icon: .history),
+                ],
+                bundle: .onsarj, style: .capsule
+            )
+            .padding(.horizontal, Spacing.screenMargin)
+            .accessibilityIdentifier("savedItems.planTabs")
+            switch planTab {
+            case .saved:
+                SavedPlansSection(model: plans, onOpen: actions.onOpenPlan, onMore: { menu = planMenu($0) })
+            case .recent:
+                RecentPlansSection(
+                    model: recent, onOpen: actions.onOpenRecentPlan, onMore: { menu = recentMenu($0) })
+            }
         }
     }
 

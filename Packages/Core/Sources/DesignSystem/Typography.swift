@@ -72,6 +72,10 @@ public enum Typography {
 
     /// Büyük sayısal gösterim: navigasyon ekranındaki kalan mesafe gibi. (28pt)
     public static let numericLarge = Font.title.weight(.bold).monospacedDigit()
+
+    /// `numericLarge`'ın bir kademe küçüğü: dar bir alana üç haneli sayı düştüğünde (hız göstergesinde 100 ve üstü)
+    /// iki haneli hale göre küçülür. (22pt)
+    public static let numericLargeCompact = Font.title2.weight(.bold).monospacedDigit()
 }
 
 extension View {

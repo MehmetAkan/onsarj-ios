@@ -7,6 +7,9 @@ import SwiftUI
 /// parçanın dolgusu ve yazı tipi yalnızca `UISegmentedControl.appearance()` ile, uygulamanın tamamında
 /// değiştirilebilir; iOS 26'da görünümü de sürümden sürüme değişir ve büyük yazıda metin sarmaz.
 ///
+/// İki biçimi vardır: köşeleri yuvarlatılmış dikdörtgen (varsayılan; ayarlar ve plan seçenekleri) ve kapsül
+/// (sekme gibi kullanıldığında, ör. Kaydedilenler). Parçanın etiketinin solunda isteğe bağlı bir simge durabilir.
+///
 /// Parçalar eşit genişliktedir; uzun etiket büyük yazıda alt satıra sarar ve tüm parçalar aynı
 /// yükseklikte kalır. Her parça bir düğmedir; VoiceOver seçili parçayı "seçili" diye okur.
 ///
@@ -17,20 +20,31 @@ import SwiftUI
 /// ], bundle: .onsarj)
 /// ```
 public struct SegmentedControl<Value: Hashable>: View {
-    /// Tek bir parça: değeri ve etiketinin String Catalog anahtarı.
+    /// Tek bir parça: değeri, etiketinin String Catalog anahtarı ve isteğe bağlı simgesi.
     public struct Segment {
         let value: Value
         let titleKey: LocalizedStringKey
+        let icon: AppIcon?
 
-        public init(_ value: Value, title titleKey: LocalizedStringKey) {
+        public init(_ value: Value, title titleKey: LocalizedStringKey, icon: AppIcon? = nil) {
             self.value = value
             self.titleKey = titleKey
+            self.icon = icon
         }
+    }
+
+    /// Denetimin ve seçili parçanın biçimi.
+    public enum Style {
+        /// Köşeleri yuvarlatılmış dikdörtgen.
+        case rounded
+        /// Kapsül; sekme olarak kullanılır.
+        case capsule
     }
 
     @Binding private var selection: Value
     private let segments: [Segment]
     private let bundle: Bundle?
+    private let style: Style
 
     @Namespace private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,10 +53,12 @@ public struct SegmentedControl<Value: Hashable>: View {
     ///   - selection: Seçili değer.
     ///   - segments: Soldan sağa parçalar.
     ///   - bundle: Etiketlerin bulunduğu paket; özellik modülleri `.onsarj` verir.
-    public init(selection: Binding<Value>, segments: [Segment], bundle: Bundle? = nil) {
+    ///   - style: Biçim; varsayılan köşeleri yuvarlatılmış dikdörtgen.
+    public init(selection: Binding<Value>, segments: [Segment], bundle: Bundle? = nil, style: Style = .rounded) {
         _selection = selection
         self.segments = segments
         self.bundle = bundle
+        self.style = style
     }
 
     public var body: some View {
@@ -53,7 +69,7 @@ public struct SegmentedControl<Value: Hashable>: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(Spacing.xs)
-        .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.field))
+        .background(Theme.backgroundCard, in: trackShape)
         .animation(reduceMotion ? nil : .snappy, value: selection)
         .accessibilityElement(children: .contain)
     }
@@ -63,9 +79,7 @@ public struct SegmentedControl<Value: Hashable>: View {
         return Button {
             selection = segment.value
         } label: {
-            Text(segment.titleKey, bundle: bundle)
-                .font(Typography.buttonSmall)
-                .multilineTextAlignment(.center)
+            label(of: segment)
                 .foregroundStyle(isSelected ? Theme.onActionPrimary : Theme.textPrimary)
                 .padding(.horizontal, Spacing.sm)
                 .padding(.vertical, Spacing.sm)
@@ -73,7 +87,7 @@ public struct SegmentedControl<Value: Hashable>: View {
                 .frame(minHeight: Spacing.minTapTarget - 2 * Spacing.xs)
                 .background {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: Radius.chip)
+                        selectionShape
                             .fill(Theme.actionPrimary)
                             .matchedGeometryEffect(id: "selection", in: namespace)
                     }
@@ -82,6 +96,31 @@ public struct SegmentedControl<Value: Hashable>: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func label(of segment: Segment) -> some View {
+        HStack(spacing: Spacing.sm) {
+            if let icon = segment.icon {
+                icon.accessibilityHidden(true)
+            }
+            Text(segment.titleKey, bundle: bundle)
+                .multilineTextAlignment(.center)
+        }
+        .font(Typography.buttonSmall)
+    }
+
+    private var trackShape: AnyShape {
+        switch style {
+        case .rounded: AnyShape(RoundedRectangle(cornerRadius: Radius.field))
+        case .capsule: AnyShape(Capsule())
+        }
+    }
+
+    private var selectionShape: AnyShape {
+        switch style {
+        case .rounded: AnyShape(RoundedRectangle(cornerRadius: Radius.chip))
+        case .capsule: AnyShape(Capsule())
+        }
     }
 }
 
@@ -108,12 +147,23 @@ struct SegmentedControlPreviews: PreviewProvider {
 
     private struct Host: View {
         @State private var selection = 0
+        @State private var tab = 0
 
         var body: some View {
-            SegmentedControl(
-                selection: $selection,
-                segments: [.init(0, title: "Optimal"), .init(1, title: "Fewer"), .init(2, title: "Fewest")]
-            )
+            VStack(spacing: Spacing.lg) {
+                SegmentedControl(
+                    selection: $selection,
+                    segments: [.init(0, title: "Optimal"), .init(1, title: "Fewer"), .init(2, title: "Fewest")]
+                )
+                SegmentedControl(
+                    selection: $tab,
+                    segments: [
+                        .init(0, title: "Saved plans", icon: .savedPlansTab),
+                        .init(1, title: "Recent plans", icon: .history),
+                    ],
+                    style: .capsule
+                )
+            }
             .padding(Spacing.screenMargin)
             .frame(maxHeight: .infinity)
             .background(Theme.backgroundSheet)

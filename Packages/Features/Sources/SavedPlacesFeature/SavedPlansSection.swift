@@ -3,7 +3,7 @@ import Localization
 import OnsarjDomain
 import SwiftUI
 
-/// "Kayıtlı planlar": planların kartları, en yeni başta. Liste boşsa planın nasıl kaydedileceği anlatılır; ilk
+/// "Kayıtlı planlar" sekmesi: planların kartları, en yeni başta. Liste boşsa planın nasıl kaydedileceği anlatılır; ilk
 /// yükleme başarısızsa hata ve "Tekrar dene".
 struct SavedPlansSection: View {
     let model: SavedPlansModel
@@ -11,33 +11,30 @@ struct SavedPlansSection: View {
     let onMore: (SavedPlan) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            SavedSectionTitle("saved.plans.title")
-            Group {
-                switch model.state {
-                case .loading:
-                    ProgressView()
-                        .frame(maxWidth: .infinity, minHeight: Spacing.xxxl)
-                case .failed:
-                    RetryMessage(
-                        Text("saved.plans.loadFailed", bundle: .onsarj),
-                        retryTitle: Text("common.retry", bundle: .onsarj),
-                        onRetry: { Task { await model.load() } }
-                    )
-                case .loaded(let plans) where plans.isEmpty:
-                    emptyCard
-                case .loaded(let plans):
-                    LazyVStack(spacing: Spacing.md) {
-                        ForEach(plans) { plan in
-                            PlanCard(
-                                plan: plan, title: plan.name, dateKey: "saved.plans.savedOn",
-                                identifier: "savedPlans", onOpen: { onOpen(plan) }, onMore: { onMore(plan) })
-                        }
+        Group {
+            switch model.state {
+            case .loading:
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: Spacing.xxxl)
+            case .failed:
+                RetryMessage(
+                    Text("saved.plans.loadFailed", bundle: .onsarj),
+                    retryTitle: Text("common.retry", bundle: .onsarj),
+                    onRetry: { Task { await model.load() } }
+                )
+            case .loaded(let plans) where plans.isEmpty:
+                emptyCard
+            case .loaded(let plans):
+                LazyVStack(spacing: Spacing.md) {
+                    ForEach(plans) { plan in
+                        PlanCard(
+                            plan: plan, title: plan.name, dateKey: "saved.plans.savedOn",
+                            identifier: "savedPlans", onOpen: { onOpen(plan) }, onMore: { onMore(plan) })
                     }
                 }
             }
-            .padding(.horizontal, Spacing.screenMargin)
         }
+        .padding(.horizontal, Spacing.screenMargin)
     }
 
     private var emptyCard: some View {

@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// İki ayrı öğedir. Arama alanı kalan genişliği doldurur; arama alanı gibi görünür ama bir
 /// düğmedir: metin almaz, klavye açmaz, alt sayfayı büyütmez. Dokunulduğunda `onSearch` çağrılır
-/// ve arama ayrı bir ekranda açılır (K-25). VoiceOver'da yer tutucu metniyle düğme olarak okunur. Kayıtlı planlar
+/// ve arama ayrı bir ekranda açılır (K-25). Köşeleri arama ekranındaki alan gibi tam yuvarlaktır (kapsül).
+/// VoiceOver'da yer tutucu metniyle düğme olarak okunur. Kayıtlı planlar
 /// butonu daire biçimindedir ve yüksekliği arama alanınınkine eşittir; yazı büyüdükçe birlikte büyür
 /// (`MapSearchBarLayout`).
 struct MapSearchBar: View {
@@ -53,7 +54,8 @@ struct MapSearchBar: View {
         .accessibilityLabel(Text("home.action.savedPlans", bundle: .onsarj))
     }
 
-    private var fieldShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Radius.field)
+    /// Arama ekranındaki kapsül alanla aynı köşe: yüksekliğin yarısı, yazı büyüse de kenarlar tam yuvarlak kalır.
+    private var fieldShape: Capsule {
+        Capsule()
     }
 }

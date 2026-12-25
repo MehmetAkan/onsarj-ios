@@ -2,9 +2,11 @@ import SwiftUI
 
 /// Simge ve etiketten oluşan çip: ana sayfadaki kategori şeridi gibi.
 ///
-/// Zemin `Theme.backgroundCard`, köşe `Radius.chip`, etiket `Typography.secondary` ve
-/// `Theme.textSecondary`. Görsel yüksekliği küçük olabilir; dokunma alanı en az
-/// `Spacing.minTapTarget`'tır. VoiceOver etiketi görünen metindir.
+/// Zemin `Theme.backgroundCard`, kapsül biçiminde (arama alanıyla aynı tam yuvarlak köşe); simge ve etiket
+/// `Typography.secondary` ve `Theme.textSecondaryStrong`. Genişlik içeriğe göre değişir. Simgenin kutusunda
+/// kendi iç boşluğu olduğu için soldaki dolgu bu kadar küçüktür (`iconSideBearing`); böylece simgenin çizgisinden
+/// sol kenara ve yazının bittiği yerden sağ kenara kalan boşluk göze eşit olur. Görsel yüksekliği küçük olabilir;
+/// dokunma alanı en az `Spacing.minTapTarget`'tır. VoiceOver etiketi görünen metindir.
 ///
 /// `DetentSheet` içinde, sayfa sürüklenirken dokunuşu tetiklemez.
 ///
@@ -17,6 +19,12 @@ public struct CategoryChip: View {
     private let action: () -> Void
 
     @Environment(\.isSheetDragInProgress) private var isSheetDragInProgress
+    /// Simge kutusunun (`AppIcon`) çizginin solunda bıraktığı iç boşluğun, yazının sağdaki boşluğundan fazlası (1 pt).
+    /// Sol dolgudan düşülür ki simge çizgisinden sol kenara ve yazının bittiği yerden sağ kenara kalan boşluk göze
+    /// eşit olsun (proje sahibinin isteği; 4 pt ızgarasından bilinçli sapma). Ölçüm, varsayılan yazı boyutunda:
+    /// Kafeler ve Camiler'de iki yan 12,3 pt / 12,5 pt. Çatal-bıçak gibi dar simgelerde sol taraf ~1 pt fazla kalır.
+    /// Simge yazıyla büyüdüğü için yazı boyutuyla ölçeklenir.
+    @ScaledMetric(relativeTo: .subheadline) private var iconSideBearing = Spacing.xs / 4
 
     /// - Parameters:
     ///   - titleKey: Etiketin String Catalog anahtarı.
@@ -51,10 +59,11 @@ public struct CategoryChip: View {
                     .lineLimit(1)
             }
             .font(Typography.secondary)
-            .foregroundStyle(Theme.textSecondary)
+            .foregroundStyle(Theme.textSecondaryStrong)
             .padding(.vertical, Spacing.sm)
-            .padding(.horizontal, Spacing.md)
-            .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.chip))
+            .padding(.leading, Spacing.md - iconSideBearing)
+            .padding(.trailing, Spacing.md)
+            .background(Theme.backgroundCard, in: Capsule())
             .frame(minHeight: Spacing.minTapTarget)
             .contentShape(Rectangle())
         }

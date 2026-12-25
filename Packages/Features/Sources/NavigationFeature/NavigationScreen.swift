@@ -156,7 +156,7 @@ public struct NavigationScreen<MenuPage: View>: View {
     @ViewBuilder
     private var topContent: some View {
         if let maneuver = model.session.status.maneuver {
-            ManeuverBanner(maneuver: maneuver)
+            NavigationTopBar(maneuver: maneuver, speed: model.session.status.speed)
         } else if model.session.status.phase == .routing {
             routingBanner
         }

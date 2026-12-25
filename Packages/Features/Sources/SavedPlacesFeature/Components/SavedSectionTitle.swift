@@ -2,7 +2,7 @@ import DesignSystem
 import Localization
 import SwiftUI
 
-/// Bölüm başlığı: "Kayıtlı yerler", "Kayıtlı planlar". Bölümün bir eylemi varsa (ör. "Yer ekle") başlığın sağında
+/// Bölüm başlığı: "Kayıtlı yerler". Bölümün bir eylemi varsa (ör. "Yer ekle") başlığın sağında
 /// yuvarlak simge düğmesi olarak durur; kaydırılan içerikten bağımsız olarak her zaman görünür.
 struct SavedSectionTitle: View {
     /// Başlığın sağındaki eylem.

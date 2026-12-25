@@ -133,6 +133,164 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 143 — Kaydedilenler: kesik yer kartı ve plan sekmeleri
+2026-12-25
+
+**Ne yapıldı**
+- Kayıtlı yer kartları daraldı: her kart kaydırma alanının 4/11'i (önceden 4/9). Kenar boşluğuyla iki kart tam,
+  üçüncünün yarısından biraz fazlası görünür; kesik kart satırın kaydığını belli eder. Oran ekran genişliğine göre
+  çalışır, SE'de de aynı etki olur. Yalnızca ev ve iş varsa (iki kart) kesik kart çıkmaz.
+- "Kayıtlı planlar" ve "Son planlar" alt alta duran iki bölüm yerine tek sekme denetimiyle seçilir. Başlıkları kalktı,
+  sekme başlık görevini görür. Açılışta "Kayıtlı planlar" seçilidir, seçim saklanmaz. İki liste ekran açılınca birlikte
+  yüklenir; yükleniyor, boş ve hata durumları her sekmede önceki gibidir.
+- Sekme mevcut `SegmentedControl` ile çizilir. Bileşene isteğe bağlı simge (`Segment(_, title:, icon:)`) ve biçim
+  (`style: .rounded` varsayılan, `.capsule`) eklendi. Varsayılan değişmedi; Ayarlar ve Plan seçeneklerindeki kullanımlar
+  aynı görünür.
+- Yeni simge adı `AppIcon.savedPlansTab` (Tabler `heart`); "Son planlar" sekmesi `AppIcon.history`.
+
+**Dosyalar**
+- Değişen: `Packages/Core/Sources/DesignSystem/Components/SegmentedControl.swift`,
+  `Packages/Core/Sources/DesignSystem/AppIcon.swift`,
+  `Packages/Features/Sources/SavedPlacesFeature/SavedItemsView.swift`,
+  `Packages/Features/Sources/SavedPlacesFeature/SavedPlacesSection.swift`,
+  `Packages/Features/Sources/SavedPlacesFeature/SavedPlansSection.swift`,
+  `Packages/Features/Sources/SavedPlacesFeature/RecentPlansSection.swift`,
+  `Packages/Features/Sources/SavedPlacesFeature/Components/SavedSectionTitle.swift` (yalnızca açıklama),
+  `OnsarjUITests/SavedPlansPresentationTests.swift`
+
+**Kararlar**
+- Sekme metinleri mevcut `saved.plans.title` ("Kayıtlı planlar") ve `saved.recent.title` ("Son planlar");
+  `Localizable.xcstrings` değişmedi. Görseldeki "Kaydedilen planlar" yerine mevcut ad korundu.
+- Kayıtlı planlar sekmesinde kalp simgesi görseldeki gibi kullanıldı. **Açık:** uygulamada kalp istasyon favorisi
+  anlamında, Kaydedilenler'in kendi simgesi yer imi. Proje sahibi yer imi derse yalnızca `AppIcon.savedPlansTab`'ın
+  kaynağı değişir (`bookmarks`).
+- Renk token'ı eklenmedi: zemin `backgroundCard`, seçili parça `actionPrimary` / `onActionPrimary`.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core ✓ (84 test), Features ✓ (14 test). Süre: `lint 0:04 · build 0:09 ·
+  tests(Core) 0:07 · tests(Features) 0:36 · toplam 0:56`. Kart oranı değiştikten sonraki ikinci koşuda lint, başka bir
+  işin commit edilmemiş `Packages/Features/Tests/FeaturesTests/TempTopBarSnapshotTests.swift` dosyası yüzünden kaldı;
+  bu adımın dosyalarında lint hatası yok, derleme ✓ (`build 0:13`).
+- `verify.sh ui SavedPlansPresentationTests` (iOS 27, iPhone 17): 3 test ✓, `build 0:12 · ui 3:32 · toplam 3:44`.
+  Yeni `testPlaceRowAndPlanTabs` üç yer kaydeder, üçüncü kartın kenarda kesik olduğunu, sekme geçişini ve görünen listeyi
+  denetler; son kart oranıyla tek başına yeniden koşuldu ✓ (`build 0:10 · ui 1:09 · toplam 1:20`).
+- Açık ve koyu temada iki sekmenin ekran görüntüsü alındı. Koyu tema: simülatör koyuya alınıp yeniden başlatıldı,
+  `verify.sh ui SavedPlansPresentationTests/testPlaceRowAndPlanTabs` ✓ (`build 0:28 · ui 1:18 · toplam 1:47`), sonra
+  açığa döndürüldü. Seçili sekme koyuda beyaz zemin, koyu yazı.
+- iOS 18 (iPhone 16, iOS 18.5): aynı test, aynı derlemeyle `xcodebuild test-without-building` ✓ (54 sn); tek ekran
+  görüntüsünde kesik kart ve sekme iOS 27 ile aynı.
+
+**Bilinen eksikler**
+- Commit edilmedi.
+- Simge kararı (kalp / yer imi) proje sahibine sorulacak; şimdilik görseldeki kalp.
+
+**Sıradaki adım**
+- TestFlight sürümü (ayrı iş).
+
+---
+
+## Adım 142 — Ana sayfa arama alanı ve kategori kartları: kapsül köşe
+2026-12-25
+
+**Ne yapıldı**
+- Ana sayfa alt sayfasındaki arama alanı (`MapSearchBar`) `Radius.field` köşeli dikdörtgen yerine kapsül çizildi:
+  köşe yarıçapı yüksekliğin yarısı. Yeni arama ekranındaki kapsül alan (`SearchTopBar`, `isCapsule`) da aynı kuralla
+  çizilir, iki alanın köşesi artık aynı. Yazı büyüyüp alan uzasa da kenarlar tam yuvarlak kalır.
+- Yükseklik, renk, boşluk ve "Kayıtlı planlar" dairesi değişmedi (istenen yalnızca köşe).
+- Arama alanının altındaki kategori kartları (`CategoryChip`): köşe `Radius.chip` yerine kapsül; simge ve yazı rengi
+  `textSecondary` yerine bir kademe koyu `textSecondaryStrong` (yeni token yok); sağ dolgu `Spacing.md`, sol dolgu
+  `Spacing.md - iconSideBearing` (1 pt, yazıyla ölçeklenir). Proje sahibi iki yanın göze eşit olmasını istediği
+  için 4 pt ızgarasından bilinçli sapma; gerekçe kodda. Ölçüm (iPhone 17, varsayılan yazı): simge çizgisinden sol
+  kenara / yazının sonundan sağ kenara Kafeler 12,3 / 12,7 pt, Camiler 12,3 / 12,3 pt, Restoranlar 14 / 12,7 pt
+  (çatal-bıçak simgesi dar çizildiği için). Kartlar zaten içeriği kadar geniş.
+- `CategoryChip` ortak bileşen olduğundan aynı görünüm eski arama sayfasındaki "Kayıtlı yerler" çiplerine
+  (`SavedPlacesChips`) de yansır.
+
+**Dosyalar**
+- Değişen: `Packages/Features/Sources/HomeMapFeature/Components/MapSearchBar.swift`,
+  `Packages/Core/Sources/DesignSystem/Components/CategoryChip.swift`
+
+**Kararlar**
+- Yeni token açılmadı; kapsül şekli SwiftUI'nin `Capsule`'üdür, arama ekranındaki `fieldHeight / 2` ile aynı sonucu verir.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Features testleri ✓ (24 test). Süre: `lint 0:04 · build 0:09 · tests(Features) 0:28 · toplam 0:42`.
+- Kartlar için `verify.sh quick` (son hali): `lint 0:04 · build 0:15 · tests(Core) 0:04 · toplam 0:23`.
+- `verify.sh ui SearchPresentationTests` ✓ (`CategoryChip` kullanan arama ekranı): `build 0:19 · ui 3:03 · toplam 3:23`.
+- Ana sayfa iPhone 17 (iOS 27) simülatöründe açık ve koyu temada görüntülendi.
+
+**Bilinen eksikler**
+- Yok.
+
+**Sıradaki adım**
+- TestFlight için yeni sürüm (ayrı iş).
+
+---
+
+## Adım 141 — Navigasyonda küçük yön kartı ve hız göstergesi
+2026-12-25
+
+**Ne yapıldı**
+- Üstteki geniş manevra bandı, sol üstte küçük bir yön kartına döndü: ok ve manevraya kalan mesafe, altında yalnızca
+  girilecek yolun kısa adı ya da numarası ("3150. Sok.", "Akçam Cad.", "O-4"). Talimat cümlesi kartta yazılmaz,
+  VoiceOver onu okur. Adsız yolda kart yalnızca ok ve mesafedir. Kart en çok 240 pt genişler, hız göstergesine doğru
+  büyümez; sığmayan uzun adın sondaki kelimeleri atılır, kelime bölünmez. Zemin bugünkü bulanık malzemedir.
+- Yol adı kısaltması `NavigationEngine`'de (`RoadNameAbbreviation`): sokak/sokağı → Sok., cadde/caddesi → Cad.,
+  bulvar → Bul., mahalle → Mah., meydan → Mey.; ad yoksa yol numarası (SDK'nın sıradaki adımının `names`/`codes`).
+- Kartın altında, gerektiğinde ince bir çizgi ve ikonlu tek satır ek bilgi (`NavigationManeuver.Note`), öncelik
+  sırasıyla: dönel kavşak çıkışı ("Dönel kavşakta 2. çıkış", `exitIndex`), varışta hedefin yanı ("Hedef sağda"),
+  iki manevra 18 sn'den yakınsa ikincinin oku ve "Hemen ardından" (`followOnStep`; Mapbox'ın kendi arayüzündeki
+  eşik). Hiçbiri yoksa satır görünmez. Büyük yazıda satır ikinci satıra geçer, çıkış numarası kesilmez.
+- Sağ üstte hız göstergesi: üstte aracın hızı, altında ona hafifçe binen yolun hız sınırı (km/sa). Normal hızda yön
+  kartıyla aynı yarı saydam, bulanık zemin ve yazı rengi; sınır aşılınca hemen kırmızı zemin, beyaz yazı (ses ve
+  tolerans yok); sınır dairesi beyaz zeminde koyu sayı. Sınır dairesinin hız dairesi altında kalan payı oyulur,
+  böylece yarı saydam zeminin arkasında beyaz şerit görünmez. İki açık daire ayrılsın diye hız dairesi sınır
+  dairesinin üstüne yumuşak bir gölge düşürür (`speedOverlapShadow`, sınır dairesinin içine kırpılı). Araç dururken
+  "0"; hız ölçülemezse hız dairesi, sınır bilinmezse sınır dairesi görünmez (tahmin edilmez). Üç haneli sayılar bir
+  kademe küçük yazılır. Hız SDK'nın ham konumundan (`location.speed`, eksi değer = geçersiz), sınır
+  `MapMatchingState.speedLimit`'ten gelir; mil/sa sınırı km/sa'ya çevrilir.
+
+**Dosyalar**
+- Eklenen: `NavigationEngine/NavigationSpeed.swift`, `NavigationEngine/RoadNameAbbreviation.swift`,
+  `NavigationFeature/Components/NavigationTopBar.swift`, `NavigationFeature/Components/SpeedIndicator.swift`,
+  `MapboxKitTests/NavigationSpeedTests.swift`, `MapboxKitTests/ManeuverNoteTests.swift`,
+  `OnsarjUITests/NavigationTopBarPresentationTests.swift`
+- Değişen: `NavigationEngine/NavigationStatus.swift` (`speed`; `NavigationManeuver.roadName`, `note`),
+  `NavigationEngine/ManeuverMapper.swift`, `NavigationEngine/NavigationTracker.swift`,
+  `NavigationEngine/NavigationSession.swift`, `NavigationFeature/Components/ManeuverBanner.swift`,
+  `NavigationFeature/NavigationScreen.swift`, `DesignSystem/SemanticColors.swift` (`speedLimitSurface`,
+  `onSpeedLimit`, `speedOverLimit`, `onSpeedOverLimit`, `speedOverlapShadow`),
+  `DesignSystem/Typography.swift` (`numericLargeCompact`), `Localizable.xcstrings` (`navigation.speed.*`,
+  `navigation.maneuver.note.*`)
+
+**Kararlar**
+- Koordinatör aracılığıyla proje sahibinin kararları (2026-12-25): aşımda renk hemen değişir, ses ve tolerans yok;
+  dururken "0", ölçülemezse gizli; sınır bilinmezse gizli, tahmin yok; yalnızca telefon (CarPlay şimdilik yok);
+  birim her zaman km/sa; kart zemini bulanık malzeme (mavi değil); şeritler bu sürümde yok. Mehmet v3 tasarımını
+  onayladı (2026-12-25). Normal hız rengi önce mavi, sonra antrasit denendi; Mehmet son olarak yön kartıyla aynı
+  bulanık zemini istedi (2026-12-25).
+
+**Doğrulama**
+- `verify.sh quick`: geçti. `lint 0:03 · build 0:22 · tests(Core) 0:06 · tests(Features) 0:21 · toplam 0:53`;
+  MapboxKit birim testleri (23 test, 5 grup) önceki koşuda geçti.
+- `verify.sh ui NavigationTopBarPresentationTests` (iOS 27, iPhone 17): geçti, `build 0:22 · ui 0:46 · toplam 1:09`.
+  Kart sol kenar boşluğundan başlıyor, en çok 240 pt; gösterge sağ kenarda; ikisi üstten hizalı, binmiyor.
+- iOS 18 denetimi (iPhone 16, iOS 18.5; `xcodebuild test-without-building`, aynı derleme): aynı test geçti, ekran
+  görüntüsü iOS 27 ile aynı.
+- SE / Pro Max × Large / xxxLarge matrisi ImageRenderer görüntüleriyle açık ve koyu temada kontrol edildi. Bulanık
+  zemin gerçek haritada iki temada (UI testi, koyu tema simülatör yeniden başlatılarak) görüldü; iki dairenin birlikte
+  hali örnek veriyle gerçek harita görüntüsünün üstünde çizildi.
+
+**Bilinen eksikler**
+- Türkiye'de hız sınırı verisinin kapsamı ve ek bilgi satırının (kavşak çıkışı, hemen ardından) yolda gerçekten
+  çıktığı gerçek sürüşte görülmedi; simülasyonda sınır verisi gelmedi.
+- CarPlay'de kısa ad ve hız göstergesi yok (kapsam dışı bırakıldı).
+
+**Sıradaki adım**
+- Commit/push onayı. Ardından gerçek sürüşte hız sınırı ve ek bilgi satırının denetimi.
+
+---
+
 ## Adım 140 — Yeni arama başlangıç ekranı (ana sayfa ve navigasyon) ve "Son arananlar"
 2026-12-25
 

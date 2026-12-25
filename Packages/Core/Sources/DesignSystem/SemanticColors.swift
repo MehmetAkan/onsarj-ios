@@ -254,6 +254,24 @@ public enum Theme {
     /// parçayı rotanın kendi renginde çizer). Geçilen yolun grisinden ayrılır.
     public static let trafficUnknown = Color(light: Palette.blue400, dark: Palette.blue400)
 
+    // MARK: - Navigasyon: hız göstergesi
+
+    /// Hız sınırı dairesinin zemini. Trafik levhası gibi iki temada da beyazdır.
+    public static let speedLimitSurface = Color(light: .white, dark: .white)
+
+    /// Hız sınırı dairesindeki sayı; beyaz zeminde, iki temada aynı.
+    public static let onSpeedLimit = Color(light: Palette.gray950, dark: Palette.gray950)
+
+    /// Hız dairesinin altındaki sınır dairesine düşen gölge; iki açık daire üst üste gelince ayrılsın diye
+    /// `shadowFloating`'den koyu.
+    public static let speedOverlapShadow = Color(light: .black.opacity(0.3), dark: .black.opacity(0.55))
+
+    /// Araç hız sınırının üstündeyken hız dairesinin zemini.
+    public static let speedOverLimit = Color(light: Palette.red500, dark: Palette.red500)
+
+    /// Hız sınırı aşılmışken hız dairesindeki sayı.
+    public static let onSpeedOverLimit = Color(light: .white, dark: .white)
+
     /// Yolculuk çubuğunun geçilmiş kısmı.
     public static let routeTraveled = Color(light: Palette.gray200, dark: Palette.ink3)
 

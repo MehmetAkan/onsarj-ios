@@ -181,7 +181,7 @@ public final class NavigationSession {
             .sink { [weak self] state in MainActor.assumeIsolated { self?.update(banner: state.visualInstruction) } }
             .store(in: &subscriptions)
         navigation.locationMatching
-            .sink { [weak self] state in MainActor.assumeIsolated { self?.update(location: state.enhancedLocation) } }
+            .sink { [weak self] state in MainActor.assumeIsolated { self?.update(matching: state) } }
             .store(in: &subscriptions)
         navigation.waypointsArrival
             .sink { [weak self] status in MainActor.assumeIsolated { self?.handle(arrival: status.event) } }
@@ -225,9 +225,12 @@ public final class NavigationSession {
         refresh(phase: status.phase)
     }
 
-    private func update(location: CLLocation) {
+    /// Eşlenen konum ve hız. Hız ham konumdan alınır: eşlenen konumun hızı ölçülemediğinde 0 görünür.
+    private func update(matching state: MapMatchingState) {
+        let location = state.enhancedLocation
         tracker.location = GeoCoordinate(
             latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+        tracker.speed = NavigationSpeed(metersPerSecond: state.location.speed, limit: state.speedLimit.value)
         if request != nil { refresh(phase: status.phase) }
     }
 
