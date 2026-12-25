@@ -11,17 +11,9 @@ import SwiftUI
 struct ManeuverBanner: View {
     let maneuver: NavigationManeuver
 
-    private static let icons: [NavigationManeuver.Kind: AppIcon] = [
-        .straight: .maneuverStraight, .slightLeft: .maneuverSlightLeft, .left: .maneuverLeft,
-        .sharpLeft: .maneuverLeft, .slightRight: .maneuverSlightRight, .right: .maneuverRight,
-        .sharpRight: .maneuverRight, .uTurn: .maneuverUTurn, .roundabout: .maneuverRoundabout,
-        .merge: .maneuverMerge, .exitLeft: .maneuverSlightLeft, .exitRight: .maneuverSlightRight,
-        .arrive: .routeDestination,
-    ]
-
     var body: some View {
         HStack(alignment: .center, spacing: Spacing.lg) {
-            (Self.icons[maneuver.kind] ?? .maneuverStraight)
+            maneuver.kind.icon
                 .font(Typography.display)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.xs) {

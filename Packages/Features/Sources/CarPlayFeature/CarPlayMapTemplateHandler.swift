@@ -4,11 +4,16 @@ import CarPlayKit
 /// Harita şablonunun bildirimleri: kaydırma kipi, yön düğmeleri ve aracın dokunmatik ekranındaki hareketler.
 /// Dokunma hareketleri yalnızca haritayı kaydırmak ve yakınlaştırmak için kullanılır (Apple'ın kuralı). Eğim ve
 /// döndürme hareketleri ana haritada kullanılmaz: harita kuzey yukarı ve düz bakar.
+///
+/// Navigasyonda: uygulama arka plandayken manevralar araçta bildirim olarak gösterilir; araç kendi navigasyonunu
+/// başlatırsa (`mapTemplateDidCancelNavigation`) bizimki hemen bırakılır (Apple'ın kuralı).
 @MainActor
 final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
     private let screen: CarPlayMapScreen
     /// Kaydırma kipi açıldı (`true`) veya kapandı (`false`).
     var onPanningChanged: (Bool) -> Void = { _ in }
+    /// Araç navigasyonu iptal etti (kendi navigasyonu başladı).
+    var onNavigationCancelled: () -> Void = {}
 
     init(screen: CarPlayMapScreen) {
         self.screen = screen
@@ -49,5 +54,21 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
         velocity: CGFloat
     ) {
         screen.model.zoomGestureChanged(scale: scale)
+    }
+
+    func mapTemplateDidCancelNavigation(_ mapTemplate: CPMapTemplate) {
+        onNavigationCancelled()
+    }
+
+    func mapTemplate(_ mapTemplate: CPMapTemplate, shouldShowNotificationFor maneuver: CPManeuver) -> Bool {
+        true
+    }
+
+    func mapTemplate(
+        _ mapTemplate: CPMapTemplate,
+        shouldUpdateNotificationFor maneuver: CPManeuver,
+        with travelEstimates: CPTravelEstimates
+    ) -> Bool {
+        true
     }
 }

@@ -24,7 +24,6 @@ struct RootView: View {
 
     @State private var router: AppRouter
     /// "Sürüş" ile açılan navigasyon ekranı.
-    @State private var drive = DriveCoordinator()
     /// İstasyon sayfasının kademesi; sayfanın üst kenarı yalnızca orta kademedeyken haritaya bildirilir.
     @State private var stationSheetDetent: PresentationDetent = .medium
     /// Kısa yer kartının içerik yüksekliği; ölçülene kadar `nil` (sayfa o arada orta kademede açılır).
@@ -109,7 +108,7 @@ struct RootView: View {
             RouteSheet(dependencies: dependencies, router: router, onStartDriving: startDriving)
         }
         .driving(
-            drive, dependencies: dependencies,
+            dependencies.drive, dependencies: dependencies,
             canResume: router.flow == .home && dependencies.authGate.access == .registered)
     }
 
@@ -287,7 +286,7 @@ struct RootView: View {
 
     /// "Sürüş": plan bırakılır ve Hedefler kapanır; navigasyon Hedefler kapandıktan sonra açılır.
     private func startDriving(_ plan: RoutePlan) {
-        drive.request(plan)
+        dependencies.drive.request(plan)
         router.closeRoute()
     }
 
@@ -295,7 +294,7 @@ struct RootView: View {
     private func routeSheetDismissed() {
         router.presentPendingGarage()
         Task {
-            await drive.presentPending(dependencies: dependencies) { message in
+            await dependencies.drive.presentPending(dependencies: dependencies) { message in
                 router.homeToast = .error(message)
             }
         }

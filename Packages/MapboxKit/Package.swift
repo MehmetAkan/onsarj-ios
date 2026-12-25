@@ -36,6 +36,7 @@ let package = Package(
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "LocationKit", package: "Core"),
                 .product(name: "LiveActivityModels", package: "Core"),
+                .product(name: "DesignSystem", package: "Core"),
                 .product(name: "MapboxNavigationCore", package: "mapbox-navigation-ios"),
                 .product(name: "MapboxDirections", package: "mapbox-navigation-ios"),
             ]

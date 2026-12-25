@@ -1,3 +1,4 @@
+import CoreGraphics
 import OnsarjDomain
 import Testing
 
@@ -20,6 +21,9 @@ struct NavigationCameraControlTests {
         func follow(zoom: Double?) { followed.append(zoom) }
         func showRoute() { routeShown += 1 }
         func focus(on coordinate: GeoCoordinate) { focused.append(coordinate) }
+        var panned: [CGPoint] = []
+        var viewSize = CGSize(width: 800, height: 480)
+        func pan(byX dx: Double, y dy: Double) { panned.append(CGPoint(x: dx, y: dy)) }
         func show(zoom: Double) {
             shown.append(zoom)
             currentZoom = zoom
@@ -127,5 +131,16 @@ struct NavigationCameraControlTests {
         control.recenter()
         #expect(control.isFollowing)
         #expect(target.followed == [nil])
+    }
+
+    @Test("Kaydırma takibi bırakır ve haritaya gider; yeni rota kamerayı oynatmaz")
+    func pan() {
+        let (control, target) = make()
+        control.pan(byX: 40, y: -20)
+        control.routeDidChange()
+        #expect(!control.isFollowing)
+        #expect(target.panned == [CGPoint(x: 40, y: -20)])
+        #expect(target.followed.isEmpty)
+        #expect(control.viewSize == CGSize(width: 800, height: 480))
     }
 }

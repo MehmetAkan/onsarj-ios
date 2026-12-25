@@ -1,3 +1,4 @@
+import CoreGraphics
 import Observation
 import OnsarjDomain
 
@@ -58,6 +59,15 @@ public final class NavigationCameraControl {
         target?.focus(on: coordinate)
     }
 
+    /// Haritanın boyutu (nokta); harita kurulmadıysa sıfır. Yön düğmeleri kaydırmayı buna oranla verir.
+    public var viewSize: CGSize { target?.viewSize ?? .zero }
+
+    /// Takibi bırakır ve haritayı kaydırır (nokta; pozitif x sağa, pozitif y aşağı sürükleme gibi).
+    public func pan(byX dx: Double, y dy: Double) {
+        isFollowing = false
+        target?.pan(byX: dx, y: dy)
+    }
+
     /// Sürücü haritayı kaydırdı ya da döndürdü.
     func userDidBrowse() {
         isFollowing = false
@@ -106,4 +116,8 @@ protocol NavigationCameraTarget: AnyObject {
     func showRoute()
     /// Takibi bırakıp noktayı ekranın görünen kısmının ortasına getirir.
     func focus(on coordinate: GeoCoordinate)
+    /// Takibi bırakıp haritayı sürüklenmiş gibi kaydırır (nokta).
+    func pan(byX dx: Double, y dy: Double)
+    /// Haritanın boyutu (nokta).
+    var viewSize: CGSize { get }
 }

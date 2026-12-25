@@ -83,7 +83,7 @@ public final class MapCamera {
     /// Yakınlaştırma düğmelerinin bir basışta değiştirdiği kademe.
     static let zoomStep: Double = 1
     /// Yön düğmesinin bir basışta kaydırdığı pay: görünür alanın dörtte biri.
-    static let panFraction: Double = 0.25
+    public static let panFraction: Double = 0.25
 }
 
 extension MapCamera {

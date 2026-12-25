@@ -193,7 +193,11 @@ final class AppDependencies {
         planning.liveUpdates
     }
 
-    /// Uygulamanın tek navigasyon oturumu (CLAUDE.md 5.3 kural 5); telefon ekranı ve ileride CarPlay bunu dinler.
+    /// Navigasyon ekranının ve yolculuğun yöneticisi. Telefon sahnesi ve CarPlay sahnesi aynı örneği kullanır: araçta
+    /// "Bitir" telefondaki yolculuğu da bitirir.
+    private(set) lazy var drive = DriveCoordinator()
+
+    /// Uygulamanın tek navigasyon oturumu (CLAUDE.md 5.3 kural 5); telefon ekranı ve CarPlay bunu dinler.
     /// Debug'da `-onsarjNavigation simulated` konumu rota boyunca kendisi ilerletir (UI testleri ve masa başı deneme).
     private(set) lazy var navigationSession = NavigationSession(mode: Self.navigationMode)
 

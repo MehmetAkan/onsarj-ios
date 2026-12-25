@@ -133,6 +133,69 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 138 — CarPlay 3. adım: navigasyonu araç ekranına yansıtma
+2026-12-25
+
+**Ne yapıldı**
+- Apple CarPlay navigasyon yetkisini hesaba tanımladı (2026-12-25). Mehmet App ID'de yetkiyi açtı; `Config/App.xcconfig`'te
+  "yalnızca simülatör" koşulu kalktı (Mehmet'in izni). Cihaz derlemesi imzalanıyor; imzada ve Xcode'un yenilediği
+  profilde `com.apple.developer.carplay-maps` var. Apple'ın koşulları (pencerede yalnızca harita, yönlendirme
+  `CPManeuver` ile, başka CarPlay yetkisiyle birleşmez) plan ve kodla karşılaştırıldı, uyumlu.
+- Telefonda başlayan navigasyon araçta: tek navigasyon oturumu dinlenir (`CarPlayGuidance`). Rota hesaplanırken yolculuk
+  "yükleniyor" bekler; manevra kartı yalnızca dönüş değişince yenilenir; kalan süre ve mesafe yalnızca görünen değer
+  değişince gönderilir (`CarPlayTravelEstimate`); şarj durağında yolculuk bekler, varışta biter; yolda plan değişince
+  yenilenir; rota alınamazsa kapanır. Kalan süre telefondaki alt şeritle aynıdır (kalan şarj süreleri dahil,
+  `NavigationScreenModel.remainingTime`). Dönüş türlerinin Apple karşılığı (`maneuverType`) gösterge ekranı içindir.
+- Navigasyon sürerken araç penceresi navigasyon haritasına geçer (rota, konum göstergesi, takip kamerası;
+  `NavigationMap(ornaments: .mapOnly)`); harita düğmeleri, kaydırma ve iki parmak hareketi navigasyon kamerasını
+  yönetir (`NavigationCameraControl.pan`). Navigasyon bitince istasyon haritası kullanıcının konumuna döner.
+- Gezinme çubuğunda "Bitir": onaydan sonra telefondaki yolculuk da biter. Araç kendi navigasyonunu başlatırsa bizimki
+  hemen durur, yolculuk silinmez (telefonda sürdürülebilir; koordinatör onayı). Uygulama arka plandayken manevralar
+  araçta bildirim olarak çıkar. Bunun için `DriveCoordinator` `AppDependencies`'e taşındı (iki sahne aynı örnek).
+- Dönüş simgeleri tablosu `ManeuverBanner`'dan `NavigationEngine/NavigationManeuverIcon.swift`'e taşındı; telefon ve
+  araç aynı tabloyu kullanır (NavigationEngine → DesignSystem bağımlılığı, Mehmet'in izni).
+- Debug önizlemesi artık telefon uygulamasının üstünde küçük, sürüklenebilir, küçültülebilir bir panel; ayrı pencerede
+  durduğu için tam ekran navigasyonun da üstünde kalır. Manevra kartı, tahmin ve "Bitir" taklittir.
+
+**Dosyalar**
+- Eklenen: `Packages/Features/Sources/CarPlayFeature/CarPlayGuidance.swift`, `CarPlayGuidanceState.swift`,
+  `CarPlayTravelEstimate.swift`, `CarPlayManeuverType.swift`,
+  `Packages/MapboxKit/Sources/NavigationEngine/NavigationManeuverIcon.swift`,
+  `App/DebugFixtures/CarPlayPreview/CarPlayPreviewWindow.swift`, `Packages/Features/Tests/FeaturesTests/CarPlayGuidanceTests.swift`
+- Değişen: `Config/App.xcconfig`, `Packages/MapboxKit/Package.swift` (NavigationEngine → DesignSystem),
+  `NavigationEngine/NavigationMap.swift`, `NavigationEngine/NavigationCameraControl.swift`, `MapEngine/MapCamera.swift`
+  (`panFraction` public), `CarPlayKit/CarPlayMapModel.swift`, `CarPlayKit/CarPlayMapView.swift`,
+  `CarPlayFeature/CarPlayInterface.swift`, `CarPlayMapScreen.swift`, `CarPlayMapTemplateHandler.swift`,
+  `CarPlayButtonImage.swift`, `NavigationFeature/Components/ManeuverBanner.swift`,
+  `NavigationFeature/NavigationScreenModel.swift` (`end`, `close`, `remainingTime` public),
+  `App/Composition/AppDependencies.swift`, `App/RootView.swift`, `App/Scenes/CarPlaySceneDelegate.swift`,
+  `App/OnsarjApp.swift`, `App/DebugFixtures/CarPlayPreview/CarPlayPreview.swift`,
+  `Packages/MapboxKit/Tests/MapboxKitTests/NavigationCameraControlTests.swift`
+
+**Kararlar**
+- Aracın kendi navigasyonu başlarsa yolculuk iptal edilmez, telefonda yarıda kalır (koordinatör, Mehmet'in planına göre).
+- Sıradaki dönüşe kalan süre SDK'dan alınmıyor; manevra kartı yalnızca mesafeyi gösterir.
+- 4. adımda durak eylemleri pencereye çizilmeyecek, Apple'ın uyarı/liste şablonlarıyla verilecek (Apple koşulu).
+- Yeni metin eklenmedi; "Bitir" onayı telefondaki `navigation.end.*` metinlerini kullanır.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Features 49 test ✓, MapboxKit 43 test ✓.
+  `lint 0:03 · build 0:17 · tests(Features) 0:32 · tests(MapboxKit) 0:22 · toplam 1:15`
+- Simülatör (iPhone 17, iOS 27, fixture backend, simüle konum): Antalya → Gaziantep navigasyonu başlatıldı; araç
+  panelinde rota, manevra kartı ve telefonla aynı varış/kalan süre; açık ve koyu tema; paneldeki "Bitir" telefondaki
+  navigasyonu da kapattı. İki harita ölçümü (simülatör, 12 sn örnek): navigasyon sürerken panel kapalı ~%30 CPU,
+  ~975 MB; panel açık ~%38 CPU, ~1.070 MB (ikinci harita ≈ +8 puan CPU, +95 MB bellek). Gerçek cihazda ölçülmeli.
+- Cihaz derlemesi (Debug, `generic/platform=iOS`) imzalandı, yetki imzada ve profilde.
+
+**Bilinen eksikler**
+- Gerçek CarPlay ekranında deneme Mehmet'te (araba ya da CarPlay Simulator). Manevra kartı, bildirimler ve şablon
+  düğmeleri yalnızca orada doğrulanabilir.
+- Sesli yönlendirmenin ses oturumu (Apple'ın `voicePrompt` kuralı) 4. adımda.
+- Şerit bilgisi yok (Mapbox'tan şerit verisi alınmıyor).
+
+**Sıradaki adım**
+- CarPlay 4. adım: şarj durağında araçta "Şarja başla" / "Durağı atla" / "Şarj bitti" (Apple şablonlarıyla).
+
 ## Adım 137 — CarPlay 2. adım: araç ekranında harita
 2026-12-24
 

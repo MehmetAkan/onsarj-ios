@@ -27,12 +27,8 @@ struct OnsarjApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            if CarPlayPreview.isRequested {
-                CarPlayPreview(dependencies: dependencies)
-                    .task { await dependencies.startBackend() }
-            } else {
-                mainContent
-            }
+            mainContent
+                .onAppear { CarPlayPreviewWindow.installIfRequested(dependencies: dependencies) }
             #else
             mainContent
             #endif

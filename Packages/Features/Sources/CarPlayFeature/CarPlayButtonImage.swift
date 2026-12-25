@@ -2,17 +2,19 @@ import DesignSystem
 import SwiftUI
 import UIKit
 
-/// `CPMapButton` simgesi: `AppIcon`'un açık ve koyu tema sürümü tek görselde (`UIImageAsset`). Araç ekranı kendi
+/// Araç ekranı simgesi (`CPMapButton`, manevra kartı): `AppIcon`'un açık ve koyu tema sürümü tek görselde
+/// (`UIImageAsset`). Araç ekranı kendi
 /// temasına uyanı seçer. Görsel, aracın ekran ölçeğinde çizilir (`CPInterfaceController.carTraitCollection`).
 @MainActor
 enum CarPlayButtonImage {
-    static func make(_ icon: AppIcon, scale: CGFloat) -> UIImage {
+    /// - Parameter font: Simgenin boyutu; düğmelerde `Typography.button`, manevra kartında daha büyük.
+    static func make(_ icon: AppIcon, scale: CGFloat, font: Font = Typography.button) -> UIImage {
         let asset = UIImageAsset()
         for style in [UIUserInterfaceStyle.light, .dark] {
             let renderer = ImageRenderer(
                 content:
                     icon
-                    .font(Typography.button)
+                    .font(font)
                     .foregroundStyle(Theme.textPrimary)
                     .environment(\.colorScheme, style == .dark ? .dark : .light)
             )

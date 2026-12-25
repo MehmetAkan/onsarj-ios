@@ -1,6 +1,7 @@
 import CarPlay
 import CarPlayKit
 import CoreLocation
+import NavigationEngine
 import OnsarjDomain
 import SwiftUI
 
@@ -11,16 +12,19 @@ public final class CarPlayMapScreen {
     let model: CarPlayMapModel
 
     /// - Parameters:
+    ///   - navigation: Uygulamanın tek navigasyon oturumu; araç yalnızca dinler.
     ///   - stationRepository: İstasyonların kaynağı.
     ///   - locationUpdates: Kullanıcının konum akışı; izin yokken bekler. Araçta izin istenmez.
     ///   - initialRegion: Konum gelene kadar gösterilen bölge.
     public init(
+        navigation: NavigationSession,
         stationRepository: any StationRepository,
         locationUpdates: @escaping () -> AsyncStream<CLLocation>,
         initialRegion: GeoBoundingBox?
     ) {
         model = CarPlayMapModel(
-            stationRepository: stationRepository, locationUpdates: locationUpdates, initialRegion: initialRegion)
+            navigation: navigation, stationRepository: stationRepository, locationUpdates: locationUpdates,
+            initialRegion: initialRegion)
     }
 
     /// Haritanın SwiftUI görünümü; açık/koyu tema ortamdan gelir.

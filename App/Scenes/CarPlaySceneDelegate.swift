@@ -1,6 +1,7 @@
 import CarPlay
 import CarPlayFeature
 import LocationKit
+import NavigationFeature
 import UIKit
 
 /// Araç ekranının sahnesi (`AppDelegate` tanımlar). Telefon sahnesi SwiftUI'da kalır; bu sahne
@@ -19,9 +20,13 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             interfaceController: interfaceController,
             window: window,
             contentStyle: templateApplicationScene.contentStyle,
+            navigation: dependencies.navigationSession,
             stationRepository: dependencies.stationRepository,
             locationUpdates: { [locationSource = dependencies.locationSource] in locationSource.locationUpdates() },
-            initialRegion: dependencies.initialMapRegion
+            initialRegion: dependencies.initialMapRegion,
+            remainingTime: { [drive = dependencies.drive] in drive.screen?.remainingTime },
+            onEndNavigation: { [drive = dependencies.drive] in Task { await drive.screen?.end() } },
+            onNavigationCancelled: { [drive = dependencies.drive] in drive.screen?.close() }
         )
         Task { await dependencies.startBackend() }
     }

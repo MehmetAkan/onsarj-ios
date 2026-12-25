@@ -114,6 +114,12 @@ public final class NavigationScreenModel {
         stopState = Self.initialStopState(state: journey.state, plan: plan, location: journey.lastCheckpoint)
     }
 
+    /// Hedefe kalan süre: sürüş ve kalan şarj süreleri (telefondaki alt şeritle aynı hesap, `NavigationSummary`).
+    /// Araç ekranının tahmini de bunu gösterir; iki ekran aynı süreyi söyler.
+    public var remainingTime: TimeInterval? {
+        NavigationSummary(status: session.status, stops: stops, forecast: liveForecast, now: .now).remainingTime
+    }
+
     /// Planın başlangıç dışındaki durakları; `NavigationRequest.stops` ile aynı sıra.
     var stops: [RoutePlanStop] {
         plan.stops.filter { $0.kind != .origin }
@@ -180,7 +186,7 @@ public final class NavigationScreenModel {
     }
 
     /// "Bitir" onaylandı: hedefe varıldıysa tamamlar, değilse iptal eder.
-    func end() async {
+    public func end() async {
         confirmingEnd = false
         let arrived = session.status.phase == .arrived
         stopListening()
@@ -189,7 +195,7 @@ public final class NavigationScreenModel {
     }
 
     /// Navigasyon başlatılamadı, kullanıcı kapattı: yolculuk sunucuda yarıda kalır, sonra sürdürülebilir.
-    func close() {
+    public func close() {
         stopListening()
         onClose()
     }

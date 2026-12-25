@@ -21,7 +21,16 @@ import UIKit
 ///
 /// `onPlaceTapped` verilirse haritadaki yer simgelerine (hastane, müze, AVM…) dokunuş, yerin adı ve simgenin
 /// koordinatıyla `RoutePoint` olarak bildirilir; adı olmayan simge yok sayılır.
+///
+/// `ornaments: .mapOnly` araç ekranı içindir: Apple'ın kuralı gereği pencerede yalnızca harita çizilir; pusula ve
+/// ölçek çubuğu gizlenir, Mapbox logosu ve kaynak gösterimi kalır (CLAUDE.md 7).
 public struct NavigationMap: UIViewRepresentable {
+    /// Haritanın süsleri: telefonda pusula dahil hepsi, araç ekranında yalnızca kaynak gösterimi.
+    public enum Ornaments: Sendable {
+        case standard
+        case mapOnly
+    }
+
     private let session: NavigationSession
     private let camera: NavigationCameraControl
     private let onInteraction: () -> Void
@@ -29,11 +38,13 @@ public struct NavigationMap: UIViewRepresentable {
     /// Haritanın üstünü ve altını kapatan alan, ekranın kenarından ölçülür; kamera konumu ve haritanın süsleri
     /// (pusula, Mapbox logosu ve kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
     private let obscuredInsets: SwiftUI.EdgeInsets
+    private let ornaments: Ornaments
 
     public init(
         session: NavigationSession,
         camera: NavigationCameraControl,
         obscuredInsets: SwiftUI.EdgeInsets = EdgeInsets(),
+        ornaments: Ornaments = .standard,
         onInteraction: @escaping () -> Void = {},
         onPlaceTapped: ((RoutePoint) -> Void)? = nil
     ) {
@@ -41,6 +52,7 @@ public struct NavigationMap: UIViewRepresentable {
         self.session = session
         self.camera = camera
         self.obscuredInsets = obscuredInsets
+        self.ornaments = ornaments
         self.onInteraction = onInteraction
     }
 
@@ -49,6 +61,7 @@ public struct NavigationMap: UIViewRepresentable {
 
     public func makeUIView(context: Context) -> NavigationMapContainer {
         let container = NavigationMapContainer()
+        container.ornaments = ornaments
         container.accessibilityIdentifier = Self.accessibilityIdentifier
         return container
     }
@@ -89,6 +102,7 @@ public final class NavigationMapContainer: UIView {
     /// Standard stili kök stil olarak yüklendiğinde yapılandırmasının içe aktarım kimliği.
     private static let basemapImport = "basemap"
     private let log = Log(.navigation)
+    var ornaments: NavigationMap.Ornaments = .standard
     /// Süren harita hareketleri ve bu dokunuş dizisinde görülen türler (`gestureChanged`).
     private var activeGestures = Set<ObjectIdentifier>()
     private var sequenceHadZoom = false
@@ -137,6 +151,11 @@ public final class NavigationMapContainer: UIView {
         options.compass.margins.y = padding.top
         options.logo.margins.y = padding.bottom
         options.attributionButton.margins.y = padding.bottom
+        if ornaments == .mapOnly {
+            options.compass.visibility = .hidden
+            options.scaleBar.visibility = .hidden
+        }
+        guard options != map.ornaments.options else { return }
         map.ornaments.options = options
     }
 
@@ -353,6 +372,17 @@ extension NavigationMapContainer: NavigationCameraTarget {
             .ease(
                 to: CameraOptions(zoom: CGFloat(zoom)), duration: Self.zoomAnimationDuration)
     }
+
+    func pan(byX dx: Double, y dy: Double) {
+        guard let mapView, let map = mapView.mapView.mapboxMap else { return }
+        setRotationEnabled(true)
+        mapView.navigationCamera.stop()
+        let size = mapView.bounds.size
+        let center = map.coordinate(for: CGPoint(x: size.width / 2 - dx, y: size.height / 2 - dy))
+        map.setCamera(to: CameraOptions(center: center))
+    }
+
+    var viewSize: CGSize { bounds.size }
 
     func focus(on coordinate: GeoCoordinate) {
         guard let mapView else { return }
