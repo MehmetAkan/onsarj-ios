@@ -1,5 +1,6 @@
 import CarPlay
 import CarPlayFeature
+import LocationKit
 import UIKit
 
 /// Araç ekranının sahnesi (`AppDelegate` tanımlar). Telefon sahnesi SwiftUI'da kalır; bu sahne
@@ -14,7 +15,14 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         to window: CPWindow
     ) {
         let dependencies = AppDependencies.shared
-        interface = CarPlayInterface(interfaceController: interfaceController, window: window)
+        interface = CarPlayInterface(
+            interfaceController: interfaceController,
+            window: window,
+            contentStyle: templateApplicationScene.contentStyle,
+            stationRepository: dependencies.stationRepository,
+            locationUpdates: { [locationSource = dependencies.locationSource] in locationSource.locationUpdates() },
+            initialRegion: dependencies.initialMapRegion
+        )
         Task { await dependencies.startBackend() }
     }
 
@@ -24,5 +32,10 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         from window: CPWindow
     ) {
         interface = nil
+    }
+
+    /// Aracın açık/koyu teması değişti; harita ve düğmeler aracın temasını izler (telefonunkini değil).
+    func contentStyleDidChange(_ contentStyle: UIUserInterfaceStyle) {
+        interface?.contentStyleDidChange(contentStyle)
     }
 }

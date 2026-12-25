@@ -118,6 +118,8 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case zoomOut
     /// Navigasyonda rotanın tamamını göster. Tabler `route`
     case routeOverview
+    /// Haritayı kaydırma kipi (araç ekranı). Tabler `arrows-move`
+    case panMap
 
     // Ayarlar listesi: çizgi (dolu olmayan) simgeler.
     /// Araç ayarları. Tabler `car`
@@ -320,6 +322,7 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .zoomIn: .tabler("plus-bold")
         case .zoomOut: .tabler("minus-bold")
         case .routeOverview: .tabler("route")
+        case .panMap: .tabler("arrows-move")
         case .settingsVehicle: .tabler("car")
         case .settingsCharging: .tabler("bolt")
         case .settingsRouting: .tabler("arrow-fork")

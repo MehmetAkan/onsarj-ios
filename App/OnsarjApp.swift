@@ -26,15 +26,29 @@ struct OnsarjApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(dependencies: dependencies)
-                .scaleEffect(launchReveal.isContentSettled ? 1 : LaunchRevealState.contentStartScale)
-                .environment(\.statusToastCenter, toastCenter)
-                .task { await dependencies.startBackend() }
-                .onAppear {
-                    if toastWindow == nil { toastWindow = StatusToastWindow.install(center: toastCenter) }
-                    installLaunchReveal()
-                }
+            #if DEBUG
+            if CarPlayPreview.isRequested {
+                CarPlayPreview(dependencies: dependencies)
+                    .task { await dependencies.startBackend() }
+            } else {
+                mainContent
+            }
+            #else
+            mainContent
+            #endif
         }
+    }
+
+    /// Uygulamanın ana içeriği.
+    private var mainContent: some View {
+        RootView(dependencies: dependencies)
+            .scaleEffect(launchReveal.isContentSettled ? 1 : LaunchRevealState.contentStartScale)
+            .environment(\.statusToastCenter, toastCenter)
+            .task { await dependencies.startBackend() }
+            .onAppear {
+                if toastWindow == nil { toastWindow = StatusToastWindow.install(center: toastCenter) }
+                installLaunchReveal()
+            }
     }
 
     /// Açılış efektini kurar. Efekt uygulamayı göstermeye başlayınca ana sayfa hafifçe yerine oturur; bitince

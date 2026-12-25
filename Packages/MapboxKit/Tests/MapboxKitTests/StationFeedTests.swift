@@ -1,10 +1,10 @@
 import OnsarjDomain
 import Testing
 
-@testable import HomeMapFeature
+@testable import MapEngine
 
 @MainActor
-@Suite("StationFeed ve istasyon seçimi")
+@Suite("StationFeed")
 struct StationFeedTests {
     /// Antalya merkezinde bir görünüm.
     private let antalya = box(south: 36.85, west: 30.65, north: 36.95, east: 30.75)
@@ -116,7 +116,7 @@ private func box(south: Double, west: Double, north: Double, east: Double) -> Ge
     )
 }
 
-func station(_ id: String, _ latitude: Double, _ longitude: Double) -> Station {
+private func station(_ id: String, _ latitude: Double, _ longitude: Double) -> Station {
     Station(
         id: Station.ID(id),
         name: id,
@@ -126,9 +126,10 @@ func station(_ id: String, _ latitude: Double, _ longitude: Double) -> Station {
     )
 }
 
-/// İstekleri kaydeden depo; kutudaki istasyonları döner, `clustersBelowZoom`'un altında tek bir küme olarak.
+/// İstekleri kaydeden depo (FeaturesTests/StationTestSupport ile aynı davranış); kutudaki istasyonları döner,
+/// `clustersBelowZoom`'un altında tek bir küme olarak.
 /// İstenirse ilk istekte hata verir.
-actor RecordingStationRepository: StationRepository {
+private actor RecordingStationRepository: StationRepository {
     struct Failure: Error {}
     struct Request: Equatable {
         let box: GeoBoundingBox

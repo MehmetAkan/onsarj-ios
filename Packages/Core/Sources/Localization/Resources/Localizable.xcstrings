@@ -397,6 +397,24 @@
         }
       }
     },
+    "carplay.pan.done" : {
+      "comment" : "Araç ekranı (CarPlay): harita kaydırma kipinden çıkan gezinme çubuğu düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitti"
+          }
+        }
+      }
+    },
     "category.atm" : {
       "comment" : "Ana sayfa kategori şeridi: ATM'ler.",
       "extractionState" : "manual",

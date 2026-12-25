@@ -1,0 +1,53 @@
+import CarPlay
+import CarPlayKit
+
+/// Harita şablonunun bildirimleri: kaydırma kipi, yön düğmeleri ve aracın dokunmatik ekranındaki hareketler.
+/// Dokunma hareketleri yalnızca haritayı kaydırmak ve yakınlaştırmak için kullanılır (Apple'ın kuralı). Eğim ve
+/// döndürme hareketleri ana haritada kullanılmaz: harita kuzey yukarı ve düz bakar.
+@MainActor
+final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
+    private let screen: CarPlayMapScreen
+    /// Kaydırma kipi açıldı (`true`) veya kapandı (`false`).
+    var onPanningChanged: (Bool) -> Void = { _ in }
+
+    init(screen: CarPlayMapScreen) {
+        self.screen = screen
+    }
+
+    func mapTemplateDidShowPanningInterface(_ mapTemplate: CPMapTemplate) {
+        onPanningChanged(true)
+    }
+
+    func mapTemplateDidDismissPanningInterface(_ mapTemplate: CPMapTemplate) {
+        onPanningChanged(false)
+    }
+
+    func mapTemplate(_ mapTemplate: CPMapTemplate, panWith direction: CPMapTemplate.PanDirection) {
+        screen.pan(direction)
+    }
+
+    func mapTemplateDidBeginPanGesture(_ mapTemplate: CPMapTemplate) {
+        screen.model.panGestureBegan()
+    }
+
+    func mapTemplate(
+        _ mapTemplate: CPMapTemplate, didUpdatePanGestureWithTranslation translation: CGPoint, velocity: CGPoint
+    ) {
+        screen.model.panGestureChanged(translation: translation)
+    }
+
+    @available(iOS 26.0, *)
+    func mapTemplateDidBeginZoomGesture(_ mapTemplate: CPMapTemplate) {
+        screen.model.zoomGestureBegan()
+    }
+
+    @available(iOS 26.0, *)
+    func mapTemplate(
+        _ mapTemplate: CPMapTemplate,
+        didUpdateZoomGestureWithCenter center: CGPoint,
+        scale: CGFloat,
+        velocity: CGFloat
+    ) {
+        screen.model.zoomGestureChanged(scale: scale)
+    }
+}

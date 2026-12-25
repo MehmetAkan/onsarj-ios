@@ -15,9 +15,11 @@ import OnsarjDomain
 ///   görünüm komşu ülkeleri kapsar, kümeler tek bir lekeye döner ve istek boşa gider (proje sahibinin kararı, API-4).
 /// - Alınan istasyonlar kimliğe göre birleştirilir. Hata kullanıcıya gösterilmez; o bölge alınmamış sayılır ve kamera
 ///   yeniden durunca tekrar denenir.
+///
+/// Telefondaki ana harita ve araç ekranı (CarPlay) aynı yükleyiciyi kullanır; her harita kendi örneğini tutar.
 @MainActor
 @Observable
-final class StationFeed {
+public final class StationFeed {
     /// İstek atılan en uzak yakınlaşma.
     static let minimumRequestZoom: Double = 5
     /// İstenen bölgenin görünen bölgeye oranı; küçük kaydırmalar yeni istek gerektirmez.
@@ -25,12 +27,12 @@ final class StationFeed {
     /// Bellekte tutulan alınmış bölge sayısı (kümesiz ve kümeli ayrı ayrı).
     static let rememberedRegionCount = 8
     /// Kamera durduktan sonra istekten önceki bekleme.
-    static let defaultDebounce: Duration = .milliseconds(300)
+    public static let defaultDebounce: Duration = .milliseconds(300)
 
     /// Haritada çizilecek istasyonlar; backend kümeleri gösterilirken boş.
-    private(set) var stations: [Station] = []
+    public private(set) var stations: [Station] = []
     /// Backend'in kümeleri; istasyonlar gösterilirken boş.
-    private(set) var clusters: [StationCluster] = []
+    public private(set) var clusters: [StationCluster] = []
 
     private struct ClusterRegion {
         let box: GeoBoundingBox
@@ -44,21 +46,21 @@ final class StationFeed {
     @ObservationIgnored private var clusterRegions: [ClusterRegion] = []
     @ObservationIgnored private var known: [Station] = []
     @ObservationIgnored private var knownIDs: Set<Station.ID> = []
-    /// Bekleyen istek; testler sonucunu bekleyebilsin diye görünür.
-    @ObservationIgnored private(set) var pendingLoad: Task<Void, Never>?
+    /// Bekleyen istek; testler (bu paketin ve haritayı kullanan özelliklerin) sonucunu bekleyebilsin diye görünür.
+    @ObservationIgnored public private(set) var pendingLoad: Task<Void, Never>?
 
-    init(repository: any StationRepository, debounce: Duration = StationFeed.defaultDebounce) {
+    public init(repository: any StationRepository, debounce: Duration = StationFeed.defaultDebounce) {
         self.repository = repository
         self.debounce = debounce
     }
 
     /// Alınmış istasyonlardan kimliği verilen; kümeler gösterilirken de bulunur.
-    func station(withID id: Station.ID) -> Station? {
+    public func station(withID id: Station.ID) -> Station? {
         known.first { $0.id == id }
     }
 
     /// Kamera durdu; görünen bölge `visible`, yakınlaşma `zoom`.
-    func cameraDidIdle(_ visible: GeoBoundingBox, zoom: Double) {
+    public func cameraDidIdle(_ visible: GeoBoundingBox, zoom: Double) {
         pendingLoad?.cancel()
         pendingLoad = nil
         guard zoom >= Self.minimumRequestZoom else { return }

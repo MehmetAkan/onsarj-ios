@@ -133,6 +133,65 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 137 — CarPlay 2. adım: araç ekranında harita
+2026-12-24
+
+**Ne yapıldı**
+- Apple'ın CarPlay Developer Guide'ı (Ekim 2026, Mehmet'in gönderdiği PDF; planın dayandığı sürümle aynı) incelendi.
+  Navigasyon kuralları plan belgesine "Apple kuralları kontrol listesi" olarak eklendi; her adım ona göre kontrol
+  edilir. Kurala göre iki plan değişikliği işlendi (koordinatör onayı, 5. ve 6. adımlarda uygulanacak): araçta
+  telefona yönlendiren metin yok (misafire "Rota planlamak için giriş gerekli"); şarj sonrası batarya araçta seçilir.
+- Araç ekranının taban görünümü artık gerçek harita: kullanıcının konumu, istasyon pinleri (telefondaki haritayla aynı
+  depo), açılışta cihaz bölgesindeki ülke, ilk konum gelince konumu izler. Ölçek çubuğu ve pusula gizli; Mapbox logosu
+  ve bilgi butonu sol altta yan yana (`MapOrnaments.mapOnly`), sağ kenar aracın düğmelerine kalır.
+- Açık/koyu tema telefondan değil aracın kendi ayarından gelir (`contentStyle`, `contentStyleDidChange`).
+- `CPMapTemplate` düğmeleri: konumuma dön, yakınlaştır, uzaklaştır, kaydır (Apple en çok 4 izin verir; kaydırma düğmesi
+  zorunlu). Kaydırma kipinde yön düğmeleri ve "Bitti"; aracın dokunmatik ekranında sürükleme ve iki parmakla
+  yakınlaştırma (iOS 26+). Simgeler `AppIcon`'dan, aracın ekran ölçeğinde, açık ve koyu sürümüyle (`UIImageAsset`).
+- `StationFeed` `HomeMapFeature`'dan `MapEngine`'e taşındı (telefon ve araç ortak kullanır); testleri
+  `MapboxKitTests`'e, ortak test yardımcıları `FeaturesTests/StationTestSupport.swift`'e ayrıldı. `MapCamera`'ya
+  yakınlaştırma ve kaydırma komutları eklendi.
+- Geliştirme önizlemesi (yalnızca Debug): `-onsarjCarPlayPreview YES` ile uygulama araç ekranı önizlemesiyle açılır.
+  Harita ve davranış gerçek kod; Apple'ın düğme ve çubuk çizimleri taklittir ve sayfada "araçta farklı görünebilir"
+  yazar. Araç teması ve ekran boyutu (800×480, 1920×720) seçilebilir.
+
+**Dosyalar**
+- Eklenen: `Packages/MapboxKit/Sources/CarPlayKit/CarPlayMapModel.swift`, `CarPlayKit/CarPlayMapView.swift`,
+  `MapEngine/MapOrnaments.swift`, `Features/Sources/CarPlayFeature/CarPlayMapScreen.swift`, `CarPlayMapButton.swift`,
+  `CarPlayButtonImage.swift`, `CarPlayMapTemplateHandler.swift`, `App/DebugFixtures/CarPlayPreview/CarPlayPreview.swift`,
+  `DesignSystem/Resources/Media.xcassets/Tabler/tabler-arrows-move.imageset`,
+  `Packages/MapboxKit/Tests/MapboxKitTests/StationFeedTests.swift`, `Packages/Features/Tests/FeaturesTests/StationTestSupport.swift`
+- Taşınan: `HomeMapFeature/StationFeed.swift` → `MapEngine/Stations/StationFeed.swift` (public)
+- Değişen: `MapEngine/MapCamera.swift`, `MapEngine/MapView.swift`, `CarPlayKit/CarPlayMapViewController.swift`,
+  `CarPlayFeature/CarPlayInterface.swift`, `DesignSystem/AppIcon.swift` (`.panMap`), `Localizable.xcstrings`
+  (`carplay.pan.done`), `App/Scenes/CarPlaySceneDelegate.swift`, `App/Composition/AppDependencies.swift`
+  (`initialMapRegion`), `App/OnsarjApp.swift`
+- Silinen: `Packages/Features/Tests/FeaturesTests/StationFeedTests.swift` (MapboxKit'e taşındı)
+
+**Kararlar**
+- Araç ekranının konum izni araçta istenmez; izin yoksa harita açılış bölgesinde kalır.
+- Ana haritada eğme ve döndürme hareketleri kullanılmaz (harita kuzey yukarı ve düz); navigasyon adımında ele alınır.
+- Önizleme sayfasının metinleri String Catalog'a girmez: yalnızca Debug'da, geliştiriciye yönelik.
+- `Package.swift`, xcconfig ve proje dosyasına dokunulmadı.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, MapboxKit testleri ✓ (27 test), Core atlandı (değişmedi).
+  Features: tüm takımda rota planı testlerinin bir kısmı (`PlanResultModelTests`, `PlanResultFeedbackTests`,
+  `StopEditTests`) zamanlamaya bağlı beklemelerle düştü ve bir test dizinin dışına çıkıp çalışmayı kesti; aynı beş takım
+  tek başına koşunca 42/42 geçti. Bu dosyalara dokunulmadı. Son koşu: `lint 0:05 · build 0:12 · tests(Features) ✗ 0:58 · tests(MapboxKit) 0:25 · toplam 1:40`
+  (ikinci koşuda da yalnızca bu rota planı testleri, bu kez başka birkaçı, düştü).
+- Önizleme iOS 27 simülatöründe (iPhone 17, fixture backend, Antalya konumu) açık ve koyu temada denendi: konum, istasyon
+  pinleri, yakınlaştırma, kaydırma kipi ve yön düğmeleri çalışıyor.
+
+**Bilinen eksikler**
+- Gerçek CarPlay ekranı hâlâ denenemedi (Apple yetkisi ve USB'li iPhone gerekiyor). Gerçek `CPMapButton` görünümü,
+  kaydırma kipinde düğmelerin yerleşimi ve iki parmak hareketi araçta doğrulanacak.
+- CarPlay gösterge paneli ve gösterge ekranı için ikinci harita sahnesi (isteğe bağlı) yok.
+- Features testlerindeki zamanlama kırılganlığı ayrı bir iş olarak ele alınmalı.
+
+**Sıradaki adım**
+- CarPlay 3. adım: telefonda başlayan navigasyonun araçta gösterimi (manevra kartı, tahminler, Bitir).
+
 ## Adım 136 — CarPlay 1. adım: CarPlay sahnesi
 2026-12-24
 

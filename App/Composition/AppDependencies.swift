@@ -50,6 +50,16 @@ final class AppDependencies {
     /// Cihazın konumu ve konum izni. Tek örnek: harita ve ileride navigasyon aynı akışı dinler.
     private(set) lazy var locationSource: any LocationSource = DeviceLocationSource()
 
+    /// Konum bilinmezken haritaların açıldığı bölge: cihazın bölge ayarındaki ülke (araç ekranı).
+    var initialMapRegion: GeoBoundingBox? {
+        CountryBounds.forRegion()
+            .map {
+                GeoBoundingBox(
+                    southWest: GeoCoordinate(latitude: $0.south, longitude: $0.west),
+                    northEast: GeoCoordinate(latitude: $0.north, longitude: $0.east))
+            }
+    }
+
     /// Kullanıcının araçları (`/me/vehicles`). Debug ve Release'de backend; `-onsarjBackend fixture` kipinde
     /// sahte backend (`BackendDependencies`).
     var vehicleRepository: any VehicleRepository {

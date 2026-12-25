@@ -49,10 +49,69 @@ public final class MapCamera {
         isFollowingUser = true
         driver?.followUser()
     }
+
+    /// Bir kademe yakınlaştırır; kamera kullanıcıyı izliyorsa izlemeyi bırakmaz, konum ortada kalır.
+    public func zoomIn() {
+        driver?.zoom(by: Self.zoomStep, animated: true)
+    }
+
+    /// Bir kademe uzaklaştırır.
+    public func zoomOut() {
+        driver?.zoom(by: -Self.zoomStep, animated: true)
+    }
+
+    /// Yakınlaştırmayı `delta` kademe değiştirir, canlandırmadan (araç ekranında iki parmak hareketi). Kademe
+    /// logaritmiktir: +1 haritayı iki kat büyütür.
+    public func zoom(by delta: Double) {
+        driver?.zoom(by: delta, animated: false)
+    }
+
+    /// Haritayı bir yöne, görünür alanın bir bölümü kadar kaydırır (araç ekranındaki kaydırma düğmeleri).
+    /// Kamera kullanıcıyı izlemeyi bırakır.
+    public func pan(_ direction: PanDirection) {
+        isFollowingUser = false
+        driver?.pan(by: direction.offset(fraction: Self.panFraction), animated: true)
+    }
+
+    /// Haritayı nokta cinsinden kaydırır (araç ekranındaki sürükleme hareketi). Pozitif `x` haritayı sağa,
+    /// pozitif `y` aşağı taşır. Kamera kullanıcıyı izlemeyi bırakır.
+    public func pan(byX x: Double, y: Double) {
+        isFollowingUser = false
+        driver?.pan(by: .points(x: x, y: y), animated: false)
+    }
+
+    /// Yakınlaştırma düğmelerinin bir basışta değiştirdiği kademe.
+    static let zoomStep: Double = 1
+    /// Yön düğmesinin bir basışta kaydırdığı pay: görünür alanın dörtte biri.
+    static let panFraction: Double = 0.25
+}
+
+extension MapCamera {
+    /// Kaydırma yönü: haritanın içeriği değil, kullanıcının bakmak istediği taraf.
+    public enum PanDirection: Sendable, CaseIterable {
+        case up, down, left, right
+
+        func offset(fraction: Double) -> PanOffset {
+            switch self {
+            case .up: .fraction(x: 0, y: fraction)
+            case .down: .fraction(x: 0, y: -fraction)
+            case .left: .fraction(x: fraction, y: 0)
+            case .right: .fraction(x: -fraction, y: 0)
+            }
+        }
+    }
+
+    /// Kaydırma miktarı: haritanın görünür boyutuna oranla veya nokta cinsinden.
+    enum PanOffset: Equatable {
+        case fraction(x: Double, y: Double)
+        case points(x: Double, y: Double)
+    }
 }
 
 /// `MapCamera` isteklerini haritaya uygulayan taraf.
 @MainActor
 protocol MapCameraDriver: AnyObject {
     func followUser()
+    func zoom(by delta: Double, animated: Bool)
+    func pan(by offset: MapCamera.PanOffset, animated: Bool)
 }

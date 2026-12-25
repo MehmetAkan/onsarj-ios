@@ -32,6 +32,7 @@ public struct MapView: UIViewRepresentable {
     private let controlsLayout: MapControlsLayout?
     private let stations: MapStations
     private let route: MapRoutePreview?
+    private let ornaments: MapOrnaments
 
     /// - Parameters:
     ///   - style: Haritanın stili.
@@ -40,13 +41,15 @@ public struct MapView: UIViewRepresentable {
     ///   - controlsLayout: Ekranın üst buton sırası; Mapbox öğeleri ona göre dizilir.
     ///   - stations: Haritadaki istasyonlar, seçim ve dokunma bildirimleri.
     ///   - route: Önizlenen rota; `nil` ise rota çizilmez.
+    ///   - ornaments: Mapbox öğelerinin düzeni (`MapOrnaments`).
     public init(
         style: MapStyle = .standard,
         camera: MapCamera,
         userLocation: CLLocation?,
         controlsLayout: MapControlsLayout? = nil,
         stations: MapStations = MapStations(),
-        route: MapRoutePreview? = nil
+        route: MapRoutePreview? = nil,
+        ornaments: MapOrnaments = .standard
     ) {
         self.style = style
         self.camera = camera
@@ -54,6 +57,7 @@ public struct MapView: UIViewRepresentable {
         self.controlsLayout = controlsLayout
         self.stations = stations
         self.route = route
+        self.ornaments = ornaments
     }
 
     /// Haritanın erişilebilirlik kimliği; UI testleri haritaya yakınlaştırma ve kaydırma hareketlerini bununla
@@ -76,9 +80,11 @@ public struct MapView: UIViewRepresentable {
         let container = LayoutReportingView()
         container.addSubview(mapView)
         let coordinator = context.coordinator
+        let ornaments = ornaments
         container.onLayout = {
             coordinator.applyInitialCameraIfNeeded()
             coordinator.apply(coordinator.appliedControlsLayout)
+            if ornaments == .mapOnly { coordinator.applyMapOnlyOrnaments() }
         }
         coordinator.attach(to: mapView, displayScale: context.environment.displayScale)
         coordinator.apply(controlsLayout)
@@ -127,6 +133,8 @@ public struct MapView: UIViewRepresentable {
         /// İlk kamera, harita boyutu belli olunca bir kez uygulanır. Bölgeyi ekrana sığdırmak
         /// için boyut gerekir; o ana kadar gelen kamera istekleri bekler.
         private var isInitialCameraApplied = false
+        /// Kullanıcı izlenirken kullanılan yakınlaştırma; düğmelerle değişir.
+        var followZoom = MapCamera.followZoom
 
         init(camera: MapCamera) {
             self.camera = camera
@@ -208,6 +216,24 @@ public struct MapView: UIViewRepresentable {
             mapView.ornaments.options = options
         }
 
+        /// `MapOrnaments.mapOnly`: ölçek çubuğu ve pusula gizli; bilgi butonu logonun hemen sağında, logoyla aynı
+        /// orta hizada. Logonun genişliği yerleşimden sonra belli olur; her yerleşimde yeniden hesaplanır.
+        func applyMapOnlyOrnaments() {
+            guard let mapView else { return }
+            var options = mapView.ornaments.options
+            options.scaleBar.visibility = .hidden
+            options.compass.visibility = .hidden
+            let logo = mapView.ornaments.logoView.bounds.size
+            let button = mapView.ornaments.attributionButton.bounds.size
+            options.attributionButton.position = .bottomLeading
+            options.attributionButton.margins = CGPoint(
+                x: options.logo.margins.x + logo.width,
+                y: max(0, options.logo.margins.y - (button.height - logo.height) / 2)
+            )
+            guard options != mapView.ornaments.options else { return }
+            mapView.ornaments.options = options
+        }
+
         func show(_ location: CLLocation?) {
             guard let mapView else { return }
             guard let location else {
@@ -226,13 +252,64 @@ public struct MapView: UIViewRepresentable {
 
 extension MapView.Coordinator: MapCameraDriver {
     func followUser() {
+        followUser(animated: true)
+    }
+
+    /// `animated` değilse (iki parmak hareketi sürerken) geçiş beklemeden uygulanır.
+    private func followUser(animated: Bool) {
         guard isInitialCameraApplied, let viewport = mapView?.viewport else { return }
         // Ana harita kuzey yukarı ve düz bakar; yön ve eğim navigasyon ekranının işidir.
         let state = viewport.makeFollowPuckViewportState(
-            options: FollowPuckViewportStateOptions(zoom: MapCamera.followZoom, bearing: nil, pitch: 0)
+            options: FollowPuckViewportStateOptions(zoom: followZoom, bearing: nil, pitch: 0)
         )
-        viewport.transition(to: state)
+        if animated {
+            viewport.transition(to: state)
+        } else {
+            viewport.transition(to: state, transition: viewport.makeImmediateViewportTransition())
+        }
     }
+
+    func zoom(by delta: Double, animated: Bool) {
+        guard let map = mapView?.mapboxMap else { return }
+        // İzleme kipinde yakınlık viewport durumunun parçasıdır; kamera elle değiştirilirse durum geri çeker.
+        if camera.isFollowingUser {
+            followZoom = min(max(followZoom + delta, Self.minimumZoom), Self.maximumZoom)
+            followUser(animated: animated)
+            return
+        }
+        move(to: CameraOptions(zoom: map.cameraState.zoom + delta), animated: animated)
+    }
+
+    func pan(by offset: MapCamera.PanOffset, animated: Bool) {
+        guard let mapView else { return }
+        let size = mapView.bounds.size
+        let (dx, dy): (Double, Double) =
+            switch offset {
+            case .fraction(let x, let y): (x * size.width, y * size.height)
+            case .points(let x, let y): (x, y)
+            }
+        // İzleme kipindeki viewport kamerayı geri çekmesin diye önce boşa alınır.
+        mapView.viewport.idle()
+        let center = CGPoint(x: size.width / 2 - dx, y: size.height / 2 - dy)
+        let coordinate = mapView.mapboxMap.coordinate(for: center)
+        move(to: CameraOptions(center: coordinate), animated: animated)
+    }
+
+    private func move(to options: CameraOptions, animated: Bool) {
+        guard let mapView else { return }
+        if animated {
+            mapView.camera.ease(to: options, duration: Self.cameraStepDuration)
+        } else {
+            mapView.mapboxMap.setCamera(to: options)
+        }
+    }
+
+    /// Düğmeyle verilebilecek yakınlaştırma sınırları.
+    private static let minimumZoom: Double = 3
+    private static let maximumZoom: Double = 20
+
+    /// Düğmeyle verilen kamera adımlarının süresi (saniye).
+    private static let cameraStepDuration: TimeInterval = 0.25
 }
 
 extension MapView.Coordinator: @preconcurrency ViewportStatusObserver {
