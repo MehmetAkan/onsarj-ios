@@ -35,16 +35,48 @@ struct SearchSourcesTests {
         #expect(await !store.entries().contains { $0.target == .station(Station.ID("st_10")) })
     }
 
-    @Test("Geçmişte koordinat saklanmaz: kayıtta yalnızca tür, kimlik, ad ve alt başlık")
-    func historyHasNoCoordinate() async throws {
+    @Test("İstasyonun özeti (konum, adres, logo, güç) saklanır ve geri okunur; özetsiz kayıtta alan yazılmaz")
+    func historySummaryRoundTrip() async throws {
         let (store, defaults) = Self.store()
+        let summary = SearchHistoryEntry(
+            target: .station(Station.ID("st_002")), title: "ZES Kaleiçi", subtitle: "ZES",
+            coordinate: GeoCoordinate(latitude: 36.88, longitude: 30.70), address: "Kaleiçi, Muratpaşa",
+            logoURL: URL(string: "https://example.com/zes.png"), maxPowerKw: 180)
         await store.record(Self.entry("st_001"))
+        await store.record(summary)
+        #expect(await store.entries().first == summary)
+
         let data = try #require(defaults?.data(forKey: UserDefaultsSearchHistoryStore.key))
         let records = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
-        #expect(Set(records[0].keys) == ["kind", "id", "title", "subtitle"])
+        #expect(Set(records[1].keys) == ["kind", "id", "title", "subtitle"])
     }
 
-    @Test("Tanınmayan türdeki kayıt atlanır")
+    @Test("Geçersiz konum okunmaz; kayıt konumsuz döner")
+    func invalidCoordinateDropped() async {
+        let (store, defaults) = Self.store()
+        let json = #"[{"kind": "station", "id": "st_001", "title": "Trugo", "latitude": 120, "longitude": 30}]"#
+        defaults?.set(Data(json.utf8), forKey: UserDefaultsSearchHistoryStore.key)
+        let entry = await store.entries().first
+        #expect(entry?.target == .station(Station.ID("st_001")))
+        #expect(entry?.coordinate == nil)
+    }
+
+    @Test("Yer kaydı konumuyla saklanır; tümünü silmek geçmişi boşaltır")
+    func placeRoundTripAndRemoveAll() async {
+        let (store, _) = Self.store()
+        let place = SearchHistoryEntry(
+            target: .place(PlaceSuggestion.ID("dXJuOm1ieHBvaTox")), title: "Konyaaltı Sahili",
+            subtitle: "Konyaaltı, Antalya", coordinate: GeoCoordinate(latitude: 36.86, longitude: 30.63),
+            address: "Konyaaltı, Antalya")
+        await store.record(Self.entry("st_001"))
+        await store.record(place)
+        #expect(await store.entries() == [place, Self.entry("st_001")])
+
+        await store.removeAll()
+        #expect(await store.entries().isEmpty)
+    }
+
+    @Test("Tanınmayan tür ve konumsuz yer kaydı atlanır")
     func unknownKindSkipped() async {
         let (store, defaults) = Self.store()
         let json =

@@ -1,6 +1,8 @@
 import DesignSystem
 import Localization
+import MapEngine
 import NavigationEngine
+import OnsarjDomain
 import SwiftUI
 
 /// Tam ekran navigasyon: haritanın üstünde manevra bandı, altta varış saati ve kalan yol; durakta ve hedefte eylem
@@ -13,6 +15,11 @@ import SwiftUI
 /// navigasyon arkada sürer; sayfanın görünümünü uygulama katmanı verir (`menuPage`). Menü haritanın kamera boşluğuna
 /// eklenmez: her dokunuşta kamera kaymaz. Sayfa ya da şerit açıkken bir kart karar beklemeye başlarsa (durağa varış,
 /// öneri) kapanır.
+///
+/// **Yer araması** (`RoutePlaceSearch`): arama sayfasında bir yer türü seçilince sayfa kapanır ve sonuçlar haritada
+/// pin ve adla gösterilir; kamera aracı ve rotanın üzerindeki sonuçları ekrana sığdırır. Alt şeridin üstünde aramanın
+/// etiketi (`RouteSearchChip`) durumu söyler ve "×" ile aramayı kaldırır. Pine dokununca yer kartı açılır; kart
+/// kapansa da pinler kalır.
 public struct NavigationScreen<MenuPage: View>: View {
     @Bindable private var model: NavigationScreenModel
     private let menuItems: [NavigationMenuItem]
@@ -25,17 +32,23 @@ public struct NavigationScreen<MenuPage: View>: View {
     /// Haritanın üstünü ve altını kapatan her şey (durum çubuğu, üst bant, alt şerit, alt menü, ana ekran çizgisi);
     /// harita kamerası ve süsleri bunların arasında kalır.
     @State private var coveredInsets = EdgeInsets()
+    @State private var placeSearch: RoutePlaceSearch
 
     /// - Parameters:
     ///   - model: Ekranın durumu.
+    ///   - placeSources: Yer türüyle arama ve yer kartının ayrıntısı.
     ///   - menuItems: Alt menüdeki seçenekler, soldan sağa; boşsa menü gösterilmez.
     ///   - menuPage: Seçilen seçeneğin sayfası; bağlam sayfayı kapatır ya da bir yeri yer kartında gösterir.
     public init(
         model: NavigationScreenModel,
+        placeSources: NavigationPlaceSources,
         menuItems: [NavigationMenuItem],
         @ViewBuilder menuPage: @escaping (NavigationMenuPage, NavigationMenuContext) -> MenuPage
     ) {
         self.model = model
+        _placeSearch = State(
+            initialValue: RoutePlaceSearch(
+                places: placeSources.places, details: placeSources.details, session: model.session))
         self.menuItems = menuItems
         self.menuPage = menuPage
     }
@@ -44,11 +57,13 @@ public struct NavigationScreen<MenuPage: View>: View {
         ZStack {
             NavigationMap(
                 session: model.session, camera: model.camera, obscuredInsets: obscuredInsets,
+                places: mapPlaces,
                 onInteraction: {
                     model.mapControls.reveal()
                     model.chargeStops.keepAlive()
                 },
-                onPlaceTapped: { model.showPlace($0) }
+                onPlaceTapped: { model.showPlace($0) },
+                onSearchPlaceTapped: showResult
             )
             .ignoresSafeArea()
             if showsMapControls {
@@ -61,7 +76,12 @@ public struct NavigationScreen<MenuPage: View>: View {
                 .padding(.horizontal, Spacing.screenMargin)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Spacing.sm) {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                if let category = placeSearch.category, model.failure == nil {
+                    RouteSearchChip(
+                        category: category, phase: placeSearch.phase,
+                        onRetry: { Task { await search(category) } }, onClear: clearSearch)
+                }
                 bottomContent
                 if showsMenu {
                     NavigationMenuBar(items: menuItems, onSelect: select)
@@ -72,7 +92,18 @@ public struct NavigationScreen<MenuPage: View>: View {
             .animation(reduceMotion ? nil : .easeInOut, value: showsMenu)
         }
         .sheet(item: $openMenu) { item in
-            menuPage(item, NavigationMenuContext(model: model, onDismiss: { openMenu = nil }))
+            menuPage(
+                item,
+                NavigationMenuContext(
+                    model: model, onDismiss: { openMenu = nil },
+                    onCategory: { category in
+                        openMenu = nil
+                        Task { await search(category) }
+                    }))
+        }
+        .task(id: model.placePreview?.point.id) {
+            guard let point = model.placePreview?.point else { return }
+            await placeSearch.loadDetails(for: point)
         }
         .onChange(of: model.awaitsDecision) { _, awaits in
             guard awaits else { return }
@@ -150,7 +181,9 @@ public struct NavigationScreen<MenuPage: View>: View {
                 onApply: { Task { await model.applyProposal() } }, onKeep: model.dismissProposal)
         } else if let preview = model.placePreview {
             PlaceActionCard(
-                preview: preview, canAddStop: model.canAddStop, onAddStop: { Task { await model.addStop() } },
+                preview: preview, routeInfo: preview.point.coordinate.flatMap(placeSearch.routeInfo(for:)),
+                summary: placeSearch.details[preview.point.id], canAddStop: model.canAddStop,
+                onAddStop: { Task { await model.addStop() } },
                 onGoHere: { Task { await model.goHere() } }, onSetBattery: model.setPlaceBattery,
                 onCancel: model.dismissPlace)
         } else if model.chargeStops.isOpen {
@@ -162,6 +195,40 @@ public struct NavigationScreen<MenuPage: View>: View {
                 onShowRoute: model.camera.showRoute,
                 onEnd: { model.confirmingEnd = true })
         }
+    }
+
+    // MARK: - Yer araması
+
+    /// Sonuçların pinleri; rotanın üzerindekiler öne çıkar.
+    private var mapPlaces: [NavigationMapPlace] {
+        guard let category = placeSearch.category else { return [] }
+        return placeSearch.results.map { result in
+            NavigationMapPlace(
+                id: result.id, name: result.place.name, coordinate: result.place.coordinate, icon: category.icon,
+                isEmphasized: result.isOnRoute)
+        }
+    }
+
+    /// Arar ve sonuçları aracın konumuyla birlikte ekrana sığdırır: önce rotanın üzerindekiler, yoksa hepsi.
+    private func search(_ category: PlaceCategory) async {
+        model.dismissPlace()
+        await placeSearch.search(category)
+        let onRoute = placeSearch.results.filter(\.isOnRoute)
+        let shown = (onRoute.isEmpty ? placeSearch.results : onRoute).map(\.place.coordinate)
+        guard !shown.isEmpty else { return }
+        model.camera.show(shown + [placeSearch.vehicleCoordinate].compactMap { $0 })
+    }
+
+    private func clearSearch() {
+        placeSearch.clear()
+        model.dismissPlace()
+        model.camera.recenter()
+    }
+
+    /// Pine dokunuldu: yerin kartı açılır.
+    private func showResult(_ id: String) {
+        guard let result = placeSearch.result(withID: id) else { return }
+        model.showPlace(result.point)
     }
 
     private func select(_ item: NavigationMenuItem) {

@@ -78,10 +78,18 @@ enum PreviewSearchSources {
 
     private struct History: SearchHistoryStoring {
         func entries() async -> [SearchHistoryEntry] {
-            [SearchResults.entry(for: station)]
+            [
+                SearchHistoryEntry(
+                    station: StationDetail(
+                        station: station, address: "Lara Yolu", city: "Muratpaşa", access: .public,
+                        operatorName: nil, greenEnergy: nil, maxPowerKw: 180, units: [], rating: nil, myRating: nil,
+                        isFavorite: false, attribution: nil, lastVerifiedAt: nil))
+            ]
         }
 
         func record(_ entry: SearchHistoryEntry) async {}
+
+        func removeAll() async {}
 
         func remove(_ target: SearchHistoryEntry.Target) async {}
     }

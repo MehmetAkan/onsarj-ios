@@ -108,8 +108,17 @@ final class AppDependencies {
         backend.savedPlaces
     }
 
-    /// Arama geçmişi; cihazda, yalnızca istasyonlar (K-29).
-    private(set) lazy var searchHistoryStore: any SearchHistoryStoring = UserDefaultsSearchHistoryStore()
+    /// Arama geçmişi ("Son arananlar"): yerler ve istasyonlar; cihazda, en çok 20 kayıt (K-29 ek notu). Fixture
+    /// kipinde `-onsarjResetSearchHistory YES` açılışta geçmişi siler (geçmişi sınayan UI testinin ilk açılışı).
+    private(set) lazy var searchHistoryStore: any SearchHistoryStoring = {
+        let store = UserDefaultsSearchHistoryStore()
+        #if DEBUG
+        if BackendDependencies.isFixtureRequested, UserDefaults.standard.bool(forKey: "onsarjResetSearchHistory") {
+            store.clear()
+        }
+        #endif
+        return store
+    }()
 
     /// Arama sayfasının kaynakları: yer araması, istasyonlar, geçmiş ve konum.
     func searchSources() -> SearchSources {
@@ -232,7 +241,8 @@ final class AppDependencies {
         stations: backend.stationRepository,
         favorites: backend.favoriteStations,
         ratings: backend.stationRating,
-        authorizeRating: { [authGate] in await authGate.authorize(.rating) }
+        authorizeRating: { [authGate] in await authGate.authorize(.rating) },
+        history: searchHistoryStore
     )
 
     #if DEBUG

@@ -120,14 +120,14 @@ struct SearchModelTests {
     @Test("Sayfa açılınca yeni arama oturumu başlar ve geçmiş yüklenir")
     func start() async {
         let fake = FakeSearch()
-        await fake.set(history: [SearchResults.entry(for: Self.station("st_1"))])
+        await fake.set(history: [SearchHistoryEntry(station: .minimal(Self.station("st_1")))])
         let model = makeModel(fake)
         await model.start()
         #expect(await fake.sessions == 1)
         #expect(model.history.map(\.row.kind) == [.history])
     }
 
-    @Test("Yer seçilince çözülür ve bildirilir; geçmişe yazılmaz")
+    @Test("Yer seçilince çözülür, bildirilir ve konumuyla geçmişe yazılır")
     func selectPlace() async throws {
         let fake = FakeSearch()
         await fake.set(places: [Self.place("p1")])
@@ -140,8 +140,32 @@ struct SearchModelTests {
 
         #expect(await fake.resolved == [PlaceSuggestion.ID("p1")])
         #expect(calls.selected.count == 1)
-        #expect(await fake.history.isEmpty)
+        #expect(
+            await fake.history == [
+                SearchHistoryEntry(
+                    target: .place(PlaceSuggestion.ID("p1")), title: "Gaziantep", subtitle: "Türkiye",
+                    coordinate: FakeSearch.gaziantep, address: "Türkiye")
+            ])
         #expect(model.resolvingRowID == nil && model.resolveFailure == nil)
+    }
+
+    @Test("Geçmişteki yer seçilince kayıttaki konumla bildirilir; yeniden çözülmez, öne taşınır")
+    func selectHistoryPlace() async throws {
+        let fake = FakeSearch()
+        let place = SearchHistoryEntry(
+            target: .place(PlaceSuggestion.ID("p1")), title: "Konyaaltı Sahili", subtitle: "Antalya",
+            coordinate: GeoCoordinate(latitude: 36.86, longitude: 30.63), address: "Antalya")
+        await fake.set(history: [SearchHistoryEntry(station: .minimal(Self.station("st_1"))), place])
+        let calls = Calls()
+        let model = makeModel(fake, calls)
+        await model.start()
+
+        await model.select(try #require(model.history.last))
+
+        #expect(await fake.resolved.isEmpty)
+        let coordinate = GeoCoordinate(latitude: 36.86, longitude: 30.63)
+        #expect(calls.selected == [.place(name: "Konyaaltı Sahili", subtitle: "Antalya", coordinate: coordinate)])
+        #expect(await fake.history.first == place)
     }
 
     @Test("Yer çözülemezse uyarı gösterilir, seçim bildirilmez")
@@ -163,7 +187,7 @@ struct SearchModelTests {
     func selectHistory() async throws {
         let fake = FakeSearch()
         let station = Self.station("st_1")
-        await fake.set(stations: [station], history: [SearchResults.entry(for: station)])
+        await fake.set(stations: [station], history: [SearchHistoryEntry(station: .minimal(station))])
         let calls = Calls()
         let model = makeModel(fake, calls)
         await model.start()
@@ -173,14 +197,16 @@ struct SearchModelTests {
         #expect(calls.selected == [.station(station)])
         #expect(
             await fake.history == [
-                SearchHistoryEntry(target: .station(station.id), title: station.name, subtitle: "Trugo")
+                SearchHistoryEntry(
+                    target: .station(station.id), title: station.name, subtitle: "Trugo",
+                    coordinate: station.coordinate, address: "Adres")
             ])
     }
 
     @Test("Backend'in bulamadığı geçmiş istasyonu sessizce silinir; uyarı yok, seçim bildirilmez")
     func historyStationNotFound() async throws {
         let fake = FakeSearch()
-        await fake.set(history: [SearchResults.entry(for: Self.station("st_old"))])
+        await fake.set(history: [SearchHistoryEntry(station: .minimal(Self.station("st_old")))])
         let calls = Calls()
         let model = makeModel(fake, calls)
         await model.start()
@@ -197,7 +223,7 @@ struct SearchModelTests {
     @Test("Geçmiş satırı silinince listeden ve depodan kalkar")
     func deleteHistory() async throws {
         let fake = FakeSearch()
-        await fake.set(history: [SearchResults.entry(for: Self.station("st_1"))])
+        await fake.set(history: [SearchHistoryEntry(station: .minimal(Self.station("st_1")))])
         let model = makeModel(fake)
         await model.start()
 
@@ -218,7 +244,7 @@ struct SearchModelTests {
         let networkless = Station(
             id: plain.id, name: plain.name, network: nil, coordinate: plain.coordinate, availability: .unknown)
         #expect(SearchResults.title(networkless) == "Antalya Dünyagöz Yaşam")
-        #expect(SearchResults.entry(for: networkless).subtitle == nil)
+        #expect(SearchHistoryEntry(station: .minimal(networkless)).subtitle == nil)
     }
 
     @Test("Ara: kırpılmış sorguyla çağrılır; boşsa çağrılmaz")

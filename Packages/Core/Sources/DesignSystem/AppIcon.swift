@@ -101,6 +101,26 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case categoryHotel
     /// Tabler `cash`
     case categoryATM
+    /// Tabler `gas-station`
+    case categoryFuel
+    // Arama sayfasının kategori ızgarası: aynı simgelerin ince (1.5) çizgili kopyaları; büyük çizildikleri için
+    // varsayılan (2) çizgi kalın duruyor. Yalnızca o ızgarada kullanılır.
+    /// Tabler `building-mosque`, 1.5 çizgi
+    case categoryMosqueThin
+    /// Tabler `tools-kitchen-2`, 1.5 çizgi
+    case categoryRestaurantThin
+    /// Tabler `coffee`, 1.5 çizgi
+    case categoryCafeThin
+    /// Tabler `shopping-cart`, 1.5 çizgi
+    case categoryMarketThin
+    /// Tabler `pill`, 1.5 çizgi
+    case categoryPharmacyThin
+    /// Tabler `cash`, 1.5 çizgi
+    case categoryATMThin
+    /// Tabler `bed`, 1.5 çizgi
+    case categoryHotelThin
+    /// Tabler `gas-station`, 1.5 çizgi
+    case categoryFuelThin
 
     // Harita düğmeleri: dolu simgeler (proje sahibi, 2026-12-22). Çizgiden oluşan simgelerin (menü, artı, eksi,
     // kapat) Tabler'da ayrı dolu hali yoktur; çizgi halleri kullanılır. Yalnızca "konumuma dön" durumla yön değiştirir.
@@ -316,6 +336,15 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .categoryPharmacy: .tabler("pill")
         case .categoryHotel: .tabler("bed")
         case .categoryATM: .tabler("cash")
+        case .categoryFuel: .tabler("gas-station")
+        case .categoryMosqueThin: .tabler("building-mosque-thin")
+        case .categoryRestaurantThin: .tabler("tools-kitchen-2-thin")
+        case .categoryCafeThin: .tabler("coffee-thin")
+        case .categoryMarketThin: .tabler("shopping-cart-thin")
+        case .categoryPharmacyThin: .tabler("pill-thin")
+        case .categoryATMThin: .tabler("cash-thin")
+        case .categoryHotelThin: .tabler("bed-thin")
+        case .categoryFuelThin: .tabler("gas-station-thin")
         case .menu: .tabler("menu-2")
         case .nearbyChargers: .tabler("bolt-filled")
         case .recenter: .tabler("navigation-filled")

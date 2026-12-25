@@ -1,4 +1,5 @@
 import Combine
+import DesignSystem
 import MapboxMaps
 import MapboxNavigationCore
 import OnsarjCore
@@ -22,6 +23,9 @@ import UIKit
 /// `onPlaceTapped` verilirse haritadaki yer simgelerine (hastane, müze, AVM…) dokunuş, yerin adı ve simgenin
 /// koordinatıyla `RoutePoint` olarak bildirilir; adı olmayan simge yok sayılır.
 ///
+/// `places` yer araması sonuçlarıdır: pin ve ad etiketiyle stil katmanında çizilir (`NavigationPlaceLayer`); pine
+/// dokunuş yerin kimliğiyle `onSearchPlaceTapped`'e bildirilir.
+///
 /// `ornaments: .mapOnly` araç ekranı içindir: Apple'ın kuralı gereği pencerede yalnızca harita çizilir; pusula ve
 /// ölçek çubuğu gizlenir, Mapbox logosu ve kaynak gösterimi kalır (CLAUDE.md 7).
 public struct NavigationMap: UIViewRepresentable {
@@ -35,6 +39,8 @@ public struct NavigationMap: UIViewRepresentable {
     private let camera: NavigationCameraControl
     private let onInteraction: () -> Void
     private let onPlaceTapped: ((RoutePoint) -> Void)?
+    private let places: [NavigationMapPlace]
+    private let onSearchPlaceTapped: ((String) -> Void)?
     /// Haritanın üstünü ve altını kapatan alan, ekranın kenarından ölçülür; kamera konumu ve haritanın süsleri
     /// (pusula, Mapbox logosu ve kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
     private let obscuredInsets: SwiftUI.EdgeInsets
@@ -45,10 +51,14 @@ public struct NavigationMap: UIViewRepresentable {
         camera: NavigationCameraControl,
         obscuredInsets: SwiftUI.EdgeInsets = EdgeInsets(),
         ornaments: Ornaments = .standard,
+        places: [NavigationMapPlace] = [],
         onInteraction: @escaping () -> Void = {},
-        onPlaceTapped: ((RoutePoint) -> Void)? = nil
+        onPlaceTapped: ((RoutePoint) -> Void)? = nil,
+        onSearchPlaceTapped: ((String) -> Void)? = nil
     ) {
         self.onPlaceTapped = onPlaceTapped
+        self.places = places
+        self.onSearchPlaceTapped = onSearchPlaceTapped
         self.session = session
         self.camera = camera
         self.obscuredInsets = obscuredInsets
@@ -69,12 +79,14 @@ public struct NavigationMap: UIViewRepresentable {
     public func updateUIView(_ container: NavigationMapContainer, context: Context) {
         container.onInteraction = onInteraction
         container.onPlaceTapped = onPlaceTapped
+        container.onSearchPlaceTapped = onSearchPlaceTapped
         if container.camera !== camera {
             container.camera = camera
             camera.target = container
         }
         container.isDark = context.environment.colorScheme == .dark
         if let core = session.core { container.attach(core, initialCenter: session.initialMapCenter) }
+        container.showPlaces(places)
         container.viewportPadding = UIEdgeInsets(
             top: obscuredInsets.top, left: obscuredInsets.leading, bottom: obscuredInsets.bottom,
             right: obscuredInsets.trailing)
@@ -85,19 +97,29 @@ public struct NavigationMap: UIViewRepresentable {
 /// `NavigationCameraControl`'ün komutlarını uygular.
 public final class NavigationMapContainer: UIView {
     /// Serbest gezinmede "+" / "−" yakınlık geçişinin süresi.
-    private static let zoomAnimationDuration: TimeInterval = 0.3
+    static let zoomAnimationDuration: TimeInterval = 0.3
     /// Bir noktaya odaklanırken yakınlık (durağın çevresindeki sokaklar görünür) ve geçişin süresi.
-    private static let focusZoom: CGFloat = 15
-    private static let focusAnimationDuration: TimeInterval = 0.6
+    static let focusZoom: CGFloat = 15
+    static let focusAnimationDuration: TimeInterval = 0.6
+    /// Noktalar ekrana sığdırılırken kapalı alanın dışında bırakılan pay (pt). Ad etiketi pinin sağında durduğu için
+    /// sağ pay en geniş etiketi sığdırır; kenardaki pinin adı kesilmez.
+    static let fitMargin = UIEdgeInsets(
+        top: Spacing.xxl, left: Spacing.xxl, bottom: Spacing.xxl,
+        right: NavigationPlaceLabelView.Metrics.maximumWidth + Spacing.xl)
     /// Haritanın açılış yakınlığı: takip kamerasının yakınlığına yakın; geçiş kısa ve karolar baştan bu düzeyde.
     private static let initialZoom: CGFloat = 15
 
-    private var mapView: NavigationMapView?
+    private(set) var mapView: NavigationMapView?
     private var subscriptions = Set<AnyCancellable>()
     weak var camera: NavigationCameraControl?
     var onInteraction: () -> Void = {}
     var onPlaceTapped: ((RoutePoint) -> Void)?
+    var onSearchPlaceTapped: ((String) -> Void)?
     private var placeTap: AnyCancelable?
+    /// Yer araması sonuçlarının katmanı; harita kurulunca eklenir.
+    private var placeLayer: NavigationPlaceLayer?
+    /// Harita kurulmadan verilen yerler; kurulunca katmana geçer.
+    private var pendingPlaces: [NavigationMapPlace] = []
     private var styleLoads: AnyCancelable?
     /// Standard stili kök stil olarak yüklendiğinde yapılandırmasının içe aktarım kimliği.
     private static let basemapImport = "basemap"
@@ -212,6 +234,21 @@ public final class NavigationMapContainer: UIView {
         observeGestures(on: mapView.mapView)
         observeRoutes(of: core, on: mapView)
         observePlaceTaps(on: mapView.mapView.mapboxMap)
+        addPlaceLayer(to: mapView.mapView)
+    }
+
+    /// Yer araması sonuçlarının katmanı; harita kurulmadan verilen yerler hemen gösterilir.
+    private func addPlaceLayer(to map: MapView) {
+        let layer = NavigationPlaceLayer(mapView: map, displayScale: traitCollection.displayScale)
+        layer.onPlaceTapped = { [weak self] id in self?.onSearchPlaceTapped?(id) }
+        layer.update(pendingPlaces)
+        placeLayer = layer
+    }
+
+    /// Yer araması sonuçlarını haritada gösterir; boş liste pinleri kaldırır.
+    func showPlaces(_ places: [NavigationMapPlace]) {
+        pendingPlaces = places
+        placeLayer?.update(places)
     }
 
     /// Yer simgesine dokunuş; ekran dinlemiyorsa ya da simgenin adı yoksa dokunuş haritaya geçer.
@@ -331,66 +368,5 @@ extension NavigationMapContainer: UIGestureRecognizerDelegate {
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
         true
-    }
-}
-
-// MARK: - Kamera komutları
-
-extension NavigationMapContainer: NavigationCameraTarget {
-    var currentZoom: Double? {
-        mapView.map { Double($0.mapView.mapboxMap.cameraState.zoom) }
-    }
-
-    func follow(zoom: Double?) {
-        guard let mapView else { return }
-        setRotationEnabled(false)
-        let navigationCamera = mapView.navigationCamera
-        if let source = navigationCamera.viewportDataSource as? MobileViewportDataSource {
-            // SDK manevraya yaklaşırken merkezi manevraya kaydırıp eğimi sıfırlar ve bunu yakınlığı ayarlayarak
-            // sığdırır. Yakınlık sabitken bu kaydırma aracı ekrandan çıkarır; seçilen yakınlıkta merkez araçtır,
-            // eğim navigasyonun açısında kalır.
-            source.options.followingCameraOptions.zoomUpdatesAllowed = zoom == nil
-            source.options.followingCameraOptions.pitchNearManeuver.enabled = zoom == nil
-            if let zoom {
-                source.currentNavigationCameraOptions.followingCamera.zoom = CGFloat(zoom)
-            }
-        }
-        mapView.update(navigationCameraState: .following)
-    }
-
-    fileprivate func setRotationEnabled(_ isEnabled: Bool) {
-        mapView?.mapView.gestures?.options.rotateEnabled = isEnabled
-    }
-
-    func showRoute() {
-        setRotationEnabled(true)
-        mapView?.update(navigationCameraState: .overview)
-    }
-
-    func show(zoom: Double) {
-        mapView?.mapView.camera
-            .ease(
-                to: CameraOptions(zoom: CGFloat(zoom)), duration: Self.zoomAnimationDuration)
-    }
-
-    func pan(byX dx: Double, y dy: Double) {
-        guard let mapView, let map = mapView.mapView.mapboxMap else { return }
-        setRotationEnabled(true)
-        mapView.navigationCamera.stop()
-        let size = mapView.bounds.size
-        let center = map.coordinate(for: CGPoint(x: size.width / 2 - dx, y: size.height / 2 - dy))
-        map.setCamera(to: CameraOptions(center: center))
-    }
-
-    var viewSize: CGSize { bounds.size }
-
-    func focus(on coordinate: GeoCoordinate) {
-        guard let mapView else { return }
-        setRotationEnabled(true)
-        mapView.navigationCamera.stop()
-        mapView.mapView.camera.ease(
-            to: CameraOptions(
-                center: coordinate.clCoordinate, padding: viewportPadding, zoom: Self.focusZoom, pitch: 0),
-            duration: Self.focusAnimationDuration)
     }
 }

@@ -2,11 +2,13 @@ import DesignSystem
 import OnsarjDomain
 import SwiftUI
 
-/// Kategorinin ana sayfadaki görünümü: simgesi ve etiketi.
+/// Yer türünün görünümü: simgesi ve etiketi. Ana sayfadaki kategori şeridi, arama sayfasının kategorileri ve
+/// navigasyon haritasındaki arama sonuçları aynı eşlemeyi kullanır.
 ///
-/// Domain simge ve metin bilmez; eşleme burada yapılır.
+/// Domain simge ve metin bilmez (CLAUDE.md 5.1). Eşleme, yer türünü haritada gösteren özelliklerin hepsinin bağlı
+/// olduğu harita modülünde durur; özellikler birbirini import etmeden aynı simgeyi ve etiketi kullanır (5.3).
 extension PlaceCategory {
-    var icon: AppIcon {
+    public var icon: AppIcon {
         switch self {
         case .restaurant: .categoryRestaurant
         case .cafe: .categoryCafe
@@ -18,8 +20,8 @@ extension PlaceCategory {
         }
     }
 
-    /// Etiketin String Catalog anahtarı.
-    var titleKey: LocalizedStringKey {
+    /// Etiketin String Catalog anahtarı ("Restoran", "Eczane").
+    public var titleKey: LocalizedStringKey {
         switch self {
         case .restaurant: "category.restaurant"
         case .cafe: "category.cafe"

@@ -21,6 +21,8 @@ struct NavigationCameraControlTests {
         func follow(zoom: Double?) { followed.append(zoom) }
         func showRoute() { routeShown += 1 }
         func focus(on coordinate: GeoCoordinate) { focused.append(coordinate) }
+        private(set) var fitted: [[GeoCoordinate]] = []
+        func fit(_ coordinates: [GeoCoordinate]) { fitted.append(coordinates) }
         var panned: [CGPoint] = []
         var viewSize = CGSize(width: 800, height: 480)
         func pan(byX dx: Double, y dy: Double) { panned.append(CGPoint(x: dx, y: dy)) }
@@ -142,5 +144,21 @@ struct NavigationCameraControlTests {
         #expect(target.panned == [CGPoint(x: 40, y: -20)])
         #expect(target.followed.isEmpty)
         #expect(control.viewSize == CGSize(width: 800, height: 480))
+    }
+
+    @Test("Noktaları sığdırmak takibi bırakır; boş listede kamera değişmez")
+    func showCoordinates() {
+        let (control, target) = make()
+        control.show([])
+        #expect(control.isFollowing)
+        #expect(target.fitted.isEmpty)
+        let points = [
+            GeoCoordinate(latitude: 37.06, longitude: 37.38), GeoCoordinate(latitude: 37.10, longitude: 37.40),
+        ]
+        control.show(points)
+        control.routeDidChange()
+        #expect(!control.isFollowing)
+        #expect(target.fitted == [points])
+        #expect(target.followed.isEmpty)
     }
 }

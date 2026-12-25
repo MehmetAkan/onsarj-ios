@@ -56,16 +56,22 @@ public enum NavigationMenuPage: String, Identifiable, Sendable {
     public var id: Self { self }
 }
 
-/// Menü sayfasının navigasyon ekranına ulaştığı yol: sayfayı kapatmak ve bir yeri navigasyonun yer kartında göstermek
-/// ("Uğra").
+/// Menü sayfasının navigasyon ekranına ulaştığı yol: sayfayı kapatmak, bir yeri navigasyonun yer kartında göstermek
+/// ("Uğra") ve bir yer türünü haritada aramak.
 @MainActor
 public struct NavigationMenuContext {
     private let model: NavigationScreenModel
     private let onDismiss: () -> Void
+    private let onCategory: (PlaceCategory) -> Void
 
-    init(model: NavigationScreenModel, onDismiss: @escaping () -> Void) {
+    init(
+        model: NavigationScreenModel,
+        onDismiss: @escaping () -> Void,
+        onCategory: @escaping (PlaceCategory) -> Void
+    ) {
         self.model = model
         self.onDismiss = onDismiss
+        self.onCategory = onCategory
     }
 
     /// Sayfayı kapatır.
@@ -77,5 +83,10 @@ public struct NavigationMenuContext {
     public func showPlace(_ point: RoutePoint) {
         onDismiss()
         model.showPlace(point)
+    }
+
+    /// Sayfayı kapatır ve yer türünü haritada, rotaya göre arar.
+    public func searchCategory(_ category: PlaceCategory) {
+        onCategory(category)
     }
 }

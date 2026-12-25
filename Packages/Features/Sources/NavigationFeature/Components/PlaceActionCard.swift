@@ -8,10 +8,16 @@ import SwiftUI
 /// Yeni plan hesaplanırken eylemlerin yerinde bekleme görünür. "Uğra" ya da "Buraya"da sunucu bataryayı tahmin
 /// edemezse kart bataryayı sorar (ana sayfadaki çubukla); sürücü aynı düğmelerle isteği bu değerle yineler.
 ///
-/// Bilgi ve eylem bölümleri ayrıdır: yerin ayrıntıları (fotoğraf, puan, yorum) ileride bilgi bölümüne eklenir,
-/// eylemler değişmez. Ara nokta sınırı doluysa "Uğra" pasiftir ve nedeni yazılır.
+/// Bilgi bölümünde rota varken yerin rotadaki yeri yazar: "12 km ileride · Sağda" ya da rotadan uzaksa "Rotadan
+/// 1,2 km uzakta"; geride kaldıysa "Geride kaldı". Yan yalnızca geometridir, girilebilirlik iddiası taşımaz. Yer
+/// navigasyondaki bir aramanın sonucuysa altında puanı ve açık/kapalı bilgisi durur (gelene kadar boş kalır).
+/// Ara nokta sınırı doluysa "Uğra" pasiftir ve nedeni yazılır.
 struct PlaceActionCard: View {
     let preview: PlacePreview
+    /// Yerin rotadaki yeri; rota yoksa `nil`.
+    let routeInfo: PlaceRouteInfo?
+    /// Puan ve açık/kapalı; arama sonucu değilse `nil`.
+    let summary: RoutePlaceSearch.Details?
     let canAddStop: Bool
     let onAddStop: () -> Void
     /// "Buraya"; `nil` ise düğme gösterilmez.
@@ -46,6 +52,15 @@ struct PlaceActionCard: View {
                 Text(subtitle)
                     .font(Typography.secondary)
                     .foregroundStyle(Theme.textSecondary)
+            }
+            if let routeInfo {
+                Text(PlaceCardText.route(routeInfo))
+                    .font(Typography.bodyStrong)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("navigation.place.route")
+            }
+            if case .loaded(let summary)? = summary {
+                PlaceSummaryRow(summary: summary)
             }
         }
         .accessibilityElement(children: .combine)

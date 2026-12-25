@@ -38,6 +38,9 @@ public enum Theme {
     /// `backgroundSheet` kullanır.
     public static let backgroundCard = Color(light: Palette.gray100, dark: Palette.ink2)
 
+    /// Açık gri yüzeyin üstünde bir ton koyu öğe: arama sayfasındaki kayıtlı yer kapsülünün simge dairesi.
+    public static let backgroundCardStrong = Color(light: Palette.gray200, dark: Palette.ink3)
+
     /// Hafif vurgulu yüzey: giriş alanları, pasif çipler, gruplanmış liste blokları.
     public static let backgroundSubtle = Color(light: Palette.gray100, dark: Palette.ink1)
 
@@ -69,6 +72,9 @@ public enum Theme {
 
     /// Açıklama satırları, ikincil bilgi.
     public static let textSecondary = Color(light: Palette.gray500, dark: Palette.ink5)
+
+    /// İkincil metinden bir ton koyu: aramadaki "Son arananlar" satırında istasyonun güç şimşekleri.
+    public static let textSecondaryStrong = Color(light: Palette.gray600, dark: Palette.gray300)
 
     /// Pasif veya devre dışı metin.
     public static let textDisabled = Color(light: Palette.gray400, dark: Palette.ink4)
@@ -176,6 +182,10 @@ public enum Theme {
     /// zemin için tasarlanır.
     public static let mapPinSurface = Color(light: .white, dark: .white)
 
+    /// Haritanın dışındaki ağ logolarının dairesi (istasyon detayı, son arananlar). Logolar beyaz zemin için
+    /// tasarlandığından iki temada beyaz; koyu temada logo koyu zeminde kaybolmaz.
+    public static let logoSurface = Color(light: .white, dark: .white)
+
     /// Pinin logo dairesinin ince çerçevesi; beyaz daireyi açık haritadan ayırır.
     public static let mapPinBorder = Color(light: Palette.gray300, dark: Palette.gray300)
 
@@ -198,6 +208,16 @@ public enum Theme {
 
     /// Küme dairesinin üzerindeki sayı ve çerçeve.
     public static let onMapCluster = Color(light: .white, dark: .white)
+
+    /// Navigasyonda yer araması sonucunun pini (eczane, restoran…). Mor: şarj istasyonlarının yeşilinden ve rota
+    /// çizgisinin mavisinden ayrılır. Harita üzerinde iki temada aynı renktir.
+    public static let mapSearchResultFill = Color(light: Palette.violet600, dark: Palette.violet600)
+
+    /// Arama sonucu pininin simgesi ve çerçevesi.
+    public static let onMapSearchResult = Color(light: .white, dark: .white)
+
+    /// Haritadaki yer adı etiketinin yazısı. Etiket iki temada beyaz zeminlidir (`mapPinSurface`).
+    public static let mapLabelText = Color(light: Palette.gray950, dark: Palette.gray950)
 
     // MARK: - Harita: rota
 

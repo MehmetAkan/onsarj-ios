@@ -38,6 +38,18 @@ struct StationDetailModelTests {
         #expect(model.state == .loaded(detail()))
     }
 
+    @Test("Yüklenen istasyon son arananlara yazılır; tekrar açılınca tek kayıt kalır, yükleme hatasında yazılmaz")
+    func loadRecordsHistory() async {
+        let history = InMemorySearchHistory()
+        let repository = ScriptedStationRepository(results: [.failure, .success(detail()), .success(detail())])
+        let model = StationDetailModel(station: station, sources: .testing(stations: repository, history: history))
+        await model.load()
+        #expect(await history.stored.isEmpty)
+        await model.load()
+        await model.load()
+        #expect(await history.stored == [SearchHistoryEntry(station: detail())])
+    }
+
     @Test("Hata halinden tekrar denemeyle detay yüklenir")
     func failureThenRetry() async {
         let repository = ScriptedStationRepository(results: [.failure, .success(detail())])

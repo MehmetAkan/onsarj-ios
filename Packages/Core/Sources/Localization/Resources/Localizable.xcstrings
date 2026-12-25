@@ -2587,6 +2587,24 @@
         }
       }
     },
+    "navigation.place.ahead" : {
+      "comment" : "Navigasyonda yer kartı: yerin araçtan rota boyunca uzaklığı. %@ = mesafe (ör. 12 km).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ahead"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ileride"
+          }
+        }
+      }
+    },
     "navigation.place.batteryQuestion" : {
       "comment" : "Navigasyonun yer kartı, Buraya: sunucu bataryayı tahmin edemedi; sürücüden güncel batarya istenir.",
       "extractionState" : "manual",
@@ -2601,6 +2619,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Batarya tahmin edilemedi. Yeni rota için güncel seviyeyi girin."
+          }
+        }
+      }
+    },
+    "navigation.place.behind" : {
+      "comment" : "Navigasyonda yer kartı: yer aracın gerisinde kaldı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already passed"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geride kaldı"
           }
         }
       }
@@ -2641,6 +2677,42 @@
         }
       }
     },
+    "navigation.place.left" : {
+      "comment" : "Navigasyonda yer kartı: yer gidiş yönüne göre rotanın solunda (yalnızca konum; girilebilirlik iddiası değil).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the left"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solda"
+          }
+        }
+      }
+    },
+    "navigation.place.offRoute" : {
+      "comment" : "Navigasyonda yer kartı: yerin rotaya uzaklığı. %@ = mesafe (ör. 1,2 km).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ off route"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotadan %@ uzakta"
+          }
+        }
+      }
+    },
     "navigation.place.planning" : {
       "comment" : "Navigasyondaki yer kartı: ara durakla yeni plan hesaplanıyor.",
       "extractionState" : "manual",
@@ -2655,6 +2727,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yeni plan hesaplanıyor"
+          }
+        }
+      }
+    },
+    "navigation.place.right" : {
+      "comment" : "Navigasyonda yer kartı: yer gidiş yönüne göre rotanın sağında (yalnızca konum; girilebilirlik iddiası değil).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the right"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sağda"
           }
         }
       }
@@ -3017,6 +3107,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rota hazırlanıyor…"
+          }
+        }
+      }
+    },
+    "navigation.search.clear" : {
+      "comment" : "Navigasyon haritasındaki arama etiketinin × düğmesi (VoiceOver).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear search"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aramayı kaldır"
+          }
+        }
+      }
+    },
+    "navigation.search.empty" : {
+      "comment" : "Navigasyon haritasındaki arama etiketi: rotanın önünde bu türde yer bulunamadı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None ahead on your route"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotanın önünde bulunamadı"
+          }
+        }
+      }
+    },
+    "navigation.search.failed" : {
+      "comment" : "Navigasyon haritasındaki arama etiketi: arama yapılamadı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search failed"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arama yapılamadı"
+          }
+        }
+      }
+    },
+    "navigation.search.loading" : {
+      "comment" : "Navigasyon haritasındaki arama etiketi: aranıyor (VoiceOver).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aranıyor"
+          }
+        }
+      }
+    },
+    "navigation.search.nearbyOnly" : {
+      "comment" : "Navigasyon haritasındaki arama etiketi: rotanın üzerinde sonuç yok, rotaya yakın olanlar soluk gösteriliyor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None on route, nearby shown"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotada yok, yakındakiler"
+          }
+        }
+      }
+    },
+    "navigation.search.offline" : {
+      "comment" : "Navigasyon haritasındaki arama etiketi: bağlantı olmadığı için arama yapılamadı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı yok"
           }
         }
       }
@@ -7412,6 +7610,168 @@
         }
       }
     },
+    "search.categories" : {
+      "comment" : "Navigasyondaki arama: yer türü ızgarasının sekmesi; seçilen tür haritada rota üzerinde aranır.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kategoriler"
+          }
+        }
+      }
+    },
+    "search.categoryTile.atm" : {
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ATM"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ATM"
+          }
+        }
+      }
+    },
+    "search.categoryTile.cafe" : {
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafe"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kafe"
+          }
+        }
+      }
+    },
+    "search.categoryTile.fuel" : {
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad. Dokununca bu metin arama alanına yazılır ve yer önerileri gelir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuel"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akaryakıt"
+          }
+        }
+      }
+    },
+    "search.categoryTile.hotel" : {
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotel"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otel"
+          }
+        }
+      }
+    },
+    "search.categoryTile.market" : {
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Market"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Market"
+          }
+        }
+      }
+    },
+    "search.categoryTile.mosque" : {
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mosque"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cami"
+          }
+        }
+      }
+    },
+    "search.categoryTile.pharmacy" : {
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pharmacy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eczane"
+          }
+        }
+      }
+    },
+    "search.categoryTile.restaurant" : {
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurant"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoran"
+          }
+        }
+      }
+    },
     "search.clearText" : {
       "comment" : "Arama sayfası: arama alanındaki metni silen düğme (VoiceOver etiketi).",
       "extractionState" : "manual",
@@ -7431,7 +7791,7 @@
       }
     },
     "search.history" : {
-      "comment" : "Arama sayfası, başlangıç hali: geçmiş başlığı.",
+      "comment" : "Arama sayfası, başlangıç hali: geçmiş başlığı; navigasyondaki aramada geçmiş sekmesi.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -7444,6 +7804,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geçmiş"
+          }
+        }
+      }
+    },
+    "search.history.empty" : {
+      "comment" : "Navigasyondaki arama, Geçmiş sekmesi: geçmiş boşken.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No searches yet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz arama yok"
+          }
+        }
+      }
+    },
+    "search.recent" : {
+      "comment" : "Arama sayfasında son aranan şarj istasyonlarının bölüm başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent searches"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son arananlar"
           }
         }
       }

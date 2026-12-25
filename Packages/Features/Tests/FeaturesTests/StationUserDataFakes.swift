@@ -9,10 +9,32 @@ extension StationDetailSources {
         stations: any StationRepository,
         favorites: any FavoriteStations = RecordingFavorites(),
         ratings: any StationRating = ScriptedRatings(),
-        authorizeRating: @escaping @MainActor () async -> Bool = { true }
+        authorizeRating: @escaping @MainActor () async -> Bool = { true },
+        history: (any SearchHistoryStoring)? = nil
     ) -> StationDetailSources {
         StationDetailSources(
-            stations: stations, favorites: favorites, ratings: ratings, authorizeRating: authorizeRating)
+            stations: stations, favorites: favorites, ratings: ratings, authorizeRating: authorizeRating,
+            history: history)
+    }
+}
+
+/// Bellekte arama geçmişi: kayıtlar en yenisi başta, aynı hedef bir kez.
+actor InMemorySearchHistory: SearchHistoryStoring {
+    private(set) var stored: [SearchHistoryEntry] = []
+
+    func entries() -> [SearchHistoryEntry] { stored }
+
+    func record(_ entry: SearchHistoryEntry) {
+        stored.removeAll { $0.target == entry.target }
+        stored.insert(entry, at: 0)
+    }
+
+    func remove(_ target: SearchHistoryEntry.Target) {
+        stored.removeAll { $0.target == target }
+    }
+
+    func removeAll() {
+        stored.removeAll()
     }
 }
 

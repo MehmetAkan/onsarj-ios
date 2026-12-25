@@ -16,6 +16,9 @@ struct SearchTopBar: View {
     let onClear: () -> Void
     let onClose: () -> Void
     let onSubmit: () -> Void
+    /// Alanın köşeleri tam yuvarlak (kapsül); değilse alan köşe yarıçapı. Kapsül alan (ana sayfa ve navigasyondaki
+    /// arama) bir kademe yüksektir: varsayılan yazı boyutunda 52 pt; yazıyla birlikte büyür.
+    var isCapsule = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// "Ara" kapsülünün arayüz testi kimliği; klavyenin aynı etiketli arama tuşundan ayırır.
@@ -23,6 +26,8 @@ struct SearchTopBar: View {
 
     /// Arama alanının ölçülen yüksekliği; sağdaki düğmeler aynı yükseklikte çizilir.
     @State private var fieldHeight: CGFloat = Spacing.minTapTarget
+    /// Kapsül alanın en az yüksekliği (52 pt); kapat ve "Ara" düğmeleri de bu yükseklikte çizilir.
+    @ScaledMetric(relativeTo: .body) private var capsuleHeight = Spacing.xxxl + Spacing.xs
 
     var body: some View {
         HStack(spacing: Spacing.sm) {
@@ -64,13 +69,18 @@ struct SearchTopBar: View {
         .font(Typography.body)
         .padding(.leading, Spacing.lg)
         .padding(.trailing, isTyping ? Spacing.xs : Spacing.lg)
-        .frame(minHeight: Spacing.minTapTarget)
-        .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: Radius.field))
+        .frame(minHeight: isCapsule ? capsuleHeight : Spacing.minTapTarget)
+        .background(Theme.backgroundCard, in: RoundedRectangle(cornerRadius: cornerRadius))
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
         } action: { height in
             fieldHeight = height
         }
+    }
+
+    /// Kapsülde yüksekliğin yarısı; alan yazı boyutuyla uzasa da kenarlar tam yuvarlak kalır.
+    private var cornerRadius: CGFloat {
+        isCapsule ? fieldHeight / 2 : Radius.field
     }
 
     private var placeholder: Text {

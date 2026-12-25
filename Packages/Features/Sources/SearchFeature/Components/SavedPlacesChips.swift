@@ -49,28 +49,7 @@ struct SavedPlacesChips: View {
         ) {
             onUse(place)
         }
-        .contextMenu {
-            if place.kind != .other {
-                Button {
-                    onSave(place.kind)
-                } label: {
-                    Label {
-                        Text("saved.menu.changeLocation", bundle: .onsarj)
-                    } icon: {
-                        AppIcon.changeLocation
-                    }
-                }
-            }
-            Button(role: .destructive) {
-                onDelete(place)
-            } label: {
-                Label {
-                    Text("common.delete", bundle: .onsarj)
-                } icon: {
-                    AppIcon.delete
-                }
-            }
-        }
+        .savedPlaceMenu(place, onChangeLocation: onSave, onDelete: onDelete)
     }
 
     private var addSavedButton: some View {
@@ -108,6 +87,39 @@ enum SearchSavedPlaceText {
         case .home: .home
         case .work: .work
         case .other: .place
+        }
+    }
+}
+
+extension View {
+    /// Kayıtlı yerin basılı tutunca çıkan menüsü: "Konumu değiştir" (ev, iş) ve "Sil". Arama sayfasındaki çipler ve
+    /// navigasyondaki aramanın ızgarası aynı menüyü kullanır.
+    func savedPlaceMenu(
+        _ place: SavedPlace,
+        onChangeLocation: @escaping (SavedPlace.Kind) -> Void,
+        onDelete: @escaping (SavedPlace) -> Void
+    ) -> some View {
+        contextMenu {
+            if place.kind != .other {
+                Button {
+                    onChangeLocation(place.kind)
+                } label: {
+                    Label {
+                        Text("saved.menu.changeLocation", bundle: .onsarj)
+                    } icon: {
+                        AppIcon.changeLocation
+                    }
+                }
+            }
+            Button(role: .destructive) {
+                onDelete(place)
+            } label: {
+                Label {
+                    Text("common.delete", bundle: .onsarj)
+                } icon: {
+                    AppIcon.delete
+                }
+            }
         }
     }
 }

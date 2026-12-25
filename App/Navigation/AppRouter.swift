@@ -108,6 +108,10 @@ final class AppRouter {
 
     /// Arama sayfası ana haritanın üstünde büyük bir modal olarak açık mı (K-25).
     var isSearchPresented = false
+    /// Ana sayfadan açılan aramanın yer türü arama noktası: kullanıcının konumu, yoksa haritanın ortası.
+    var searchOrigin: GeoCoordinate?
+    /// Aramada seçilen yer türü; arama kapanınca yakındaki yerler listesi açılır.
+    var pendingPlaces: PlaceCategory?
 
     /// Plan seçenekleri (ve ondan açılan şarj ağları sayfaları) ana haritanın üstünde modal olarak açık mı.
     var isPlanOptionsPresented = false
@@ -290,6 +294,7 @@ final class AppRouter {
     func savedPlacesSheetClosed() {
         savedPlacesRevision += 1
         presentPendingRoute()
+        presentPendingPlaces()
     }
 
     /// Önceki sayfa kapandı; bekleyen taslak varsa Hedefler açılır.

@@ -53,7 +53,12 @@ private struct DrivePresenter: ViewModifier {
     @ViewBuilder
     private func screen() -> some View {
         if let model = coordinator.screen {
-            NavigationScreen(model: model, menuItems: NavigationMenuItem.allCases) { page, context in
+            NavigationScreen(
+                model: model,
+                placeSources: NavigationPlaceSources(
+                    places: dependencies.placeCategories, details: dependencies.placeDetails),
+                menuItems: NavigationMenuItem.allCases
+            ) { page, context in
                 menuPage(page, context: context)
             }
             .onsarjDynamicTypeRange()
@@ -68,12 +73,15 @@ private struct DrivePresenter: ViewModifier {
     private func menuPage(_ page: NavigationMenuPage, context: NavigationMenuContext) -> some View {
         switch page {
         case .search:
-            // Seçilen yer navigasyonun yer kartında açılır; "Ara" ile sonuç listesi ana sayfadaki gibi yok.
+            // Seçilen yer navigasyonun yer kartında açılır; seçilen yer türü haritada rotaya göre aranır. "Ara" ile
+            // sonuç listesi ana sayfadaki gibi yok.
             SearchView(
                 sources: dependencies.searchSources(),
                 onClose: context.dismiss,
                 onSubmit: { _ in },
-                onSelect: context.showPlace
+                onSelect: context.showPlace,
+                onCategory: context.searchCategory,
+                focusesField: false
             )
             .presentationDragIndicator(.visible)
             .onsarjDynamicTypeRange()

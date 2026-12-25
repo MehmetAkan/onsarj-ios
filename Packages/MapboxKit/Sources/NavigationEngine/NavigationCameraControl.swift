@@ -18,6 +18,9 @@ import OnsarjDomain
 /// **Rotanın tamamı:** `showRoute()` takibi bırakır ve kalan rotayı ekrana sığdırır (SDK'nın genel bakış kamerası,
 /// araç ilerledikçe kalan rotaya göre güncellenir); dönüş `recenter()` ile.
 ///
+/// **Noktaları sığdır:** `show(_:)` takibi bırakır ve noktaları ekrana sığdırır (yer araması sonuçları); dönüş
+/// `recenter()` ile.
+///
 /// **Bir noktaya odak:** `focus(on:)` takibi bırakır ve kamerayı bir noktaya götürür (menüden seçilen şarj durağı ya
 /// da yer kartındaki yer); dönüş `recenter()` ile.
 @MainActor
@@ -57,6 +60,14 @@ public final class NavigationCameraControl {
     public func focus(on coordinate: GeoCoordinate) {
         isFollowing = false
         target?.focus(on: coordinate)
+    }
+
+    /// Takibi bırakır ve noktaları (ör. yer araması sonuçları ve aracın konumu) ekrana sığdırır; dönüş
+    /// `recenter()` ile.
+    public func show(_ coordinates: [GeoCoordinate]) {
+        guard !coordinates.isEmpty else { return }
+        isFollowing = false
+        target?.fit(coordinates)
     }
 
     /// Haritanın boyutu (nokta); harita kurulmadıysa sıfır. Yön düğmeleri kaydırmayı buna oranla verir.
@@ -116,6 +127,8 @@ protocol NavigationCameraTarget: AnyObject {
     func showRoute()
     /// Takibi bırakıp noktayı ekranın görünen kısmının ortasına getirir.
     func focus(on coordinate: GeoCoordinate)
+    /// Takibi bırakıp noktaları kuzey yukarıda, eğimsiz ekranın görünen kısmına sığdırır.
+    func fit(_ coordinates: [GeoCoordinate])
     /// Takibi bırakıp haritayı sürüklenmiş gibi kaydırır (nokta).
     func pan(byX dx: Double, y dy: Double)
     /// Haritanın boyutu (nokta).

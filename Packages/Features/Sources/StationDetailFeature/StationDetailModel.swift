@@ -49,6 +49,7 @@ final class StationDetailModel {
             rating = detail.rating
             myRating = detail.myRating
             state = .loaded(detail)
+            await sources.history?.record(SearchHistoryEntry(station: detail))
         } catch {
             state = .failed
         }

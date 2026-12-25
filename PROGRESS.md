@@ -133,6 +133,145 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 140 — Yeni arama başlangıç ekranı (ana sayfa ve navigasyon) ve "Son arananlar"
+2026-12-25
+
+**Ne yapıldı**
+- Arama alanı boşkenki düzen baştan yapıldı ve ana sayfa ile navigasyonda aynı (`SearchStartSections`): kapsül arama
+  alanı (46 pt → 52 pt, yazıyla büyür; kapat düğmesi aynı yükseklikte), kayıtlı yer kapsülleri (simge dairesi + ad;
+  boşsa soluk "Ev ekle" / "İş ekle"), "Kategoriler" başlığı ve 4×2 yuvarlak köşeli kart ızgarası (Cami, Restoran,
+  Kafe, Market, Eczane, ATM, Otel, Akaryakıt; ince çizgili Tabler simgeleri), "Son arananlar" başlığı ve kategori
+  kartlarının zemininde tek yuvarlak kap. Başlık ile içerik arası iki bölümde de aynı bileşenden `Spacing.lg`.
+- "Akaryakıt" kartı alana "Akaryakıt" yazar, normal öneriler gelir (backend'de yakıt kategorisi yok, B-42a).
+  Diğer kartlar ana sayfada yakındaki yerler listesini, navigasyonda rotanın önündeki yerleri haritada açar.
+- "Son arananlar" satırı: istasyonda ağ logosu (iki temada beyaz daire; logo yoksa şimşek), yerde iğne; altında
+  istasyonda güç şimşekleri, ardından kuş uçuşu uzaklık • adres. Basılı tutunca "Sil". Liste sayfayla kayar.
+- Geçmiş artık doluyor: aramada seçilen yer (ad, adres, konum) ve aramadan ya da haritadan detayı açılan istasyon
+  (ad, ağ, konum, adres, logo, güç) yazılır; aynı hedef tekrar etmez, en yenisi üstte, en çok 20 kayıt. Geçmişten
+  seçilen yer kayıttaki konumla, ağ isteği olmadan açılır. Ev/İş kaydederken seçilen yer yazılmaz. Çıkış ve hesap
+  silmede geçmiş silinir. Önceden istasyon yalnızca geçmişten seçilince yazıldığı için liste hep boş kalıyordu.
+- Navigasyondaki eski sekmeli düzen (Kayıtlı yerler kartları, Kategoriler/Geçmiş sekmeleri, yuvarlak ızgara) ve
+  `SegmentedControl`'e eklenen `raised` görünümü kaldırıldı. Navigasyonda klavye kendiliğinden açılmaz (değişmedi).
+
+**Dosyalar**
+- Eklenen: `SearchFeature/SearchStartSections.swift`, `SearchFeature/SearchView+Text.swift`,
+  `SearchFeature/Components/SearchCategoryTiles.swift`, `SearchFeature/Components/SearchRecentRowView.swift`,
+  `SearchFeature/Components/SearchSavedPlaceCapsules.swift`,
+  `OnsarjDomain/Models/SearchHistoryEntry+Sources.swift` (geçmiş kaydının tek kurulduğu yer),
+  `DesignSystem/Components/NetworkLogo.swift` (StationDetailFeature'dan taşındı, açık oldu),
+  `App/Navigation/AppRouter+Search.swift`, `Media.xcassets/Tabler/` altında `tabler-gas-station` ve 8 ince
+  (`-thin`, çizgi 1.5) simge
+- Değişen: `OnsarjDomain/Models/SearchHistoryEntry.swift` (`place` hedefi; isteğe bağlı konum, adres, logo, güç),
+  `OnsarjDomain/Protocols/SearchHistoryStoring.swift` (`removeAll()`),
+  `PlaceService/UserDefaultsSearchHistoryStore.swift` (yeni alanlar, yer kaydı, `removeAll()`/`clear()`),
+  `SearchFeature/SearchView.swift`, `SearchModel.swift`, `SearchResults.swift`, `Components/SearchTopBar.swift`,
+  `Components/SavedPlacesChips.swift`, `Components/PreviewSearchSources.swift`,
+  `StationDetailFeature/StationDetailModel.swift`, `StationDetailSources.swift` (`history`),
+  `DesignSystem/AppIcon.swift`, `DesignSystem/SemanticColors.swift` (`backgroundCardStrong`, `textSecondaryStrong`,
+  `logoSurface`), `Localizable.xcstrings`, `App/Composition/AppDependencies.swift`
+  (`-onsarjResetSearchHistory` fixture argümanı), `App/RootView.swift`, `App/Navigation/AppRouter.swift`,
+  `App/Navigation/DrivePresenter.swift`, `HomeMapFeature/HomeMapView.swift`, `Docs/Backend/backend-talepleri-2026-12-25.md`
+  (B-44), testler (`SearchModelTests`, `StationDetailModelTests`, `StationUserDataFakes`, `FakeSearch`,
+  `SearchSourcesTests`, `SearchPresentationTests`, `NavigationPresentationTests`)
+- Silinen: `StationDetailFeature/Components/NetworkLogo.swift` (taşındı); bu adımda eklenip kaldırılanlar:
+  `SearchCategoryGrid`/`SearchStartGrid`, `SearchSavedPlaceTiles`, `SearchStartTab`
+
+**Kararlar**
+- K-29'a ek (proje sahibinin kararı, 2026-12-25): aramada seçilen yerler "Son arananlar" için cihazda saklanır (en
+  çok 20, silinebilir, çıkış/hesap silmede temizlenir). Mapbox şartları (Product Terms 1.9(v), 2.7.2; Search Box
+  "kalıcı saklama yok") bunu yasaklıyor; proje sahibine iletildi, kararını verdi. Geocoding v6 `permanent=true` ilgi
+  noktası döndürmediği için çözüm değil. Proje sahibi şartlara kendisi baktı ve Mapbox'tan izin alınmasına gerek
+  olmadığına karar verdi (2026-12-25); saklama bu haliyle kalır, B-44 kapatıldı. CLAUDE.md K-29 satırına eklenecek
+  not metni proje sahibine soruluyor; CLAUDE.md değiştirilmedi.
+- Haritadan açılan istasyonlar da geçmişe yazılır (koordinatör, 2026-12-25).
+
+**Doğrulama**
+- `verify.sh quick`: geçti. `lint 0:04 · build 0:20 · tests(Core) 0:05 · toplam 0:29` (son koşu); Domain, Features,
+  Services birim testleri önceki koşularda geçti.
+- `verify.sh ui` (iOS 27, iPhone 17): `SearchPresentationTests` (tümü), `NavigationPresentationTests/
+  testSearchCategoryShowsResultsOnMap`, `testSearchOpensPlaceCard`: geçti (`build 0:09 · ui 4:05 · toplam 4:15`);
+  `testStartFilledDesign` ve navigasyon kategori testi koyu temada da geçti.
+- iOS 18 denetimi (iPhone 16, iOS 18.5; `xcodebuild test-without-building`, aynı derleme): `testStartFilledDesign`,
+  `testSearchOpensPlaceCard`, `testSearchCategoryShowsResultsOnMap` geçti (3/3); ekran görüntüleri iOS 27 ile aynı.
+- Navigasyondaki arama ana sayfayla aynı ölçüldü: alan 156 px = 52 pt, başlıktan içeriğe 99 px / 96 px.
+- Ölçüm (açık tema, 3x görüntü): arama alanı 156 px = 52 pt. Başlık yazısının üstünden içeriğe "Kategoriler" 99 px,
+  "Son arananlar" 96 px (1 pt fark harf biçiminden: K ve S); kodda iki bölümde de aynı `Spacing.lg`.
+
+**Bilinen eksikler**
+- Yok.
+
+**Sıradaki adım**
+- Mehmet tasarımı onayladı (2026-12-25); commit/push onayı bekleniyor. Ardından Kaydedilenler ekranı.
+
+---
+
+## Adım 139 — Navigasyonda rota üzerindeki yerleri haritada gösterme (1-4. aşama)
+2026-12-25
+
+**Ne yapıldı**
+- Navigasyondaki arama sayfasında, arama alanı boşken "Rota üzerinde ara" başlığıyla yer türleri (restoran, kafe,
+  cami, market, eczane, ATM, otel) çıkar. Tür seçilince sayfa kapanır ve sonuçlar beyaz liste yerine haritada,
+  rotanın önünde pin olarak görünür (Mehmet'in Google/Yandex örneği; 5.4'e uygun: GeoJSON kaynağı + sembol katmanı).
+- Arama aracın 2 km önündeki rota noktası çevresinde yapılır (`GET /places/categories/{category}`, tek istek).
+  Sonuçlar rotaya izdüşürülür: aracın gerisinde kalanlar elenir, rotaya 300 m'den yakın olanlar öne çıkar; rotada hiç
+  yoksa yakındakiler soluk gösterilir ve şeritte "Rotada yok, yakındakiler" yazar. Kamera öne çıkan sonuçları ve
+  aracı ekrana sığdırır (kuzey yukarı, eğimsiz); X aramayı kaldırıp takibe döner.
+- Haritanın altında arama şeridi: tür simgesi ve adı, durum ("Aranıyor", "Rotanın önünde bulunamadı", "Bağlantı
+  yok", "Arama yapılamadı" + "Tekrar dene") ve X. Harita hiçbir durumda sessizce boş kalmaz.
+- Pine dokununca mevcut yer kartı açılır; ek olarak "1,3 km ileride · Sağda", "Rotadan 450 m uzakta" ya da "Geride
+  kaldı", puan ve açık/kapalı (`GET /places/details`, yalnızca kart açılınca, yer başına bir kez). Sağ/sol yalnızca
+  geometrik ipucudur, "girilebilir" iddiası taşımaz.
+- Navigasyon oturumu rotanın şeklini (`routeShape`) açar; kamera kontrolüne `show(_:)` (noktaları sığdır) eklendi.
+  Sığdırmada takip kamerasının büyük dolgusu hesaba katılıyordu ve toplam pay ekranı aşınca kamera hiç
+  kıpırdamıyordu (açık temadaki koşuda yakalandı); dolgu sıfırlanarak hesaplanıyor, hesap başarısızsa takip
+  bırakılmıyor.
+- Backend talebi B-42 yazıldı: yakıt türü (`fuel`) ve rota üzerinde arama uç noktası (`/journeys/{id}/places-ahead`).
+
+**Dosyalar**
+- Eklenen: `Packages/Features/Sources/NavigationFeature/PlaceSearch/RouteGeometry.swift`, `RoutePlaceRanking.swift`,
+  `RoutePlaceSearch.swift`, `NavigationFeature/Components/RouteSearchChip.swift`, `Components/PlaceSummaryRow.swift`,
+  `Packages/Features/Sources/SearchFeature/Components/SearchCategoryChips.swift`,
+  `Packages/MapboxKit/Sources/NavigationEngine/Places/NavigationMapPlace.swift`, `NavigationPlaceLayer.swift`,
+  `NavigationPlaceMarkerView.swift`, `NavigationEngine/NavigationMapContainer+Camera.swift` (kamera uzantısı
+  `NavigationMap.swift`'ten ayrıldı), `Packages/MapboxKit/Sources/MapEngine/PlaceCategory+Presentation.swift`,
+  `Packages/Features/Tests/FeaturesTests/NavigationPlaceSearchTests.swift`,
+  `Docs/Backend/backend-talebi-B-42-rota-uzerinde-arama.md`
+- Değişen: `NavigationEngine/NavigationSession.swift`, `NavigationMap.swift`, `NavigationCameraControl.swift`,
+  `NavigationFeature/NavigationScreen.swift`, `NavigationMenuItem.swift`, `Components/PlaceActionCard.swift`,
+  `SearchFeature/SearchView.swift`, `HomeMapFeature/Components/CategoryChipStrip.swift`,
+  `DesignSystem/SemanticColors.swift`, `Localization/Resources/Localizable.xcstrings`,
+  `App/Navigation/DrivePresenter.swift`, `MapboxKitTests/NavigationCameraControlTests.swift`,
+  `OnsarjUITests/NavigationPresentationTests.swift`
+- Silinen: `Packages/Features/Sources/HomeMapFeature/PlaceCategory+Presentation.swift` (MapEngine'e taşındı)
+
+**Kararlar**
+- Yer türlerinin simge ve adı (`PlaceCategory+Presentation`) `HomeMapFeature`'dan `MapEngine`'e taşındı; ana sayfa,
+  arama ve navigasyon aynı tabloyu kullanır (özellikler birbirini import etmez). Onay bekliyor.
+- Yeni renk token'ları: `mapSearchResultFill` (violet600), `onMapSearchResult` (beyaz), `mapLabelText` (gray950); iki
+  temada aynı, çünkü pinler harita üstünde beyaz kenarlı ve etiket beyaz kapsül.
+- 5. ve 6. aşama (`fuel` türü, B-42b model/protokol) backend yanıtına ve Mehmet'in `OnsarjDomain` onayına bağlı;
+  başlanmadı (koordinatör).
+
+**Doğrulama**
+- `verify.sh quick`: geçti. `lint 0:13 · build 0:15 · tests(Features) 0:22 · tests(MapboxKit) 0:16 · toplam 1:07`
+  (önceki tam koşu: Features 100 test, MapboxKit 43 test geçti).
+- `verify.sh ui NavigationPresentationTests/testSearchCategoryShowsResultsOnMap` (iOS 27, iPhone 17): açık ve koyu
+  temada geçti. `build 0:21 · ui 0:58 · toplam 1:23`. iOS 18 denetimi yapılmadı (runtime kurulu değil).
+
+**Bilinen eksikler**
+- Arama tek noktadan; backend varsayılanı 15 sonuç (protokolde `limit` yok, 25 için Domain değişikliği gerekir).
+  Önde birden çok noktadan aramak nokta başına bir istek demek (ör. 3 nokta = 3 istek).
+- Yere varış süresi ("4 dk") yok; yakıt fiyatı ve yorum sayısı API'de yok.
+- Marka adıyla arama ("shell") ve yakıt türü B-42'ye bağlı.
+- Araç ilerledikçe pinlerin vurgusu yeniden hesaplanmıyor (arama anındaki konuma göre).
+- Ana sayfadaki kategori listesi hâlâ beyaz liste (bu görevin kapsamı navigasyon).
+- B-42 belgesine `Docs/Backend/README.md`'den bağlantı onaydan sonra eklenecek.
+
+**Sıradaki adım**
+- Backend B-42'ye yanıt verince 5-6. aşama: `fuel` türü ve rota üzerinde arama uç noktası.
+
+---
+
 ## Adım 138 — CarPlay 3. adım: navigasyonu araç ekranına yansıtma
 2026-12-25
 

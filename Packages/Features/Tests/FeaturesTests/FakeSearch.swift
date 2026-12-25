@@ -76,4 +76,8 @@ actor FakeSearch: PlaceSearching, StationRepository, SearchHistoryStoring {
     func remove(_ target: SearchHistoryEntry.Target) {
         history.removeAll { $0.target == target }
     }
+
+    func removeAll() {
+        history.removeAll()
+    }
 }

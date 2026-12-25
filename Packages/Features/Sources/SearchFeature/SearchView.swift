@@ -14,12 +14,17 @@ import SwiftUI
 /// - **Yazma:** çipler ve geçmiş gizlenir; sorguya göre önce eşleşen istasyonlar, sonra yer önerileri gösterilir.
 ///   Seçilen yerin konumu alınırken satırda ilerleme göstergesi döner; alınamazsa kısa bir uyarı çıkar.
 ///
+/// **Yer türleri:** `onCategory` verilirse (göz atma kipi: ana sayfa ve navigasyon) arama alanı kapsül biçimindedir;
+/// altında kayıtlı yer kapsülleri, "Kategoriler" (4×2 kart) ve "Son arananlar" bölümleri durur
+/// (`SearchStartSections`). Dokunulan tür `onCategory` ile bildirilir, sonuçları çağıran gösterir (ana sayfada
+/// yakındaki yerler listesi, navigasyonda harita); "Akaryakıt" kartı alana "Akaryakıt" yazar ve öneriler gelir.
+///
 /// **Seçim kipi** (`SearchMode.pick`): bir rota noktası seçmek için açılır. Arama alanının üstünde başlık durur;
 /// sunuluyorsa başlangıç halinin ilk satırı "Benim konumum"dur. Kayıtlı yerler ve geçmiş aynı kalır.
 ///
-/// Sayfa açılınca arama alanı odaklanır ve klavye açılır; liste kaydırılınca klavye etkileşimli
-/// kapanır. Ekran kendi geçişini yapmaz (CLAUDE.md 5.3 kural 1); kullanıcının isteklerini kapanışlarla
-/// dışarı bildirir. Kaynakların somut uygulamasını bilmez; protokolleri `SearchSources` ile gelir.
+/// Sayfa açılınca arama alanı odaklanır ve klavye açılır (navigasyondaki aramada açılmaz); liste kaydırılınca
+/// klavye etkileşimli kapanır. Ekran kendi geçişini yapmaz (CLAUDE.md 5.3 kural 1); kullanıcının isteklerini
+/// kapanışlarla dışarı bildirir. Kaynakların somut uygulamasını bilmez; protokolleri `SearchSources` ile gelir.
 public struct SearchView: View {
     /// Çiplerden açılan kaydetme araması.
     private struct SaveRequest: Identifiable {
@@ -36,6 +41,8 @@ public struct SearchView: View {
     @State private var isPickingOnMap = false
 
     private let onClose: () -> Void
+    private let onCategory: ((PlaceCategory) -> Void)?
+    private let focusesField: Bool
 
     /// - Parameters:
     ///   - sources: Yer araması, istasyonlar ve geçmiş.
@@ -45,6 +52,9 @@ public struct SearchView: View {
     ///   - mode: Sayfanın kipi.
     ///   - onSelectCurrentLocation: Seçim kipinde "Benim konumum" satırına dokunuldu.
     ///   - onPlaceSaved: Kayıt kipinde seçilen yer kaydedildi.
+    ///   - onCategory: Yer türüne dokunuldu; `nil` ise kapsüller, yer türleri ve son arananlar bölümleri gösterilmez.
+    ///   - focusesField: Açılınca klavye açılır mı. Navigasyonda `false`: sürücü önce ızgarayı görür, yazmak için
+    ///     alana dokunur.
     public init(
         sources: SearchSources,
         onClose: @escaping () -> Void,
@@ -52,7 +62,9 @@ public struct SearchView: View {
         onSelect: @escaping (RoutePoint) -> Void,
         mode: SearchMode = .browse,
         onSelectCurrentLocation: @escaping () -> Void = {},
-        onPlaceSaved: @escaping (SavedPlace) -> Void = { _ in }
+        onPlaceSaved: @escaping (SavedPlace) -> Void = { _ in },
+        onCategory: ((PlaceCategory) -> Void)? = nil,
+        focusesField: Bool = true
     ) {
         self.init(
             model: SearchModel(
@@ -63,13 +75,22 @@ public struct SearchView: View {
                 onSelectCurrentLocation: onSelectCurrentLocation,
                 onPlaceSaved: onPlaceSaved
             ),
-            onClose: onClose
+            onClose: onClose,
+            onCategory: onCategory,
+            focusesField: focusesField
         )
     }
 
-    init(model: SearchModel, onClose: @escaping () -> Void = {}) {
+    init(
+        model: SearchModel,
+        onClose: @escaping () -> Void = {},
+        onCategory: ((PlaceCategory) -> Void)? = nil,
+        focusesField: Bool = true
+    ) {
         _model = State(initialValue: model)
         self.onClose = onClose
+        self.onCategory = onCategory
+        self.focusesField = focusesField
     }
 
     public var body: some View {
@@ -83,7 +104,8 @@ public struct SearchView: View {
                 isTyping: model.hasQuery,
                 onClear: model.clear,
                 onClose: onClose,
-                onSubmit: model.submit
+                onSubmit: model.submit,
+                isCapsule: onCategory != nil
             )
             .padding(.horizontal, Spacing.screenMargin)
             .padding(.top, model.mode == .browse ? Spacing.xl : 0)
@@ -104,7 +126,7 @@ public struct SearchView: View {
         .background(Theme.backgroundSheet)
         .task { await model.start() }
         .task { await model.trackLocation() }
-        .task { isFieldFocused = true }
+        .task { if focusesField { isFieldFocused = true } }
         .task(id: model.suggestionRequest) { await model.refreshSuggestions() }
         .statusToast(
             model.resolveFailure.map {
@@ -195,6 +217,17 @@ public struct SearchView: View {
     // MARK: - Başlangıç
 
     @ViewBuilder private var initialSections: some View {
+        if let onCategory, !model.isSaving {
+            SearchStartSections(
+                model: model, onCategory: onCategory,
+                onSave: { saveRequest = SaveRequest(kind: $0) }, onDelete: { pendingDelete = $0 }
+            )
+        } else {
+            standardSections
+        }
+    }
+
+    @ViewBuilder private var standardSections: some View {
         if model.showsChooseOnMap {
             Button {
                 isFieldFocused = false
@@ -217,29 +250,37 @@ public struct SearchView: View {
             .listRowBackground(Color.clear)
         }
         if !model.isSaving {
-            sectionTitle("search.savedPlaces")
-            SavedPlacesChips(
-                places: model.savedPlaces, onUse: model.select,
-                onSave: { saveRequest = SaveRequest(kind: $0) }, onDelete: { pendingDelete = $0 }
-            )
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+            savedPlacesSection
         }
-
         if !model.history.isEmpty {
             sectionTitle("search.history")
                 .padding(.top, Spacing.md)
-            ForEach(model.history) { item in
-                rowButton(item)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button(role: .destructive) {
-                            Task { await model.deleteHistory(item.id) }
-                        } label: {
-                            Text("common.delete", bundle: .onsarj)
-                        }
+            historyRows
+        }
+    }
+
+    @ViewBuilder private var savedPlacesSection: some View {
+        sectionTitle("search.savedPlaces")
+        SavedPlacesChips(
+            places: model.savedPlaces, onUse: model.select,
+            onSave: { saveRequest = SaveRequest(kind: $0) }, onDelete: { pendingDelete = $0 }
+        )
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+    }
+
+    /// Geçmiş satırları; sola kaydırınca silinir.
+    private var historyRows: some View {
+        ForEach(model.history) { item in
+            rowButton(item)
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(role: .destructive) {
+                        Task { await model.deleteHistory(item.id) }
+                    } label: {
+                        Text("common.delete", bundle: .onsarj)
                     }
-            }
+                }
         }
     }
 
@@ -263,30 +304,6 @@ public struct SearchView: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Spacing.screenMargin)
             .padding(.top, Spacing.xl)
-    }
-
-    /// Seçim ve kayıt kiplerinin başlığı; göz atma kipinde başlık yok.
-    private static func titleKey(_ mode: SearchMode) -> LocalizedStringKey? {
-        switch mode {
-        case .browse: nil
-        case .pick(.addStop, _): "routePlanning.addStop"
-        case .pick(.chooseStart, _): "routePlanning.chooseStart"
-        case .pick(.chooseStop, _): "routePlanning.chooseStop"
-        case .pick(.chooseDestination, _): "routePlanning.chooseDestination"
-        case .save(.home): "search.save.home"
-        case .save(.work): "search.save.work"
-        case .save(.other): "search.save.other"
-        }
-    }
-
-    private static func message(for error: SavedPlaceError) -> String {
-        let key: String.LocalizationValue =
-            switch error {
-            case .listFull: "search.save.listFull"
-            case .offline: "search.save.offline"
-            default: "search.save.failed"
-            }
-        return String(localized: key, bundle: .onsarj)
     }
 
     // MARK: - Yazma

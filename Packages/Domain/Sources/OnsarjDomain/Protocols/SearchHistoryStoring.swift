@@ -8,4 +8,7 @@ public protocol SearchHistoryStoring: Sendable {
 
     /// Hedefin kaydını siler; yoksa bir şey yapmaz.
     func remove(_ target: SearchHistoryEntry.Target) async
+
+    /// Tüm geçmişi siler (çıkış, hesap silme).
+    func removeAll() async
 }

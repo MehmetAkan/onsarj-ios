@@ -34,6 +34,9 @@ public final class NavigationSession {
     public private(set) var request: NavigationRequest?
     /// Rotanın trafik ve durak özeti (yolculuk çubuğu); rota değişince ya da SDK tazeleyince yenilenir.
     public private(set) var routeOverview: NavigationRouteOverview?
+    /// Etkin rotanın çizgisi (başlangıçtan hedefe); yeniden rota alınınca değişir, navigasyon yokken boş. Haritadaki
+    /// arama sonuçlarının rotaya göre yeri (ileride, hangi yanda) bununla hesaplanır.
+    public private(set) var routeShape: [GeoCoordinate] = []
     /// Varış ve yeniden rota olayları; tek dinleyici (uygulama katmanı) içindir.
     @ObservationIgnored public let events: AsyncStream<NavigationEvent>
 
@@ -78,6 +81,7 @@ public final class NavigationSession {
         tracker = NavigationTracker(stopOffset: min(max(stopIndex, 0), request.stops.count - 1))
         progressBeforeReroute = nil
         routeOverview = nil
+        routeShape = []
         refresh(phase: .routing)
         do {
             let routes = try await core.routingProvider().calculateRoutes(options: options(for: request)).value
@@ -112,6 +116,7 @@ public final class NavigationSession {
         tracker = NavigationTracker()
         progressBeforeReroute = nil
         routeOverview = nil
+        routeShape = []
         status = .idle
     }
 
@@ -197,6 +202,10 @@ public final class NavigationSession {
         guard request != nil else { return }
         let routeChanged = tracker.progress?.routeDistance != progress?.route.distance
         tracker.progress = progress.map(NavigationTracker.Progress.init)
+        if let progress, routeChanged {
+            let coordinates = progress.route.shape?.coordinates ?? []
+            routeShape = coordinates.map { GeoCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        }
         if let progress, routeChanged || overviewIsStale {
             overviewIsStale = false
             routeOverview = RouteOverviewMapper.overview(

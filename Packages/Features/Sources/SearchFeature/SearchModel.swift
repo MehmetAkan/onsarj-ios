@@ -67,6 +67,9 @@ final class SearchModel {
     private var attempt = 0
     /// Kullanıcının son konumu; bilinmiyorsa `nil`.
     @ObservationIgnored private(set) var near: GeoCoordinate?
+    /// Son arananlardaki uzaklıkların ölçüldüğü konum: sayfa açıkken ilk alınan konum. Her konum güncellemesinde
+    /// liste yeniden çizilmesin diye bir kez yazılır.
+    private(set) var distanceOrigin: GeoCoordinate?
 
     /// Kaynaklar; çiplerden açılan kaydetme araması da bunları kullanır.
     @ObservationIgnored let sources: SearchSources
@@ -162,11 +165,14 @@ final class SearchModel {
         savedNotice = nil
     }
 
-    /// Konum akışını dinler; son konum yer önerilerinde kullanılır. Sayfa kapanınca görevle biter.
+    /// Konum akışını dinler; son konum yer önerilerinde, ilk konum son arananların uzaklığında kullanılır. Sayfa
+    /// kapanınca görevle biter.
     func trackLocation() async {
         for await location in sources.locationUpdates() {
-            near = GeoCoordinate(
+            let coordinate = GeoCoordinate(
                 latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+            near = coordinate
+            if distanceOrigin == nil { distanceOrigin = coordinate }
         }
     }
 
@@ -221,14 +227,24 @@ final class SearchModel {
         guard resolvingRowID == nil else { return }
         switch item.target {
         case .place(let id):
-            await resolve(item.id) { [places = sources.places] in try await places.resolve(id) }
+            // Ev, iş ya da yer kaydederken seçilen yer "Son arananlar"a yazılmaz; kayıtlı yerlerde zaten durur.
+            let recordsHistory = !isSaving
+            await resolve(item.id) { [places = sources.places, history = sources.history] in
+                let point = try await places.resolve(id)
+                if recordsHistory, let entry = SearchHistoryEntry(place: point, id: id) { await history.record(entry) }
+                return point
+            }
         case .history(let entry):
             await resolve(item.id) { [stations = sources.stations, history = sources.history] in
                 switch entry.target {
                 case .station(let id):
-                    let station = try await stations.stationDetail(id).station
-                    await history.record(SearchResults.entry(for: station))
-                    return RoutePoint(kind: .station(station))
+                    let detail = try await stations.stationDetail(id)
+                    await history.record(SearchHistoryEntry(station: detail))
+                    return RoutePoint(kind: .station(detail.station))
+                case .place:
+                    guard let point = SearchResults.point(for: entry) else { throw PlaceSearchError.notFound }
+                    await history.record(entry)
+                    return point
                 }
             }
         }

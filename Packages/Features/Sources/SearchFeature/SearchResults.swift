@@ -15,8 +15,8 @@ struct SearchItem: Sendable, Hashable, Identifiable {
     var id: SearchRow.ID { row.id }
 }
 
-/// Arama sonuçlarının ve geçmişin satırları. Backend istasyon adıyla aramayı sunmadığı için yazarken yalnızca yer
-/// önerileri gelir (`Docs/Backend/api-inceleme.md`); istasyonlar geçmişte kalır.
+/// Arama sonuçlarının ve geçmişin satırları; geçmiş kayıtları da burada kurulur (tek kaynak). Backend istasyon
+/// adıyla aramayı sunmadığı için yazarken yalnızca yer önerileri gelir (`Docs/Backend/api-inceleme.md`).
 enum SearchResults {
     static func item(_ place: PlaceSuggestion) -> SearchItem {
         let title = place.subtitle.map { "\(place.title), \($0)" } ?? place.title
@@ -28,13 +28,15 @@ enum SearchResults {
         let id: String
         switch entry.target {
         case .station(let station): id = "history:station:\(station.rawValue)"
+        case .place(let place): id = "history:place:\(place.rawValue)"
         }
         return SearchItem(row: SearchRow(id: id, kind: .history, title: entry.title), target: .history(entry))
     }
 
-    /// İstasyonun geçmiş kaydı: ad (satırdaki başlık), ağ ve kimlik; koordinat yok.
-    static func entry(for station: Station) -> SearchHistoryEntry {
-        SearchHistoryEntry(target: .station(station.id), title: title(station), subtitle: station.network?.name)
+    /// Geçmişteki yerin rota noktası: kayıttaki ad, adres ve konum; ağ isteği yok.
+    static func point(for entry: SearchHistoryEntry) -> RoutePoint? {
+        guard case .place = entry.target, let coordinate = entry.coordinate else { return nil }
+        return RoutePoint(kind: .place(name: entry.title, subtitle: entry.subtitle, coordinate: coordinate))
     }
 
     /// "Ağ • İstasyon"; ağ bilinmiyorsa ya da istasyonun adı ağın adını zaten içeriyorsa yalnızca ad.

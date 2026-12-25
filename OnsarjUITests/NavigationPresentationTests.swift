@@ -13,7 +13,8 @@ import XCTest
 ///
 /// Alt menü (`testMenuOpensSettings`): harita düğmeleriyle birlikte görünür; Ayarlar navigasyonun üstünde açılır.
 /// Kaydedilenler'den seçilen yer "Uğra" ile öneri kartına varır (`testSavedPlaceAddStop`). Aramada seçilen yer de aynı
-/// yer kartında açılır (`testSearchOpensPlaceCard`). Şarj şeridi kalan şarj duraklarını kaydırmalı kartlarla gösterir;
+/// yer kartında açılır (`testSearchOpensPlaceCard`); aramadaki kategori rotanın önündeki yerleri haritada gösterir
+/// (`testSearchCategoryShowsResultsOnMap`). Şarj şeridi kalan şarj duraklarını kaydırmalı kartlarla gösterir;
 /// harita seçili durağa odaklanır, X şeridi kapatıp kamerayı takibe döndürür (`testChargingStopsFocus`). "Buraya" yeni
 /// hedefe plan önerir; "Uygula" ile navigasyon yeni yolculukla sürer (`testGoHereSwitchesDestination`).
 ///
@@ -215,11 +216,14 @@ final class NavigationPresentationTests: XCTestCase {
         guard end.waitForExistence(timeout: 30) else {
             throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
         }
-        app.otherElements["onsarj.navigationMap"].tap()
+        revealControls(on: app.otherElements["onsarj.navigationMap"])
         let search = app.buttons["navigation.menu.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         search.tap()
-        pause(1)
+        let field = app.textFields[placeholder]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Navigasyonda klavye kendiliğinden açılmamalı")
+        field.tap()
         app.typeText("Karaman")
         let karaman = app.buttons["Karaman, Türkiye"]
         XCTAssertTrue(karaman.waitForExistence(timeout: 5))
@@ -232,6 +236,32 @@ final class NavigationPresentationTests: XCTestCase {
         app.buttons["navigation.place.cancel"].tap()
         XCTAssertTrue(app.staticTexts["navigation.remainingTime"].waitForExistence(timeout: 5))
         XCTAssertTrue(end.exists, "Navigasyon sürmeli")
+    }
+
+    /// Arama ana sayfadakiyle aynı düzende açılır ("Kategoriler", "Son arananlar"; klavye kapalı); kategori (Restoran)
+    /// rotanın önündeki yerleri haritada pinle gösterir; üstte kategori şeridi kalır, X aramayı kaldırıp takibe döner. Eczane fixture'ı boş döner: şerit "Rotanın önünde bulunamadı" der.
+    @MainActor
+    func testSearchCategoryShowsResultsOnMap() throws {
+        XCUIDevice.shared.location = XCUILocation(location: antalya)
+        app.launch()
+        XCTAssertTrue(app.buttons[placeholder].waitForExistence(timeout: 15))
+        openPlanResult()
+        app.buttons["Sürüş"].tap()
+        guard app.buttons["navigation.end"].waitForExistence(timeout: 30) else {
+            throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
+        }
+        searchCategory("restaurant", checkingStart: true)
+        let chip = app.otherElements["navigation.search"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "Kategori şeridi görünmeli")
+        pause(3)
+        attachScreenshot("1-kategori-haritada")
+        app.buttons["navigation.search.clear"].tap()
+        waitForDisappearance(of: chip, timeout: 3, "X aramayı kaldırmalı")
+        searchCategory("pharmacy")
+        XCTAssertTrue(app.staticTexts["Rotanın önünde bulunamadı"].waitForExistence(timeout: 5), "Boş durum görünmeli")
+        attachScreenshot("2-bos-durum")
+        app.buttons["navigation.search.clear"].tap()
+        XCTAssertTrue(app.staticTexts["navigation.remainingTime"].waitForExistence(timeout: 5), "Navigasyon sürmeli")
     }
 
     @MainActor
@@ -280,11 +310,14 @@ final class NavigationPresentationTests: XCTestCase {
         guard end.waitForExistence(timeout: 30) else {
             throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
         }
-        app.otherElements["onsarj.navigationMap"].tap()
+        revealControls(on: app.otherElements["onsarj.navigationMap"])
         let search = app.buttons["navigation.menu.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 3))
         search.tap()
-        pause(1)
+        let field = app.textFields[placeholder]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Navigasyonda klavye kendiliğinden açılmamalı")
+        field.tap()
         app.typeText("Karaman")
         let karaman = app.buttons["Karaman, Türkiye"]
         XCTAssertTrue(karaman.waitForExistence(timeout: 5))
@@ -356,6 +389,27 @@ final class NavigationPresentationTests: XCTestCase {
     private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval, _ message: String) {
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: timeout), .completed, message)
+    }
+
+    /// Alt menüden aramayı açar ve kategori düğmesine dokunur. `checkingStart` ise önce başlangıç düzeni denetlenir:
+    /// bölüm başlıkları ve ana sayfa aramasında seçilen Gaziantep "Son arananlar"da; klavye kapalı.
+    @MainActor
+    private func searchCategory(_ category: String, checkingStart: Bool = false) {
+        revealControls(on: app.otherElements["onsarj.navigationMap"])
+        let search = app.buttons["navigation.menu.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.tap()
+        let chip = app.buttons["search.category.\(category)"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "Arama kategorileri görünmeli")
+        if checkingStart {
+            XCTAssertTrue(app.staticTexts["Kategoriler"].exists)
+            XCTAssertTrue(app.staticTexts["Son arananlar"].exists)
+            XCTAssertTrue(app.staticTexts["Gaziantep"].exists, "Ana sayfada seçilen yer son arananlarda olmalı")
+            XCTAssertFalse(app.keyboards.firstMatch.exists, "Navigasyonda klavye kendiliğinden açılmamalı")
+            pause(1)
+            attachScreenshot("0-arama-baslangic")
+        }
+        chip.tap()
     }
 
     /// Arama → Gaziantep → "Plan"; plan sonucu açılana kadar bekler.

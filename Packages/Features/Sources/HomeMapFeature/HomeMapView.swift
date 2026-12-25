@@ -42,7 +42,7 @@ public struct HomeMapView: View {
     @State private var settledSheetTop: CGFloat?
 
     private let onMenu: () -> Void
-    private let onSearchTapped: () -> Void
+    private let onSearchTapped: (GeoCoordinate) -> Void
     private let onCategory: (PlaceCategory, GeoCoordinate) -> Void
     private let onSavedPlace: (RoutePoint) -> Void
     private let savedPlacesRevision: Int
@@ -66,7 +66,8 @@ public struct HomeMapView: View {
     ///   - batteryLevelStore: Araç kartındaki batarya yüzdesinin deposu.
     ///   - stationRepository: Haritadaki şarj istasyonlarının kaynağı.
     ///   - onMenu: Sağ üstteki menü butonuna dokunulduğunda çağrılır.
-    ///   - onSearchTapped: Arama alanına dokunulduğunda çağrılır; arama ayrı bir ekranda açılır.
+    ///   - onSearchTapped: Arama alanına dokunulduğunda, yer türü aramasının noktasıyla (kullanıcının konumu,
+    ///     bilinmiyorsa harita merkezi) çağrılır; arama ayrı bir ekranda açılır.
     ///   - savedPlaces: Kayıtlı yerler; kayıtlı ev varsa kategori şeridinin başında "Ev" çipi durur.
     ///   - savedPlacesRevision: Kayıtlı yerlerin sürümü; değişince ev yeniden yüklenir.
     ///   - showsHomeShortcut: "Ev" çipi gösterilir mi; misafirde `false` (kayıtlı yerler hesaplı kullanıcıya açık).
@@ -101,7 +102,7 @@ public struct HomeMapView: View {
         savedPlacesRevision: Int,
         showsHomeShortcut: Bool,
         onMenu: @escaping () -> Void,
-        onSearchTapped: @escaping () -> Void,
+        onSearchTapped: @escaping (GeoCoordinate) -> Void,
         onSavedPlace: @escaping (RoutePoint) -> Void,
         onCategory: @escaping (PlaceCategory, GeoCoordinate) -> Void,
         onOptions: @escaping () -> Void,
@@ -149,7 +150,7 @@ public struct HomeMapView: View {
         savedPlacesRevision: Int = 0,
         showsHomeShortcut: Bool = false,
         onMenu: @escaping () -> Void = {},
-        onSearchTapped: @escaping () -> Void = {},
+        onSearchTapped: @escaping (GeoCoordinate) -> Void = { _ in },
         onSavedPlace: @escaping (RoutePoint) -> Void = { _ in },
         onCategory: @escaping (PlaceCategory, GeoCoordinate) -> Void = { _, _ in },
         onOptions: @escaping () -> Void = {},
@@ -351,15 +352,18 @@ public struct HomeMapView: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
+    /// Yer türü aramasının noktası: kullanıcının konumu, yoksa haritanın ortası.
+    private var searchOrigin: GeoCoordinate {
+        let origin = model.nearbyOrigin
+        return origin.userLocation ?? origin.mapCenter
+    }
+
     private var sheetActions: HomeSheetActions {
         HomeSheetActions(
-            search: onSearchTapped,
+            search: { onSearchTapped(searchOrigin) },
             savedPlans: onSavedPlans,
             home: { onSavedPlace($0.routePoint(named: String(localized: "saved.places.home", bundle: .onsarj))) },
-            category: { category in
-                let origin = model.nearbyOrigin
-                onCategory(category, origin.userLocation ?? origin.mapCenter)
-            },
+            category: { onCategory($0, searchOrigin) },
             options: onOptions,
             switchVehicle: onSwitchVehicle,
             addVehicle: onAddVehicle

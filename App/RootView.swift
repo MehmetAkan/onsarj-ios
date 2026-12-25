@@ -125,7 +125,7 @@ struct RootView: View {
             savedPlacesRevision: router.savedPlacesRevision,
             showsHomeShortcut: dependencies.authGate.access == .registered,
             onMenu: { performHomeAction { router.isSettingsPresented = true } },
-            onSearchTapped: { performHomeAction { router.isSearchPresented = true } },
+            onSearchTapped: { origin in performHomeAction { router.openSearch(near: origin) } },
             onSavedPlace: { point in performHomeAction { router.homeShortcutSelected(point) } },
             onCategory: { category, center in performHomeAction { router.openPlaces(category, near: center) } },
             onOptions: { performHomeAction { router.isPlanOptionsPresented = true } },
@@ -259,14 +259,16 @@ struct RootView: View {
         .onsarjDynamicTypeRange()
     }
 
-    /// Arama sayfası. Bir satır ya da kayıtlı yer çipi seçilince arama kapanır ve Hedefler açılır. Kayıtlı yer
-    /// eklemeyi arama kendi içinde yapar. Sonuç listesi ("Ara") henüz yazılmadı; o istek boş.
+    /// Arama sayfası. Bir satır ya da kayıtlı yer seçilince arama kapanır ve Hedefler açılır; yer türü seçilince
+    /// arama kapanır ve yakındaki yerler listesi açılır. Kayıtlı yer eklemeyi arama kendi içinde yapar. Sonuç listesi
+    /// ("Ara") henüz yazılmadı; o istek boş.
     private var searchSheet: some View {
         SearchView(
             sources: dependencies.searchSources(),
             onClose: { router.isSearchPresented = false },
             onSubmit: { _ in },
-            onSelect: router.searchSelected
+            onSelect: router.searchSelected,
+            onCategory: router.searchCategorySelected
         )
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()
@@ -355,10 +357,12 @@ struct RootView: View {
         refreshAccess()
     }
 
-    /// Çıkış veya hesap silme: oturum misafire döndü, karşılama seçimi sıfırlandı.
+    /// Çıkış veya hesap silme: oturum misafire döndü, karşılama seçimi sıfırlandı, arama geçmişi silindi.
     private func signedOut() {
         router.didSignOut()
         refreshAccess()
+        let history = dependencies.searchHistoryStore
+        Task { await history.removeAll() }
     }
 
     private func refreshAccess() {
