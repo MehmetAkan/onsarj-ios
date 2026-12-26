@@ -251,16 +251,16 @@ final class NavigationPresentationTests: XCTestCase {
             throw XCTSkip("Rota alınamadı (simülatörün internet bağlantısı gerekir)")
         }
         searchCategory("restaurant", checkingStart: true)
-        let chip = app.otherElements["navigation.search"]
+        let chip = app.otherElements["mapSearch"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5), "Kategori şeridi görünmeli")
         pause(3)
         attachScreenshot("1-kategori-haritada")
-        app.buttons["navigation.search.clear"].tap()
+        app.buttons["mapSearch.clear"].tap()
         waitForDisappearance(of: chip, timeout: 3, "X aramayı kaldırmalı")
         searchCategory("pharmacy")
         XCTAssertTrue(app.staticTexts["Rotanın önünde bulunamadı"].waitForExistence(timeout: 5), "Boş durum görünmeli")
         attachScreenshot("2-bos-durum")
-        app.buttons["navigation.search.clear"].tap()
+        app.buttons["mapSearch.clear"].tap()
         XCTAssertTrue(app.staticTexts["navigation.remainingTime"].waitForExistence(timeout: 5), "Navigasyon sürmeli")
     }
 
@@ -417,6 +417,7 @@ final class NavigationPresentationTests: XCTestCase {
     private func openPlanResult() {
         app.buttons[placeholder].tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
+        app.textFields[placeholder].tap()
         app.typeText("Gaziantep")
         let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))

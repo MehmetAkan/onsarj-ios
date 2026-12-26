@@ -59,6 +59,7 @@ final class NavigationTopBarPresentationTests: XCTestCase {
     private func openPlanResult() {
         app.buttons[placeholder].tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
+        app.textFields[placeholder].tap()
         app.typeText("Gaziantep")
         let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))

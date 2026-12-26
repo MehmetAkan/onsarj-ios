@@ -3,7 +3,6 @@ import OnsarjDomain
 import Testing
 
 @testable import HomeMapFeature
-@testable import PlaceDetailFeature
 
 private actor StubSavedPlaces: SavedPlaces {
     var places: [SavedPlace]
@@ -81,31 +80,54 @@ struct HomeShortcutModelTests {
 }
 
 @MainActor
-@Suite("Yakındaki yerler listesi")
-struct CategoryPlacesModelTests {
+@Suite("Ana sayfa: haritada yer türü araması")
+struct HomePlaceSearchTests {
     private let center = GeoCoordinate(latitude: 36.9, longitude: 30.7)
 
-    private func model(_ result: Result<[NearbyPlace], PlaceSearchError>) -> CategoryPlacesModel {
-        CategoryPlacesModel(category: .restaurant, center: center, source: StubCategorySearch(result: result))
+    private func search(_ result: Result<[NearbyPlace], PlaceSearchError>) -> HomePlaceSearch {
+        HomePlaceSearch(source: StubCategorySearch(result: result))
     }
 
-    @Test("Yerler listelenir; boş yanıt boş durum; bağlantı yoksa bağlantı mesajı, diğer hatada genel mesaj")
-    func states() async {
-        let place = NearbyPlace(id: "1", name: "Lokanta", address: nil, coordinate: center, distanceKm: 0.3)
-        let loaded = model(.success([place]))
-        await loaded.load()
-        #expect(loaded.state == .loaded([place]))
+    @Test("Sonuçlar haritaya gelir; boş yanıt boş durum; bağlantı yoksa bağlantı, diğer hatada genel durum")
+    func phases() async {
+        let place = NearbyPlace(id: "1", name: "Lokanta", address: "Muratpaşa", coordinate: center, distanceKm: 0.3)
+        let loaded = search(.success([place]))
+        await loaded.search(.restaurant, near: center)
+        #expect(loaded.phase == .loaded)
+        #expect(loaded.results == [place])
+        let point = loaded.point(forPlaceID: "1")
+        #expect(point?.displayName == "Lokanta")
+        #expect(point?.coordinate == center)
+        #expect(loaded.point(forPlaceID: "2") == nil)
 
-        let empty = model(.success([]))
-        await empty.load()
-        #expect(empty.state == .empty)
+        let empty = search(.success([]))
+        await empty.search(.restaurant, near: center)
+        #expect(empty.phase == .empty)
 
-        let offline = model(.failure(.offline))
-        await offline.load()
-        #expect(offline.state == .failed(isOffline: true))
+        let offline = search(.failure(.offline))
+        await offline.search(.restaurant, near: center)
+        #expect(offline.phase == .failed(isOffline: true))
 
-        let failed = model(.failure(.unavailable))
-        await failed.load()
-        #expect(failed.state == .failed(isOffline: false))
+        let failed = search(.failure(.unavailable))
+        await failed.search(.restaurant, near: center)
+        #expect(failed.phase == .failed(isOffline: false))
+    }
+
+    @Test("Kaldırınca pinler ve tür gider; yeniden dene aynı türü yeniden arar")
+    func clearAndRetry() async {
+        let place = NearbyPlace(id: "1", name: "Cami", address: nil, coordinate: center, distanceKm: nil)
+        let model = search(.success([place]))
+        await model.search(.mosque, near: center)
+        #expect(model.isActive)
+        model.clear()
+        #expect(!model.isActive)
+        #expect(model.results.isEmpty)
+        #expect(model.phase == .idle)
+        await model.retry()
+        #expect(!model.isActive, "Kaldırılmış arama yeniden denenmez")
+        await model.search(.mosque, near: center)
+        await model.retry()
+        #expect(model.category == .mosque)
+        #expect(model.phase == .loaded)
     }
 }

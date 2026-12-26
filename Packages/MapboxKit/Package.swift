@@ -32,6 +32,7 @@ let package = Package(
         .target(
             name: "NavigationEngine",
             dependencies: [
+                "MapEngine",
                 .product(name: "OnsarjCore", package: "Core"),
                 .product(name: "OnsarjDomain", package: "Domain"),
                 .product(name: "LocationKit", package: "Core"),

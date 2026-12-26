@@ -16,7 +16,9 @@ struct PlacePreview: Equatable {
 /// sorulur (`NavigationScreenModel+Destination`). Plan sürücü onaylamadan değişmez: sonuç öneri kartında gösterilir
 /// (`ReplanProposalCard`, "Uygula" / "Şimdiki planla devam"). Hesap sürerken navigasyon mevcut planla sürer.
 /// İstek sürücüden geldiği için hata sessiz değildir: kart kapanır ve "Yeni plan alınamadı" bildirimi çıkar.
-/// Kart açılınca harita yere odaklanır; kart kapanınca kamera takibe döner.
+/// Kart açılınca harita yere odaklanır; kart kapanınca kamera takibe döner. Öneri uygulanınca yer araması (pinler
+/// ve etiket) kalkar (`appliedPlacePlans`); öneri reddedilir ya da plan alınamazsa pinler kalır, sürücü başka yer
+/// seçebilir.
 extension NavigationScreenModel {
     /// Yolda yeniden planın kabul ettiği en çok ara nokta (`JourneyReplanRequest.via`).
     static let maximumWaypoints = 5
@@ -74,7 +76,7 @@ extension NavigationScreenModel {
         switch outcome {
         case .plan(let newPlan):
             closePlace()
-            propose(newPlan)
+            propose(newPlan, fromPlace: true)
         case .batteryRequired where request.battery == nil:
             askBattery()
         case .batteryRequired, .failed:

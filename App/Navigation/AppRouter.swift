@@ -2,6 +2,7 @@ import AuthFeature
 import CoreGraphics
 import DesignSystem
 import Foundation
+import HomeMapFeature
 import Localization
 import MapEngine
 import Observation
@@ -108,10 +109,8 @@ final class AppRouter {
 
     /// Arama sayfası ana haritanın üstünde büyük bir modal olarak açık mı (K-25).
     var isSearchPresented = false
-    /// Ana sayfadan açılan aramanın yer türü arama noktası: kullanıcının konumu, yoksa haritanın ortası.
-    var searchOrigin: GeoCoordinate?
-    /// Aramada seçilen yer türü; arama kapanınca yakındaki yerler listesi açılır.
-    var pendingPlaces: PlaceCategory?
+    /// Ana haritada gösterilecek yer türü (kategori kartı ya da aramadaki kategori); harita her yeni istekte arar.
+    var homePlaceRequest: HomePlaceRequest?
 
     /// Plan seçenekleri (ve ondan açılan şarj ağları sayfaları) ana haritanın üstünde modal olarak açık mı.
     var isPlanOptionsPresented = false
@@ -179,20 +178,23 @@ final class AppRouter {
         selectedStation = station
     }
 
-    /// Şimşek düğmesi: yakındaki istasyonlar listesi. Haritadaki seçim kalkar.
-    /// Ana sayfada bir kategori çipine dokunuldu: yakındaki o türdeki yerler listesi açılır.
-    func openPlaces(_ category: PlaceCategory, near center: GeoCoordinate) {
+    /// Ana sayfada bir yer türü seçildi (kategori kartı, aramadaki kategori): açık istasyon ya da yer sayfası
+    /// kapanır, yerler haritada pinle gösterilir.
+    func showPlacesOnMap(_ category: PlaceCategory) {
         guard !isRouteOpen else { return }
-        selectedStation = nil
-        stationSheet = .places(category, center: center)
+        closeStationSheet()
+        homePlaceRequest = HomePlaceRequest(category: category)
     }
 
-    /// Kategori listesinde bir yer seçildi: aynı sayfada yer kartı açılır.
-    func categoryPlaceSelected(_ point: RoutePoint) {
+    /// Haritadaki arama sonucunun pinine dokunuldu: yerin kartı açılır; pinler kalır.
+    func searchPlaceSelected(_ point: RoutePoint) {
+        guard !isRouteOpen else { return }
+        selectedStation = nil
         placeDetailsPhase = .searching
         stationSheet = .place(point)
     }
 
+    /// Şimşek düğmesi: yakındaki istasyonlar listesi. Haritadaki seçim kalkar.
     func openNearbyStations(from origin: StationListOrigin) {
         guard !isRouteOpen else { return }
         selectedStation = nil
@@ -294,7 +296,6 @@ final class AppRouter {
     func savedPlacesSheetClosed() {
         savedPlacesRevision += 1
         presentPendingRoute()
-        presentPendingPlaces()
     }
 
     /// Önceki sayfa kapandı; bekleyen taslak varsa Hedefler açılır.
@@ -390,11 +391,8 @@ enum StationSheet: Equatable {
     case detail
     /// Şimşekten açılan yakındaki istasyonlar listesi; detaylar listenin içinde itilir.
     case list(StationListOrigin)
-    /// Haritada dokunulan yerin kartı (hastane, müze, AVM…).
+    /// Haritada dokunulan yerin (hastane, müze, AVM…) ya da yer araması sonucunun kartı.
     case place(RoutePoint)
-    /// Kategori çipinden açılan yakındaki yerler listesi ("Yakındaki restoranlar"); `center` arama noktası. Bir yere
-    /// dokununca aynı sayfada yer kartı açılır.
-    case places(PlaceCategory, center: GeoCoordinate)
 }
 
 /// Yer kartının ayrıntı bölümünün durumu (`PlaceDetailsSection.Status`).

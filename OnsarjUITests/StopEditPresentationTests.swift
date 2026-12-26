@@ -238,6 +238,7 @@ final class StopEditPresentationTests: XCTestCase {
     private func pick(_ query: String, button: String, from field: XCUIElement) {
         field.tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
+        app.textFields[placeholder].tap()
         app.typeText(query)
         let result = app.buttons[button]
         XCTAssertTrue(result.waitForExistence(timeout: 5))

@@ -4,24 +4,25 @@ import OnsarjDomain
 import SwiftUI
 import UIKit
 
-/// Navigasyon haritasındaki yer araması sonuçları (CLAUDE.md 5.4): GeoJSON kaynağı ve iki sembol katmanı. Pin ve ad
-/// etiketi görünüm olarak değil, stile eklenen görsellerle çizilir.
+/// Haritadaki yer türü aramasının sonuçları (CLAUDE.md 5.4): GeoJSON kaynağı ve iki sembol katmanı. Pin ve ad etiketi
+/// görünüm olarak değil, stile eklenen görsellerle çizilir. Ana sayfa haritası (`MapView`) ve navigasyon haritası
+/// (`NavigationEngine`) aynı katmanı kullanır; Mapbox tipi taşıyan yüzeyi yalnızca `MapboxKit` paketine açıktır.
 ///
 /// - **Pin katmanı:** her yer renkli daire içinde türünün simgesi; hiçbiri gizlenmez (çakışma yok sayılır).
 /// - **Etiket katmanı:** pinin sağında adı. Etiketler çakışınca önce rotanın üzerindekiler, sonra listedeki sırayla
 ///   (yakından uzağa) yerleşir; sığmayan etiket gizlenir, pini kalır.
-/// - Rotanın üzerinde olmayan yerin pini ve etiketi soluktur (`NavigationMapPlace.isEmphasized`).
+/// - Öne çıkmayan yerin (navigasyonda rotanın dışında) pini ve etiketi soluktur (`MapPlace.isEmphasized`).
 /// - Katmanlar stilin en üstüne, varsa konum noktasının (`puck`) altına eklenir; araç işareti pinlerin altında kalmaz.
 /// - Pine ya da etikete dokununca `onPlaceTapped` yerin kimliğiyle çağrılır.
 @MainActor
-final class NavigationPlaceLayer {
-    var onPlaceTapped: ((String) -> Void)?
+package final class MapPlaceLayer {
+    package var onPlaceTapped: ((String) -> Void)?
 
     private enum ID {
         static let puck = "puck"
-        static let source = "onsarj-navigation-places"
-        static let markers = "onsarj-navigation-place-markers"
-        static let labels = "onsarj-navigation-place-labels"
+        static let source = "onsarj-search-places"
+        static let markers = "onsarj-search-place-markers"
+        static let labels = "onsarj-search-place-labels"
     }
 
     private enum Property {
@@ -37,24 +38,27 @@ final class NavigationPlaceLayer {
     /// Etiketin pinin merkezinden uzaklığı (pt): dairenin yarıçapı, küçük bir boşluk eksi etiket görselinin kenar payı.
     private static var labelOffsetX: Double {
         Double(
-            NavigationPlaceMarkerView.Metrics.circleDiameter / 2 + Spacing.xs - NavigationPlaceLabelView.Metrics.margin)
+            MapPlaceMarkerView.Metrics.circleDiameter / 2 + Spacing.xs - MapPlaceLabelView.Metrics.margin)
     }
 
     private weak var mapView: MapboxMaps.MapView?
-    private let images: NavigationPlaceImages
-    private var places: [NavigationMapPlace] = []
+    private let images: MapPlaceImages
+    private var places: [MapPlace] = []
     private var cancelables: [AnyCancelable] = []
 
-    init(mapView: MapboxMaps.MapView, displayScale: CGFloat) {
+    /// Etiketin en büyük genişliği (pt); kamera yerleri sığdırırken sağda bu kadar pay bırakır.
+    package static var labelMaximumWidth: CGFloat { MapPlaceLabelView.Metrics.maximumWidth }
+
+    package init(mapView: MapboxMaps.MapView, displayScale: CGFloat) {
         self.mapView = mapView
-        images = NavigationPlaceImages(displayScale: displayScale)
+        images = MapPlaceImages(displayScale: displayScale)
         mapView.mapboxMap.onStyleLoaded.observe { [weak self] _ in self?.install() }.store(in: &cancelables)
         addInteractions(to: mapView.mapboxMap)
         install()
     }
 
     /// Yerleri haritaya verir; liste değişmediyse bir şey yapmaz.
-    func update(_ places: [NavigationMapPlace]) {
+    package func update(_ places: [MapPlace]) {
         guard places != self.places else { return }
         self.places = places
         push()
@@ -114,19 +118,21 @@ final class NavigationPlaceLayer {
         map.updateGeoJSONSource(withId: ID.source, geoJSON: .featureCollection(FeatureCollection(features: features)))
     }
 
-    private func feature(for place: NavigationMapPlace, index: Int, on map: MapboxMap) -> Feature {
+    private func feature(for place: MapPlace, index: Int, on map: MapboxMap) -> Feature {
         let marker = images.markerName(for: place.icon)
         let label = images.labelName(for: place)
         addImageIfNeeded(named: marker, to: map) { images.marker(for: place.icon) }
         addImageIfNeeded(named: label, to: map) { images.label(for: place.name) }
-        var feature = Feature(geometry: Point(place.coordinate.clCoordinate))
+        let location = place.coordinate
+        var feature = Feature(
+            geometry: Point(CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude)))
         feature.identifier = .string(place.id)
         feature.properties = [
             Property.placeID: .string(place.id),
             Property.marker: .string(marker),
             Property.label: .string(label),
             Property.emphasized: .boolean(place.isEmphasized),
-            // Küçük anahtar önce yerleşir: rotanın üzerindekiler, sonra listedeki sıra.
+            // Küçük anahtar önce yerleşir: öne çıkanlar, sonra listedeki sıra.
             Property.sortKey: .number(Double(index + (place.isEmphasized ? 0 : places.count))),
         ]
         return feature
@@ -158,7 +164,7 @@ final class NavigationPlaceLayer {
 /// simge başına, etiket görseli ad başına birdir. Görseller açık temada ve varsayılan yazı boyutunda çizilir: harita
 /// öğelerinin ölçüsü sabittir ve renkleri iki temada aynıdır (istasyon pinleriyle aynı yaklaşım).
 @MainActor
-final class NavigationPlaceImages {
+final class MapPlaceImages {
     private let displayScale: CGFloat
     private var cache: [String: UIImage] = [:]
 
@@ -167,20 +173,20 @@ final class NavigationPlaceImages {
     }
 
     func markerName(for icon: AppIcon) -> String {
-        "onsarj-navigation-place-marker-\(icon)"
+        "onsarj-search-place-marker-\(icon)"
     }
 
     /// Etiket görselinin adı; aynı adlı yerler aynı görseli kullanır.
-    func labelName(for place: NavigationMapPlace) -> String {
-        "onsarj-navigation-place-label-\(place.name)"
+    func labelName(for place: MapPlace) -> String {
+        "onsarj-search-place-label-\(place.name)"
     }
 
     func marker(for icon: AppIcon) -> UIImage? {
-        cached(markerName(for: icon)) { NavigationPlaceMarkerView(icon: icon) }
+        cached(markerName(for: icon)) { MapPlaceMarkerView(icon: icon) }
     }
 
     func label(for name: String) -> UIImage? {
-        cached("onsarj-navigation-place-label-\(name)") { NavigationPlaceLabelView(name: name) }
+        cached("onsarj-search-place-label-\(name)") { MapPlaceLabelView(name: name) }
     }
 
     private func cached(_ name: String, _ view: () -> some View) -> UIImage? {

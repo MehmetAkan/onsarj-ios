@@ -53,9 +53,11 @@ extension NavigationScreenModel {
     }
 
     /// Planı öneri kartında sunar; aynı plan bir daha kendiliğinden sunulmaz (sunucunun bekleyen planı dahil).
-    func propose(_ newPlan: RoutePlan) {
+    /// - Parameter fromPlace: Öneri yer kartından ("Uğra", "Buraya") istendi; uygulanınca yer araması kalkar.
+    func propose(_ newPlan: RoutePlan, fromPlace: Bool = false) {
         live.offeredPlans.insert(newPlan.id)
         proposal = newPlan
+        isPlaceProposal = fromPlace
     }
 
     var currentPosition: GeoCoordinate? {

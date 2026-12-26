@@ -16,8 +16,8 @@ import SwiftUI
 ///
 /// **Yer türleri:** `onCategory` verilirse (göz atma kipi: ana sayfa ve navigasyon) arama alanı kapsül biçimindedir;
 /// altında kayıtlı yer kapsülleri, "Kategoriler" (4×2 kart) ve "Son arananlar" bölümleri durur
-/// (`SearchStartSections`). Dokunulan tür `onCategory` ile bildirilir, sonuçları çağıran gösterir (ana sayfada
-/// yakındaki yerler listesi, navigasyonda harita); "Akaryakıt" kartı alana "Akaryakıt" yazar ve öneriler gelir.
+/// (`SearchStartSections`). Dokunulan tür `onCategory` ile bildirilir, sonuçları çağıran haritada gösterir (ana
+/// sayfa ve navigasyon); "Akaryakıt" kartı alana "Akaryakıt" yazar ve öneriler gelir.
 ///
 /// **Seçim kipi** (`SearchMode.pick`): bir rota noktası seçmek için açılır. Arama alanının üstünde başlık durur;
 /// sunuluyorsa başlangıç halinin ilk satırı "Benim konumum"dur. Kayıtlı yerler ve geçmiş aynı kalır.
@@ -53,8 +53,8 @@ public struct SearchView: View {
     ///   - onSelectCurrentLocation: Seçim kipinde "Benim konumum" satırına dokunuldu.
     ///   - onPlaceSaved: Kayıt kipinde seçilen yer kaydedildi.
     ///   - onCategory: Yer türüne dokunuldu; `nil` ise kapsüller, yer türleri ve son arananlar bölümleri gösterilmez.
-    ///   - focusesField: Açılınca klavye açılır mı. Navigasyonda `false`: sürücü önce ızgarayı görür, yazmak için
-    ///     alana dokunur.
+    ///   - focusesField: Açılınca klavye açılır mı. Ana sayfada ve navigasyonda `false`: kullanıcı önce kategorileri
+    ///     ve son arananları görür, yazmak için alana dokunur.
     public init(
         sources: SearchSources,
         onClose: @escaping () -> Void,

@@ -206,6 +206,7 @@ final class RoutePlanPresentationTests: XCTestCase {
     private func openDestinations(withStop: Bool) {
         app.buttons[placeholder].tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
+        app.textFields[placeholder].tap()
         app.typeText("Gaziantep")
         let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))
@@ -214,6 +215,7 @@ final class RoutePlanPresentationTests: XCTestCase {
         guard withStop else { return }
         app.buttons["Durak ekle"].tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
+        app.textFields[placeholder].tap()
         app.typeText("Karaman")
         let karaman = app.buttons["Karaman, Türkiye"]
         XCTAssertTrue(karaman.waitForExistence(timeout: 5))

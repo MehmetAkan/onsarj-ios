@@ -5,7 +5,8 @@ import Testing
 
 @testable import NavigationFeature
 
-/// Navigasyonda menüden seçilen yer ve "Uğra": isteğin girdisi, öneri, hata, vazgeçme ve ara nokta sınırı.
+/// Navigasyonda menüden seçilen yer ve "Uğra": isteğin girdisi, öneri, hata, vazgeçme, ara nokta sınırı ve önerinin
+/// yer aramasını kaldırıp kaldırmadığı.
 @Suite("Navigasyon: yer kartı ve Uğra")
 @MainActor
 struct NavigationPlaceTests {
@@ -80,23 +81,53 @@ struct NavigationPlaceTests {
         #expect(model.placePreview != nil)
     }
 
+    /// Başarılı uygulama navigasyon oturumunu yeniden başlatır (Mapbox); birim testte önerinin kaynağı ve uygulanamayan
+    /// öneri denetlenir. Başarılı uygulamanın aramayı kaldırması UI'da görülür.
+    @Test("Yer kartından gelen öneri işaretlenir; reddedilir ya da uygulanamazsa yer araması kalkmaz")
+    func placeProposalKeepsSearchUnlessApplied() async {
+        let journeys = RecordingJourneys(journey: Self.journey)
+        await journeys.setOnline(false)
+        let model = Self.model(replanner: RecordingReplanner(), journeys: journeys)
+        model.showPlace(Self.home)
+        await model.addStop()
+        #expect(model.isPlaceProposal)
+        model.dismissProposal()
+        #expect(!model.isPlaceProposal)
+        model.showPlace(Self.home)
+        await model.addStop()
+        await model.applyProposal()
+        #expect(model.plan.id == RoutePlan.ID("p1"))
+        #expect(model.appliedPlacePlans == 0)
+        #expect(!model.isPlaceProposal)
+    }
+
+    @Test("Sunucunun kendiliğinden önerdiği plan yer kartından sayılmaz")
+    func automaticProposalIsNotPlace() {
+        let model = Self.model(replanner: RecordingReplanner())
+        model.propose(NavigationReplanTests.plan("plan_auto"))
+        #expect(model.proposal?.id == RoutePlan.ID("plan_auto"))
+        #expect(!model.isPlaceProposal)
+    }
+
     // MARK: - Yardımcılar
 
-    private static func model(
-        replanner: RecordingReplanner, waypoints: [String] = ["Karaman"]
-    ) -> NavigationScreenModel {
+    private static let journey: Journey = {
         let checkpoint = JourneyCheckpoint(
             sequence: 1,
             position: JourneyPosition(
                 coordinate: antalya, horizontalAccuracyMeters: nil, battery: nil, recordedAt: .distantPast))
-        let journey = Journey(
+        return Journey(
             id: Journey.ID("j1"), state: .navigating, activePlanID: RoutePlan.ID("p1"), pendingPlanID: nil,
             version: 1, lastCheckpoint: checkpoint, createdAt: .distantPast, updatedAt: .distantPast, endedAt: nil)
-        return NavigationScreenModel(
+    }()
+
+    private static func model(
+        replanner: RecordingReplanner, waypoints: [String] = ["Karaman"], journeys: RecordingJourneys? = nil
+    ) -> NavigationScreenModel {
+        NavigationScreenModel(
             session: NavigationSession(mode: .simulated), plan: plan(waypoints: waypoints), journey: journey,
-            journeys: RecordingJourneys(journey: journey), replanner: replanner, liveUpdates: SilentLiveUpdates(),
-            onPlanApplied: { _ in },
-            onClose: {})
+            journeys: journeys ?? RecordingJourneys(journey: journey), replanner: replanner,
+            liveUpdates: SilentLiveUpdates(), onPlanApplied: { _ in }, onClose: {})
     }
 
     /// Antalya (çıkış %80) → ara noktalar → Gaziantep.

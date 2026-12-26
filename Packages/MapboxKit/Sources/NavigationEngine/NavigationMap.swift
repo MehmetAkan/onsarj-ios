@@ -1,5 +1,6 @@
 import Combine
 import DesignSystem
+import MapEngine
 import MapboxMaps
 import MapboxNavigationCore
 import OnsarjCore
@@ -23,7 +24,8 @@ import UIKit
 /// `onPlaceTapped` verilirse haritadaki yer simgelerine (hastane, müze, AVM…) dokunuş, yerin adı ve simgenin
 /// koordinatıyla `RoutePoint` olarak bildirilir; adı olmayan simge yok sayılır.
 ///
-/// `places` yer araması sonuçlarıdır: pin ve ad etiketiyle stil katmanında çizilir (`NavigationPlaceLayer`); pine
+/// `places` yer araması sonuçlarıdır: pin ve ad etiketiyle stil katmanında çizilir (`MapPlaceLayer`, ana sayfa
+/// haritasıyla ortak); pine
 /// dokunuş yerin kimliğiyle `onSearchPlaceTapped`'e bildirilir.
 ///
 /// `ornaments: .mapOnly` araç ekranı içindir: Apple'ın kuralı gereği pencerede yalnızca harita çizilir; pusula ve
@@ -39,7 +41,7 @@ public struct NavigationMap: UIViewRepresentable {
     private let camera: NavigationCameraControl
     private let onInteraction: () -> Void
     private let onPlaceTapped: ((RoutePoint) -> Void)?
-    private let places: [NavigationMapPlace]
+    private let places: [MapPlace]
     private let onSearchPlaceTapped: ((String) -> Void)?
     /// Haritanın üstünü ve altını kapatan alan, ekranın kenarından ölçülür; kamera konumu ve haritanın süsleri
     /// (pusula, Mapbox logosu ve kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
@@ -51,7 +53,7 @@ public struct NavigationMap: UIViewRepresentable {
         camera: NavigationCameraControl,
         obscuredInsets: SwiftUI.EdgeInsets = EdgeInsets(),
         ornaments: Ornaments = .standard,
-        places: [NavigationMapPlace] = [],
+        places: [MapPlace] = [],
         onInteraction: @escaping () -> Void = {},
         onPlaceTapped: ((RoutePoint) -> Void)? = nil,
         onSearchPlaceTapped: ((String) -> Void)? = nil
@@ -105,7 +107,7 @@ public final class NavigationMapContainer: UIView {
     /// sağ pay en geniş etiketi sığdırır; kenardaki pinin adı kesilmez.
     static let fitMargin = UIEdgeInsets(
         top: Spacing.xxl, left: Spacing.xxl, bottom: Spacing.xxl,
-        right: NavigationPlaceLabelView.Metrics.maximumWidth + Spacing.xl)
+        right: MapPlaceLayer.labelMaximumWidth + Spacing.xl)
     /// Haritanın açılış yakınlığı: takip kamerasının yakınlığına yakın; geçiş kısa ve karolar baştan bu düzeyde.
     private static let initialZoom: CGFloat = 15
 
@@ -117,9 +119,9 @@ public final class NavigationMapContainer: UIView {
     var onSearchPlaceTapped: ((String) -> Void)?
     private var placeTap: AnyCancelable?
     /// Yer araması sonuçlarının katmanı; harita kurulunca eklenir.
-    private var placeLayer: NavigationPlaceLayer?
+    private var placeLayer: MapPlaceLayer?
     /// Harita kurulmadan verilen yerler; kurulunca katmana geçer.
-    private var pendingPlaces: [NavigationMapPlace] = []
+    private var pendingPlaces: [MapPlace] = []
     private var styleLoads: AnyCancelable?
     /// Standard stili kök stil olarak yüklendiğinde yapılandırmasının içe aktarım kimliği.
     private static let basemapImport = "basemap"
@@ -238,15 +240,15 @@ public final class NavigationMapContainer: UIView {
     }
 
     /// Yer araması sonuçlarının katmanı; harita kurulmadan verilen yerler hemen gösterilir.
-    private func addPlaceLayer(to map: MapView) {
-        let layer = NavigationPlaceLayer(mapView: map, displayScale: traitCollection.displayScale)
+    private func addPlaceLayer(to map: MapboxMaps.MapView) {
+        let layer = MapPlaceLayer(mapView: map, displayScale: traitCollection.displayScale)
         layer.onPlaceTapped = { [weak self] id in self?.onSearchPlaceTapped?(id) }
         layer.update(pendingPlaces)
         placeLayer = layer
     }
 
     /// Yer araması sonuçlarını haritada gösterir; boş liste pinleri kaldırır.
-    func showPlaces(_ places: [NavigationMapPlace]) {
+    func showPlaces(_ places: [MapPlace]) {
         pendingPlaces = places
         placeLayer?.update(places)
     }
@@ -294,7 +296,7 @@ extension NavigationMapContainer: UIGestureRecognizerDelegate {
     /// kaydırma sayılmaması için yakınlaştırma sırasında kaydırma kapatılır (tek parmakla kaydırma açık kalır).
     /// Döndürme yalnızca serbest gezinmede açıktır: takipte yön zaten gidiş yönüdür ve iki parmak hafifçe dönünce
     /// yakınlaştırma yerine döndürme başlıyordu.
-    private func observeGestures(on map: MapView) {
+    private func observeGestures(on map: MapboxMaps.MapView) {
         guard let gestures = map.gestures else { return }
         var options = gestures.options
         options.pinchPanEnabled = false

@@ -133,6 +133,75 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 144 — Ana sayfada kategori sonuçları haritada; klavye kapalı arama; plan sonrası aramanın kalkması
+2026-12-25
+
+**Ne yapıldı**
+- Ana sayfada kategori (kategori kartı ya da aramadaki kategori) artık liste açmıyor, yerleri haritada pin ve adla
+  gösteriyor. Görünüm navigasyondakiyle aynı. Arama haritanın görünen ortasında yapılıyor; kamera kullanıcıyı izliyorsa
+  kullanıcının konumunda. Alt sayfa küçük kademeye iniyor, kamera sonuçları sığdırıyor. Butonların üstünde
+  "Camiler ×" etiketi duruyor; boş sonuçta "Bu bölgede bulunamadı", hatada mesaj ve "Tekrar dene" gösteriyor.
+- Pine dokununca mevcut yer kartı açılıyor; kart kapanınca pinler kalıyor. "×" aramayı kaldırıyor. "Yol tarifi al" ile
+  Hedefler açılınca (rota önizlemesi gelince) arama kalkıyor. Eski "Yakındaki …" listesi (`CategoryPlacesView`,
+  `CategoryPlacesModel`) ve metinleri silindi.
+- Pin katmanı ortak oldu: `NavigationEngine/Places/*` → `MapEngine/Places/` (`MapPlace`, `MapPlaceLayer`,
+  `MapPlaceMarkerView`); `MapView` `places: MapPlaces` alıyor, `MapCamera.show(_:)` noktaları sığdırıyor. Arama etiketi
+  `DesignSystem/Components/MapSearchChip` oldu; navigasyon (`RouteSearchChip`) ve ana sayfa (`HomePlaceSearchChip`)
+  yalnızca durum metinlerini veriyor.
+- Ana sayfa araması klavye kapalı açılıyor (`focusesField: false`), alana dokununca açılıyor; navigasyondakiyle aynı.
+- Navigasyonda yer kartından ("Uğra", "Buraya") gelen öneri "Uygula" ile kabul edilince yer araması (pinler ve etiket)
+  kalkıyor (`isPlaceProposal`, `appliedPlacePlans`). Öneri reddedilirse ya da plan alınamazsa pinler kalıyor; sunucunun
+  kendiliğinden önerdiği plan aramayı kaldırmıyor.
+- `RootView` tip sınırını aştığı için ana harita bağları `App/Navigation/HomeMapScreen.swift`'e, `HomeMapView`'un
+  genel başlatıcısı `HomeMapView+Init.swift`'e, önizlemeleri `HomeMapViewPreviews.swift`'e taşındı (davranış aynı).
+
+**Dosyalar**
+- Eklenen: `Packages/MapboxKit/Sources/MapEngine/MapView+Places.swift`, `.../MapEngine/Places/MapPlaces.swift`,
+  `Packages/Core/Sources/DesignSystem/Components/MapSearchChip.swift`,
+  `Packages/Features/Sources/HomeMapFeature/HomePlaceSearch.swift`, `.../HomeMapFeature/HomeMapView+Init.swift`,
+  `.../HomeMapFeature/HomeMapViewPreviews.swift`, `.../HomeMapFeature/Components/HomePlaceSearchChip.swift`,
+  `App/Navigation/HomeMapScreen.swift`, `OnsarjUITests/HomePlaceSearchPresentationTests.swift`
+- Taşınan: `NavigationEngine/Places/NavigationMapPlace.swift` → `MapEngine/Places/MapPlace.swift`,
+  `NavigationPlaceLayer.swift` → `MapPlaceLayer.swift`, `NavigationPlaceMarkerView.swift` → `MapPlaceMarkerView.swift`
+- Değişen: `Packages/MapboxKit/Package.swift` (yalnızca `NavigationEngine` → `"MapEngine"`), `MapEngine/MapView.swift`,
+  `MapEngine/MapCamera.swift`, `NavigationEngine/NavigationMap.swift`, `HomeMapFeature/HomeMapView.swift`,
+  `NavigationFeature/NavigationScreen.swift`, `NavigationScreenModel.swift`, `NavigationScreenModel+Place.swift`,
+  `NavigationScreenModel+Replan.swift`, `Components/RouteSearchChip.swift`, `SearchFeature/SearchView.swift` (açıklama),
+  `App/RootView.swift`, `App/Navigation/AppRouter.swift`, `AppRouter+Search.swift`, `MapSheetContent.swift`,
+  `Localizable.xcstrings`, `FeaturesTests/HomeShortcutAndCategoryTests.swift`, `FeaturesTests/NavigationPlaceTests.swift`,
+  UI testleri: `SearchPresentationTests`, `NavigationPresentationTests` ve ana sayfa aramasına yazan testler
+  (`MapStyle`, `NavigationTopBar`, `RouteDestinations`, `RoutePlan`, `SavedPlans`, `StopEdit`: yazmadan önce alana
+  dokunuyor)
+- Silinen: `PlaceDetailFeature/CategoryPlacesModel.swift`, `PlaceDetailFeature/CategoryPlacesView.swift`
+
+**Kararlar**
+- `Package.swift` iç bağımlılığı (`NavigationEngine` → `MapEngine`) Mehmet'in onayıyla (2026-12-25). Ortak katmanın
+  Mapbox tipi taşıyan yüzeyi `package` erişimli; özellik modülleri görmüyor (5.3 kural 3).
+- Ana sayfadaki kategori kartları da haritaya geçti, liste kaldırıldı (Mehmet: "liste açmasın, haritadan göstersin").
+- Metin anahtarları: `navigation.search.clear/loading/offline/failed` → `mapSearch.*` (ortak); yeni
+  `home.placeSearch.empty`; `placeCategory.*` silindi. Etiket kimlikleri `mapSearch`, `mapSearch.clear`, `mapSearch.retry`.
+- Etiket ana sayfada butonların üstünde ayrı satırda: soldaki Mapbox bilgi düğmesi kapanmıyor (CLAUDE.md 7).
+- Yeni uç nokta ya da DTO yok; `Docs/Backend` değişmedi.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core ✓, Features ✓ (107 test; yeni `HomePlaceSearchTests`, `NavigationPlaceTests`
+  ek testleri), MapboxKit ✓ (51 test). Son koşu: `lint 0:04 · build 0:09 · tests(Features) 0:18 · toplam 0:31`.
+- `verify.sh ui HomePlaceSearchPresentationTests SearchPresentationTests
+  NavigationPresentationTests/testSearchCategoryShowsResultsOnMap SavedPlansPresentationTests RoutePlanPresentationTests`
+  (iOS 27, iPhone 17): 21/21 ✓, atlanan yok. `build 0:09 · ui 11:52 · toplam 12:01`.
+- iOS 18 (iPhone 16, 18.5): `HomePlaceSearchPresentationTests/testCategoryCardShowsPlacesOnMap` ✓, tek ekran görüntüsü;
+  pinler, etiket ve bilgi düğmesi iOS 27'dekiyle aynı.
+
+**Bilinen eksikler**
+- Ana sayfada "Bu alanda ara" düğmesi yok: arama, kategori seçildiği andaki görünen bölgede yapılıyor.
+- Pin dokunuşu UI testinde iPhone 17'de etiketin ekran konumuna dokunularak yapılıyor (pinler erişilebilirlik öğesi
+  değil, stil katmanı).
+- Navigasyonda "Uygula" sonrası aramanın kalkması birim testiyle (öneri kaynağı, red, uygulanamama) ve kodla korunuyor;
+  başarılı uygulama Mapbox oturumunu yeniden başlattığı için birim testte değil, cihazda görülür.
+
+**Sıradaki adım**
+- Mehmet'in denemesi; commit/push onayı. Ardından numaralı ara duraklar (ayrı iş).
+
 ## Adım 143 — Kaydedilenler: kesik yer kartı ve plan sekmeleri
 2026-12-25
 

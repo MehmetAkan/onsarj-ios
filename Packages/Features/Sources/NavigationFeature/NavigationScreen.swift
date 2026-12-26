@@ -19,7 +19,7 @@ import SwiftUI
 /// **Yer araması** (`RoutePlaceSearch`): arama sayfasında bir yer türü seçilince sayfa kapanır ve sonuçlar haritada
 /// pin ve adla gösterilir; kamera aracı ve rotanın üzerindeki sonuçları ekrana sığdırır. Alt şeridin üstünde aramanın
 /// etiketi (`RouteSearchChip`) durumu söyler ve "×" ile aramayı kaldırır. Pine dokununca yer kartı açılır; kart
-/// kapansa da pinler kalır.
+/// kapansa da pinler kalır. Yer kartından istenen plan uygulanınca arama kalkar.
 public struct NavigationScreen<MenuPage: View>: View {
     @Bindable private var model: NavigationScreenModel
     private let menuItems: [NavigationMenuItem]
@@ -101,6 +101,7 @@ public struct NavigationScreen<MenuPage: View>: View {
                         Task { await search(category) }
                     }))
         }
+        .onChange(of: model.appliedPlacePlans) { clearSearch() }
         .task(id: model.placePreview?.point.id) {
             guard let point = model.placePreview?.point else { return }
             await placeSearch.loadDetails(for: point)
@@ -200,10 +201,10 @@ public struct NavigationScreen<MenuPage: View>: View {
     // MARK: - Yer araması
 
     /// Sonuçların pinleri; rotanın üzerindekiler öne çıkar.
-    private var mapPlaces: [NavigationMapPlace] {
+    private var mapPlaces: [MapPlace] {
         guard let category = placeSearch.category else { return [] }
         return placeSearch.results.map { result in
-            NavigationMapPlace(
+            MapPlace(
                 id: result.id, name: result.place.name, coordinate: result.place.coordinate, icon: category.icon,
                 isEmphasized: result.isOnRoute)
         }

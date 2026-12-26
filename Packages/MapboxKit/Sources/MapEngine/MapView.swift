@@ -22,6 +22,8 @@ import SwiftUI
 ///   üstünde kalan alanın ortasına yumuşakça getirir.
 /// - **Yerler:** `stations.onPlaceTapped` verilirse Mapbox'ın yer simgelerine dokunuş bildirilir (`PlaceTapLayer`);
 ///   istasyon pinleri önceliklidir.
+/// - **Yer araması:** `places` (`MapPlaces`) pin ve ad etiketiyle stil katmanında, istasyonların üstünde çizilir
+///   (`MapPlaceLayer`); `MapCamera.show(_:)` sonuçları kapanan alt şeridin üstüne sığdırır.
 /// - **Rota:** `route` (`MapRoutePreview`) verilirse çizgi, nokta işaretleri ve etiket stil katmanı olarak çizilir
 ///   (`RouteLayer`); çizgi değişince kamera rotanın tamamını kapanan alt şeridin üstüne sığdırır. Plan sonucu
 ///   (`MapRoutePlan`) alternatif çizgileri, şarj durakları ve balonlarla çizilir (`RoutePlanLayer`).
@@ -32,6 +34,7 @@ public struct MapView: UIViewRepresentable {
     private let controlsLayout: MapControlsLayout?
     private let stations: MapStations
     private let route: MapRoutePreview?
+    private let places: MapPlaces
     private let ornaments: MapOrnaments
 
     /// - Parameters:
@@ -41,6 +44,7 @@ public struct MapView: UIViewRepresentable {
     ///   - controlsLayout: Ekranın üst buton sırası; Mapbox öğeleri ona göre dizilir.
     ///   - stations: Haritadaki istasyonlar, seçim ve dokunma bildirimleri.
     ///   - route: Önizlenen rota; `nil` ise rota çizilmez.
+    ///   - places: Yer türü aramasının sonuçları; boşsa pin çizilmez.
     ///   - ornaments: Mapbox öğelerinin düzeni (`MapOrnaments`).
     public init(
         style: MapStyle = .standard,
@@ -49,6 +53,7 @@ public struct MapView: UIViewRepresentable {
         controlsLayout: MapControlsLayout? = nil,
         stations: MapStations = MapStations(),
         route: MapRoutePreview? = nil,
+        places: MapPlaces = MapPlaces(),
         ornaments: MapOrnaments = .standard
     ) {
         self.style = style
@@ -57,6 +62,7 @@ public struct MapView: UIViewRepresentable {
         self.controlsLayout = controlsLayout
         self.stations = stations
         self.route = route
+        self.places = places
         self.ornaments = ornaments
     }
 
@@ -90,6 +96,7 @@ public struct MapView: UIViewRepresentable {
         coordinator.apply(controlsLayout)
         coordinator.apply(stations)
         coordinator.apply(route, colorScheme: context.environment.colorScheme)
+        coordinator.apply(places)
         return container
     }
 
@@ -99,6 +106,7 @@ public struct MapView: UIViewRepresentable {
         context.coordinator.apply(controlsLayout)
         context.coordinator.apply(stations)
         context.coordinator.apply(route, colorScheme: context.environment.colorScheme)
+        context.coordinator.apply(places)
     }
 
     /// `MapView` ile harita arasındaki köprü. Dışarıdan kullanılmaz.
@@ -124,6 +132,9 @@ public struct MapView: UIViewRepresentable {
         var routePlanLayer: RoutePlanLayer?
         var stopEditLayer: StopEditLayer?
         var route: MapRoutePreview?
+        /// Yer araması katmanı ve son verilen yerler (`MapView+Places`).
+        var placeLayer: MapPlaceLayer?
+        var places = MapPlaces()
         private var appliedStyle: MapboxMaps.MapStyle?
         private(set) var appliedControlsLayout: MapControlsLayout?
         /// Mapbox'ın alt uzaklıkları güvenli alan kılavuzunun alt kenarından ölçülür; kenar değişince (ör. harita
@@ -147,6 +158,7 @@ public struct MapView: UIViewRepresentable {
             camera.driver = self
             attachStations(to: mapView, displayScale: displayScale)
             attachRoute(to: mapView, displayScale: displayScale)
+            attachPlaces(to: mapView, displayScale: displayScale)
         }
 
         /// Kullanıcı izlenecekse kamera doğrudan konuma gider; bölgeye uğrayıp atlamaz.

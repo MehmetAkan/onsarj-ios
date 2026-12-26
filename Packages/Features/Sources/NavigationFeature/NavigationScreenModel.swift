@@ -46,6 +46,10 @@ public final class NavigationScreenModel {
     private(set) var failure: NavigationFailure?
     /// Önerilen yeni plan; sürücü uygulayana ya da reddedene kadar durur.
     var proposal: RoutePlan?
+    /// Öneri yer kartından ("Uğra", "Buraya") geldi.
+    var isPlaceProposal = false
+    /// Yer kartından gelen öneri uygulandıkça artar; ekran yer aramasını (pinler ve etiket) bunu izleyerek kaldırır.
+    var appliedPlacePlans = 0
     /// Önerilen plan uygulandı bildirimi ("Plan güncellendi") ya da "Uğra" hatası; süresi dolunca `dismissToast`.
     var toast: StatusToast?
     /// Sürücü düğmeye basmadan şarj durağından ayrıldı; bataryanın düzeltilmesi istenir (`+Departure`).
@@ -312,10 +316,12 @@ extension NavigationScreenModel {
     /// uygulanamazsa sürücüye bildirilir; diğerlerinde hata sessizdir.
     func applyProposal() async {
         guard let proposal else { return }
-        self.proposal = nil
+        let fromPlace = isPlaceProposal
+        dismissProposal()
         let newDestination = changesDestination(proposal)
         let applied = await adopt(
             proposal, announcing: newDestination ? "navigation.destination.updated" : "navigation.replan.updated")
+        if applied, fromPlace { appliedPlacePlans += 1 }
         if !applied, newDestination {
             toast = .error(NavigationText.localized("navigation.destination.failed"))
         }
@@ -324,6 +330,7 @@ extension NavigationScreenModel {
     /// Öneri reddedildi; navigasyon mevcut planla sürer.
     func dismissProposal() {
         proposal = nil
+        isPlaceProposal = false
     }
 
     /// Plan yolculuğa uygulanırsa navigasyon yeni planın başından (güncel konumdan) yeniden başlar.

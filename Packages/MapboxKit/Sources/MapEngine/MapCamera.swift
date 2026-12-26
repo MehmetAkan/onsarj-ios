@@ -1,4 +1,5 @@
 import Observation
+import OnsarjDomain
 
 /// Haritanın kamerası: başlangıç bölgesi ve kullanıcının konumunu izleme.
 ///
@@ -80,6 +81,14 @@ public final class MapCamera {
         driver?.pan(by: .points(x: x, y: y), animated: false)
     }
 
+    /// Noktaları (ör. yer araması sonuçları) haritanın kapanmayan kısmına sığdırır; kamera kullanıcıyı izlemeyi
+    /// bırakır. Liste boşsa bir şey yapmaz.
+    public func show(_ coordinates: [GeoCoordinate]) {
+        guard !coordinates.isEmpty else { return }
+        isFollowingUser = false
+        driver?.fit(coordinates)
+    }
+
     /// Yakınlaştırma düğmelerinin bir basışta değiştirdiği kademe.
     static let zoomStep: Double = 1
     /// Yön düğmesinin bir basışta kaydırdığı pay: görünür alanın dörtte biri.
@@ -114,4 +123,5 @@ protocol MapCameraDriver: AnyObject {
     func followUser()
     func zoom(by delta: Double, animated: Bool)
     func pan(by offset: MapCamera.PanOffset, animated: Bool)
+    func fit(_ coordinates: [GeoCoordinate])
 }

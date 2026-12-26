@@ -40,6 +40,7 @@ final class RouteDestinationsPresentationTests: XCTestCase {
 
         homeSearch.tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
+        app.textFields[placeholder].tap()
         app.typeText("Gaziantep")
         let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))
@@ -116,6 +117,7 @@ final class RouteDestinationsPresentationTests: XCTestCase {
         pause(3)
         homeSearch.tap()
         XCTAssertTrue(app.textFields[placeholder].waitForExistence(timeout: 5))
+        app.textFields[placeholder].tap()
         app.typeText("Gaziantep")
         let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))

@@ -99,6 +99,7 @@ final class MapStylePresentationTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         XCTAssertTrue(app.textFields["Nereye gitmek istiyorsun?"].waitForExistence(timeout: 5))
+        app.textFields["Nereye gitmek istiyorsun?"].tap()
         app.typeText("Gaziantep")
         let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))

@@ -1,9 +1,9 @@
 import DesignSystem
 import SwiftUI
 
-/// Navigasyon haritasındaki yer pini: renkli daire içinde yer türünün simgesi. Görsel bir kez çizilir ve stile eklenir
-/// (`NavigationPlaceImages`); konum noktası dairenin merkezidir.
-struct NavigationPlaceMarkerView: View {
+/// Haritadaki yer pini: renkli daire içinde yer türünün simgesi. Görsel bir kez çizilir ve stile eklenir
+/// (`MapPlaceImages`); konum noktası dairenin merkezidir.
+struct MapPlaceMarkerView: View {
     /// Görselin ölçüleri (pt).
     enum Metrics {
         /// Daire (çerçeve dahil).
@@ -36,7 +36,7 @@ struct NavigationPlaceMarkerView: View {
 }
 
 /// Pinin sağındaki ad etiketi: beyaz zeminli küçük kapsül. Uzun ad tek satırda kısaltılır.
-struct NavigationPlaceLabelView: View {
+struct MapPlaceLabelView: View {
     enum Metrics {
         /// Etiketin en büyük genişliği (pt); daha uzun ad "…" ile biter.
         static let maximumWidth: CGFloat = 160
@@ -65,10 +65,10 @@ struct NavigationPlaceLabelView: View {
 }
 
 #if DEBUG
-#Preview("Navigasyon yer pini") {
+#Preview("Harita yer pini") {
     HStack(spacing: 0) {
-        NavigationPlaceMarkerView(icon: .categoryPharmacy)
-        NavigationPlaceLabelView(name: "Merkez Eczanesi")
+        MapPlaceMarkerView(icon: .categoryPharmacy)
+        MapPlaceLabelView(name: "Merkez Eczanesi")
     }
     .padding(Spacing.xl)
     .background(Theme.backgroundSubtle)

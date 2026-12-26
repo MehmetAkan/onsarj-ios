@@ -30,9 +30,6 @@ struct RootView: View {
     @State private var placeCardHeight: CGFloat?
     /// Görünüm tercihi (Ayarlar → Ekran ve görünüm); pencereye uygulanır, açık modallar dahil tüm uygulamayı etkiler.
     @AppStorage(AppearancePreference.storageKey) private var storedAppearance = AppearancePreference.system.rawValue
-    /// Harita tercihi (Ayarlar → Ekran ve görünüm → Harita); değişince harita anında geçer.
-    @AppStorage(MapPreference.kindStorageKey) private var storedMapKind = MapStyleKind.standard.rawValue
-    @AppStorage(MapPreference.simplifiedNightStorageKey) private var storedSimplifiedNight = false
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
@@ -112,60 +109,9 @@ struct RootView: View {
             canResume: router.flow == .home && dependencies.authGate.access == .registered)
     }
 
-    /// Ana harita. Kategori çipi yakındaki yerler listesini istasyon sayfasında açar. Arama sayfası büyük
-    /// bir modal olarak açılır (K-25). Misafirde harita kaydırılır, yakınlaşır ve "Konumuma dön" çalışır; diğer her
-    /// aksiyon küçük modalı açar (`performHomeAction`).
+    /// Ana harita (`HomeMapScreen`).
     private var homeMap: some View {
-        HomeMapView(
-            locationSource: dependencies.locationSource,
-            vehicleRepository: dependencies.vehicleRepository,
-            batteryLevelStore: dependencies.batteryLevelStore,
-            stationRepository: dependencies.stationRepository,
-            savedPlaces: dependencies.savedPlaces,
-            savedPlacesRevision: router.savedPlacesRevision,
-            showsHomeShortcut: dependencies.authGate.access == .registered,
-            onMenu: { performHomeAction { router.isSettingsPresented = true } },
-            onSearchTapped: { origin in performHomeAction { router.openSearch(near: origin) } },
-            onSavedPlace: { point in performHomeAction { router.homeShortcutSelected(point) } },
-            onCategory: { category, center in performHomeAction { router.openPlaces(category, near: center) } },
-            onOptions: { performHomeAction { router.isPlanOptionsPresented = true } },
-            onSavedPlans: { performHomeAction { router.isSavedItemsPresented = true } },
-            onNearbyChargers: { origin in
-                performHomeAction {
-                    router.openNearbyStations(
-                        from: origin.userLocation.map(StationListOrigin.userLocation) ?? .mapCenter(origin.mapCenter))
-                }
-            },
-            onSwitchVehicle: { performHomeAction { router.garage = .vehicles } },
-            onAddVehicle: { performHomeAction { router.garage = .addVehicle } },
-            onPlaceTapped: { point in performHomeAction { router.placeTapped(point) } },
-            selectedStation: Binding(get: { router.selectedStation }, set: mapSelectionChanged),
-            presentedSheetTop: router.presentedSheetTop,
-            hidesSheet: router.hidesHomeSheet,
-            routePreview: router.routePreview,
-            vehicleRevision: router.vehicleRevision,
-            mapStyle: MapStyle(MapPreference(storedKind: storedMapKind, simplifiedNight: storedSimplifiedNight))
-        )
-    }
-
-    /// Ana haritadaki bir aksiyon. Hedefler açıkken hiçbir şey yapılmaz (aynı anda iki sayfa sunulamaz); misafirde
-    /// aksiyon yapılmaz, küçük modal açılır (K-30 ek notu).
-    private func performHomeAction(_ action: () -> Void) {
-        guard !router.isRouteOpen else { return }
-        if dependencies.authGate.access == .guest {
-            router.promptGuest()
-        } else {
-            action()
-        }
-    }
-
-    /// Haritada pine ya da boş haritaya dokunuldu. Misafirde pin seçilmez, küçük modal açılır.
-    private func mapSelectionChanged(_ station: Station?) {
-        if station != nil, dependencies.authGate.access == .guest {
-            if !router.isRouteOpen { router.promptGuest() }
-            return
-        }
-        router.mapSelectionChanged(station)
+        HomeMapScreen(dependencies: dependencies, router: router)
     }
 
     /// Ana haritanın yığınına itilen sayfa: misafirin seçtiği kayıt/giriş yolu.
@@ -229,7 +175,7 @@ struct RootView: View {
         case .detail: .enabled(upThrough: .medium)
         case .place:
             .enabled(upThrough: stationSheetDetents.contains(.medium) ? .medium : stationSheetDetents.first ?? .medium)
-        case .list, .places, nil: .disabled
+        case .list, nil: .disabled
         }
     }
 
@@ -259,16 +205,16 @@ struct RootView: View {
         .onsarjDynamicTypeRange()
     }
 
-    /// Arama sayfası. Bir satır ya da kayıtlı yer seçilince arama kapanır ve Hedefler açılır; yer türü seçilince
-    /// arama kapanır ve yakındaki yerler listesi açılır. Kayıtlı yer eklemeyi arama kendi içinde yapar. Sonuç listesi
-    /// ("Ara") henüz yazılmadı; o istek boş.
+    /// Arama sayfası; klavye kapalı açılır. Bir satır ya da kayıtlı yer seçilince arama kapanır ve Hedefler açılır;
+    /// yer türü seçilince arama kapanır ve yerler haritada pinle gösterilir. Kayıtlı yer eklemeyi arama kendi içinde
+    /// yapar. Sonuç listesi ("Ara") henüz yazılmadı; o istek boş.
     private var searchSheet: some View {
         SearchView(
             sources: dependencies.searchSources(),
             onClose: { router.isSearchPresented = false },
             onSubmit: { _ in },
             onSelect: router.searchSelected,
-            onCategory: router.searchCategorySelected
+            onCategory: router.searchCategorySelected, focusesField: false
         )
         .presentationDragIndicator(.visible)
         .onsarjDynamicTypeRange()
@@ -399,7 +345,7 @@ struct RootView: View {
 
 extension MapStyle {
     /// Ayarlar'daki harita tercihinin stili. Sade gece yalnızca Standart'ta uygulanır (`MapPreference`).
-    fileprivate init(_ preference: MapPreference) {
+    init(_ preference: MapPreference) {
         switch preference.kind {
         case .standard: self = .standard(simplifiedNight: preference.appliesSimplifiedNight)
         case .satellite: self = .satellite

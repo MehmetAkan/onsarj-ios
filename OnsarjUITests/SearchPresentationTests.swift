@@ -1,7 +1,7 @@
 import CoreLocation
 import XCTest
 
-/// Arama sayfasının sunumu (K-25): ana haritadaki arama alanından açılır, alan odaklanır, X ile ve
+/// Arama sayfasının sunumu (K-25): ana haritadaki arama alanından klavye kapalı açılır, X ile ve
 /// aşağı çekerek kapanır; bir sonuç seçilince Hedefler açılır (K-29). Yer araması ve tahmini rota fixture'tan
 /// (`-onsarjBackend fixture`, `-onsarjRouteEstimator fixture`): test internete bağlı kalmaz. Her adımda ekran
 /// görüntüsü eklenir; sunumun iOS sürümleri arasındaki görünümü bu görüntülerle karşılaştırılır (CLAUDE.md 2.9).
@@ -27,11 +27,11 @@ final class SearchPresentationTests: XCTestCase {
     }
 
     @MainActor
-    func testOpensFocusedAndClosesWithCloseButton() {
+    func testOpensWithoutKeyboardAndClosesWithCloseButton() {
         openSearch()
         attachScreenshot("1-baslangic")
 
-        app.typeText("Gazi")
+        type("Gazi")
         XCTAssertTrue(submitButton.waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Gaziantep, Türkiye"].waitForExistence(timeout: 3))
         attachScreenshot("2-yazma")
@@ -49,7 +49,7 @@ final class SearchPresentationTests: XCTestCase {
     @MainActor
     func testResultOpensDestinations() {
         openSearch()
-        app.typeText("Gazi")
+        type("Gazi")
         let gaziantep = app.buttons["Gaziantep, Türkiye"]
         XCTAssertTrue(gaziantep.waitForExistence(timeout: 5))
         attachScreenshot("1-sonuc")
@@ -64,7 +64,7 @@ final class SearchPresentationTests: XCTestCase {
     @MainActor
     func testClosesWithSwipeDown() {
         openSearch()
-        // Klavye açıkken sayfayı üst kenarından aşağı çeker.
+        // Sayfayı üst kenarından aşağı çeker.
         let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
         let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
         top.press(forDuration: 0.1, thenDragTo: bottom, withVelocity: .fast, thenHoldForDuration: 0)
@@ -72,12 +72,10 @@ final class SearchPresentationTests: XCTestCase {
     }
 
     /// Başlangıç: kayıtlı yer kartları (önce boş, sonra ev ve iş kaydedilmiş), sekmeler, yer türleri. Yer türüne
-    /// dokununca arama kapanır ve yakındaki yerler listesi açılır.
+    /// dokununca arama kapanır ve yerler haritada gösterilir.
     @MainActor
     func testStartShowsSavedPlacesAndCategories() {
         openSearch()
-        app.typeText("\n")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Kategoriler"].exists)
         attachScreenshot("1-kayitsiz")
         XCTAssertTrue(app.staticTexts["Henüz arama yok"].exists)
@@ -91,9 +89,8 @@ final class SearchPresentationTests: XCTestCase {
 
         app.buttons["search.category.restaurant"].tap()
         XCTAssertTrue(searchField.waitForNonExistence(timeout: 5))
-        let places = app.staticTexts["Yakındaki restoranlar"]
-        XCTAssertTrue(places.waitForExistence(timeout: 10), "Yakındaki yerler açılmalı")
-        attachScreenshot("3-yakindaki-yerler")
+        XCTAssertTrue(app.otherElements["mapSearch"].waitForExistence(timeout: 10), "Yerler haritada gösterilmeli")
+        attachScreenshot("3-yerler-haritada")
     }
 
     /// Tasarım görüntüsü, dolu hal: ev, iş ve bir yer kayıtlı. "Son arananlar" gerçek akışla dolar: aramada seçilen
@@ -120,7 +117,6 @@ final class SearchPresentationTests: XCTestCase {
         XCTAssertTrue(app.buttons["savedPlaces.add"].waitForNonExistence(timeout: 5))
 
         openSearch()
-        app.typeText("\n")
         save("Ev ekle", title: "Ev konumunu seç", query: "Karaman", result: "Karaman, Türkiye")
         save("İş ekle", title: "İş konumunu seç", query: "Gaziantep", result: "Gaziantep, Türkiye")
         XCTAssertTrue(app.staticTexts["Yer kaydedildi."].waitForNonExistence(timeout: 10))
@@ -158,7 +154,7 @@ final class SearchPresentationTests: XCTestCase {
     @MainActor
     private func pickPlace(query: String, result: String) {
         openSearch()
-        app.typeText(query)
+        type(query)
         let row = app.buttons[result]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
@@ -190,8 +186,16 @@ final class SearchPresentationTests: XCTestCase {
         XCTAssertTrue(homeSearch.waitForExistence(timeout: 15))
         homeSearch.tap()
         XCTAssertTrue(searchField.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Klavye açılmadı")
-        XCTAssertTrue((searchField.value(forKey: "hasKeyboardFocus") as? Bool) ?? false, "Alan odaklı değil")
+        XCTAssertTrue(app.staticTexts["Kategoriler"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Klavye kendiliğinden açılmamalı")
+    }
+
+    /// Arama alanına dokunur (klavye açılır) ve yazar.
+    @MainActor
+    private func type(_ text: String) {
+        searchField.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Alana dokununca klavye açılmalı")
+        app.typeText(text)
     }
 
     @MainActor

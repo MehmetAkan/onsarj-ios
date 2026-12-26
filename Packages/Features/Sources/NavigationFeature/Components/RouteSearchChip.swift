@@ -4,12 +4,9 @@ import MapEngine
 import OnsarjDomain
 import SwiftUI
 
-/// Haritada gösterilen aramanın etiketi: yer türünün simgesi ve adı, aramanın durumu ve kaldıran "×".
-///
-/// Durum etiketin içinde yazar, böylece harita boş kalsa da sürücü nedenini görür: aranırken bekleme göstergesi,
-/// rotanın önünde yer yoksa "Rotanın önünde bulunamadı", yalnızca rotanın dışında sonuç varsa "Rotada yok,
-/// yakındakiler", bağlantı yoksa ya da arama yapılamadıysa mesaj ve "Tekrar dene". Satır sığmazsa (büyük yazı) durum
-/// alt satıra geçer.
+/// Navigasyonda haritada gösterilen aramanın etiketi (`MapSearchChip`): aramanın durumunu rotaya göre söyler. Rotanın
+/// önünde yer yoksa "Rotanın önünde bulunamadı", yalnızca rotanın dışında sonuç varsa "Rotada yok, yakındakiler",
+/// bağlantı yoksa ya da arama yapılamadıysa mesaj ve "Tekrar dene".
 struct RouteSearchChip: View {
     let category: PlaceCategory
     let phase: RoutePlaceSearch.Phase
@@ -17,77 +14,31 @@ struct RouteSearchChip: View {
     let onClear: () -> Void
 
     var body: some View {
-        HStack(spacing: Spacing.sm) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Spacing.sm) { content }
-                VStack(alignment: .leading, spacing: Spacing.xs) { content }
-            }
-            .accessibilityElement(children: .combine)
-            if case .failed = phase {
-                Button(action: onRetry) {
-                    Text("common.retry", bundle: .onsarj)
-                        .font(Typography.buttonSmall)
-                        .foregroundStyle(Theme.textPrimary)
-                        .frame(minHeight: Spacing.minTapTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityIdentifier("navigation.search.retry")
-            }
-            CircleIconButton(
-                icon: .close, accessibilityLabel: Text("navigation.search.clear", bundle: .onsarj), size: .compact,
-                action: onClear
-            )
-            .accessibilityIdentifier("navigation.search.clear")
-        }
-        .padding(.leading, Spacing.md)
-        .padding(.trailing, Spacing.xs)
-        .background(Theme.backgroundSheet, in: RoundedRectangle(cornerRadius: Radius.card))
-        .shadow(color: Theme.shadowFloating, radius: Spacing.xs)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("navigation.search")
+        MapSearchChip(
+            icon: category.icon, title: Text(category.titleKey, bundle: .onsarj), status: status,
+            clearLabel: Text("mapSearch.clear", bundle: .onsarj), onClear: onClear)
     }
 
-    @ViewBuilder private var content: some View {
-        Label {
-            Text(category.titleKey, bundle: .onsarj)
-                .font(Typography.bodyStrong)
-                .foregroundStyle(Theme.textPrimary)
-        } icon: {
-            category.icon
-                .font(Typography.bodyStrong)
-                .foregroundStyle(Theme.mapSearchResultFill)
-        }
-        .lineLimit(1)
-        status
-    }
-
-    @ViewBuilder private var status: some View {
+    private var status: MapSearchChip.Status {
         switch phase {
         case .idle, .loaded(hasOnRoute: true):
-            EmptyView()
+            .none
         case .loading:
-            ProgressView()
-                .accessibilityLabel(Text("navigation.search.loading", bundle: .onsarj))
+            .loading(Text("mapSearch.loading", bundle: .onsarj))
         case .loaded(hasOnRoute: false):
-            statusText("navigation.search.nearbyOnly")
+            .note(Text("navigation.search.nearbyOnly", bundle: .onsarj))
         case .empty:
-            statusText("navigation.search.empty")
+            .note(Text("navigation.search.empty", bundle: .onsarj))
         case .failed(let isOffline):
-            statusText(isOffline ? "navigation.search.offline" : "navigation.search.failed")
+            .failed(
+                Text(isOffline ? "mapSearch.offline" : "mapSearch.failed", bundle: .onsarj),
+                retryLabel: Text("common.retry", bundle: .onsarj), onRetry: onRetry)
         }
-    }
-
-    private func statusText(_ key: LocalizedStringKey) -> some View {
-        Text(key, bundle: .onsarj)
-            .font(Typography.secondary)
-            .foregroundStyle(Theme.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("navigation.search.status")
     }
 }
 
 #if DEBUG
-#Preview("Haritadaki arama etiketi") {
+#Preview("Navigasyondaki arama etiketi") {
     VStack(alignment: .leading, spacing: Spacing.md) {
         RouteSearchChip(category: .pharmacy, phase: .loading, onRetry: {}, onClear: {})
         RouteSearchChip(category: .pharmacy, phase: .loaded(hasOnRoute: true), onRetry: {}, onClear: {})

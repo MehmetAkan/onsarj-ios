@@ -22,6 +22,12 @@ import UIKit
 /// onu alt sayfanın ve butonların üstünde kalan alanın ortasına getirir; seçim `selectedStation` bağına yazılır.
 /// Boş haritaya dokununca seçim kalkar. Seçimin ne açacağına uygulama katmanı karar verir.
 ///
+/// **Yer türü araması** (`HomePlaceSearch`): kategori kartı ya da aramadaki kategori uygulama katmanından istek olarak
+/// gelir (`placeRequest`). Arama haritanın görünen ortasında yapılır; sonuçlar istasyonların üstünde pin ve adla
+/// çizilir, alt sayfa küçük kademeye iner ve kamera sonuçları kullanıcının konumuyla birlikte sığdırır. Sayfanın
+/// üstünde aramanın etiketi (`MapSearchChip`) durumu söyler; "×" aramayı kaldırır. Pine dokununca yerin kartı açılır
+/// (`onSearchPlaceTapped`), kart kapansa da pinler kalır. Hedefler açılınca (rota önizlemesi gelince) arama kalkar.
+///
 /// Uygulama katmanı bir rota önizlemesi verirse (`routePreview`, Hedefler açıkken) harita çizgiyi ve noktaları
 /// çizer ve rotayı üstteki sayfanın dışında kalan alana sığdırır. Ana sayfanın yerleşimi değişmez.
 ///
@@ -40,10 +46,13 @@ public struct HomeMapView: View {
     @State private var bottomButtonsBottom: CGFloat = 0
     /// Üstte açık sayfanın (istasyon, Hedefler) yerleşmiş üst kenarı (global); ölçüm durulunca güncellenir.
     @State private var settledSheetTop: CGFloat?
+    @State private var placeSearch: HomePlaceSearch
 
     private let onMenu: () -> Void
-    private let onSearchTapped: (GeoCoordinate) -> Void
-    private let onCategory: (PlaceCategory, GeoCoordinate) -> Void
+    private let onSearchTapped: () -> Void
+    private let onCategory: (PlaceCategory) -> Void
+    private let placeRequest: HomePlaceRequest?
+    private let onSearchPlaceTapped: (RoutePoint) -> Void
     private let onSavedPlace: (RoutePoint) -> Void
     private let savedPlacesRevision: Int
     private let showsHomeShortcut: Bool
@@ -60,99 +69,19 @@ public struct HomeMapView: View {
     private let routePreview: MapRoutePreview?
     private let mapStyle: MapStyle
 
-    /// - Parameters:
-    ///   - locationSource: Uygulama boyunca paylaşılan konum kaynağı.
-    ///   - vehicleRepository: Kullanıcının araçları; araç kartı etkin aracı buradan alır.
-    ///   - batteryLevelStore: Araç kartındaki batarya yüzdesinin deposu.
-    ///   - stationRepository: Haritadaki şarj istasyonlarının kaynağı.
-    ///   - onMenu: Sağ üstteki menü butonuna dokunulduğunda çağrılır.
-    ///   - onSearchTapped: Arama alanına dokunulduğunda, yer türü aramasının noktasıyla (kullanıcının konumu,
-    ///     bilinmiyorsa harita merkezi) çağrılır; arama ayrı bir ekranda açılır.
-    ///   - savedPlaces: Kayıtlı yerler; kayıtlı ev varsa kategori şeridinin başında "Ev" çipi durur.
-    ///   - savedPlacesRevision: Kayıtlı yerlerin sürümü; değişince ev yeniden yüklenir.
-    ///   - showsHomeShortcut: "Ev" çipi gösterilir mi; misafirde `false` (kayıtlı yerler hesaplı kullanıcıya açık).
-    ///   - onSavedPlace: "Ev" çipine dokunulduğunda evin noktasıyla ("Ev" adıyla) çağrılır.
-    ///   - onCategory: Kategori şeridindeki bir çipe dokunulduğunda, o kategori ve arama noktasıyla (kullanıcının
-    ///     konumu, bilinmiyorsa harita merkezi) çağrılır.
-    ///   - onOptions: Araç kartındaki seçenekler simgesine dokunulduğunda çağrılır; plan seçenekleri açılır.
-    ///   - onSavedPlans: Arama alanının yanındaki "Kayıtlı planlar" butonuna dokunulduğunda çağrılır.
-    ///   - onNearbyChargers: Şimşek butonuna dokunulduğunda, kullanıcının konumu ve harita merkeziyle çağrılır.
-    ///   - onSwitchVehicle: Araç kartında araç adına dokunulduğunda çağrılır.
-    ///   - onAddVehicle: Araç yokken kartta "Araç ekle"ye dokunulduğunda çağrılır.
-    ///   - onPlaceTapped: Haritadaki bir yer simgesine (hastane, müze, AVM…) dokunulduğunda, yerin adı ve
-    ///     koordinatıyla çağrılır. İstasyon pinleri önceliklidir.
-    ///   - selectedStation: Haritada seçili istasyon. Pine dokununca yazılır, boş haritaya dokununca `nil` olur;
-    ///     dışarıdan `nil` yapılınca pin seçimi kalkar. Dışarıdan verilen istasyon haritada yüklü olmasa da
-    ///     harita ona gider.
-    ///   - presentedSheetTop: Haritanın üstünde açık sayfanın (istasyon detayı ve listesi orta kademede, Hedefler)
-    ///     üst kenarı, global koordinatta. Verilirse seçili pin bu kenarın üstünde kalan alanın ortasına getirilir
-    ///     ve rota bu kenarın üstüne sığdırılır; `nil` ise ana sayfanın alt sayfasına göre.
-    ///   - hidesSheet: Ana sayfanın alt sayfası (yüzen butonlarıyla) aşağı kayıp gizlenir; üstte başka bir sayfa
-    ///     açıkken (Hedefler) iki sayfa üst üste görünmesin diye. Kapanan alt şerit yalnızca üstteki sayfadır.
-    ///   - routePreview: Haritada önizlenen rota (Hedefler açıkken); `nil` ise rota çizilmez.
-    ///   - vehicleRevision: Araç verisinin sürümü. Değiştiğinde (ör. araç ayarları kapandığında) kart
-    ///     aracı yeniden yükler; araç silindiyse "Araç ekle" haline geçer.
-    ///   - mapStyle: Haritanın stili; değişince harita anında geçer, istasyonlar ve rota korunur.
-    public init(
-        locationSource: any LocationSource,
-        vehicleRepository: any VehicleRepository,
-        batteryLevelStore: any BatteryLevelStoring,
-        stationRepository: any StationRepository,
-        savedPlaces: any SavedPlaces,
-        savedPlacesRevision: Int,
-        showsHomeShortcut: Bool,
-        onMenu: @escaping () -> Void,
-        onSearchTapped: @escaping (GeoCoordinate) -> Void,
-        onSavedPlace: @escaping (RoutePoint) -> Void,
-        onCategory: @escaping (PlaceCategory, GeoCoordinate) -> Void,
-        onOptions: @escaping () -> Void,
-        onSavedPlans: @escaping () -> Void,
-        onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void,
-        onSwitchVehicle: @escaping () -> Void,
-        onAddVehicle: @escaping () -> Void,
-        onPlaceTapped: @escaping (RoutePoint) -> Void,
-        selectedStation: Binding<Station?>,
-        presentedSheetTop: CGFloat?,
-        hidesSheet: Bool,
-        routePreview: MapRoutePreview?,
-        vehicleRevision: Int,
-        mapStyle: MapStyle
-    ) {
-        self.init(
-            model: HomeMapModel(locationSource: locationSource, stationRepository: stationRepository),
-            vehicleCard: VehicleCardModel(repository: vehicleRepository, batteryStore: batteryLevelStore),
-            homeShortcut: HomeShortcutModel(savedPlaces: savedPlaces),
-            savedPlacesRevision: savedPlacesRevision,
-            showsHomeShortcut: showsHomeShortcut,
-            onMenu: onMenu,
-            onSearchTapped: onSearchTapped,
-            onSavedPlace: onSavedPlace,
-            onCategory: onCategory,
-            onOptions: onOptions,
-            onSavedPlans: onSavedPlans,
-            onNearbyChargers: onNearbyChargers,
-            onSwitchVehicle: onSwitchVehicle,
-            onAddVehicle: onAddVehicle,
-            onPlaceTapped: onPlaceTapped,
-            selectedStation: selectedStation,
-            presentedSheetTop: presentedSheetTop,
-            hidesSheet: hidesSheet,
-            routePreview: routePreview,
-            vehicleRevision: vehicleRevision,
-            mapStyle: mapStyle
-        )
-    }
-
     init(
         model: HomeMapModel,
         vehicleCard: VehicleCardModel,
         homeShortcut: HomeShortcutModel = HomeShortcutModel(savedPlaces: nil),
+        placeSearch: HomePlaceSearch = HomePlaceSearch(source: nil),
         savedPlacesRevision: Int = 0,
         showsHomeShortcut: Bool = false,
         onMenu: @escaping () -> Void = {},
-        onSearchTapped: @escaping (GeoCoordinate) -> Void = { _ in },
+        onSearchTapped: @escaping () -> Void = {},
         onSavedPlace: @escaping (RoutePoint) -> Void = { _ in },
-        onCategory: @escaping (PlaceCategory, GeoCoordinate) -> Void = { _, _ in },
+        onCategory: @escaping (PlaceCategory) -> Void = { _ in },
+        placeRequest: HomePlaceRequest? = nil,
+        onSearchPlaceTapped: @escaping (RoutePoint) -> Void = { _ in },
         onOptions: @escaping () -> Void = {},
         onSavedPlans: @escaping () -> Void = {},
         onNearbyChargers: @escaping (NearbyStationsOrigin) -> Void = { _ in },
@@ -169,12 +98,15 @@ public struct HomeMapView: View {
         _model = State(initialValue: model)
         _vehicleCard = State(initialValue: vehicleCard)
         _homeShortcut = State(initialValue: homeShortcut)
+        _placeSearch = State(initialValue: placeSearch)
         self.savedPlacesRevision = savedPlacesRevision
         self.showsHomeShortcut = showsHomeShortcut
         self.onMenu = onMenu
         self.onSearchTapped = onSearchTapped
         self.onSavedPlace = onSavedPlace
         self.onCategory = onCategory
+        self.placeRequest = placeRequest
+        self.onSearchPlaceTapped = onSearchPlaceTapped
         self.onOptions = onOptions
         self.onSavedPlans = onSavedPlans
         self.onNearbyChargers = onNearbyChargers
@@ -197,7 +129,8 @@ public struct HomeMapView: View {
                 userLocation: model.userLocation,
                 controlsLayout: mapControlsLayout,
                 stations: mapStations,
-                route: mapRoute
+                route: mapRoute,
+                places: mapPlaces
             )
             .ignoresSafeArea()
             .onGeometryChange(for: CGFloat.self) {
@@ -232,6 +165,10 @@ public struct HomeMapView: View {
             await homeShortcut.load(isEnabled: showsHomeShortcut)
         }
         .task(id: presentedSheetTop) { await settleSheetTop() }
+        .task(id: placeRequest) { await searchPlaces() }
+        .onChange(of: routePreview != nil) { _, hasRoute in
+            if hasRoute { placeSearch.clear() }
+        }
         .onChange(of: vehicleRevision) {
             Task { await vehicleCard.refresh() }
         }
@@ -337,8 +274,23 @@ public struct HomeMapView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 
-    /// Sayfanın üstünde duran ve onu izleyen iki buton: sağ kenarda, konumuma dön en altta.
+    /// Sayfanın üstünde duran ve onu izleyen öğeler: sağ kenarda iki buton (konumuma dön en altta); yer araması
+    /// varken etiketi butonların üstünde, sol kenarda. Etiket ayrı satırdadır: sol kenardaki Mapbox bilgi düğmesi
+    /// (konumuma dön hizasında) kapanmaz (CLAUDE.md 7).
     private var bottomButtons: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            if let category = placeSearch.category {
+                HomePlaceSearchChip(
+                    category: category, phase: placeSearch.phase,
+                    onRetry: { Task { await placeSearch.retry() } }, onClear: placeSearch.clear)
+            }
+            floatingButtons
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, Spacing.screenMargin)
+    }
+
+    private var floatingButtons: some View {
         VStack(spacing: Spacing.sm) {
             FloatingMapButton(
                 icon: .nearbyChargers,
@@ -348,22 +300,43 @@ public struct HomeMapView: View {
             )
             RecenterButton(isFollowing: model.camera.isFollowingUser, action: model.recenter)
         }
-        .padding(.horizontal, Spacing.screenMargin)
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    /// Yer türü aramasının noktası: kullanıcının konumu, yoksa haritanın ortası.
-    private var searchOrigin: GeoCoordinate {
+    // MARK: - Yer türü araması
+
+    /// Sonuçların pinleri; ana sayfada hepsi öne çıkar (rota yok).
+    private var mapPlaces: MapPlaces {
+        guard let category = placeSearch.category else { return MapPlaces() }
+        return MapPlaces(
+            places: placeSearch.results.map {
+                MapPlace(id: $0.id, name: $0.name, coordinate: $0.coordinate, icon: category.icon)
+            },
+            onPlaceTapped: { id in
+                if let point = placeSearch.point(forPlaceID: id) { onSearchPlaceTapped(point) }
+            })
+    }
+
+    /// İstenen türü haritanın görünen ortasında arar; alt sayfa küçük kademeye iner, sonuçlar ekrana sığdırılır.
+    /// Kamera kullanıcıyı izliyorsa (kendi çevresinde arıyorsa) kullanıcının konumunda aranır ve konumu da görünür
+    /// kalır; harita açılışta henüz konuma varmamış olsa da arama doğru yerde yapılır.
+    private func searchPlaces() async {
+        guard let placeRequest else { return }
+        selectedStation = nil
+        model.sheetDetent = .collapsed
         let origin = model.nearbyOrigin
-        return origin.userLocation ?? origin.mapCenter
+        let user = model.camera.isFollowingUser ? origin.userLocation : nil
+        await placeSearch.search(placeRequest.category, near: user ?? origin.mapCenter)
+        let shown = placeSearch.results.map(\.coordinate)
+        guard !shown.isEmpty else { return }
+        model.camera.show(shown + [user].compactMap { $0 })
     }
 
     private var sheetActions: HomeSheetActions {
         HomeSheetActions(
-            search: { onSearchTapped(searchOrigin) },
+            search: onSearchTapped,
             savedPlans: onSavedPlans,
             home: { onSavedPlace($0.routePoint(named: String(localized: "saved.places.home", bundle: .onsarj))) },
-            category: { onCategory($0, searchOrigin) },
+            category: onCategory,
             options: onOptions,
             switchVehicle: onSwitchVehicle,
             addVehicle: onAddVehicle
@@ -375,75 +348,3 @@ public struct HomeMapView: View {
         openURL(url)
     }
 }
-
-#if DEBUG
-/// CLAUDE.md 6.7 test matrisi: iPhone SE ve Pro Max × `Large` ve `xxxLarge` × açık ve koyu tema,
-/// orta kademede. Ayrıca iki kademe, en zor durum olan SE + `xxxLarge` üzerinde.
-///
-/// Önizlemede harita çizilmeyebilir: Mapbox token'ı ve ağ gerekir. Butonlar ve sayfa görünür.
-struct HomeMapViewPreviews: PreviewProvider {
-    private static let devices = ["iPhone SE (3rd generation)", "iPhone 17 Pro Max"]
-    private static let typeSizes: [DynamicTypeSize] = [.large, .xxxLarge]
-    private static let schemes: [ColorScheme] = [.light, .dark]
-    private static let detents: [HomeMapModel.SheetDetent] = [.collapsed, .medium]
-
-    static var previews: some View {
-        Group {
-            ForEach(devices, id: \.self) { device in
-                ForEach(typeSizes, id: \.self) { typeSize in
-                    ForEach(schemes, id: \.self) { scheme in
-                        screen(detent: .medium)
-                            .environment(\.dynamicTypeSize, typeSize)
-                            .preferredColorScheme(scheme)
-                            .previewDevice(PreviewDevice(rawValue: device))
-                            .previewDisplayName("\(device) · \(typeSize) · \(scheme == .dark ? "koyu" : "açık")")
-                    }
-                }
-            }
-            ForEach(detents, id: \.self) { detent in
-                screen(detent: detent)
-                    .environment(\.dynamicTypeSize, .xxxLarge)
-                    .previewDevice(PreviewDevice(rawValue: devices[0]))
-                    .previewDisplayName("Kademe: \(detent) · SE · xxxLarge")
-            }
-        }
-    }
-
-    @MainActor
-    private static func screen(detent: HomeMapModel.SheetDetent) -> some View {
-        let model = HomeMapModel(locationSource: PreviewLocationSource(), stationRepository: PreviewStationRepository())
-        model.sheetDetent = detent
-        let vehicleCard = VehicleCardModel(
-            repository: PreviewVehicleRepository(content: .vehicle(PreviewVehicleRepository.dolphin)),
-            batteryStore: PreviewBatteryLevelStore(percent: nil)
-        )
-        return HomeMapView(model: model, vehicleCard: vehicleCard)
-    }
-}
-
-/// Önizleme için istasyon deposu: önizlemede harita çizilmediği için boş.
-private struct PreviewStationRepository: StationRepository {
-    func stationMap(in box: GeoBoundingBox, zoom: Double) async throws -> StationMapContent { .stations([]) }
-
-    func stationDetail(_ id: Station.ID) async throws -> StationDetail {
-        throw StationRepositoryError.stationNotFound
-    }
-    func nearbyStations(_ query: StationQuery) async throws -> [StationListItem] { [] }
-}
-
-/// Önizleme için konum kaynağı: izin sorulmamış, konum yok.
-@MainActor
-private final class PreviewLocationSource: LocationSource {
-    let authorization = LocationAuthorization.notDetermined
-
-    func requestAuthorization() {}
-
-    func authorizationUpdates() -> AsyncStream<LocationAuthorization> {
-        AsyncStream { $0.yield(authorization) }
-    }
-
-    func locationUpdates() -> AsyncStream<CLLocation> {
-        AsyncStream { _ in }
-    }
-}
-#endif
