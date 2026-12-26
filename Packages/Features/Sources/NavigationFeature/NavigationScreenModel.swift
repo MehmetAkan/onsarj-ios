@@ -56,6 +56,8 @@ public final class NavigationScreenModel {
     var batteryCheck: BatteryCheck?
     /// Menüden seçilen yerin kartı ("Uğra"); `NavigationScreenModel+Place`.
     var placePreview: PlacePreview?
+    /// Haritada dokunulan ara durağın kartı ("Rotadan çıkar"); `NavigationScreenModel+Stops`.
+    var selectedStop: RouteStopPreview?
     /// Sürücünün şarj durağında düzelttiği batarya; `nil` ise planın çıkış bataryası.
     private(set) var batteryOverride: Int?
     /// Navigasyonu bitirme onayı açık mı.
@@ -150,6 +152,7 @@ public final class NavigationScreenModel {
     /// Alt şeritte bir kart (durak, öneri, hata) sürücünün kararını bekliyor; menü gizlenir, açık menü sayfası kapanır.
     var awaitsDecision: Bool {
         failure != nil || stopCard != nil || batteryCheck != nil || proposal != nil || placePreview != nil
+            || selectedStop != nil
     }
 
     /// Alt menü gösterilebilir mi: yönlendirme sürerken, bir kart karar beklemiyorken ve "Şarj" şeridi kapalıyken.

@@ -2804,7 +2804,7 @@
       }
     },
     "navigation.place.failed" : {
-      "comment" : "Navigasyon: Uğra ya da Buraya için yeni plan alınamadı; navigasyon mevcut planla sürer.",
+      "comment" : "Navigasyon: Uğra, Buraya ya da Rotadan çıkar için yeni plan alınamadı; navigasyon mevcut planla sürer.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -3252,6 +3252,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tekrar dene"
+          }
+        }
+      }
+    },
+    "navigation.routeStop.number" : {
+      "comment" : "Navigasyondaki durak kartı: haritada numarasıyla gösterilen ara durağın sırası.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop %lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld. durak"
+          }
+        }
+      }
+    },
+    "navigation.routeStop.remove" : {
+      "comment" : "Navigasyondaki durak kartı: ara durağı yolculuktan çıkarıp yeni plan ister.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from route"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotadan çıkar"
           }
         }
       }

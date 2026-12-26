@@ -3,10 +3,11 @@ import OnsarjDomain
 import SwiftUI
 import UIKit
 
-/// Rota katmanlarının (`RouteLayer`, `RouteAlternativesLayer`, `RoutePlanLayer`) ortak parçaları: çizgi ve balon
+/// Rota katmanlarının (`RouteLayer`, `RouteAlternativesLayer`, `RoutePlanLayer`; görsel çizimi navigasyonun durak
+/// katmanı da kullanır) ortak parçaları: çizgi ve balon
 /// katmanı ayarları, balon görselleri, katman konumu ve koordinat çevirisi.
 @MainActor
-enum RouteLayerSupport {
+package enum RouteLayerSupport {
     nonisolated static let puckLayerID = "puck"
     nonisolated static let imageProperty = "image"
     nonisolated private static let balloonImagePrefix = "onsarj-plan-balloon-"
@@ -74,7 +75,7 @@ enum RouteLayerSupport {
     }
 
     /// Görseller açık temada ve varsayılan yazı boyutunda çizilir (istasyon pinleriyle aynı ilke).
-    static func render(_ view: some View, displayScale: CGFloat) -> UIImage? {
+    package static func render(_ view: some View, displayScale: CGFloat) -> UIImage? {
         let renderer = ImageRenderer(
             content: view.environment(\.colorScheme, .light).environment(\.dynamicTypeSize, .large))
         renderer.scale = displayScale

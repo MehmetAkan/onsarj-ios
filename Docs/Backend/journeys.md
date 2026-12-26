@@ -16,7 +16,7 @@ açıktır (K-30; misafir `403 registration_required`).
 | `POST` | `/journeys/{id}/actions` | `{ action, expected_version?, station_id? }` | `200 Journey` | Navigasyon ve durak akışı |
 | `POST` | `/journeys/{id}/checkpoints` | `Checkpoint` | `204` | Navigasyonda 12 sn'de bir; konum değişmediyse gönderilmez, batarya gönderilmez (`PositionReporter`) |
 | `POST` | `/journeys/{id}/applied-plan` | `{ plan_id }` | `200 Journey` | Yeniden plan navigasyona uygulanınca (C partisi) |
-| `POST` | `/journeys/{id}/replans` | `{ longitude, latitude, soc_fraction?, via?, destination? }` | `202 Plan` | Navigasyonda: durak atlanınca, şarj bitince, sapma yolu uzatınca, tahmin rezervin altına inince, "Uğra" ve "Buraya" (`RemoteRoutePlanner.replan`) |
+| `POST` | `/journeys/{id}/replans` | `{ longitude, latitude, soc_fraction?, via?, destination? }` | `202 Plan` | Navigasyonda: durak atlanınca, şarj bitince, sapma yolu uzatınca, tahmin rezervin altına inince, "Uğra", "Buraya" ve "Rotadan çıkar" (`RemoteRoutePlanner.replan`) |
 
 ```json
 {
@@ -83,6 +83,7 @@ Navigasyon ekranında `PlanUpdater` ister ve uygular.
   - "Durağı atla": gönderilmez; `422`'de sürüşü kesmeyen batarya kartı açılır (başlangıç değeri durağa planlanan
     varış bataryası), "Planla" bu değerle yineler.
   - "Uğra" ve "Buraya": gönderilmez; `422`'de yer kartı bataryayı sorar, sürücü aynı düğmeyle yineler.
+  - "Rotadan çıkar": gönderilmez; `422`'de durak kartı bataryayı sorar, sürücü aynı düğmeyle yineler.
   - Sapma ve rezerv uyarısı (sürücü istemedi): gönderilmez; `422`'de bir kez sessizce uygulamanın tahminiyle (rezervde
     tahminin `current_soc_fraction`'ı, sapmada bulunulan bacaktaki doğrusal ara değer) yinelenir, o da olmazsa mevcut
     planla sürülür.
@@ -101,6 +102,29 @@ Navigasyon ekranında `PlanUpdater` ister ve uygular.
 - **Hata:** bağlantı yoksa, hesap uygulanamazsa ya da `409 stale_plan` gelirse sessizce mevcut planla devam edilir
   (CLAUDE.md 5.5). Yeni istek süren hesabı iptal eder (`POST /plans/{id}/cancel`); yalnızca son isteğin sonucu
   kullanılır.
+
+## Ara durağı rotadan çıkarma ("Rotadan çıkar", Adım 145)
+
+Navigasyon haritasında kullanıcının ara durakları numaralıdır (geçilmemişler arasında sırayla, "1" sıradaki); planın
+seçtiği şarj durakları numarasızdır. Numaralı durağa dokununca durak kartı açılır. Yeni uç nokta yoktur: durak,
+yolda yeniden planla (`/replans`) çıkarılır.
+
+```json
+{ "longitude": 30.70, "latitude": 36.88,
+  "via": [{ "longitude": 34.6857, "latitude": 37.9667, "name": "Niğde" }] }
+```
+
+1. **İstek:** güncel konum; `via` geçilmemiş kullanıcı ara noktalarıdır, çıkarılan durak hariç. `destination` ve
+   `soc_fraction` gönderilmez.
+2. **Son ara durak çıkarılınca** `via` boş kalır ve alan gönderilmez (yukarıdaki kural). Sözleşme `via` için
+   "verilmezse" davranışını yazmıyor; istemci bunu **ara nokta yok** diye okur: `/replans` açıklaması etkin plandan
+   yalnızca araç, sürüş profili ve tercihlerin alındığını söyler, "Buraya" da aynı varsayımla `via` göndermez. Bu
+   okuma test sunucusunda denenmedi (istek kayıtlı hesap ve açık yolculuk ister). **Backend'e soru:** `via`
+   gönderilmeyen `/replans` isteğinde etkin planın ara noktaları bırakılıyor mu? Bırakılmıyorsa istemci
+   `via: []` gönderecek biçimde değiştirilmeli.
+3. **Batarya ve onay:** "Uğra"daki gibi. `422`'de kart bataryayı sorar; sonuç öneri kartında sunulur, "Uygula" →
+   `POST /journeys/{id}/applied-plan`. Plan alınamazsa kart kapanır, "Yeni plan alınamadı" bildirimi çıkar ve
+   navigasyon mevcut planla sürer.
 
 ## Yolda hedef değiştirme ("Buraya", 1.5.0, Adım 121)
 

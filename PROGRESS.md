@@ -133,6 +133,67 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 145 — Navigasyonda numaralı ara duraklar ve "Rotadan çıkar"
+2026-12-26
+
+**Ne yapıldı**
+- Navigasyon haritasında SDK'nın ara durak beyaz daireleri kapatıldı (`showsIntermediateWaypoints = false`). Yerine
+  stil katmanı çiziliyor (`NavigationStopLayer`, GeoJSON + sembol; CLAUDE.md 5.4): kullanıcının ara durakları numaralı
+  beyaz daire (`NavigationStopNumberView`), planın şarj durakları plan haritasındaki yeşil şimşek (`ChargeStopMarkerView`).
+  Hedef SDK'da kaldı, dokunulmuyor.
+- Numara geçilmemiş ara duraklar arasındaki sıradır, "1" her zaman sıradaki ara duraktır. Geçilen durak haritadan
+  kalkıyor; durakta beklerken o durak geçilmiş sayılıyor (`NavigationSession.firstUnpassedStopIndex`, `stopMarkers`).
+  Kullanıcının eklediği şarj istasyonu ara duraktır ve numaralanıyor.
+- Numaralı işarete dokununca alt şeritte durak kartı açılıyor (`RouteStopCard`): ad, adres, "1. durak · 360 km
+  ileride", "Rotadan çıkar" ve "Vazgeç". Harita durağa odaklanıyor, kart kapanınca takibe dönüyor. Yer kartı ile durak
+  kartı aynı anda açık olmuyor; durak bu arada geçilirse kart kapanıyor. Şarj durağına dokunmak bir şey yapmıyor.
+- "Rotadan çıkar" yolda yeniden plan istiyor (`/replans`): `via` çıkarılan durak dışındaki geçilmemiş ara noktalar.
+  Sonuç mevcut öneri kartına gidiyor, "Uygula" onay. Batarya tahmin edilemezse kart bataryayı soruyor; plan alınamazsa
+  kart kapanıp "Yeni plan alınamadı" çıkıyor, plan değişmiyor (`NavigationScreenModel+Stops`).
+- CarPlay aynı işaretleri görüyor (aynı `NavigationMap`), dokunuş verilmediği için işaretler orada dokunulmaz.
+
+**Dosyalar**
+- Eklenen: `Packages/MapboxKit/Sources/NavigationEngine/Stops/NavigationStopMarker.swift`,
+  `.../Stops/NavigationStopLayer.swift`, `.../Stops/NavigationStopNumberView.swift`,
+  `Packages/Features/Sources/NavigationFeature/NavigationScreenModel+Stops.swift`,
+  `.../NavigationFeature/Components/RouteStopCard.swift`, `OnsarjUITests/NavigationRouteStopPresentationTests.swift`
+- Değişen: `NavigationEngine/NavigationMap.swift`, `MapEngine/Route/RouteLayerSupport.swift` ve
+  `MapEngine/Route/RouteBalloonView.swift` (yalnızca `package` erişimi), `NavigationScreen.swift`,
+  `NavigationScreenModel.swift`, `NavigationScreenModel+Place.swift`, `NavigationScreenModel+Destination.swift`
+  (`estimatedBatteryPercent` ortak oldu), `ReplanInput.swift` (`excluding`), `Localizable.xcstrings`
+  (`navigation.routeStop.number`, `navigation.routeStop.remove`; `navigation.place.failed` açıklaması),
+  `Docs/Backend/journeys.md`, `FeaturesTests/NavigationPlaceTests.swift`, `FeaturesTests/NavigationReplanTests.swift`,
+  `MapboxKitTests/NavigationRequestTests.swift`
+- Silinen: yok
+
+**Kararlar**
+- Numaralama, şarj duraklarının numarasız oluşu, kartın içeriği ve onayın öneri kartı olması proje sahibinin onayladığı
+  plandır (2026-12-25).
+- Son ara durak çıkarılınca `via` boş kalıyor ve alan gönderilmiyor (sözleşmedeki "boşsa gönderilmez" kuralı). Sözleşme
+  `via` verilmezse ne olacağını yazmıyor; istemci "ara nokta yok" diye okuyor ("Buraya" da aynı varsayımla çalışıyor).
+  Test sunucusunda denenemedi (kayıtlı hesap ve açık yolculuk gerekiyor). Backend'e soru `Docs/Backend/journeys.md`'de.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core ✓, Features ✓ (58 test; yeni `Rotadan çıkar` testleri ve
+  `remainingWaypointsExcluding`), MapboxKit ✓ (51 test; yeni `stopMarkers`). `lint 0:06 · build 0:17 · tests(Core) 0:06
+  · tests(Features) 0:58 · tests(MapboxKit) 0:55 · toplam 2:22`.
+- `verify.sh ui NavigationRouteStopPresentationTests` (iOS 27, iPhone 17): ✓. `build 0:12 · ui 1:25 · toplam 1:38`.
+- iOS 18 (iPhone 16, iOS 18.5; `xcodebuild test-without-building`, aynı derleme): aynı test ✓ (182 sn); durak kartı
+  iOS 27'dekiyle aynı.
+- Görüntüler açık temada: uzaktan numaralı durak ve şarj durağı, durak kartı, öneri kartı.
+
+**Bilinen eksikler**
+- UI testi işareti ekran görüntüsünde arıyor: işaret stil katmanında olduğu için erişilebilirlik ağacında yok.
+  VoiceOver kullanıcısı ara durağı haritadan seçemiyor; ayrı bir giriş (ör. alt menüden durak listesi) gerekirse karar
+  ister.
+- Aramadan yer seçilince harita, klavyenin kapladığı alanı da hesaba katarak odaklandığı için yer görünen alanın
+  ortasında değil, biraz yukarıda kalıyor (önceden de böyleydi; bu adımda değişmedi).
+
+**Sıradaki adım**
+- Backend'in `via` gönderilmeyen `/replans` davranışını doğrulaması; gerekirse istemci `via: []` gönderir.
+
+---
+
 ## Adım 144 — Ana sayfada kategori sonuçları haritada; klavye kapalı arama; plan sonrası aramanın kalkması
 2026-12-25
 

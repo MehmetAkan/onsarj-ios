@@ -43,6 +43,32 @@ struct NavigationRequestTests {
         #expect(request.remaining(fromStop: 9).map(\.name) == ["Gaziantep"])
     }
 
+    @Test("Durak işaretleri: ara duraklar geçilmemişler arasında sırayla numaralanır; şarj durağı numarasız, hedef yok")
+    func stopMarkers() throws {
+        func waypoint(_ name: String, _ latitude: Double) -> RoutePlanStop {
+            let coordinate = GeoCoordinate(latitude: latitude, longitude: 31)
+            let point = RoutePoint(kind: .place(name: name, subtitle: nil, coordinate: coordinate))
+            return Self.stop(name, .waypoint(point), coordinate)
+        }
+        let request = try #require(
+            NavigationRequest(
+                plan: Self.plan([
+                    Self.stop("o", .origin, Self.origin),
+                    waypoint("Karaman", 37.1),
+                    Self.stop("c", .charge(Self.station), Self.station.coordinate),
+                    waypoint("Niğde", 37.9),
+                    Self.stop("d", .destination(Self.destination), GeoCoordinate(latitude: 37.07, longitude: 37.38)),
+                ])))
+        let all = request.stopMarkers(fromStop: 0)
+        #expect(all.map(\.kind) == [.waypoint(number: 1), .charge, .waypoint(number: 2)])
+        #expect(all.map(\.stopIndex) == [0, 1, 2])
+        #expect(all.last?.coordinate == GeoCoordinate(latitude: 37.9, longitude: 31))
+        let afterFirst = request.stopMarkers(fromStop: 1)
+        #expect(afterFirst.map(\.kind) == [.charge, .waypoint(number: 1)])
+        #expect(afterFirst.map(\.stopIndex) == [1, 2])
+        #expect(request.stopMarkers(fromStop: 3).isEmpty)
+    }
+
     @Test("Başlangıcı ya da hedefi olmayan plandan girdi çıkmaz")
     func invalid() {
         #expect(NavigationRequest(plan: Self.plan([Self.stop("o", .origin, Self.origin)])) == nil)

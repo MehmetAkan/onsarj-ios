@@ -32,10 +32,14 @@ enum ReplanInput {
     }
 
     /// Henüz geçilmemiş kullanıcı ara noktaları (şarj durakları değil), sırayla.
-    /// - Parameter fromStop: Sıradaki durak, başlangıç hariç sırayla; o durak ve sonrası geçilmemiştir.
-    static func remainingWaypoints(stops: [RoutePlanStop], fromStop: Int) -> [JourneyReplanRequest.Waypoint] {
+    /// - Parameters:
+    ///   - fromStop: Sıradaki durak, başlangıç hariç sırayla; o durak ve sonrası geçilmemiştir.
+    ///   - excluded: Listeye alınmayan durak, başlangıç hariç sırayla ("Rotadan çıkar").
+    static func remainingWaypoints(
+        stops: [RoutePlanStop], fromStop: Int, excluding excluded: Int? = nil
+    ) -> [JourneyReplanRequest.Waypoint] {
         var waypoints: [JourneyReplanRequest.Waypoint] = []
-        for stop in stops.dropFirst().dropFirst(fromStop) {
+        for (index, stop) in stops.dropFirst().enumerated() where index >= fromStop && index != excluded {
             guard case .waypoint(let point) = stop.kind else { continue }
             waypoints.append(JourneyReplanRequest.Waypoint(coordinate: stop.coordinate, name: point.displayName))
         }

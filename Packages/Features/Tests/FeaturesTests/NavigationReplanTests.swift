@@ -40,6 +40,12 @@ struct NavigationReplanTests {
         #expect(ReplanInput.remainingWaypoints(stops: Self.stops, fromStop: 2).isEmpty)
     }
 
+    @Test("Rotadan çıkar: çıkarılan durak gönderilmez; şarj durağının sırası çıkarmayı etkilemez")
+    func remainingWaypointsExcluding() {
+        #expect(ReplanInput.remainingWaypoints(stops: Self.stops, fromStop: 0, excluding: 1).isEmpty)
+        #expect(ReplanInput.remainingWaypoints(stops: Self.stops, fromStop: 0, excluding: 0).map(\.name) == ["Karaman"])
+    }
+
     @Test("Yeni istek öncekini geçersiz kılar; hata sessizce nil döner")
     func latestRequestWins() async {
         let replanner = SlowReplanner()

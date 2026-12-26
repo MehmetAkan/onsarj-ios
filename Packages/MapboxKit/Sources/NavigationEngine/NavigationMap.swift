@@ -28,6 +28,10 @@ import UIKit
 /// haritasıyla ortak); pine
 /// dokunuş yerin kimliğiyle `onSearchPlaceTapped`'e bildirilir.
 ///
+/// Rotanın geçilmemiş durakları SDK'nın beyaz daireleri yerine `NavigationStopLayer` ile çizilir: kullanıcının ara
+/// durakları numaralı, planın şarj durakları yeşil şimşekli. Numaralı işarete dokunuş durağın
+/// `NavigationRequest.stops` sırasıyla `onRouteStopTapped`'e bildirilir; verilmezse (araç ekranı) işaretler dokunulmaz.
+///
 /// `ornaments: .mapOnly` araç ekranı içindir: Apple'ın kuralı gereği pencerede yalnızca harita çizilir; pusula ve
 /// ölçek çubuğu gizlenir, Mapbox logosu ve kaynak gösterimi kalır (CLAUDE.md 7).
 public struct NavigationMap: UIViewRepresentable {
@@ -43,6 +47,7 @@ public struct NavigationMap: UIViewRepresentable {
     private let onPlaceTapped: ((RoutePoint) -> Void)?
     private let places: [MapPlace]
     private let onSearchPlaceTapped: ((String) -> Void)?
+    private let onRouteStopTapped: ((Int) -> Void)?
     /// Haritanın üstünü ve altını kapatan alan, ekranın kenarından ölçülür; kamera konumu ve haritanın süsleri
     /// (pusula, Mapbox logosu ve kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
     private let obscuredInsets: SwiftUI.EdgeInsets
@@ -56,8 +61,10 @@ public struct NavigationMap: UIViewRepresentable {
         places: [MapPlace] = [],
         onInteraction: @escaping () -> Void = {},
         onPlaceTapped: ((RoutePoint) -> Void)? = nil,
-        onSearchPlaceTapped: ((String) -> Void)? = nil
+        onSearchPlaceTapped: ((String) -> Void)? = nil,
+        onRouteStopTapped: ((Int) -> Void)? = nil
     ) {
+        self.onRouteStopTapped = onRouteStopTapped
         self.onPlaceTapped = onPlaceTapped
         self.places = places
         self.onSearchPlaceTapped = onSearchPlaceTapped
@@ -82,6 +89,7 @@ public struct NavigationMap: UIViewRepresentable {
         container.onInteraction = onInteraction
         container.onPlaceTapped = onPlaceTapped
         container.onSearchPlaceTapped = onSearchPlaceTapped
+        container.onRouteStopTapped = onRouteStopTapped
         if container.camera !== camera {
             container.camera = camera
             camera.target = container
@@ -89,6 +97,7 @@ public struct NavigationMap: UIViewRepresentable {
         container.isDark = context.environment.colorScheme == .dark
         if let core = session.core { container.attach(core, initialCenter: session.initialMapCenter) }
         container.showPlaces(places)
+        container.showStops(session.stopMarkers)
         container.viewportPadding = UIEdgeInsets(
             top: obscuredInsets.top, left: obscuredInsets.leading, bottom: obscuredInsets.bottom,
             right: obscuredInsets.trailing)
@@ -117,11 +126,16 @@ public final class NavigationMapContainer: UIView {
     var onInteraction: () -> Void = {}
     var onPlaceTapped: ((RoutePoint) -> Void)?
     var onSearchPlaceTapped: ((String) -> Void)?
+    var onRouteStopTapped: ((Int) -> Void)?
     private var placeTap: AnyCancelable?
     /// Yer araması sonuçlarının katmanı; harita kurulunca eklenir.
     private var placeLayer: MapPlaceLayer?
     /// Harita kurulmadan verilen yerler; kurulunca katmana geçer.
     private var pendingPlaces: [MapPlace] = []
+    /// Rotanın durak katmanı; harita kurulunca eklenir.
+    private var stopLayer: NavigationStopLayer?
+    /// Harita kurulmadan verilen durak işaretleri; kurulunca katmana geçer.
+    private var pendingStops: [NavigationStopMarker] = []
     private var styleLoads: AnyCancelable?
     /// Standard stili kök stil olarak yüklendiğinde yapılandırmasının içe aktarım kimliği.
     private static let basemapImport = "basemap"
@@ -216,6 +230,7 @@ public final class NavigationMapContainer: UIView {
             routeProgress: navigation.routeProgress.map { $0?.routeProgress }.eraseToAnyPublisher(),
             routeRefreshing: navigation.routeRefreshing)
         mapView.showsAlternatives = false
+        mapView.showsIntermediateWaypoints = false
         if let initialCenter {
             mapView.mapView.mapboxMap.setCamera(
                 to: CameraOptions(
@@ -236,7 +251,22 @@ public final class NavigationMapContainer: UIView {
         observeGestures(on: mapView.mapView)
         observeRoutes(of: core, on: mapView)
         observePlaceTaps(on: mapView.mapView.mapboxMap)
+        addStopLayer(to: mapView.mapView)
         addPlaceLayer(to: mapView.mapView)
+    }
+
+    /// Rotanın durak katmanı; yer araması pinlerinden önce eklenir ve onların altında kalır.
+    private func addStopLayer(to map: MapboxMaps.MapView) {
+        let layer = NavigationStopLayer(mapView: map, displayScale: traitCollection.displayScale)
+        layer.onStopTapped = { [weak self] index in self?.onRouteStopTapped?(index) }
+        layer.update(pendingStops)
+        stopLayer = layer
+    }
+
+    /// Geçilmemiş durakların işaretlerini haritada gösterir; boş liste işaretleri kaldırır.
+    func showStops(_ markers: [NavigationStopMarker]) {
+        pendingStops = markers
+        stopLayer?.update(markers)
     }
 
     /// Yer araması sonuçlarının katmanı; harita kurulmadan verilen yerler hemen gösterilir.

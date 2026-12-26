@@ -6,7 +6,8 @@ import Testing
 @testable import NavigationFeature
 
 /// Navigasyonda menüden seçilen yer ve "Uğra": isteğin girdisi, öneri, hata, vazgeçme, ara nokta sınırı ve önerinin
-/// yer aramasını kaldırıp kaldırmadığı.
+/// yer aramasını kaldırıp kaldırmadığı. Haritada seçilen ara durak ve "Rotadan çıkar": aynı akışın girdisi ve sonuçları
+/// (kartın haritadaki işaretten açılması oturumun yönlendirmesini ister, UI testinde denetlenir).
 @Suite("Navigasyon: yer kartı ve Uğra")
 @MainActor
 struct NavigationPlaceTests {
@@ -109,7 +110,80 @@ struct NavigationPlaceTests {
         #expect(!model.isPlaceProposal)
     }
 
+    // MARK: - Rotadan çıkar
+
+    @Test("Rotadan çıkar: durak dışındaki geçilmemiş ara noktalar gönderilir; sonuç öneri olarak sunulur")
+    func removeStopProposesPlan() async {
+        let replanner = RecordingReplanner()
+        let model = Self.model(replanner: replanner, waypoints: ["Karaman", "Niğde"])
+        model.selectedStop = Self.routeStop(index: 0, name: "Karaman")
+        #expect(model.awaitsDecision)
+        await model.removeStop()
+        let request = await replanner.requests.last
+        #expect(request?.via.map(\.name) == ["Niğde"])
+        #expect(request?.battery == nil)
+        #expect(request?.destination == nil)
+        #expect(model.proposal?.id == RoutePlan.ID("plan_new"))
+        #expect(!model.isPlaceProposal)
+        #expect(model.selectedStop == nil)
+        #expect(model.toast == nil)
+    }
+
+    @Test("Son ara durak çıkarılınca ara nokta gönderilmez")
+    func removeLastStop() async {
+        let replanner = RecordingReplanner()
+        let model = Self.model(replanner: replanner)
+        model.selectedStop = Self.routeStop(index: 0, name: "Karaman")
+        await model.removeStop()
+        #expect(await replanner.requests.last?.via.isEmpty == true)
+        #expect(model.proposal?.id == RoutePlan.ID("plan_new"))
+    }
+
+    @Test("Rotadan çıkar: sunucu bataryayı tahmin edemezse kart batarya sorar ve istek bu değerle yinelenir")
+    func removeStopAsksBattery() async {
+        let replanner = RecordingReplanner(needsBattery: true)
+        let model = Self.model(replanner: replanner)
+        model.selectedStop = Self.routeStop(index: 0, name: "Karaman")
+        await model.removeStop()
+        #expect(model.selectedStop?.batteryPercent == 80)
+        #expect(model.proposal == nil)
+        model.setStopBattery(70)
+        await model.removeStop()
+        #expect(await replanner.requests.last?.battery?.percent == 70)
+        #expect(model.proposal?.id == RoutePlan.ID("plan_new"))
+    }
+
+    @Test("Rotadan çıkar: plan alınamazsa kart kapanır, hata bildirimi çıkar, plan değişmez")
+    func removeStopFailure() async {
+        let model = Self.model(replanner: RecordingReplanner(fails: true))
+        model.selectedStop = Self.routeStop(index: 0, name: "Karaman")
+        await model.removeStop()
+        #expect(model.proposal == nil)
+        #expect(model.selectedStop == nil)
+        #expect(model.toast != nil)
+        #expect(model.plan.id == RoutePlan.ID("p1"))
+    }
+
+    @Test("Vazgeç süren hesabı bırakır; yer kartı açılınca durak kartı kapanır")
+    func dismissStopWhilePlanning() async {
+        let model = Self.model(replanner: RecordingReplanner(delay: .milliseconds(200)))
+        model.selectedStop = Self.routeStop(index: 0, name: "Karaman")
+        let planning = Task { await model.removeStop() }
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(model.selectedStop?.isPlanning == true)
+        model.showPlace(Self.home)
+        await planning.value
+        #expect(model.selectedStop == nil)
+        #expect(model.placePreview != nil)
+        #expect(model.proposal == nil)
+        #expect(model.toast == nil)
+    }
+
     // MARK: - Yardımcılar
+
+    private static func routeStop(index: Int, name: String) -> RouteStopPreview {
+        RouteStopPreview(stopIndex: index, number: index + 1, point: place(name), coordinate: antalya)
+    }
 
     private static let journey: Journey = {
         let checkpoint = JourneyCheckpoint(

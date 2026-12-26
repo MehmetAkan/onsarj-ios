@@ -112,8 +112,9 @@ private struct BalloonArrow: Shape {
 }
 
 /// Plan sonucunda şarj durağının noktası: küçük yeşil daire içinde şimşek, beyaz çerçeveli. İstasyon pininden
-/// ayrıdır (CLAUDE.md 5.4 yine geçerlidir: stil katmanı olarak çizilir).
-struct ChargeStopMarkerView: View {
+/// ayrıdır (CLAUDE.md 5.4 yine geçerlidir: stil katmanı olarak çizilir). Navigasyon haritası planın şarj duraklarını
+/// aynı işaretle çizer (`NavigationStopLayer`).
+package struct ChargeStopMarkerView: View {
     enum Metrics {
         static let diameter: CGFloat = 24
         static let borderWidth: CGFloat = 2
@@ -121,7 +122,9 @@ struct ChargeStopMarkerView: View {
         static let shadowRadius: CGFloat = Spacing.xs / 2
     }
 
-    var body: some View {
+    package init() {}
+
+    package var body: some View {
         AppIcon.charger
             .font(Typography.captionSmall.weight(.bold))
             .foregroundStyle(Theme.mapPinSurface)

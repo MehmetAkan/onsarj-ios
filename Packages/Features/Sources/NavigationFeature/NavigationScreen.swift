@@ -20,6 +20,9 @@ import SwiftUI
 /// pin ve adla gösterilir; kamera aracı ve rotanın üzerindeki sonuçları ekrana sığdırır. Alt şeridin üstünde aramanın
 /// etiketi (`RouteSearchChip`) durumu söyler ve "×" ile aramayı kaldırır. Pine dokununca yer kartı açılır; kart
 /// kapansa da pinler kalır. Yer kartından istenen plan uygulanınca arama kalkar.
+///
+/// **Ara duraklar:** haritada numaralı ara durağa dokununca alt şeritte durak kartı açılır ve durak "Rotadan çıkar"
+/// ile yolculuktan çıkarılabilir (`NavigationScreenModel+Stops`); durak bu arada geçilirse kart kapanır.
 public struct NavigationScreen<MenuPage: View>: View {
     @Bindable private var model: NavigationScreenModel
     private let menuItems: [NavigationMenuItem]
@@ -63,7 +66,8 @@ public struct NavigationScreen<MenuPage: View>: View {
                     model.chargeStops.keepAlive()
                 },
                 onPlaceTapped: { model.showPlace($0) },
-                onSearchPlaceTapped: showResult
+                onSearchPlaceTapped: showResult,
+                onRouteStopTapped: { model.showStop($0) }
             )
             .ignoresSafeArea()
             if showsMapControls {
@@ -102,6 +106,7 @@ public struct NavigationScreen<MenuPage: View>: View {
                     }))
         }
         .onChange(of: model.appliedPlacePlans) { clearSearch() }
+        .onChange(of: model.session.stopMarkers) { model.closePassedStop() }
         .task(id: model.placePreview?.point.id) {
             guard let point = model.placePreview?.point else { return }
             await placeSearch.loadDetails(for: point)
@@ -187,6 +192,11 @@ public struct NavigationScreen<MenuPage: View>: View {
                 onAddStop: { Task { await model.addStop() } },
                 onGoHere: { Task { await model.goHere() } }, onSetBattery: model.setPlaceBattery,
                 onCancel: model.dismissPlace)
+        } else if let stop = model.selectedStop {
+            RouteStopCard(
+                preview: stop, routeInfo: placeSearch.routeInfo(for: stop.coordinate),
+                onRemove: { Task { await model.removeStop() } }, onSetBattery: model.setStopBattery,
+                onCancel: model.dismissStop)
         } else if model.chargeStops.isOpen {
             ChargeStopsStrip(
                 browser: model.chargeStops, onSelect: model.selectChargeStop, onClose: model.closeChargeStops)

@@ -47,16 +47,21 @@ extension NavigationScreenModel {
     /// Sunucu bataryayı tahmin edemedi: kart açık kalır, batarya sorulur. Başlangıç değeri bulunulan bacaktaki
     /// tahmin, o yoksa planın çıkış bataryasıdır; ikisi de yoksa plan alınamamış sayılır.
     func askBattery() {
-        let status = session.status
-        let estimate = ReplanInput.estimatedBattery(
-            stops: plan.stops, nextStopIndex: status.nextStopIndex,
-            distanceToNextStopMeters: status.distanceToNextStopMeters)?
-            .percent
-        guard let percent = estimate ?? plan.stops.first?.departureBatteryPercent else {
+        guard let percent = estimatedBatteryPercent else {
             failPlacePlan()
             return
         }
         placePreview?.isPlanning = false
         placePreview?.batteryPercent = percent
+    }
+
+    /// Sürücüye sorulan bataryanın başlangıç değeri: bulunulan bacaktaki tahmin, o yoksa planın çıkış bataryası.
+    var estimatedBatteryPercent: Int? {
+        let status = session.status
+        let estimate = ReplanInput.estimatedBattery(
+            stops: plan.stops, nextStopIndex: status.nextStopIndex,
+            distanceToNextStopMeters: status.distanceToNextStopMeters)?
+            .percent
+        return estimate ?? plan.stops.first?.departureBatteryPercent
     }
 }
