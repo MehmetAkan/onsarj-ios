@@ -61,7 +61,7 @@ private struct PreviewStationRepository: StationRepository {
 
 /// Önizleme için konum kaynağı: izin sorulmamış, konum yok.
 @MainActor
-private final class PreviewLocationSource: LocationSource {
+final class PreviewLocationSource: LocationSource {
     let authorization = LocationAuthorization.notDetermined
 
     func requestAuthorization() {}

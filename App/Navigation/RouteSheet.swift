@@ -13,12 +13,15 @@ import SwiftUI
 /// şarj durağının istasyon detayı da oraya itilir ("Yol tarifi al" yok, solda geri). Araç yoksa "Araç ekle"
 /// Hedefler'i kapatır ve garajı açar. "Sürüş" seçili planı bırakır ve Hedefler'i kapatır; navigasyon ardından açılır
 /// (`DriveCoordinator`). "Plan" yalnızca kayıtlı
-/// kullanıcıya açıktır (K-30): misafirde kayıt/giriş modalı bu sayfanın üstünde açılır.
+/// kullanıcıya açıktır (K-30): misafirde kayıt/giriş modalı bu sayfanın üstünde açılır. Konum izni reddedilmişken
+/// "Sürüş" navigasyonu başlatmaz; Hedefler açık kalır ve Ayarlar'a yönlendiren uyarı çıkar (CLAUDE.md bölüm 7).
 struct RouteSheet: View {
     let dependencies: AppDependencies
     @Bindable var router: AppRouter
     /// "Sürüş"e dokunuldu; seçili plan verilir.
     let onStartDriving: (RoutePlan) -> Void
+
+    @State private var isLocationDeniedAlertPresented = false
 
     var body: some View {
         if let current = router.routeDraft {
@@ -41,7 +44,7 @@ struct RouteSheet: View {
                     onBack: router.closeRoute,
                     onPick: { router.routePick = $0 },
                     onAddVehicle: router.addVehicleFromRoute,
-                    onStartDriving: onStartDriving,
+                    onStartDriving: startDriving,
                     onPreviewChange: { router.routePreview = $0 },
                     authorizePlan: authorizePlan
                 ),
@@ -67,7 +70,17 @@ struct RouteSheet: View {
                 routePickSheet(target, in: router.routeDraft ?? current)
             }
             .signInModal(dependencies: dependencies)
+            .driveLocationDeniedAlert(isPresented: $isLocationDeniedAlertPresented)
             .onsarjDynamicTypeRange()
+        }
+    }
+
+    /// "Sürüş": konum izni reddedilmişse navigasyon başlamaz, uyarı gösterilir (`isDrivingBlockedByLocation`).
+    private func startDriving(_ plan: RoutePlan) {
+        if dependencies.isDrivingBlockedByLocation {
+            isLocationDeniedAlertPresented = true
+        } else {
+            onStartDriving(plan)
         }
     }
 

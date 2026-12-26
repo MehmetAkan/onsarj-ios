@@ -3110,6 +3110,60 @@
         }
       }
     },
+    "navigation.locationDenied.message" : {
+      "comment" : "Konum izni kapalıyken navigasyon uyarısının açıklaması. İzni yalnızca Ayarlar açabilir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To guide you along the route, allow onsarj to use your location in Settings."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigasyonun seni yol boyunca yönlendirebilmesi için Ayarlar'dan onsarj'ın konumunu kullanmasına izin ver."
+          }
+        }
+      }
+    },
+    "navigation.locationDenied.openSettings" : {
+      "comment" : "Konum izni kapalıyken navigasyon uyarısında uygulamanın Ayarlar sayfasını açan düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar'ı Aç"
+          }
+        }
+      }
+    },
+    "navigation.locationDenied.title" : {
+      "comment" : "Konum izni kapalıyken navigasyon başlatılmak istenince (\"Sürüş\" ya da yarım kalan yolculukta \"Devam et\") açılan uyarının başlığı. Navigasyon başlamaz.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location access is off"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum izni kapalı"
+          }
+        }
+      }
+    },
     "navigation.maneuver.note.arrivalLeft" : {
       "comment" : "Navigasyonda yön kartının ek bilgi satırı: hedef yolun solunda.",
       "extractionState" : "manual",
@@ -4520,6 +4574,168 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilinmeyen istasyon"
+          }
+        }
+      }
+    },
+    "permissions.primer.continue" : {
+      "comment" : "İzin açıklama ekranının tek düğmesi; sistem izin pencerelerini açar. App Store yönergesi gereği \"İzin ver\" değil \"Devam\" denir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam"
+          }
+        }
+      }
+    },
+    "permissions.primer.location.message" : {
+      "comment" : "İzin açıklama ekranının konum sayfasında konum izninin neden istendiği. \"Devam\" sistemin konum penceresini açar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We use your location to open the map where you are and to guide you along your route."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haritayı bulunduğun yerden açmak ve sana yol tarif edebilmek için konumunu kullanırız."
+          }
+        }
+      }
+    },
+    "permissions.primer.location.title" : {
+      "comment" : "İzin açıklama ekranının konum sayfasının başlığı. Altında telefon çiziminde konum noktası ve istasyon pinleri olan bir harita durur.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See stations near you"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakınındaki istasyonları gör"
+          }
+        }
+      }
+    },
+    "permissions.primer.notifications.message" : {
+      "comment" : "İzin açıklama ekranının bildirim sayfasında bildirim izninin neden istendiği. Bugün olmayan bir özelliği vaat etmez. \"Devam\" sistemin bildirim penceresini açar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow notifications so we can tell you about important updates on your trips."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yolculuklarınla ilgili önemli gelişmeleri sana bildirebilmemiz için bildirimlere izin ver."
+          }
+        }
+      }
+    },
+    "permissions.primer.notifications.sampleApp" : {
+      "comment" : "İzin açıklama ekranındaki örnek bildirimde uygulamanın adı (çizimin parçası).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "onsarj"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "onsarj"
+          }
+        }
+      }
+    },
+    "permissions.primer.notifications.sampleMessage" : {
+      "comment" : "İzin açıklama ekranındaki örnek bildirimin metni (çizimin parçası). Genel tutulur; belirli bir özelliği vaat etmez.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There's an important update on your planned route."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planladığın rotada önemli bir gelişme var."
+          }
+        }
+      }
+    },
+    "permissions.primer.notifications.sampleTime" : {
+      "comment" : "İzin açıklama ekranındaki örnek bildirimin zamanı (çizimin parçası).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "şimdi"
+          }
+        }
+      }
+    },
+    "permissions.primer.notifications.sampleTitle" : {
+      "comment" : "İzin açıklama ekranındaki örnek bildirimin başlığı (çizimin parçası). Genel tutulur; belirli bir özelliği vaat etmez.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About your trip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yolculuğunla ilgili"
+          }
+        }
+      }
+    },
+    "permissions.primer.notifications.title" : {
+      "comment" : "İzin açıklama ekranının bildirim sayfasının başlığı. Altında telefon çiziminde örnek bir onsarj bildirimi durur.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't miss what matters"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önemli gelişmeleri kaçırma"
           }
         }
       }

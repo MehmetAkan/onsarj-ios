@@ -30,6 +30,8 @@ struct RootView: View {
     @State private var placeCardHeight: CGFloat?
     /// Görünüm tercihi (Ayarlar → Ekran ve görünüm); pencereye uygulanır, açık modallar dahil tüm uygulamayı etkiler.
     @AppStorage(AppearancePreference.storageKey) private var storedAppearance = AppearancePreference.system.rawValue
+    /// "Şartlar güncellendi" denetiminin en son bittiği erişim; izin açıklama ekranı güncel erişimin denetimini bekler.
+    @State private var consentCheckedAccess: AccountAccess?
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
@@ -49,7 +51,12 @@ struct RootView: View {
         }
         .task { await listenForSessionEndings() }
         .task { await listenForRegistrationRequired() }
-        .consentUpdates(dependencies: dependencies, router: router, onSignedOut: signedOut)
+        .consentUpdates(
+            dependencies: dependencies,
+            router: router,
+            onSignedOut: signedOut,
+            onChecked: { consentCheckedAccess = $0 }
+        )
         .onsarjDynamicTypeRange()
         .onChange(of: storedAppearance, initial: true) { _, stored in
             applyAppearance(AppearancePreference(storedValue: stored))
@@ -105,9 +112,18 @@ struct RootView: View {
         .sheet(isPresented: isRouteSheetPresented, onDismiss: routeSheetDismissed) {
             RouteSheet(dependencies: dependencies, router: router, onStartDriving: startDriving)
         }
-        .driving(
-            dependencies.drive, dependencies: dependencies,
-            canResume: router.flow == .home && dependencies.authGate.access == .registered)
+        .driving(dependencies.drive, dependencies: dependencies, canResume: canResume)
+        .permissionPrimer(dependencies: dependencies, router: router, isLaunchSettled: isLaunchSettled)
+    }
+
+    /// Yarım kalan yolculuk aranabilir mi: kayıtlı kullanıcı ana haritada.
+    private var canResume: Bool {
+        router.flow == .home && dependencies.authGate.access == .registered
+    }
+
+    /// Açılıştaki denetimler bitti mi: şartlar ve (kayıtlı kullanıcıda) yarım kalan yolculuk.
+    private var isLaunchSettled: Bool {
+        consentCheckedAccess == dependencies.authGate.access && (!canResume || dependencies.drive.hasCheckedResumable)
     }
 
     /// Ana harita (`HomeMapScreen`).

@@ -16,6 +16,9 @@ private struct DrivePresenter: ViewModifier {
     /// Yarım kalan yolculuk aranabilir mi: kayıtlı kullanıcı ana haritada.
     let canResume: Bool
 
+    /// Yarım kalan yolculukta "Devam et"e konum izni reddedilmişken dokunuldu.
+    @State private var isLocationDeniedAlertPresented = false
+
     @AppStorage(VoiceGuidancePreference.enabledStorageKey) private var storedVoiceEnabled = true
     @AppStorage(VoiceGuidancePreference.volumeStorageKey) private var storedVolume =
         VoiceGuidancePreference.Volume.high.rawValue
@@ -35,7 +38,7 @@ private struct DrivePresenter: ViewModifier {
                 presenting: coordinator.resumable
             ) { resumable in
                 Button {
-                    coordinator.resume(resumable, dependencies: dependencies)
+                    resume(resumable)
                 } label: {
                     Text("navigation.resume.continue", bundle: .onsarj)
                 }
@@ -47,7 +50,18 @@ private struct DrivePresenter: ViewModifier {
             } message: { resumable in
                 resumeMessage(resumable)
             }
+            .driveLocationDeniedAlert(isPresented: $isLocationDeniedAlertPresented)
             .fullScreenCover(isPresented: isScreenPresented, content: screen)
+    }
+
+    /// "Devam et": konum izni reddedilmişse navigasyon açılmaz, uyarı gösterilir; yolculuk olduğu gibi kalır ve bir
+    /// sonraki açılışta yeniden sorulur.
+    private func resume(_ resumable: ResumableJourney) {
+        if dependencies.isDrivingBlockedByLocation {
+            isLocationDeniedAlertPresented = true
+        } else {
+            coordinator.resume(resumable, dependencies: dependencies)
+        }
     }
 
     @ViewBuilder

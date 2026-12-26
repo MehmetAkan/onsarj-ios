@@ -40,10 +40,21 @@ struct HomeMapModelTests {
         #expect(model.camera.isFollowingUser)
     }
 
-    @Test("Butona dokunulmadan gelen izin kamerayı hareket ettirmez")
-    func authorizationWithoutTapDoesNotFollow() {
+    @Test("İzin ilk kez verilince (açıklama ekranı) kamera konuma gider")
+    func firstGrantFollowsUser() {
         let model = HomeMapModel(
             locationSource: FakeLocationSource(authorization: .notDetermined),
+            stationRepository: RecordingStationRepository())
+
+        model.apply(.authorized)
+
+        #expect(model.camera.isFollowingUser)
+    }
+
+    @Test("Reddedilmiş izin sonradan Ayarlar'dan açılınca kamera hareket etmez")
+    func grantAfterDenialDoesNotFollow() {
+        let model = HomeMapModel(
+            locationSource: FakeLocationSource(authorization: .denied),
             stationRepository: RecordingStationRepository())
 
         model.apply(.authorized)

@@ -7,6 +7,7 @@ import NavigationEngine
 import OnsarjDomain
 import PhoneNumbers
 import PlaceService
+import PushNotifications
 import RoutePlanningService
 import SearchFeature
 import StationDetailFeature
@@ -50,6 +51,9 @@ final class AppDependencies {
 
     /// Cihazın konumu ve konum izni. Tek örnek: harita ve ileride navigasyon aynı akışı dinler.
     private(set) lazy var locationSource: any LocationSource = DeviceLocationSource()
+
+    /// Bildirim izni. Yalnızca izin istenir; APNs kaydı ayrı iştir (K-09).
+    private(set) lazy var notificationPermission: any NotificationPermission = SystemNotificationPermission()
 
     /// Konum bilinmezken haritaların açıldığı bölge: cihazın bölge ayarındaki ülke (araç ekranı).
     var initialMapRegion: GeoBoundingBox? {
@@ -214,6 +218,11 @@ final class AppDependencies {
     /// `-onsarjNavigation` argümanının `UserDefaults` anahtarı ve simülasyon değeri.
     private static let navigationKey = "onsarjNavigation"
     private static let simulatedNavigationValue = "simulated"
+
+    /// Navigasyon cihazın konumuyla mı ilerler; simülasyonda konum izni gerekmez.
+    var navigationUsesDeviceLocation: Bool {
+        Self.navigationMode == .live
+    }
 
     private static var navigationMode: NavigationSession.LocationMode {
         #if DEBUG

@@ -55,6 +55,7 @@ let package = Package(
                 .product(name: "Localization", package: "Core"),
                 .product(name: "MapEngine", package: "MapboxKit"),
                 .product(name: "LocationKit", package: "Core"),
+                .product(name: "PushNotifications", package: "Core"),
             ]
         ),
         .target(

@@ -8,8 +8,9 @@ import OnsarjDomain
 
 /// Ana harita ekranının durumu: kamera, konum izni ve kullanıcının konumu.
 ///
-/// Konum izni açılışta değil, kullanıcı "konumuma dön" butonuna ilk dokunduğunda istenir
-/// (CLAUDE.md bölüm 7). İzin daha önce verilmişse kamera açılışta kullanıcının konumuna gider.
+/// Konum izni ana harita ilk açıldığında izin açıklama ekranından istenir (`PermissionPrimerView`, CLAUDE.md
+/// bölüm 7). İzin hâlâ sorulmamışsa (ör. "Bir kez izin ver"in süresi bitti) "konumuma dön" butonu da ister. İzin
+/// verilmişse kamera açılışta kullanıcının konumuna gider.
 /// Konum bilinmezken harita cihazın bölge ayarındaki ülkenin üzerinde açılır; bölge
 /// belirlenemezse `CountryBounds.fallbackRegionCode` ülkesinde.
 ///
@@ -39,7 +40,8 @@ final class HomeMapModel {
 
     @ObservationIgnored private let locationSource: any LocationSource
 
-    /// İzin penceresi butona dokunularak açıldıysa, izin verilince kamera konuma gider.
+    /// İzin penceresi butona dokunularak açıldıysa, izin verilince kamera konuma gider. İzin açıklama ekranından ilk
+    /// kez verildiğinde de (`notDetermined` → `authorized`) gider; Ayarlar'dan sonradan açılan izin kamerayı oynatmaz.
     @ObservationIgnored private var followsUserWhenAuthorized = false
 
     init(
@@ -116,10 +118,11 @@ final class HomeMapModel {
     }
 
     func apply(_ authorization: LocationAuthorization) {
+        let isFirstGrant = self.authorization == .notDetermined && authorization == .authorized
         self.authorization = authorization
         switch authorization {
         case .authorized:
-            if followsUserWhenAuthorized {
+            if followsUserWhenAuthorized || isFirstGrant {
                 followsUserWhenAuthorized = false
                 camera.followUser()
             }

@@ -16,6 +16,8 @@ final class DriveCoordinator {
     var screen: NavigationScreenModel?
     /// Açılışta bulunan yarım kalan yolculuk; doluyken "Devam et / Bitir" sorulur.
     var resumable: ResumableJourney?
+    /// Açılıştaki yarım kalan yolculuk araması bitti mi; izin açıklama ekranı bunu bekler.
+    var hasCheckedResumable = false
 
     /// Araçtan başlatılan her navigasyonda artar; telefon açık sayfalarını kapatır ve navigasyon ekranını gösterir.
     var carStarts = 0

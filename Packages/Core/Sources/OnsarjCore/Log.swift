@@ -22,6 +22,7 @@ public struct Log: Sendable {
         case routePlanning
         case journeys
         case navigation
+        case permissions
     }
 
     /// Uygulamanın paket kimliği; tüm kategoriler aynı alt sistemdedir.

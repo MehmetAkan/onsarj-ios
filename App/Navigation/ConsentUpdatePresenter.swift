@@ -13,6 +13,9 @@ private struct ConsentUpdatePresenter: ViewModifier {
     let dependencies: AppDependencies
     @Bindable var router: AppRouter
     let onSignedOut: () -> Void
+    /// Denetim, verilen erişim için bitti (onay gerekse de gerekmese de); izin açıklama ekranı bunu bekler. Yarıda
+    /// kalan (yeni denetimle değiştirilen) denetimde çağrılmaz.
+    let onChecked: (AccountAccess) -> Void
 
     /// Denetimi yeniden çalıştıran durum.
     private struct Trigger: Equatable {
@@ -36,6 +39,8 @@ private struct ConsentUpdatePresenter: ViewModifier {
 
     @MainActor
     private func check() async {
+        let access = dependencies.authGate.access
+        defer { if !Task.isCancelled { onChecked(access) } }
         guard dependencies.authGate.access == .registered, router.flow == .home, router.consentUpdate == nil
         else { return }
         let pending = await dependencies.consentServices.pendingDocuments()
@@ -58,9 +63,15 @@ private struct ConsentUpdatePresenter: ViewModifier {
 
 extension View {
     /// Kayıtlı kullanıcıya gerektiğinde "Şartlar güncellendi" onayını sunar.
+    /// Denetim her bitişte, denetlenen erişimle `onChecked` çağrılır.
     func consentUpdates(
-        dependencies: AppDependencies, router: AppRouter, onSignedOut: @escaping () -> Void
+        dependencies: AppDependencies,
+        router: AppRouter,
+        onSignedOut: @escaping () -> Void,
+        onChecked: @escaping (AccountAccess) -> Void
     ) -> some View {
-        modifier(ConsentUpdatePresenter(dependencies: dependencies, router: router, onSignedOut: onSignedOut))
+        modifier(
+            ConsentUpdatePresenter(
+                dependencies: dependencies, router: router, onSignedOut: onSignedOut, onChecked: onChecked))
     }
 }

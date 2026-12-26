@@ -627,8 +627,10 @@ bağımlılıklarını yeni pakete çevirir.
 - Log kayıtlarında telefon numarası, token veya konum verisi yer almaz.
 - `PrivacyInfo.xcprivacy` eklenir ve kullanılan SDK'ların manifestleri kontrol edilir.
 - KVKK aydınlatma metni ve açık rıza onayları giriş akışında yer alır.
-- Konum ve bildirim izinleri, kullanıcı ilgili özelliği **ilk kullandığında** ve gerekçesi
-  açıklanarak istenir. Açılışta topluca izin istenmez.
+- Konum ve bildirim izinleri, ana harita ilk açıldığında sırayla istenir: önce konum, sonra bildirim. Her izin
+  tek düğmeli ("Devam") kendi açıklama sayfasından sonra istenir (proje sahibinin kararı, 2026-12-26).
+  Karşılama ve giriş akışında izin istenmez. Reddedilen izin yeniden istenmez; ilgili özellik
+  kullanıldığında Ayarlar'a yönlendirilir.
 - Navigasyon için "Her zaman" konum izni istenmez; "Uygulamayı kullanırken" izni ve arka plan
   konum güncellemesi yeterlidir.
 - Mapbox kaynak gösterimi (attribution) harita üzerinde görünür kalır; kaldırılamaz.

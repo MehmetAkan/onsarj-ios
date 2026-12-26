@@ -133,6 +133,85 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 146 — Ana harita ilk açıldığında konum ve bildirim izni (iki sayfalı açıklama)
+2026-12-26 · CarPlay adımlarından (147–150) sonra işlendi
+
+**Ne yapıldı**
+- Ana harita ilk açıldığında sorulmamış her izin kendi tam ekran sayfasında anlatılıyor (`PermissionPrimerView`, proje
+  sahibinin onayladığı tasarım): üstte telefon çizimi, altında kısa başlık ve açıklama, en altta tek düğme "Devam".
+  Konum sayfasının "Devam"ı konum ("Uygulamayı kullanırken") penceresini açıyor; pencere kapanınca bildirim sayfasına
+  geçiliyor, onun "Devam"ı bildirim penceresini (uyarı + ses) açıyor. Yalnızca bir izin sorulmamışsa yalnızca o sayfa
+  çıkıyor; iki sayfada altta sayfa göstergesi var. Atlama düğmesi yok (App Store 5.1.1(iv)), aşağı çekilerek kapanmıyor.
+- Çizimler kendi token'larımızla çiziliyor (`PrimerPhoneFrame`, `PrimerMapScreen`, `PrimerNotificationScreen`; renkler
+  `DesignSystem/IllustrationColors.swift`): konum sayfasında sade bir harita (yollar, park, deniz), ortada konum noktası
+  ve çevresinde logosuz istasyon pinleri; bildirim sayfasında kilit ekranında onsarj simgeli genel bir bildirim. Yer ve
+  işletme adı, saat ve tarih yok; pinler karada. Çizim gerçek harita görüntüsü değil, harita verisi taşımıyor.
+  `referenceWidth` (300 pt) genişliğinde çizilip telefona ölçekleniyor; yazı boyutundan etkilenmiyor, ekran okuyucudan
+  gizli. Yazılar sığmazsa (küçük ekran, büyük yazı) sayfa kayıyor ve çizim en küçük yüksekliğinde kalıyor.
+- Ekran açılıştaki diğer işlerden sonra geliyor: karşılama/giriş akışı, "Şartlar güncellendi" denetimi, kayıtlı
+  kullanıcıda yarım kalan yolculuk araması; açık bir sayfa, soru ya da navigasyon varken bekliyor. Misafire de
+  gösteriliyor. Her kurulumda en fazla bir kez (`permissionPrimerShown`).
+- Konum izni ilk kez verilince (`notDetermined` → `authorized`) ana harita kullanıcının konumuna gidiyor; Ayarlar'dan
+  sonradan açılan izin kamerayı oynatmıyor (`HomeMapModel.apply`).
+- Konum izni reddedilmişken Hedefler'de "Sürüş"e ya da yarım kalan yolculuk sorusunda "Devam et"e basılınca navigasyon
+  başlamıyor; "Ayarlar'ı Aç / Vazgeç" uyarısı çıkıyor (`DriveLocationDeniedAlert`). Araç ekranındaki konum denetimi
+  (Adım 148, `CarPlayLaunchBridge`) aynı kurala bağlandı (`isCarDrivingBlockedByLocation`): izin verilmemişse engeller,
+  simülasyon kipinde denetlenmez. Telefondan farkı: araçta pencere açılamadığı için hiç sorulmamış izin de engeller.
+- `PushNotifications` modülü dolduruldu: `NotificationPermission`, `NotificationAuthorization`,
+  `SystemNotificationPermission` (`UNUserNotificationCenter`). APNs kaydı yapılmıyor (ayrı iş). CLAUDE.md bölüm 7'deki
+  izin maddesi proje sahibinin kararıyla güncellendi.
+
+**Dosyalar**
+- Eklenen: `Packages/Core/Sources/PushNotifications/NotificationAuthorization.swift`, `.../NotificationPermission.swift`,
+  `.../SystemNotificationPermission.swift`, `Packages/Core/Sources/DesignSystem/IllustrationColors.swift`,
+  `Packages/Features/Sources/HomeMapFeature/PermissionPrimerView.swift`, `.../HomeMapFeature/PermissionPrimerModel.swift`,
+  `.../HomeMapFeature/Components/PrimerPhoneFrame.swift`, `.../Components/PrimerMapScreen.swift`,
+  `.../Components/PrimerNotificationScreen.swift`, `App/Navigation/PermissionPrimerPresenter.swift`,
+  `App/Navigation/DriveLocationDeniedAlert.swift`, `Packages/Core/Tests/CoreTests/NotificationAuthorizationTests.swift`,
+  `Packages/Features/Tests/FeaturesTests/PermissionPrimerModelTests.swift`,
+  `OnsarjUITests/PermissionPrimerPresentationTests.swift`
+- Değişen: `Packages/Features/Package.swift` (`HomeMapFeature` → `PushNotifications`, proje sahibinin izniyle),
+  `Onsarj.xcodeproj/project.pbxproj` (yalnızca `PushNotifications` ürününün Onsarj hedefine bağlanması, proje sahibinin
+  izniyle; sürüm numarası değişikliği bu adımın dışında), `App/RootView.swift`, `App/Composition/AppDependencies.swift`
+  (`notificationPermission`, `navigationUsesDeviceLocation`), `App/Navigation/ConsentUpdatePresenter.swift`
+  (`onChecked`), `App/Navigation/DriveCoordinator.swift` ve `DriveCoordinator+Resume.swift` (`hasCheckedResumable`),
+  `App/Navigation/RouteSheet.swift`, `App/Navigation/DrivePresenter.swift`, `App/Scenes/CarPlayLaunchBridge.swift`,
+  `HomeMapFeature/HomeMapModel.swift`, `HomeMapFeature/HomeMapViewPreviews.swift` (`PreviewLocationSource` modül içi),
+  `FeaturesTests/HomeMapModelTests.swift`, `LocationKit/DeviceLocationSource.swift` (yalnızca açıklama),
+  `OnsarjCore/Log.swift` (`permissions` kategorisi), `Localizable.xcstrings` (`permissions.primer.*`,
+  `navigation.locationDenied.*`), `CLAUDE.md` (bölüm 7)
+- Silinen: `Packages/Core/Sources/PushNotifications/PushNotifications.swift` (yer tutucu)
+
+**Kararlar**
+- İki sayfalı tasarım ve görsellerin içeriği proje sahibinin onayıyla (2026-12-26; taslakta "Şimdi değil" yoktu).
+  Örnek bildirim geneldir, olmayan bir özelliği vaat etmez.
+- Konum çizimi gerçek harita görüntüsü yerine kendi çizimimiz: yer adı göstermez, temayla değişir ve Mapbox verisi
+  taşımadığı için kaynak gösterimi (attribution) gerekmez. Gerçek bir Mapbox ekran görüntüsü kullanılsaydı
+  "© Mapbox © OpenStreetMap" gösterilmesi gerekirdi.
+- Bulgu: Mapbox Navigation SDK kurulurken kendisi `requestWhenInUseAuthorization()` çağırıyor; açıklama ekranı izin
+  penceresinin açıklamasız çıkmasını büyük ölçüde önlüyor.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core ✓ (75 test), Features ✓. `lint 0:04 · build 0:18 · tests(Core) 0:09 ·
+  tests(Features) 0:52 · toplam 1:24`.
+- `verify.sh ui PermissionPrimerPresentationTests` (iOS 27, iPhone 17; bildirim izni sıfırlansın diye uygulama önce
+  simülatörden silindi): ✓ `build 0:20 · ui 0:38 · toplam 0:59`. Görüntüler: konum sayfası, konum penceresi, bildirim
+  sayfası, bildirim penceresi, ana harita.
+- Açık/koyu tema, iPhone SE ve Pro Max, xxxLarge yazı ve İngilizce: önizlemelerle aynı görünüm, `ImageRenderer` ile
+  çizilip incelendi (bu iş için eklenen geçici test silindi).
+- iOS 18 denetimi yapılmadı: tek simülatör kuralı (proje sahibi; koordinatör onayladı).
+
+**Bilinen eksikler**
+- "Sürüş" ve "Devam et" uyarısının UI testi yok: XCTest konum iznini reddedilmiş duruma getiremiyor. Elle denendi.
+- Bildirim izni XCTest ile sıfırlanamıyor; UI testi bildirim sayfasını yalnızca simülatörde daha önce sorulmadıysa
+  görüyor.
+- APNs cihaz kaydı (`PUT /me/push-device`), Push yetkisi ve backend'de bildirimlerin açılması ayrı iş.
+
+**Sıradaki adım**
+- APNs cihaz kaydı (Push yetkisi Apple hesabında açılınca) ya da PostHog takip katmanı.
+
+---
+
 ## Adım 147 — CarPlay 4. adım: şarj durağı araçta
 2026-12-26
 

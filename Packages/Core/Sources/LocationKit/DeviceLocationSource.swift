@@ -64,7 +64,7 @@ public final class DeviceLocationSource: NSObject, LocationSource {
     /// Konum güncellemelerini abone ve izin durumuna göre başlatır ya da durdurur.
     ///
     /// İzin yokken `startUpdatingLocation()` çağrılmaz: o çağrı izin penceresini kendiliğinden
-    /// açabilir ve izin, kullanıcı özelliği ilk kullandığında istenmelidir (CLAUDE.md bölüm 7).
+    /// açabilir; izin yalnızca açıklamasıyla birlikte, `requestAuthorization()` ile istenir (CLAUDE.md bölüm 7).
     private func updateLocationUpdates() {
         if locationContinuations.isEmpty || authorization != .authorized {
             manager.stopUpdatingLocation()

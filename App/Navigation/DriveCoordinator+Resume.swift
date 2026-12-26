@@ -11,6 +11,7 @@ extension DriveCoordinator {
     /// Yarım kalan yolculuk varsa `resumable`'ı doldurur; ekran açıkken ya da soru zaten sorulurken bir şey yapmaz.
     /// Oturum hazırlanmadan aranmaz (`startBackend`).
     func findResumable(dependencies: AppDependencies) async {
+        defer { hasCheckedResumable = true }
         await dependencies.startBackend()
         guard screen == nil, resumable == nil else { return }
         let store = dependencies.navigationPlans

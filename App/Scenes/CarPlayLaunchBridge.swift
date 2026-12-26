@@ -35,7 +35,7 @@ extension CarPlayLaunchSources {
     private static func blocker(_ dependencies: AppDependencies) async -> CarPlayLaunchBlocker? {
         await dependencies.startBackend()
         if dependencies.authGate.access != .registered { return .signInRequired }
-        if dependencies.locationSource.authorization != .authorized { return .locationRequired }
+        if dependencies.isCarDrivingBlockedByLocation { return .locationRequired }
         return nil
     }
 

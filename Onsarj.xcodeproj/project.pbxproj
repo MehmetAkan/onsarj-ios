@@ -18,6 +18,7 @@
 		01224339307D649C00C5DF77 /* AuthFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 01224338307D649C00C5DF77 /* AuthFeature */; };
 		0127FF81309882D300879EF9 /* HomeMapFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 0127FF80309882D300879EF9 /* HomeMapFeature */; };
 		0127FF83309882DE00879EF9 /* LocationKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0127FF82309882DE00879EF9 /* LocationKit */; };
+		0127FF84309882DE00879EF9 /* PushNotifications in Frameworks */ = {isa = PBXBuildFile; productRef = 0127FF85309882DE00879EF9 /* PushNotifications */; };
 		0141738A30A8EC7600E77955 /* VehicleService in Frameworks */ = {isa = PBXBuildFile; productRef = 0141738930A8EC7600E77955 /* VehicleService */; };
 		0141738E30A90B9400E77955 /* SearchFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 0141738D30A90B9400E77955 /* SearchFeature */; };
 		0146ED6230AC458700B9EDAC /* StationDetailFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 0146ED6130AC458700B9EDAC /* StationDetailFeature */; };
@@ -96,6 +97,7 @@
 			files = (
 				0199C4D830A9D14500FCD31E /* RoutePlanningFeature in Frameworks */,
 				0127FF83309882DE00879EF9 /* LocationKit in Frameworks */,
+				0127FF84309882DE00879EF9 /* PushNotifications in Frameworks */,
 				011FEE3F30D97CB800C4A04F /* Storage in Frameworks */,
 				011FEE4330D97CCB00C4A04F /* NavigationFeature in Frameworks */,
 				0199C4E030AA094400FCD31E /* GarageFeature in Frameworks */,
@@ -194,6 +196,7 @@
 				01224338307D649C00C5DF77 /* AuthFeature */,
 				0127FF80309882D300879EF9 /* HomeMapFeature */,
 				0127FF82309882DE00879EF9 /* LocationKit */,
+				0127FF85309882DE00879EF9 /* PushNotifications */,
 				0141738930A8EC7600E77955 /* VehicleService */,
 				0141738D30A90B9400E77955 /* SearchFeature */,
 				0199C4D730A9D14500FCD31E /* RoutePlanningFeature */,
@@ -746,6 +749,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 0150A4DC3072503100D86AAB /* XCLocalSwiftPackageReference "Packages/Core" */;
 			productName = LocationKit;
+		};
+		0127FF85309882DE00879EF9 /* PushNotifications */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0150A4DC3072503100D86AAB /* XCLocalSwiftPackageReference "Packages/Core" */;
+			productName = PushNotifications;
 		};
 		0141738930A8EC7600E77955 /* VehicleService */ = {
 			isa = XCSwiftPackageProductDependency;
