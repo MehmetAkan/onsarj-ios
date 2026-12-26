@@ -14,7 +14,9 @@ import OnsarjDomain
 /// yansıtılır (`CarPlayGuidance`); yolculuk açıkken gezinme çubuğunda "Bitir" durur. Sürücünün kararını bekleyen
 /// durum (durak, batarya, yeni plan, hedef) Apple'ın uyarısıyla sorulur (`CarPlayStopPrompter`); kaçırılan uyarı
 /// gezinme çubuğundaki düğmeyle yeniden açılır. Navigasyon yokken araçtan başlatılır: yarım kalan yolculuk, Son
-/// planlar ve Kayıtlı planlar (`CarPlayLauncher`).
+/// planlar ve Kayıtlı planlar (`CarPlayLauncher`). Bağlantı koparsa navigasyon sürer ve kısa bir uyarı çıkar
+/// (`CarPlayOfflineNotice`); bağlantı gelince eksik yüklenen liste yenilenir. Araçtan ayrılınca `disconnect()`
+/// çağrılır: araçtaki akış kapanır, navigasyon telefonda sürer.
 @MainActor
 public final class CarPlayInterface {
     private let interfaceController: CPInterfaceController
@@ -26,6 +28,9 @@ public final class CarPlayInterface {
     private let guidance: CarPlayGuidance
     private let prompter: CarPlayStopPrompter
     private let launcher: CarPlayLauncher
+    private let offlineNotice: CarPlayOfflineNotice
+    private var connectivityTask: Task<Void, Never>?
+    private var isOffline = false
     private let stopPrompt: () -> CarPlayStopPrompt?
     private let onEndNavigation: () -> Void
     private let remainingTime: () -> TimeInterval?
@@ -43,6 +48,7 @@ public final class CarPlayInterface {
     ///   - stopPrompt: Sürücünün kararını bekleyen durum (telefondaki navigasyonla aynı); okunan değerler izlenir.
     ///   - stopActions: Araçta verilen kararlar; telefondaki navigasyonun aynı işlevleri.
     ///   - launch: Araçtan başlatma (açılış listesi); navigasyon yokken bağlanınca açılır.
+    ///   - connectivity: Cihazın bağlantı durumu (`true` bağlı); ilk değer hemen gelir.
     public init(
         interfaceController: CPInterfaceController,
         window: CPWindow,
@@ -56,7 +62,8 @@ public final class CarPlayInterface {
         onNavigationCancelled: @escaping () -> Void,
         stopPrompt: @escaping () -> CarPlayStopPrompt?,
         stopActions: CarPlayStopActions,
-        launch: CarPlayLaunchModel
+        launch: CarPlayLaunchModel,
+        connectivity: @escaping () -> AsyncStream<Bool>
     ) {
         self.interfaceController = interfaceController
         self.window = window
@@ -66,6 +73,7 @@ public final class CarPlayInterface {
         prompter = CarPlayStopPrompter(
             mapTemplate: mapTemplate, interfaceController: interfaceController, actions: stopActions)
         launcher = CarPlayLauncher(model: launch, mapTemplate: mapTemplate, interfaceController: interfaceController)
+        offlineNotice = CarPlayOfflineNotice(mapTemplate: mapTemplate)
         screen = CarPlayMapScreen(
             navigation: navigation, stationRepository: stationRepository, locationUpdates: locationUpdates,
             initialRegion: initialRegion)
@@ -81,6 +89,26 @@ public final class CarPlayInterface {
         interfaceController.setRootTemplate(mapTemplate, animated: false, completion: nil)
         observeNavigation()
         if !guidance.isActive { Task { await launch.open() } }
+        connectivityTask = Task { [weak self] in
+            for await isConnected in connectivity() {
+                await self?.connectivityDidChange(isConnected: isConnected)
+            }
+        }
+    }
+
+    /// Araçtan ayrıldı: araçtaki akış kapanır, bağlantı izlenmez, harita bırakılır. Navigasyon telefonda sürer;
+    /// yeniden bağlanınca yeni bir arayüz kurulur ve aynı oturumu kaldığı yerden gösterir.
+    public func disconnect() {
+        connectivityTask?.cancel()
+        connectivityTask = nil
+        launcher.model.close()
+        window.rootViewController = nil
+    }
+
+    private func connectivityDidChange(isConnected: Bool) async {
+        isOffline = !isConnected
+        offlineNotice.update(isOffline: isOffline, isGuiding: guidance.isActive)
+        if isConnected { await launcher.model.connectionRestored() }
     }
 
     /// Şablonun bildirimlerini ve uyarı yöneticisini bağlar.
@@ -95,7 +123,10 @@ public final class CarPlayInterface {
             self?.showButtons()
             onNavigationCancelled()
         }
-        templateHandler.onAlertDismissed = { [weak self] alert in self?.prompter.alertDidDismiss(alert) }
+        templateHandler.onAlertDismissed = { [weak self] alert in
+            self?.prompter.alertDidDismiss(alert)
+            self?.offlineNotice.alertDidDismiss(alert)
+        }
         prompter.onPromptChanged = { [weak self] in self?.showButtons() }
         interfaceController.delegate = templateHandler
         templateHandler.onTripStarted = { [weak self] choice in self?.launcher.start(choice) }
@@ -129,6 +160,7 @@ public final class CarPlayInterface {
     ) {
         let wasActive = guidance.isActive
         guidance.update(CarPlayGuidanceState(status, remainingTime: remainingTime), request: request)
+        offlineNotice.update(isOffline: isOffline, isGuiding: guidance.isActive)
         guard guidance.isActive != wasActive else { return }
         if guidance.isActive { launcher.model.close() }
         showButtons()

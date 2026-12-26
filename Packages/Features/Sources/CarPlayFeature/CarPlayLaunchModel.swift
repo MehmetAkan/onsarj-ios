@@ -69,6 +69,16 @@ public final class CarPlayLaunchModel {
         phase = .list(entries)
     }
 
+    /// Bağlantı geldi: bağlantı yokken eksik yüklenen açılış listesi kendiliğinden yenilenir (CLAUDE.md 5.5). Sürücü
+    /// başka bir adımdaysa ya da liste tamsa dokunulmaz.
+    public func connectionRestored() async {
+        guard case .list(let current) = phase, current.isIncomplete else { return }
+        let entries = await sources.entries()
+        guard phase == .list(current) else { return }
+        self.entries = entries
+        phase = .list(entries)
+    }
+
     /// Akış kapanır; süren istek sonuçlanınca yok sayılır.
     public func close() {
         phase = .closed

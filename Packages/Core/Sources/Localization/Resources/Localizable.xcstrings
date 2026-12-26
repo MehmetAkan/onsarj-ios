@@ -775,6 +775,78 @@
         }
       }
     },
+    "carplay.locked.message" : {
+      "comment" : "Araç ekranı (CarPlay): ilk kilit açılışı öncesi açıklama. Durumu söyler, sürücüyü telefonu kullanmaya çağırmaz (Apple kuralı).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It's ready once iPhone is unlocked for the first time after restarting."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon yeniden başladıktan sonra ilk kilit açılışında hazır olur."
+          }
+        }
+      }
+    },
+    "carplay.locked.title" : {
+      "comment" : "Araç ekranı (CarPlay): telefon yeniden başladıktan sonra kilidi hiç açılmadı; oturum okunamıyor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "onsarj isn't ready yet"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "onsarj henüz hazır değil"
+          }
+        }
+      }
+    },
+    "carplay.offline.message" : {
+      "comment" : "Araç ekranı (CarPlay): bağlantı yokken kısa uyarının açıklaması (CLAUDE.md 5.5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guidance continues. Arrival and battery estimates aren't up to date."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönlendirme sürüyor. Varış ve batarya tahmini güncel değil."
+          }
+        }
+      }
+    },
+    "carplay.offline.title" : {
+      "comment" : "Araç ekranı (CarPlay): navigasyon sürerken bağlantı koptu; kısa uyarının başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı yok"
+          }
+        }
+      }
+    },
     "carplay.pan.done" : {
       "comment" : "Araç ekranı (CarPlay): harita kaydırma kipinden çıkan gezinme çubuğu düğmesi.",
       "extractionState" : "manual",

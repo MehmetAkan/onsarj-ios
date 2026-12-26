@@ -271,7 +271,7 @@ private final class StartedPlans {
 }
 
 /// İstekleri kaydeden plan kaynağı; verilen hatalar sırayla atılır, sonra tek plan döner.
-private actor LaunchPlanner: RoutePlanning {
+actor LaunchPlanner: RoutePlanning {
     private(set) var requests: [RoutePlanRequest] = []
     private var errors: [RoutePlanError]
 
@@ -298,7 +298,7 @@ private actor LaunchPlanner: RoutePlanning {
 }
 
 /// Kayıt zamanı verilebilen batarya deposu; yazılanları tutar.
-private actor LaunchBatteryStore: BatteryLevelStoring {
+actor LaunchBatteryStore: BatteryLevelStoring {
     private let stored: StoredBatteryLevel?
     private(set) var saved: [BatteryLevel] = []
 
