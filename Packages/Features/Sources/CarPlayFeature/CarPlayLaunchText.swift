@@ -9,6 +9,8 @@ public enum CarPlayLaunchText {
     public static var resumeSection: String { text("navigation.resume.title") }
     public static var recentSection: String { text("saved.recent.title") }
     public static var savedSection: String { text("saved.plans.title") }
+    /// Diğer kayıtlı yerleri açan satır ve o listenin başlığı.
+    public static var placesTitle: String { text("saved.places.title") }
     public static var start: String { text("carplay.launch.start") }
     public static var cancel: String { text("common.cancel") }
     public static var retry: String { text("common.retry") }

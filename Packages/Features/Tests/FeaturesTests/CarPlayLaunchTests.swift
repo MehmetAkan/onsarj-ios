@@ -163,6 +163,52 @@ struct CarPlayLaunchTests {
         #expect(CarPlayLaunchText.batteryNote(suggested: nil) == nil)
     }
 
+    // MARK: - Kayıtlı yerler (5b)
+
+    @Test("Liste kısa kalır: Son planlardan 3, Kayıtlı planlardan 5 satır; yerler boş listeyi doldurur")
+    func entryLimits() {
+        let many = (1...8).map { Self.place("p\($0)") }
+        let entries = CarPlayLaunchEntries(
+            resume: nil, shortcuts: [], recent: many, saved: many, places: [], isIncomplete: false)
+        #expect(entries.recent.count == CarPlayLaunchEntries.recentLimit)
+        #expect(entries.saved.count == CarPlayLaunchEntries.savedLimit)
+        let onlyPlaces = CarPlayLaunchEntries(
+            resume: nil, recent: [], saved: [], places: [Self.place("o")], isIncomplete: false)
+        #expect(!onlyPlaces.isEmpty)
+    }
+
+    @Test("Ev tek dokunuşla plan ister; konumdan yere, kayıtlı girdi olmadan")
+    func shortcutPlans() async throws {
+        let recorder = LaunchPlanner()
+        let model = CarPlayLaunchModel(sources: sources(planner: planner(recorder: recorder)))
+        let home = Self.place("shortcut-home")
+        await model.select(home)
+        if case .preview = model.phase {} else { Issue.record("Özet açılmadı: \(model.phase)") }
+        let request = try #require(await recorder.requests.first)
+        #expect(request.savedPlanID == nil)
+        #expect(request.currentLocation == Self.here)
+    }
+
+    @Test("Kayıtlı yerler ayrı listede açılır, geri açılış listesine döner; araç yoksa mesaj")
+    func placesList() async {
+        let other = Self.place("place-1")
+        let entries = CarPlayLaunchEntries(
+            resume: nil, recent: [], saved: [], places: [other], isIncomplete: false)
+        let model = CarPlayLaunchModel(sources: sources(entries: entries, planner: planner(vehicles: [])))
+        await model.open()
+        model.showPlaces()
+        #expect(model.phase == .places([other]))
+        model.showList()
+        #expect(model.phase == .list(entries))
+        await model.select(other)
+        #expect(model.phase == .failed(other, .plan(.noVehicle)))
+        #expect(!CarPlayLaunchFailure.plan(.noVehicle).isRetryable)
+    }
+
+    private static func place(_ id: String) -> CarPlayPlanEntry {
+        CarPlayPlanEntry(id: id, title: id, detail: nil, draft: draft, savedPlanID: nil)
+    }
+
     // MARK: - Yardımcılar
 
     private static let draft: RouteDraft = {

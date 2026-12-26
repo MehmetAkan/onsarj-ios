@@ -13,6 +13,7 @@ final class CarPlayLauncher {
     private let interfaceController: CPInterfaceController
     private var list: CPListTemplate?
     private var batteryList: CPListTemplate?
+    private var placesList: CPListTemplate?
     private var alert: CPAlertTemplate?
     /// Seçilen satırın bekleme göstergesi; plan gelince ya da hata olunca kapanır.
     private var pendingCompletion: (() -> Void)?
@@ -45,6 +46,10 @@ final class CarPlayLauncher {
             self.batteryList = nil
             if case .battery = model.phase { model.showList() }
         }
+        if let placesList, template === placesList, !stack.contains(where: { $0 === placesList }) {
+            self.placesList = nil
+            if case .places = model.phase { model.showList() }
+        }
         if let list, template === list, !stack.contains(where: { $0 === list }) {
             self.list = nil
             if case .list = model.phase { model.close() }
@@ -71,6 +76,7 @@ final class CarPlayLauncher {
         switch phase {
         case .closed: closeAll()
         case .loading, .blocked, .list: showList(phase)
+        case .places(let places): showPlaces(places)
         case .battery(_, let suggested): showBattery(suggested: suggested)
         case .planning: break
         case .preview(let entry, let plans): showPreview(entry, plans: plans)
@@ -83,7 +89,7 @@ final class CarPlayLauncher {
 
     private func showList(_ phase: CarPlayLaunchModel.Phase) {
         hidePreview()
-        popBatteryList()
+        popAbove(list)
         let template = list ?? CPListTemplate(title: CarPlayLaunchText.title, sections: [])
         template.updateSections(sections(for: phase))
         let empty = emptyText(for: phase)
@@ -109,16 +115,48 @@ final class CarPlayLauncher {
             sections.append(
                 CPListSection(items: [item], header: CarPlayLaunchText.resumeSection, sectionIndexTitle: nil))
         }
+        if !entries.shortcuts.isEmpty { sections.append(section(entries.shortcuts, header: nil)) }
         if !entries.recent.isEmpty {
             sections.append(section(entries.recent, header: CarPlayLaunchText.recentSection))
         }
         if !entries.saved.isEmpty {
             sections.append(section(entries.saved, header: CarPlayLaunchText.savedSection))
         }
+        if !entries.places.isEmpty { sections.append(placesRow) }
         return sections
     }
 
-    private func section(_ entries: [CarPlayPlanEntry], header: String) -> CPListSection {
+    /// Diğer kayıtlı yerleri açan tek satır.
+    private var placesRow: CPListSection {
+        let item = CPListItem(text: CarPlayLaunchText.placesTitle, detailText: nil)
+        item.accessoryType = .disclosureIndicator
+        item.handler = { [weak self] _, completion in
+            self?.model.showPlaces()
+            completion()
+        }
+        return CPListSection(items: [item])
+    }
+
+    private func showPlaces(_ places: [CarPlayPlanEntry]) {
+        hidePreview()
+        popAbove(placesList)
+        guard placesList == nil else { return }
+        let template = CPListTemplate(title: CarPlayLaunchText.placesTitle, sections: [section(places, header: nil)])
+        placesList = template
+        interfaceController.pushTemplate(template, animated: true, completion: nil)
+    }
+
+    /// Verilen şablonun üstündeki listeler (batarya, yerler) kapanır; şablon yoksa yalnızca kayıtlar silinir.
+    private func popAbove(_ template: CPListTemplate?) {
+        if template !== placesList { placesList = nil }
+        batteryList = nil
+        guard let template, interfaceController.topTemplate !== template,
+            interfaceController.templates.contains(where: { $0 === template })
+        else { return }
+        interfaceController.pop(to: template, animated: true, completion: nil)
+    }
+
+    private func section(_ entries: [CarPlayPlanEntry], header: String?) -> CPListSection {
         let items = entries.map { entry in
             let item = CPListItem(text: entry.title, detailText: entry.detail)
             item.handler = { [weak self] _, completion in
@@ -156,18 +194,12 @@ final class CarPlayLauncher {
         interfaceController.pushTemplate(template, animated: true, completion: nil)
     }
 
-    private func popBatteryList() {
-        guard let batteryList else { return }
-        self.batteryList = nil
-        guard let list, interfaceController.topTemplate === batteryList else { return }
-        interfaceController.pop(to: list, animated: true, completion: nil)
-    }
-
     // MARK: - Önizleme
 
     private func showPreview(_ entry: CarPlayPlanEntry, plans: [RoutePlan]) {
         list = nil
         batteryList = nil
+        placesList = nil
         interfaceController.popToRootTemplate(animated: true, completion: nil)
         previewedPlans = plans
         mapTemplate.showTripPreviews([Self.trip(entry, plans: plans)], textConfiguration: Self.previewText)
@@ -235,9 +267,10 @@ final class CarPlayLauncher {
 
     private func closeAll() {
         hidePreview()
-        guard list != nil || batteryList != nil else { return }
+        guard list != nil || batteryList != nil || placesList != nil else { return }
         list = nil
         batteryList = nil
+        placesList = nil
         interfaceController.popToRootTemplate(animated: true, completion: nil)
     }
 

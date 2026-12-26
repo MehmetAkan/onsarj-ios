@@ -1,26 +1,42 @@
 import OnsarjDomain
 
-/// Araçtaki açılış listesinin içeriği: yarım kalan yolculuk (varsa en üstte), Son planlar ve Kayıtlı planlar.
-/// Uygulama katmanı telefondaki listelerden kurar; liste cihazda tutulmaz.
+/// Araçtaki açılış listesinin içeriği, sürücü için sırasıyla: yarım kalan yolculuk, Ev ve İş, Son planlar, Kayıtlı
+/// planlar ve en altta diğer kayıtlı yerleri açan tek satır. Liste kısa tutulur: Son planlardan `recentLimit`, Kayıtlı
+/// planlardan `savedLimit` satır gösterilir; diğer yerler ayrı listededir. Uygulama katmanı telefondaki listelerden
+/// kurar; liste cihazda tutulmaz.
 public struct CarPlayLaunchEntries: Equatable, Sendable {
+    public static let recentLimit = 3
+    public static let savedLimit = 5
+
     public let resume: CarPlayResumeEntry?
+    /// Ev ve İş; kayıtlı olmayan çıkmaz.
+    public let shortcuts: [CarPlayPlanEntry]
     public let recent: [CarPlayPlanEntry]
     public let saved: [CarPlayPlanEntry]
+    /// Ev ve İş dışındaki kayıtlı yerler; açılış listesinde tek satır, seçilince kendi listesi.
+    public let places: [CarPlayPlanEntry]
     /// Listelerden biri alınamadı (ör. bağlantı yok); boş liste "plan yok" değil "alınamadı" demektir.
     public let isIncomplete: Bool
 
     public init(
-        resume: CarPlayResumeEntry?, recent: [CarPlayPlanEntry], saved: [CarPlayPlanEntry], isIncomplete: Bool
+        resume: CarPlayResumeEntry?,
+        shortcuts: [CarPlayPlanEntry] = [],
+        recent: [CarPlayPlanEntry],
+        saved: [CarPlayPlanEntry],
+        places: [CarPlayPlanEntry] = [],
+        isIncomplete: Bool
     ) {
         self.resume = resume
-        self.recent = recent
-        self.saved = saved
+        self.shortcuts = shortcuts
+        self.recent = Array(recent.prefix(Self.recentLimit))
+        self.saved = Array(saved.prefix(Self.savedLimit))
+        self.places = places
         self.isIncomplete = isIncomplete
     }
 
     /// Gösterilecek satır yok.
     public var isEmpty: Bool {
-        resume == nil && recent.isEmpty && saved.isEmpty
+        resume == nil && shortcuts.isEmpty && recent.isEmpty && saved.isEmpty && places.isEmpty
     }
 }
 
@@ -34,13 +50,13 @@ public struct CarPlayResumeEntry: Equatable, Sendable {
     }
 }
 
-/// Son ya da kayıtlı bir plan. Seçilince plan telefondaki gibi güncel araç, batarya ve tercihlerle yeniden hesaplanır;
-/// listedeki eski özet (varış, batarya) kullanılmaz.
+/// Son ya da kayıtlı bir plan veya kayıtlı bir yer (Ev, İş, diğerleri; konumdan o yere). Seçilince plan telefondaki
+/// gibi güncel araç, batarya ve tercihlerle hesaplanır; listedeki eski özet (varış, batarya) kullanılmaz.
 public struct CarPlayPlanEntry: Equatable, Sendable, Identifiable {
     public let id: String
-    /// Satırın başlığı: kayıtlı planda kaydın adı, son planda hedefin adı.
+    /// Satırın başlığı: kayıtlı planda kaydın adı, son planda hedefin adı, yerde "Ev", "İş" ya da kaydın adı.
     public let title: String
-    /// Satırın alt metni: kayıtlı planda hedef, son planda başlangıç.
+    /// Satırın alt metni: kayıtlı planda hedef, son planda başlangıç, yerde adres.
     public let detail: String?
     /// Planın noktaları (telefonda Hedefler bununla açılır).
     public let draft: RouteDraft

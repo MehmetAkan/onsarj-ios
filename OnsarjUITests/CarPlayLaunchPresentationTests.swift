@@ -132,6 +132,44 @@ final class CarPlayLaunchPresentationTests: XCTestCase {
         attachScreenshot("1-misafir")
     }
 
+    /// 5b: Ev tek dokunuşla plan ister ve özete gelir; İş kayıtlı değilse satırı yok; diğer yerler "Kayıtlı yerler"
+    /// satırının açtığı listededir.
+    @MainActor
+    func testHomeAndSavedPlacesFromCar() {
+        app.launchArguments += ["-onsarjSavedPlacesScenario", "home"]
+        launch(auth: "registered", journey: nil)
+        let home = launchRow(prefix: "carplay.preview.launch.shortcut-")
+        XCTAssertTrue(home.waitForExistence(timeout: 20), "Ev satırı olmalı")
+        XCTAssertEqual(
+            app.buttons
+                .matching(
+                    NSPredicate(
+                        format: "identifier BEGINSWITH %@",
+                        "carplay.preview.launch.shortcut-")
+                )
+                .count, 1, "Kayıtlı olmayan İş çıkmamalı")
+        XCTAssertFalse(launchRow(prefix: "carplay.preview.launch.place-").exists, "Diğer yerler ayrı listede olmalı")
+        attachScreenshot("1-ev-ve-kayitli-yerler")
+
+        app.buttons["carplay.preview.launch.places"].tap()
+        let other = launchRow(prefix: "carplay.preview.launch.place-")
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        attachScreenshot("2-kayitli-yerler")
+        app.buttons["carplay.preview.launch.back"].tap()
+
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        home.tap()
+        let battery = app.buttons["carplay.preview.launch.battery.80"]
+        let start = app.buttons["carplay.preview.launch.start"]
+        let ready = NSPredicate { _, _ in battery.exists || start.exists }
+        wait(for: [expectation(for: ready, evaluatedWith: nil)], timeout: 20)
+        if battery.exists { battery.tap() }
+        XCTAssertTrue(start.waitForExistence(timeout: 20), "Ev için özet gelmeli")
+        attachScreenshot("3-ev-ozet")
+        start.tap()
+        XCTAssertTrue(app.buttons["navigation.end"].waitForExistence(timeout: 30), "Telefonda navigasyon açılmalı")
+    }
+
     @MainActor
     private func launch(auth: String, journey: String?) {
         app.launchArguments += ["-onsarjAuthScenario", auth]

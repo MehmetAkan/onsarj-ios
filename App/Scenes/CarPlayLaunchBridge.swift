@@ -7,9 +7,10 @@ import LocationKit
 import OnsarjDomain
 import SavedPlacesFeature
 
-/// Araçtan başlatmanın (CarPlay 5. adım) uygulamadaki kaynakları: telefondaki Son planlar, Kayıtlı planlar ve
-/// yarım kalan yolculuk; plan telefondaki gibi güncel araç, batarya ve tercihlerle hesaplanır, yolculuk telefondaki
-/// yoldan başlar (`DriveCoordinator`). Araç sahnesi ve Debug'daki araç önizlemesi aynı kaynakları kullanır.
+/// Araçtan başlatmanın (CarPlay 5. ve 5b. adım) uygulamadaki kaynakları: telefondaki Son planlar, Kayıtlı planlar,
+/// kayıtlı yerler (Ev, İş, diğerleri) ve yarım kalan yolculuk. Plan telefondaki gibi güncel araç, batarya ve
+/// tercihlerle hesaplanır, yolculuk telefondaki yoldan başlar (`DriveCoordinator`). Araç sahnesi ve Debug'daki araç
+/// önizlemesi aynı kaynakları kullanır.
 extension CarPlayLaunchSources {
     @MainActor
     static func app(_ dependencies: AppDependencies) -> CarPlayLaunchSources {
@@ -48,11 +49,42 @@ extension CarPlayLaunchSources {
         let drive = dependencies.drive
         listed.journey = await drive.lookUpResumable(dependencies: dependencies)
         let resume = listed.journey.map { CarPlayResumeEntry(destinationName: $0.destinationName) }
-        let recent = try? await dependencies.recentPlans.recentPlans()
-        let saved = try? await dependencies.savedPlans.savedPlans()
+        async let recentList = try? dependencies.recentPlans.recentPlans()
+        async let savedList = try? dependencies.savedPlans.savedPlans()
+        async let placeList = try? dependencies.savedPlaces.savedPlaces()
+        let (recent, saved, places) = await (recentList, savedList, placeList)
+        let placeEntries = places?.compactMap(entry) ?? []
         return CarPlayLaunchEntries(
-            resume: resume, recent: recent?.compactMap(entry) ?? [], saved: saved?.compactMap(entry) ?? [],
-            isIncomplete: recent == nil || saved == nil)
+            resume: resume,
+            shortcuts: placeEntries.filter { $0.id.hasPrefix(shortcutPrefix) },
+            recent: recent?.compactMap(entry) ?? [],
+            saved: saved?.compactMap(entry) ?? [],
+            places: placeEntries.filter { !$0.id.hasPrefix(shortcutPrefix) },
+            isIncomplete: recent == nil || saved == nil || places == nil)
+    }
+
+    /// Ev ve İş satırlarının kimlik ön eki.
+    private static let shortcutPrefix = "shortcut-"
+
+    /// Kayıtlı yer: konumdan o yere. Ev ve İş'te başlık türün adıdır, diğerlerinde kaydın adı; alt metin adres.
+    private static func entry(_ place: SavedPlace) -> CarPlayPlanEntry? {
+        let title: String
+        let prefix: String
+        switch place.kind {
+        case .home:
+            title = String(localized: "saved.places.home", bundle: .onsarj)
+            prefix = shortcutPrefix
+        case .work:
+            title = String(localized: "saved.places.work", bundle: .onsarj)
+            prefix = shortcutPrefix
+        case .other:
+            title = place.name
+            prefix = "place-"
+        }
+        guard let draft = RouteDraft(fromCurrentLocationTo: place.routePoint(named: title)) else { return nil }
+        return CarPlayPlanEntry(
+            id: prefix + place.id.rawValue, title: title,
+            detail: place.address ?? (title == place.name ? nil : place.name), draft: draft, savedPlanID: nil)
     }
 
     /// Son plan: başlık hedef, alt metin başlangıç. Telefondaki gibi kayıtlı girdi kullanılmaz.

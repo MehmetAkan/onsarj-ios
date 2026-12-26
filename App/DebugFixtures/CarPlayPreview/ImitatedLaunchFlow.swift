@@ -17,6 +17,10 @@ struct ImitatedLaunchFlow: View {
             EmptyView()
         case .loading, .blocked, .list, .planning:
             listScreen
+        case .places(let places):
+            templateScreen(title: CarPlayLaunchText.placesTitle, back: model.showList) {
+                ForEach(places) { entry in planRow(entry) }
+            }
         case .battery(_, let suggested):
             batteryScreen(suggested: suggested)
         case .preview(let entry, let plans):
@@ -66,17 +70,25 @@ struct ImitatedLaunchFlow: View {
                 Task { await model.resume() }
             }
         }
+        ForEach(entries.shortcuts) { entry in planRow(entry) }
         if !entries.recent.isEmpty { section(CarPlayLaunchText.recentSection, entries.recent) }
         if !entries.saved.isEmpty { section(CarPlayLaunchText.savedSection, entries.saved) }
+        if !entries.places.isEmpty {
+            row(CarPlayLaunchText.placesTitle + " ›", detail: nil, identifier: "carplay.preview.launch.places") {
+                model.showPlaces()
+            }
+        }
     }
 
     @ViewBuilder
     private func section(_ title: String, _ entries: [CarPlayPlanEntry]) -> some View {
         sectionHeader(title)
-        ForEach(entries) { entry in
-            row(entry.title, detail: entry.detail, identifier: "carplay.preview.launch.\(entry.id)") {
-                Task { await model.select(entry) }
-            }
+        ForEach(entries) { entry in planRow(entry) }
+    }
+
+    private func planRow(_ entry: CarPlayPlanEntry) -> some View {
+        row(entry.title, detail: entry.detail, identifier: "carplay.preview.launch.\(entry.id)") {
+            Task { await model.select(entry) }
         }
     }
 

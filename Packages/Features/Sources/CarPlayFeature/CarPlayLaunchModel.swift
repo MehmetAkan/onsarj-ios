@@ -19,6 +19,8 @@ public final class CarPlayLaunchModel {
         /// Plan başlatılamıyor (misafir, konum izni yok).
         case blocked(CarPlayLaunchBlocker)
         case list(CarPlayLaunchEntries)
+        /// Ev ve İş dışındaki kayıtlı yerlerin listesi.
+        case places([CarPlayPlanEntry])
         /// Batarya değeri yok ya da eski; sürücü seçer. `suggested` son bilinen değerdir.
         case battery(CarPlayPlanEntry, suggested: Int?)
         case planning(CarPlayPlanEntry)
@@ -52,7 +54,13 @@ public final class CarPlayLaunchModel {
         phase = .list(entries)
     }
 
-    /// Batarya listesinden ya da özetten geri: açılış listesine dönülür (liste yeniden yüklenmez).
+    /// Açılış listesindeki "Kayıtlı yerler": diğer yerlerin listesi açılır.
+    public func showPlaces() {
+        guard let places = entries?.places, !places.isEmpty else { return }
+        phase = .places(places)
+    }
+
+    /// Batarya listesinden, yer listesinden ya da özetten geri: açılış listesine dönülür (liste yeniden yüklenmez).
     public func showList() {
         guard let entries else {
             phase = .closed

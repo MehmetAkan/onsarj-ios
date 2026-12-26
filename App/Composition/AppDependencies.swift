@@ -37,6 +37,7 @@ final class AppDependencies {
                 await authGate.refresh()
                 #if DEBUG
                 await FixtureJourneySeed.runIfRequested(dependencies: self)
+                await FixtureSavedPlacesSeed.runIfRequested(dependencies: self)
                 #endif
             }
         }
