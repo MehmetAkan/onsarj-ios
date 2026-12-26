@@ -11,8 +11,6 @@ import SwiftUI
 
 @main
 struct OnsarjApp: App {
-    /// CarPlay sahnesini tanımlar (`AppDelegate`).
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var dependencies = AppDependencies.shared
     /// Uygulamanın tek bildirim noktası; bildirimler açık sayfaların üstündeki pencerede çizilir.
     @State private var toastCenter = StatusToastCenter()

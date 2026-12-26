@@ -4,9 +4,10 @@ import LocationKit
 import OnsarjCore
 import UIKit
 
-/// Gösterge panelinin (CarPlay Dashboard) sahnesi (`AppDelegate` tanımlar). Araç ekranının sahnesinden ayrıdır ve
-/// ondan önce de bağlanabilir. Telefon yeniden başlayıp kilidi hiç açılmamışsa bağımlılıklara dokunulmaz (oturum
-/// okunamayınca misafir sanılırdı); panel kilit açılana kadar boş kalır, sonra kurulur.
+/// Gösterge panelinin (CarPlay Dashboard) sahnesi (`Info.plist`'teki `UISceneConfigurations` bağlar; bkz.
+/// `CarPlaySceneDelegate`). Araç ekranının sahnesinden ayrıdır ve ondan önce de bağlanabilir. Telefon yeniden başlayıp
+/// kilidi hiç açılmamışsa bağımlılıklara dokunulmaz (oturum okunamayınca misafir sanılırdı); panel kilit açılana kadar
+/// boş kalır, sonra kurulur.
 final class CarPlayDashboardSceneDelegate: UIResponder, CPTemplateApplicationDashboardSceneDelegate {
     /// Paneldeki düğmeyi araç ekranına taşır; iki sahne de aynı nesneyi kullanır.
     @MainActor static let shortcuts = CarPlayShortcutRelay()

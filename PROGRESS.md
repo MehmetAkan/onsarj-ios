@@ -133,6 +133,58 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 152 — CarPlay açılışta çökme düzeltmesi (sahne temsilcileri Info.plist'ten)
+2026-12-27
+
+**Ne yapıldı**
+- TestFlight 1.0 (4) CarPlay'e bağlanınca her açılışta çöküyordu (telefondan alınan 25 kayıt, 2026-12-26 23:00–23:05):
+  `-[CPTemplateApplicationScene _deliverInterfaceControllerToDelegate]` → "Application does not implement CarPlay
+  template application lifecycle methods in its scene delegate". İnternetle ilgisi yok; sonradan internetsiz açılışta
+  görülen "Crashed" penceresi TestFlight'ın gönderemediği eski raporlardı.
+- Neden (simülatörde hata ayıklayıcıyla görüldü): SwiftUI uygulamasında UIKit sahneyi SwiftUI'nin `AppSceneDelegate`'iyle
+  açıyor; `AppDelegate.application(_:configurationForConnecting:options:)` ancak sonra, SwiftUI'nin içinden çağrılıyor.
+  Kodla verilen `CarPlaySceneDelegate` sahneye hiç bağlanmıyordu (Adım 136'dan beri; simülatörde CarPlay penceresi
+  olmadığı için görülmedi).
+- İki CarPlay rolü `Info.plist` → `UIApplicationSceneManifest` → `UISceneConfigurations` ile sınıflara bağlandı:
+  `CPTemplateApplicationSceneSessionRoleApplication` → `$(PRODUCT_MODULE_NAME).CarPlaySceneDelegate`,
+  `CPTemplateApplicationDashboardSceneSessionRoleApplication` → `$(PRODUCT_MODULE_NAME).CarPlayDashboardSceneDelegate`.
+- Proje sahne bölümünü kendisi üretip bu tanımı boşaltıyordu; `INFOPLIST_KEY_UIApplicationSceneManifest_Generation`
+  uygulama hedefinin Debug ve Release'inde `NO` yapıldı (proje sahibinin onayıyla). Telefon sahnesi SwiftUI'da kalır.
+- Artık işe yaramayan `AppDelegate` (yalnızca bu yöntemi taşıyordu) ve `@UIApplicationDelegateAdaptor` kaldırıldı.
+- Derlenmiş `Info.plist`'te iki rolün doğru sınıflara bağlı olduğunu denetleyen birim testi eklendi.
+
+**Dosyalar**
+- Değişen: `App/Support/Info.plist`, `Onsarj.xcodeproj/project.pbxproj` (yalnızca iki
+  `INFOPLIST_KEY_UIApplicationSceneManifest_Generation` satırı), `App/OnsarjApp.swift`,
+  `App/Scenes/CarPlaySceneDelegate.swift`, `App/Scenes/CarPlayDashboardSceneDelegate.swift` (yorumlar)
+- Eklenen: `OnsarjTests/CarPlaySceneConfigurationTests.swift`
+- Silinen: `App/AppDelegate.swift`
+
+**Kararlar**
+- CarPlay sahneleri kodla değil `Info.plist`'le bağlanır (SwiftUI yaşam döngüsünde tek çalışan yol). APNs için
+  `AppDelegate` gerektiğinde (PushNotifications) yeniden eklenir; sahne bağlamaya karışmaz.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓; `lint 0:04 · build 0:23 · toplam 0:27`.
+- `xcodebuild test -only-testing:OnsarjTests/CarPlaySceneConfigurationTests`: 2/2 geçti.
+- Release (simülatör ve cihaz) derlemesi ✓; ürünün `Info.plist`'inde iki rol doğru sınıflarda; cihaz derlemesinin
+  yetkilerinde `com.apple.developer.carplay-maps` var.
+- iPhone'a (TestFlight sürümünün üstüne, veriler korunarak) yüklendi; CarPlay Simulator'da onsarj açıldı: "Planlar"
+  listesi (yarım kalan navigasyon, Ev, İş) ve harita geldi; telefonda uygulama normal açıldı; telefonda yeni çökme
+  kaydı yok. Eski sürüm aynı CarPlay Simulator'da açılmıyordu.
+- İnternet: simülatörde Release, açıkken bağlantı kesildi, yarım kalan navigasyon internetsiz sürdürüldü, bağlantı
+  geri geldi; çökme yok.
+
+**Bilinen eksikler**
+- CarPlay ana ekranındaki gösterge panelinde onsarj görülmedi (panel son kullanılan navigasyon uygulamasını
+  gösteriyordu); panel ve bağlantı kesip yeniden bağlama araçta / CarPlay Simulator'da ayrıca denenecek.
+- Sürüm 1.0, build numarası yükleme öncesi proje sahibi tarafından 5'e çıkarılacak.
+
+**Sıradaki adım**
+- 1.0 (5) TestFlight yüklemesi; CarPlay 8. adım (gerçek araçta deneme).
+
+---
+
 ## Adım 151 — CarPlay 7. adım: gösterge paneli (küçük harita, sıradaki dönüş, kısayollar)
 2026-12-26
 

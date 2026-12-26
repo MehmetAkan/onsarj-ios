@@ -5,8 +5,11 @@ import NavigationFeature
 import OnsarjCore
 import UIKit
 
-/// Araç ekranının sahnesi (`AppDelegate` tanımlar). Telefon sahnesi SwiftUI'da kalır; bu sahne
-/// telefon ekranı hiç açılmadan da bağlanabilir (uygulama kapalıyken sürücü araçta onsarj'a dokunur). Bu yüzden
+/// Araç ekranının sahnesi. `Info.plist`'teki `UISceneConfigurations` bu sınıfı araç rolüne bağlar; kodla bağlamak
+/// (`application(_:configurationForConnecting:options:)`) SwiftUI'da işe yaramaz: SwiftUI sahneyi kendi temsilcisiyle
+/// açar ve o yöntemi ancak sonra çağırır, CarPlay de temsilcide araç yöntemlerini bulamayınca uygulamayı çökertir.
+/// Telefon sahnesi SwiftUI'da kalır; bu sahne telefon ekranı hiç açılmadan da bağlanabilir (uygulama kapalıyken
+/// sürücü araçta onsarj'a dokunur). Bu yüzden
 /// backend hazırlığını kendisi de başlatır; `startBackend` yalnızca ilk çağrıda çalışır. Telefon yeniden başlayıp
 /// kilidi hiç açılmamışsa oturum okunamaz; arayüz kilit açılana kadar kurulmaz (`CarPlayLockedNotice`).
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
