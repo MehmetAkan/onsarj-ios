@@ -75,6 +75,8 @@ public final class NavigationScreenModel {
     @ObservationIgnored private let onPlanApplied: (RoutePlan) -> Void
     @ObservationIgnored private let onClose: () -> Void
     @ObservationIgnored private var listening: Task<Void, Never>?
+    /// `start()` bir kez çalışır: uygulama katmanı modeli kurunca başlatır, ekran sonradan açılsa da yeniden başlamaz.
+    @ObservationIgnored private var hasStarted = false
     @ObservationIgnored let liveUpdates: any JourneyLiveUpdating
     /// Canlı akışı tüketen görev; uygulama arka plandayken ve navigasyon bitince `nil`.
     @ObservationIgnored var liveTask: Task<Void, Never>?
@@ -168,8 +170,12 @@ public final class NavigationScreenModel {
 
     // MARK: - Yaşam döngüsü
 
-    /// Ekran açılınca: yolculuğu başlatır ve rotayı hesaplatır. Yarıda kalan yolculukta sıradaki duraktan sürer.
-    func start() async {
+    /// Yolculuğu başlatır ve rotayı hesaplatır; yarıda kalan yolculukta sıradaki duraktan sürer. Uygulama katmanı
+    /// modeli kurunca çağırır: telefon ekranı açılmadan da (araçtan başlatma, kilitli telefon) navigasyon başlar.
+    /// Yalnızca ilk çağrı çalışır; ekranın açılışta yaptığı çağrı bir şey yapmaz.
+    public func start() async {
+        guard !hasStarted else { return }
+        hasStarted = true
         guard let request else {
             failure = .noRoute
             return

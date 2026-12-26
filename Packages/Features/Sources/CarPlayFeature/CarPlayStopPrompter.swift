@@ -108,23 +108,13 @@ final class CarPlayStopPrompter {
 
     /// Bataryanın seçildiği liste; ilk satır önerilen değer ("Planlanan" / "Tahmini"). Seçilince liste kapanır.
     private func showBatteryList(_ choice: CarPlayBatteryChoice) {
-        let items = choice.options.indices.map { batteryItem(choice, at: $0) }
-        let list = CPListTemplate(
-            title: CarPlayPromptContent.text("carplay.battery.title"), sections: [CPListSection(items: items)])
-        batteryList = list
-        interfaceController.pushTemplate(list, animated: true, completion: nil)
-    }
-
-    private func batteryItem(_ choice: CarPlayBatteryChoice, at index: Int) -> CPListItem {
-        let percent = choice.options[index]
-        let item = CPListItem(
-            text: CarPlayPromptContent.batteryLabel(percent), detailText: index == 0 ? choice.suggestionNote : nil)
-        item.handler = { [weak self] _, completion in
+        let list = CarPlayBatteryList.make(choice) { [weak self] percent, completion in
             self?.batteryList = nil
             self?.interfaceController.popToRootTemplate(animated: true, completion: nil)
             choice.pick(percent)
             completion()
         }
-        return item
+        batteryList = list
+        interfaceController.pushTemplate(list, animated: true, completion: nil)
     }
 }

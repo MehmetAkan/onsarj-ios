@@ -9,7 +9,7 @@ import CarPlayKit
 /// başlatırsa (`mapTemplateDidCancelNavigation`) bizimki hemen bırakılır (Apple'ın kuralı). Durak uyarıları da
 /// arka planda bildirim olarak çıkar.
 @MainActor
-final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
+final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate, CPInterfaceControllerDelegate {
     private let screen: CarPlayMapScreen
     /// Kaydırma kipi açıldı (`true`) veya kapandı (`false`).
     var onPanningChanged: (Bool) -> Void = { _ in }
@@ -17,6 +17,10 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
     var onNavigationCancelled: () -> Void = {}
     /// Durak uyarısı kapandı (süresi doldu, sürücü seçti ya da sistem kapattı).
     var onAlertDismissed: (CPNavigationAlert) -> Void = { _ in }
+    /// Yolculuk önizlemesinde "Başlat"a basıldı; seçilen rota seçeneğiyle.
+    var onTripStarted: (CPRouteChoice) -> Void = { _ in }
+    /// Bir şablon ekrandan kalktı (geri tuşu dahil).
+    var onTemplateDisappeared: (CPTemplate) -> Void = { _ in }
 
     init(screen: CarPlayMapScreen) {
         self.screen = screen
@@ -87,5 +91,15 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
         dismissalContext: CPNavigationAlert.DismissalContext
     ) {
         onAlertDismissed(navigationAlert)
+    }
+
+    // MARK: - Araçtan başlatma
+
+    func mapTemplate(_ mapTemplate: CPMapTemplate, startedTrip trip: CPTrip, using routeChoice: CPRouteChoice) {
+        onTripStarted(routeChoice)
+    }
+
+    nonisolated func templateDidDisappear(_ aTemplate: CPTemplate, animated: Bool) {
+        MainActor.assumeIsolated { onTemplateDisappeared(aTemplate) }
     }
 }

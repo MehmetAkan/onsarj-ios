@@ -14,7 +14,8 @@ import SwiftUI
 /// yoldan başlatılır, araç ekranında aynı anda izlenir. Harita, düğme davranışları ve navigasyon gerçek koddur
 /// (`CarPlayMapScreen`, tek navigasyon oturumu); düğmelerin, manevra kartının ve tahminlerin çizimi Apple'a aittir ve
 /// burada yalnızca taklit edilir, araçta farklı görünebilir. Açmak için başlatma argümanı:
-/// `-onsarjCarPlayPreview YES`. Durak uyarısı ve batarya listesi de taklittir (`ImitatedStopAlert`). Bu panel
+/// `-onsarjCarPlayPreview YES`. Durak uyarısı ve batarya listesi (`ImitatedStopAlert`), araçtan başlatma
+/// (`ImitatedLaunchFlow`) da taklittir. Bu panel
 /// geliştiriciye yöneliktir; metinleri String Catalog'a girmez.
 struct CarPlayPreview: View {
     /// Önizleme bu açılışta istendi mi.
@@ -25,6 +26,7 @@ struct CarPlayPreview: View {
     private let dependencies: AppDependencies
     private let panel: CarPlayPreviewWindow.PanelFrame
     @State private var screen: CarPlayMapScreen
+    @State private var launch: CarPlayLaunchModel
     @State private var carScheme: ColorScheme = .light
     @State private var display: CarDisplay = .standard
     @State private var isPanning = false
@@ -43,6 +45,7 @@ struct CarPlayPreview: View {
                 locationUpdates: { [locationSource = dependencies.locationSource] in locationSource.locationUpdates() },
                 initialRegion: dependencies.initialMapRegion
             ))
+        _launch = State(initialValue: CarPlayLaunchModel(sources: .app(dependencies)))
     }
 
     var body: some View {
@@ -67,6 +70,8 @@ struct CarPlayPreview: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, Spacing.xxxl)
+        .task { if !isNavigating { await launch.open() } }
+        .onChange(of: isNavigating) { if isNavigating { launch.close() } }
         .confirmationDialog(Text(verbatim: "Navigasyon bitirilsin mi?"), isPresented: $confirmingEnd) {
             Button(role: .destructive) {
                 Task { await dependencies.drive.screen?.end() }
@@ -74,6 +79,11 @@ struct CarPlayPreview: View {
                 Text(verbatim: "Bitir")
             }
         }
+    }
+
+    /// Araçtaki gibi: navigasyon yokken açılış listesi açılır, navigasyon başlayınca kapanır.
+    private var isNavigating: Bool {
+        dependencies.navigationSession.request != nil
     }
 
     /// Panelin ekran genişliğine oranı.
@@ -129,7 +139,14 @@ struct CarPlayPreview: View {
                 }
             }
             .padding(Spacing.sm)
+            if !isNavigating, !isPanning, launch.phase == .closed {
+                ImitatedBarButton(title: CarPlayLaunchText.title) { Task { await launch.open() } }
+                    .accessibilityIdentifier("carplay.preview.launch.open")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(Spacing.sm)
+            }
         }
+        .overlay { ImitatedLaunchFlow(model: launch) }
         .environment(\.colorScheme, carScheme)
         .aspectRatio(display.aspectRatio, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: Radius.card))

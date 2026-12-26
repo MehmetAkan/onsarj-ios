@@ -17,6 +17,9 @@ final class DriveCoordinator {
     /// Açılışta bulunan yarım kalan yolculuk; doluyken "Devam et / Bitir" sorulur.
     var resumable: ResumableJourney?
 
+    /// Araçtan başlatılan her navigasyonda artar; telefon açık sayfalarını kapatır ve navigasyon ekranını gösterir.
+    var carStarts = 0
+
     @ObservationIgnored private var pendingPlan: RoutePlan?
     @ObservationIgnored private let log = Log(.journeys)
 
@@ -41,14 +44,17 @@ final class DriveCoordinator {
         }
     }
 
-    /// Navigasyon ekranını açar. Yolda yeni plan uygulanınca cihazdaki kopya da yenilenir.
+    /// Navigasyonu başlatır ve telefonda ekranını açar. Navigasyon ekranın açılmasını beklemez (araçtan başlatma,
+    /// kilitli telefon). Yolda yeni plan uygulanınca cihazdaki kopya da yenilenir.
     func open(_ journey: Journey, plan: RoutePlan, dependencies: AppDependencies) {
         let plans = dependencies.navigationPlans
-        screen = NavigationScreenModel(
+        let model = NavigationScreenModel(
             session: dependencies.navigationSession, plan: plan, journey: journey, journeys: dependencies.journeys,
             replanner: dependencies.replanner, liveUpdates: dependencies.journeyLiveUpdates,
             onPlanApplied: { [weak self] applied in self?.keepPlan(applied.id, in: plans) },
             onClose: { [weak self] in self?.screen = nil })
+        screen = model
+        Task { await model.start() }
     }
 
     /// Planın kopyası cihaza yazılır (CLAUDE.md 5.5); navigasyon beklemez. Yazılamazsa (bağlantı koptu) yarım kalan

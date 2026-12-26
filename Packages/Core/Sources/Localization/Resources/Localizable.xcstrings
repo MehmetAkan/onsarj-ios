@@ -433,6 +433,24 @@
         }
       }
     },
+    "carplay.battery.last" : {
+      "comment" : "Araç ekranı (CarPlay): batarya listesinde son girilen değerin notu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last value"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son değer"
+          }
+        }
+      }
+    },
     "carplay.battery.planned" : {
       "comment" : "Araç ekranı (CarPlay): batarya listesinde planın çıkış bataryası olan satırın notu.",
       "extractionState" : "manual",
@@ -483,6 +501,276 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Batarya kaç?"
+          }
+        }
+      }
+    },
+    "carplay.launch.emptyMessage" : {
+      "comment" : "Araç ekranı (CarPlay): açılış listesi boşken açıklama. Sürücüyü telefona yönlendirmez (Apple kuralı).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans you start or save appear here."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlattığınız ve kaydettiğiniz planlar burada görünür."
+          }
+        }
+      }
+    },
+    "carplay.launch.emptyTitle" : {
+      "comment" : "Araç ekranı (CarPlay): açılış listesi boş.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plans"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan yok"
+          }
+        }
+      }
+    },
+    "carplay.launch.failedMessage" : {
+      "comment" : "Araç ekranı (CarPlay): listeler alınamadığında açıklama.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Plans again when you're back online."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı gelince Planlar'ı yeniden açın."
+          }
+        }
+      }
+    },
+    "carplay.launch.failedTitle" : {
+      "comment" : "Araç ekranı (CarPlay): listeler alınamadı (bağlantı yok).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load plans"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planlar alınamadı"
+          }
+        }
+      }
+    },
+    "carplay.launch.from" : {
+      "comment" : "Araç ekranı (CarPlay): son planın satırında başlangıç noktası. %@ = başlangıcın adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç: %@"
+          }
+        }
+      }
+    },
+    "carplay.launch.loading" : {
+      "comment" : "Araç ekranı (CarPlay): açılış listesi yüklenirken.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükleniyor…"
+          }
+        }
+      }
+    },
+    "carplay.launch.locationMessage" : {
+      "comment" : "Araç ekranı (CarPlay): konum izni yokken açıklama. Sürücüyü telefona yönlendirmez (Apple kuralı).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigation needs access to your location."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigasyon için konum izni gerekli."
+          }
+        }
+      }
+    },
+    "carplay.launch.locationTitle" : {
+      "comment" : "Araç ekranı (CarPlay): konum izni verilmemiş.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location access required"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum izni gerekli"
+          }
+        }
+      }
+    },
+    "carplay.launch.resumeUnnamed" : {
+      "comment" : "Araç ekranı (CarPlay): hedefin adı bilinmeyen yarım kalan yolculuğun satırı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unfinished trip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yarım kalan yolculuk"
+          }
+        }
+      }
+    },
+    "carplay.launch.signInMessage" : {
+      "comment" : "Araç ekranı (CarPlay): misafire açıklama. Sürücüyü telefona yönlendirmez (Apple kuralı).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to plan routes."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota planlamak için giriş gerekli."
+          }
+        }
+      }
+    },
+    "carplay.launch.signInTitle" : {
+      "comment" : "Araç ekranı (CarPlay): misafir kullanıcı plan başlatamaz (K-30).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in required"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giriş gerekli"
+          }
+        }
+      }
+    },
+    "carplay.launch.start" : {
+      "comment" : "Araç ekranı (CarPlay): planın özetinde navigasyonu başlatan düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlat"
+          }
+        }
+      }
+    },
+    "carplay.launch.startFailed" : {
+      "comment" : "Araç ekranı (CarPlay): plandan yolculuk oluşturulamadı (bağlantı yok, plan süresi doldu).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't start navigation"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigasyon başlatılamadı"
+          }
+        }
+      }
+    },
+    "carplay.launch.summary" : {
+      "comment" : "Araç ekranı (CarPlay): planın özetinde iki bilgiyi ayırır (ör. Varış 14:20 · 2 şarj durağı; 7 sa 31 dk · 774 km).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "carplay.launch.title" : {
+      "comment" : "Araç ekranı (CarPlay): açılış listesinin başlığı ve onu açan gezinme çubuğu düğmesi (yarım kalan yolculuk, Son planlar, Kayıtlı planlar).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planlar"
           }
         }
       }

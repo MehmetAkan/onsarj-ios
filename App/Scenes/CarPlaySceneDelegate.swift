@@ -28,7 +28,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             onEndNavigation: { [drive = dependencies.drive] in Task { await drive.screen?.end() } },
             onNavigationCancelled: { [drive = dependencies.drive] in drive.screen?.close() },
             stopPrompt: { [drive = dependencies.drive] in drive.screen?.decision.map(CarPlayStopPrompt.init) },
-            stopActions: .phone(dependencies.drive)
+            stopActions: .phone(dependencies.drive),
+            launch: CarPlayLaunchModel(sources: .app(dependencies))
         )
         Task { await dependencies.startBackend() }
     }

@@ -13,7 +13,8 @@ import OnsarjDomain
 /// davranışları `CarPlayMapScreen`'den gelir. Telefonda başlayan navigasyon tek oturumdan dinlenir ve araçta
 /// yansıtılır (`CarPlayGuidance`); yolculuk açıkken gezinme çubuğunda "Bitir" durur. Sürücünün kararını bekleyen
 /// durum (durak, batarya, yeni plan, hedef) Apple'ın uyarısıyla sorulur (`CarPlayStopPrompter`); kaçırılan uyarı
-/// gezinme çubuğundaki düğmeyle yeniden açılır.
+/// gezinme çubuğundaki düğmeyle yeniden açılır. Navigasyon yokken araçtan başlatılır: yarım kalan yolculuk, Son
+/// planlar ve Kayıtlı planlar (`CarPlayLauncher`).
 @MainActor
 public final class CarPlayInterface {
     private let interfaceController: CPInterfaceController
@@ -24,6 +25,7 @@ public final class CarPlayInterface {
     private let templateHandler: CarPlayMapTemplateHandler
     private let guidance: CarPlayGuidance
     private let prompter: CarPlayStopPrompter
+    private let launcher: CarPlayLauncher
     private let stopPrompt: () -> CarPlayStopPrompt?
     private let onEndNavigation: () -> Void
     private let remainingTime: () -> TimeInterval?
@@ -40,6 +42,7 @@ public final class CarPlayInterface {
     ///   - onNavigationCancelled: Araç kendi navigasyonunu başlattı; bizimki durur, yolculuk sürdürülebilir kalır.
     ///   - stopPrompt: Sürücünün kararını bekleyen durum (telefondaki navigasyonla aynı); okunan değerler izlenir.
     ///   - stopActions: Araçta verilen kararlar; telefondaki navigasyonun aynı işlevleri.
+    ///   - launch: Araçtan başlatma (açılış listesi); navigasyon yokken bağlanınca açılır.
     public init(
         interfaceController: CPInterfaceController,
         window: CPWindow,
@@ -52,7 +55,8 @@ public final class CarPlayInterface {
         onEndNavigation: @escaping () -> Void,
         onNavigationCancelled: @escaping () -> Void,
         stopPrompt: @escaping () -> CarPlayStopPrompt?,
-        stopActions: CarPlayStopActions
+        stopActions: CarPlayStopActions,
+        launch: CarPlayLaunchModel
     ) {
         self.interfaceController = interfaceController
         self.window = window
@@ -61,6 +65,7 @@ public final class CarPlayInterface {
         self.stopPrompt = stopPrompt
         prompter = CarPlayStopPrompter(
             mapTemplate: mapTemplate, interfaceController: interfaceController, actions: stopActions)
+        launcher = CarPlayLauncher(model: launch, mapTemplate: mapTemplate, interfaceController: interfaceController)
         screen = CarPlayMapScreen(
             navigation: navigation, stationRepository: stationRepository, locationUpdates: locationUpdates,
             initialRegion: initialRegion)
@@ -75,6 +80,7 @@ public final class CarPlayInterface {
         showButtons()
         interfaceController.setRootTemplate(mapTemplate, animated: false, completion: nil)
         observeNavigation()
+        if !guidance.isActive { Task { await launch.open() } }
     }
 
     /// Şablonun bildirimlerini ve uyarı yöneticisini bağlar.
@@ -91,6 +97,12 @@ public final class CarPlayInterface {
         }
         templateHandler.onAlertDismissed = { [weak self] alert in self?.prompter.alertDidDismiss(alert) }
         prompter.onPromptChanged = { [weak self] in self?.showButtons() }
+        interfaceController.delegate = templateHandler
+        templateHandler.onTripStarted = { [weak self] choice in self?.launcher.start(choice) }
+        templateHandler.onTemplateDisappeared = { [weak self] template in
+            self?.launcher.templateDidDisappear(template)
+        }
+        launcher.onPreviewChanged = { [weak self] in self?.showButtons() }
     }
 
     /// Aracın açık/koyu teması değişti.
@@ -117,7 +129,9 @@ public final class CarPlayInterface {
     ) {
         let wasActive = guidance.isActive
         guidance.update(CarPlayGuidanceState(status, remainingTime: remainingTime), request: request)
-        if guidance.isActive != wasActive { showButtons() }
+        guard guidance.isActive != wasActive else { return }
+        if guidance.isActive { launcher.model.close() }
+        showButtons()
     }
 
     private func confirmEnd() {
@@ -146,9 +160,32 @@ public final class CarPlayInterface {
             mapButton.image = CarPlayButtonImage.make(button.icon, scale: scale)
             return mapButton
         }
-        mapTemplate.trailingNavigationBarButtons = isPanning ? [doneButton] : []
-        mapTemplate.leadingNavigationBarButtons =
-            isPanning ? [] : [guidance.isActive ? endButton : nil, reopenButton].compactMap { $0 }
+        mapTemplate.trailingNavigationBarButtons = trailingButtons
+        mapTemplate.leadingNavigationBarButtons = leadingButtons
+    }
+
+    private var leadingButtons: [CPBarButton] {
+        if isPanning { return [] }
+        if launcher.isPreviewing { return [cancelPreviewButton] }
+        return [guidance.isActive ? endButton : nil, reopenButton].compactMap { $0 }
+    }
+
+    private var trailingButtons: [CPBarButton] {
+        if isPanning { return [doneButton] }
+        return guidance.isActive || launcher.isPreviewing ? [] : [plansButton]
+    }
+
+    /// Açılış listesini açar (navigasyon yokken).
+    private var plansButton: CPBarButton {
+        CPBarButton(title: CarPlayLaunchText.title) { [weak self] _ in
+            guard let model = self?.launcher.model else { return }
+            Task { await model.open() }
+        }
+    }
+
+    /// Planların özetinden açılış listesine döner.
+    private var cancelPreviewButton: CPBarButton {
+        CPBarButton(title: CarPlayLaunchText.cancel) { [weak self] _ in self?.launcher.model.showList() }
     }
 
     private var doneButton: CPBarButton {

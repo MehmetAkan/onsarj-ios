@@ -31,6 +31,21 @@ extension DriveCoordinator {
         }
     }
 
+    /// Araçtaki açılış listesi için yarım kalan yolculuk: telefondaki soruyu açmaz (`resumable`'a yazmaz). Telefonda
+    /// soru "Vazgeç"le kapatıldıysa aynı açılışta yeniden çıkmaz; araçtaki satır yine gösterilir. Plan önce
+    /// backend'den, olmazsa cihazdaki kopyadan gelir.
+    func lookUpResumable(dependencies: AppDependencies) async -> ResumableJourney? {
+        await dependencies.startBackend()
+        guard screen == nil else { return nil }
+        if let resumable { return resumable }
+        let store = dependencies.navigationPlans
+        guard let journey = await Self.activeJourney(in: dependencies.journeys) else { return nil }
+        let planID = journey.activePlanID
+        if let fresh = try? await store.refreshPlan(planID) { return ResumableJourney(journey: journey, plan: fresh) }
+        if let stored = await store.storedPlan(planID) { return ResumableJourney(journey: journey, plan: stored) }
+        return nil
+    }
+
     /// "Devam et": navigasyon sıradaki duraktan sürer.
     func resume(_ resumable: ResumableJourney, dependencies: AppDependencies) {
         self.resumable = nil

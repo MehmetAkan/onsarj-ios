@@ -349,6 +349,23 @@ final class AppRouter {
         vehicleRevision += 1
     }
 
+    /// Navigasyon araçtan başladı: telefonda açık sayfalar (Hedefler, arama, Kaydedilenler, istasyon, Ayarlar…)
+    /// kapanır, navigasyon ekranı ana haritanın üstünde açılır. Bekleyen sayfa açılmaz.
+    func closeForDriving() {
+        pendingRouteDraft = nil
+        pendingGarage = nil
+        pendingSignIn = nil
+        closeRoute()
+        closeStationSheet()
+        isGuestPromptPresented = false
+        isSearchPresented = false
+        isPlanOptionsPresented = false
+        isSettingsPresented = false
+        isSavedItemsPresented = false
+        garage = nil
+        placeSave = nil
+    }
+
     /// Çıkış yapıldı veya hesap silindi (K-30): Ayarlar kapanır, karşılamaya dönülür.
     func didSignOut() {
         consentUpdate = nil

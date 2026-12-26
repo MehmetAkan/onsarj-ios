@@ -70,6 +70,7 @@ struct RootView: View {
                 .hidesNavigationBar()
                 .navigationDestination(for: HomeDestination.self, destination: homeDestination)
         }
+        .onChange(of: dependencies.drive.carStarts) { router.closeForDriving() }
         .sheet(isPresented: $router.isGuestPromptPresented, onDismiss: router.presentPendingSignIn) {
             GuestPromptView(onChoose: router.guestPromptChose, onClose: { router.isGuestPromptPresented = false })
                 .onsarjDynamicTypeRange()
