@@ -26,7 +26,9 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             initialRegion: dependencies.initialMapRegion,
             remainingTime: { [drive = dependencies.drive] in drive.screen?.remainingTime },
             onEndNavigation: { [drive = dependencies.drive] in Task { await drive.screen?.end() } },
-            onNavigationCancelled: { [drive = dependencies.drive] in drive.screen?.close() }
+            onNavigationCancelled: { [drive = dependencies.drive] in drive.screen?.close() },
+            stopPrompt: { [drive = dependencies.drive] in drive.screen?.decision.map(CarPlayStopPrompt.init) },
+            stopActions: .phone(dependencies.drive)
         )
         Task { await dependencies.startBackend() }
     }

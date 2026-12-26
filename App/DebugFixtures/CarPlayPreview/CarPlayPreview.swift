@@ -14,7 +14,8 @@ import SwiftUI
 /// yoldan başlatılır, araç ekranında aynı anda izlenir. Harita, düğme davranışları ve navigasyon gerçek koddur
 /// (`CarPlayMapScreen`, tek navigasyon oturumu); düğmelerin, manevra kartının ve tahminlerin çizimi Apple'a aittir ve
 /// burada yalnızca taklit edilir, araçta farklı görünebilir. Açmak için başlatma argümanı:
-/// `-onsarjCarPlayPreview YES`. Bu panel geliştiriciye yöneliktir; metinleri String Catalog'a girmez.
+/// `-onsarjCarPlayPreview YES`. Durak uyarısı ve batarya listesi de taklittir (`ImitatedStopAlert`). Bu panel
+/// geliştiriciye yöneliktir; metinleri String Catalog'a girmez.
 struct CarPlayPreview: View {
     /// Önizleme bu açılışta istendi mi.
     static var isRequested: Bool {
@@ -134,7 +135,7 @@ struct CarPlayPreview: View {
         .clipShape(RoundedRectangle(cornerRadius: Radius.card))
     }
 
-    /// Navigasyon sürerken sol üstte "Bitir" ve manevra kartı.
+    /// Navigasyon sürerken sol üstte "Bitir" ve manevra kartı; karar bekleniyorsa altta durak uyarısı.
     @ViewBuilder
     private var navigationOverlay: some View {
         let session = dependencies.navigationSession
@@ -146,6 +147,16 @@ struct CarPlayPreview: View {
             .padding(Spacing.sm)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        if !isPanning, let decision = dependencies.drive.screen?.decision {
+            ImitatedStopAlert(prompt: CarPlayStopPrompt(decision), actions: stopActions)
+                .padding(Spacing.sm)
+                .padding(.trailing, Spacing.minTapTarget + Spacing.md)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+    }
+
+    private var stopActions: CarPlayStopActions {
+        .phone(dependencies.drive)
     }
 }
 

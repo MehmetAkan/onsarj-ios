@@ -6,7 +6,8 @@ import CarPlayKit
 /// döndürme hareketleri ana haritada kullanılmaz: harita kuzey yukarı ve düz bakar.
 ///
 /// Navigasyonda: uygulama arka plandayken manevralar araçta bildirim olarak gösterilir; araç kendi navigasyonunu
-/// başlatırsa (`mapTemplateDidCancelNavigation`) bizimki hemen bırakılır (Apple'ın kuralı).
+/// başlatırsa (`mapTemplateDidCancelNavigation`) bizimki hemen bırakılır (Apple'ın kuralı). Durak uyarıları da
+/// arka planda bildirim olarak çıkar.
 @MainActor
 final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
     private let screen: CarPlayMapScreen
@@ -14,6 +15,8 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
     var onPanningChanged: (Bool) -> Void = { _ in }
     /// Araç navigasyonu iptal etti (kendi navigasyonu başladı).
     var onNavigationCancelled: () -> Void = {}
+    /// Durak uyarısı kapandı (süresi doldu, sürücü seçti ya da sistem kapattı).
+    var onAlertDismissed: (CPNavigationAlert) -> Void = { _ in }
 
     init(screen: CarPlayMapScreen) {
         self.screen = screen
@@ -70,5 +73,19 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate {
         with travelEstimates: CPTravelEstimates
     ) -> Bool {
         true
+    }
+
+    func mapTemplate(
+        _ mapTemplate: CPMapTemplate, shouldShowNotificationFor navigationAlert: CPNavigationAlert
+    ) -> Bool {
+        true
+    }
+
+    func mapTemplate(
+        _ mapTemplate: CPMapTemplate,
+        didDismiss navigationAlert: CPNavigationAlert,
+        dismissalContext: CPNavigationAlert.DismissalContext
+    ) {
+        onAlertDismissed(navigationAlert)
     }
 }

@@ -133,6 +133,95 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 147 — CarPlay 4. adım: şarj durağı araçta
+2026-12-26
+
+**Ne yapıldı**
+- Telefondaki navigasyonun sürücüden beklediği karar araca açıldı. `NavigationFeature` `NavigationDecision`'ı veriyor:
+  şarj durağına varış, şarj sürüyor, batarya sorusu, yeni plan önerisi, hedefe varış. Öncelik telefondaki alt şeritle
+  aynı: önce durak, sonra batarya sorusu, sonra öneri. Araçtan gelen kararlar telefondaki aynı işlevlere gider
+  (`…FromCar`), yani iki ekran tek navigasyon modelini kullanır.
+- Araçta Apple'ın navigasyon uyarısı (`CPNavigationAlert`) gösteriliyor:
+  - Durağa varışta "Şarja başla" / "Durağı atla".
+  - Şarj sürerken "Şarj bitti". Bu düğme batarya listesini (`CPListTemplate`) açar; ilk satır "Planlanan" değerdir,
+    sonra %70–%100 gelir.
+  - Batarya sorusunda "Seç" / "Geç". Liste "Tahmini" değerle başlar, sonra %20–%100 gelir.
+  - Yeni planda "Uygula" / "Şimdi değil". Alt başlıkta varış saati, fark ve durak sayısı yazar.
+  - Hedefe varışta "Yolculuğu bitir".
+  Başlık ve alt başlık uzundan kısaya çeşitlerle verilir; en kısası da tek başına anlamlıdır ("Şarj durağına
+  varıldı", "Batarya kaç?").
+- Uyarının ekranda kalma süresi:
+  - Araç dururken çıkanlar (durak, şarj, hedef) sürücü seçene kadar kalır.
+  - Yönlendirme sürerken çıkanlar (batarya sorusu, öneri) 20 sn sonra kapanır; sıradaki dönüşü uzun süre örtmez.
+  - Aynı karar değeri değişince (ör. dakika) uyarı yeniden çıkmaz, yalnızca metni güncellenir.
+  - Kaçırılan uyarı, haritanın sol üstündeki düğmeyle ("Durak", "Şarj", "Batarya", "Yeni plan") yeniden açılır.
+- Ses kuralı (Apple CarPlay Developer Guide): Mapbox'ın ses oturumu zaten `.voicePrompt` +
+  `interruptSpokenAudioAndMixWithOthers` + `duckOthers` ile çalışıyor; radyo kısılır ve yalnızca konuşurken etkin
+  kalır. Eksik olan parça eklendi: sistem sesli komut istemezse (`AVAudioSession.promptStyle == .none`, ör. telefon
+  görüşmesi) yönlendirme susar. Bu her konum güncellemesinde yeniden okunur.
+- Debug'daki araç önizleme paneline durak uyarısının ve batarya listesinin taklidi eklendi (`ImitatedStopAlert`).
+  İçeriği ve düğmelerin işi gerçek koddur (`CarPlayPromptContent`, `CarPlayStopActions.perform`). Fixture'a
+  `-onsarjJourneyScenario atCharger` senaryosu eklendi: aynı yolculuk, ilk şarj durağına varılmış.
+
+**Dosyalar**
+- Yeni:
+  - `Packages/Features/Sources/NavigationFeature/NavigationDecision.swift`
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayStopPrompt.swift`
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayPromptContent.swift`
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayStopPrompter.swift`
+  - `App/Scenes/CarPlayStopBridge.swift`
+  - `App/DebugFixtures/CarPlayPreview/ImitatedStopAlert.swift`
+  - Testler: `Packages/Features/Tests/FeaturesTests/NavigationDecisionTests.swift`,
+    `Packages/Features/Tests/FeaturesTests/CarPlayStopPromptTests.swift`,
+    `Packages/MapboxKit/Tests/MapboxKitTests/NavigationVoiceTests.swift`,
+    `OnsarjUITests/CarPlayStopActionsTests.swift`
+- Değişen:
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayInterface.swift`
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayMapTemplateHandler.swift`
+  - `Packages/MapboxKit/Sources/NavigationEngine/NavigationSession.swift`
+  - `App/Scenes/CarPlaySceneDelegate.swift`
+  - `App/Composition/FixtureJourneySeed.swift`
+  - `App/DebugFixtures/CarPlayPreview/CarPlayPreview.swift`
+  - `Packages/Core/Sources/Localization/Resources/Localizable.xcstrings` (14 yeni `carplay.*` anahtarı, tr/en)
+- Dokunulmadı: `Onsarj.xcodeproj`, `Package.swift`, xcconfig, Info.plist. Adım 146'nın commit edilmemiş değişiklikleri
+  ve üç backend belgesi korundu.
+
+**Kararlar**
+- `CarPlayFeature` `NavigationFeature`'ı import etmez (5.3). Karar tipleri `App/Scenes/CarPlayStopBridge.swift` içinde
+  eşlenir; araç sahnesi ve Debug paneli aynı köprüyü kullanır.
+- Mapbox'ın ses sentezleyicisi değiştirilmedi: kendi sentezleyicimiz uzaktaki sesin (Mapbox Voice) kullanımını
+  bozardı. `promptStyle == .none` kontrolü oturumun sessiz kipiyle yapılır.
+- Plan belgesi (onsarj CarPlay planı) bu kararlarla güncellendi: batarya listesi 4. adımda, misafir mesajı 5. adımda,
+  telefona özgü öğeler araçta gösterilmez.
+
+**Doğrulama**
+- Birim testleri (iPhone 17, iOS 27):
+  - `NavigationDecisionTests` 7 test ✓
+  - `CarPlayStopPromptTests` 7 test ✓
+  - `NavigationVoiceTests` 2 test ✓
+- UI testi: `verify.sh ui CarPlayStopActionsTests` ✓. 3 test: araçtan "Şarja başla" telefondaki kartı "Şarj bitti"ye
+  çevirir; araçtan "Şarj bitti" → %90 seçimi durağı kapatır; araçtan "Durağı atla" telefondaki kartı kapatır.
+  `build 0:27 · ui 1:15 · toplam 1:43`.
+- `verify.sh quick` ✓: lint, derleme, Core/Features/MapboxKit testleri.
+  `lint 0:09 · build 0:26 · tests(Core) 0:15 · tests(Features) 1:06 · tests(MapboxKit) 0:44 · toplam 2:42`.
+- Release derlemesi (`generic/platform=iOS Simulator`): ✓, hatasız. İkili dosyada `ImitatedStopAlert`, `onsarjJourneyScenario` ve `carplay.preview` geçmiyor (fixture ve Debug paneli Release'e girmiyor).
+- Elle deneme (Debug paneli, iPhone 17): durağa varış → "Şarja başla" → "Şarj bitti" → batarya listesi; araç
+  ekranında standart 800×480 ve geniş 1920×720, açık ve koyu tema.
+- **Apple'ın gerçek şablonları denenemedi.** Xcode 27'de simülatör için CarPlay penceresi yok (Adım 138'deki durum
+  aynı). UI testi Apple'ın uyarısını ve listesini süremez; yalnızca Debug panelindeki taklidi sürer. Uyarının
+  çizimi, metin çeşidinin seçimi, 20 sn'lik süre, kaçırılan uyarı düğmesi, arka plandaki bildirim, düğme/topuz ile
+  seçim ve radyoyla ses karışımı yalnızca araçta ya da CarPlay Simulator'da (USB'li iPhone) denenebilir.
+
+**Bilinen eksikler**
+- `promptStyle == .short` için ayrı, kısa yönlendirme metni yok; normal metin okunur.
+- Numaralı ara duraklar (şarjsız) için araçta uyarı yok; telefonda da karar beklemiyorlar.
+- Araçtaki ekran boyutları Debug panelinde taklit edildi; gerçek araç ekranlarında Adım 8'de denenecek.
+
+**Sıradaki adım**
+- CarPlay 5. adım: araçtan rota başlatma (arama, son hedefler, misafir mesajı).
+
+---
+
 ## Adım 145 — Navigasyonda numaralı ara duraklar ve "Rotadan çıkar"
 2026-12-26
 

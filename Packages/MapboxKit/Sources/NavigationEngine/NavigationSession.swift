@@ -1,3 +1,4 @@
+import AVFAudio
 import Combine
 import CoreLocation
 import Foundation
@@ -18,7 +19,10 @@ import OnsarjDomain
 ///
 /// **Ses:** SDK'nın sesli yönlendirmesi cihaz dilindedir; bağlantı yokken cihazın kendi motoruna düşer (5.5).
 /// Sürücünün tercihi (`setVoice`) sağlayıcı kurulmadan verilebilir; kurulunca uygulanır. Ses düzeyini yalnızca
-/// SDK'nın çevrimiçi sesi uygular; cihazın kendi motoru cihazın ses düzeyini kullanır.
+/// SDK'nın çevrimiçi sesi uygular; cihazın kendi motoru cihazın ses düzeyini kullanır. Ses oturumunu SDK yönetir ve
+/// Apple'ın navigasyon kuralına uyar: `playback` + `voicePrompt`, radyoyu kısar (`duckOthers`), konuşma sesini keser
+/// (`interruptSpokenAudioAndMixWithOthers`), oturum yalnızca konuşurken açıktır. Sistem sesli komut istemiyorsa
+/// (`promptStyle == .none`, ör. telefon görüşmesi) yönlendirme konum turunda susturulur (`speaks`).
 ///
 /// **Konum:** `live` kipinde gerçek konum, `simulated` kipinde rota boyunca simülasyon (Debug, UI testleri).
 @MainActor
@@ -47,6 +51,8 @@ public final class NavigationSession {
     @ObservationIgnored private var voice: RouteVoiceController?
     /// Sürücünün ses tercihi; sağlayıcı kurulunca ve her değişiklikte SDK'ya verilir.
     @ObservationIgnored private var voiceSetting = (isMuted: false, volume: Float(1))
+    /// Sistemin son bildirdiği sesli komut biçimi; değişince ses yeniden uygulanır.
+    @ObservationIgnored private var promptStyle = AVAudioSession.PromptStyle.normal
     @ObservationIgnored private var subscriptions = Set<AnyCancellable>()
     @ObservationIgnored private var tracker = NavigationTracker()
     /// SDK rotayı tazeledi; özet bir sonraki ilerlemede yeniden kurulur.
@@ -105,8 +111,22 @@ public final class NavigationSession {
 
     private func applyVoice() {
         guard let synthesizer = voice?.speechSynthesizer else { return }
-        synthesizer.muted = voiceSetting.isMuted
+        synthesizer.muted = !Self.speaks(isMuted: voiceSetting.isMuted, promptStyle: promptStyle)
         synthesizer.volume = .override(voiceSetting.volume)
+    }
+
+    /// Sesli yönlendirme konuşur mu: sürücü kapatmadıysa ve sistem sesli komut istiyorsa. Kısa biçimde (`short`,
+    /// ör. araçta başka bir uygulama konuşurken) talimat yine okunur; talimatlar zaten kısadır.
+    nonisolated static func speaks(isMuted: Bool, promptStyle: AVAudioSession.PromptStyle) -> Bool {
+        !isMuted && promptStyle != .none
+    }
+
+    /// Konum turunda: sistemin sesli komut biçimi değiştiyse ses yeniden uygulanır.
+    private func refreshPromptStyle() {
+        let current = AVAudioSession.sharedInstance().promptStyle
+        guard current != promptStyle else { return }
+        promptStyle = current
+        applyVoice()
     }
 
     /// Navigasyonu bitirir; SDK boşta kalır (konum izlenmez).
@@ -231,7 +251,10 @@ public final class NavigationSession {
         tracker.location = GeoCoordinate(
             latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
         tracker.speed = NavigationSpeed(metersPerSecond: state.location.speed, limit: state.speedLimit.value)
-        if request != nil { refresh(phase: status.phase) }
+        if request != nil {
+            refresh(phase: status.phase)
+            refreshPromptStyle()
+        }
     }
 
     private func handle(arrival event: any WaypointArrivalEvent) {

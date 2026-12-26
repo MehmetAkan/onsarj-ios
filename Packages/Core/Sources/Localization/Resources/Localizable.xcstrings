@@ -397,6 +397,96 @@
         }
       }
     },
+    "carplay.battery.choose" : {
+      "comment" : "Araç ekranı (CarPlay): batarya sorusunda listeyi açan düğme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seç"
+          }
+        }
+      }
+    },
+    "carplay.battery.estimated" : {
+      "comment" : "Araç ekranı (CarPlay): batarya listesinde tahmin edilen değerin notu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tahmini"
+          }
+        }
+      }
+    },
+    "carplay.battery.planned" : {
+      "comment" : "Araç ekranı (CarPlay): batarya listesinde planın çıkış bataryası olan satırın notu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planned"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planlanan"
+          }
+        }
+      }
+    },
+    "carplay.battery.question" : {
+      "comment" : "Araç ekranı (CarPlay): batarya sorusu uyarısının alt başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your current level"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncel seviyeyi seçin"
+          }
+        }
+      }
+    },
+    "carplay.battery.title" : {
+      "comment" : "Araç ekranı (CarPlay): bataryanın seçildiği listenin başlığı; batarya sorusunun kısa başlığı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery level?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batarya kaç?"
+          }
+        }
+      }
+    },
     "carplay.pan.done" : {
       "comment" : "Araç ekranı (CarPlay): harita kaydırma kipinden çıkan gezinme çubuğu düğmesi.",
       "extractionState" : "manual",
@@ -411,6 +501,168 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bitti"
+          }
+        }
+      }
+    },
+    "carplay.prompt.battery" : {
+      "comment" : "Araç ekranı (CarPlay): kaçırılan batarya sorusunu yeniden açan gezinme çubuğu düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batarya"
+          }
+        }
+      }
+    },
+    "carplay.prompt.charging" : {
+      "comment" : "Araç ekranı (CarPlay): kaçırılan şarj uyarısını yeniden açan gezinme çubuğu düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj"
+          }
+        }
+      }
+    },
+    "carplay.prompt.plan" : {
+      "comment" : "Araç ekranı (CarPlay): kaçırılan yeni plan önerisini yeniden açan gezinme çubuğu düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New plan"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni plan"
+          }
+        }
+      }
+    },
+    "carplay.prompt.stop" : {
+      "comment" : "Araç ekranı (CarPlay): kaçırılan durak uyarısını yeniden açan gezinme çubuğu düğmesi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durak"
+          }
+        }
+      }
+    },
+    "carplay.proposal.arrival" : {
+      "comment" : "Araç ekranı (CarPlay): yeni plan önerisinin kısa alt başlığı. %@ = varış saati.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varış %@"
+          }
+        }
+      }
+    },
+    "carplay.proposal.arrivalDelta" : {
+      "comment" : "Araç ekranı (CarPlay): yeni plan önerisinin orta alt başlığı. %1$@ = varış saati, %2$@ = fark (+12 dk).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival %1$@ (%2$@)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varış %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "carplay.proposal.keep" : {
+      "comment" : "Araç ekranı (CarPlay): yeni plan önerisini reddeden düğme; mevcut planla devam edilir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi değil"
+          }
+        }
+      }
+    },
+    "carplay.stop.arrived.short" : {
+      "comment" : "Araç ekranı (CarPlay): şarj durağına varış uyarısının kısa başlığı (dar ekran).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrived at charging stop"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj durağına varıldı"
+          }
+        }
+      }
+    },
+    "carplay.stop.charging.short" : {
+      "comment" : "Araç ekranı (CarPlay): şarj sürerken uyarının kısa başlığı (dar ekran).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charging"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şarj ediliyor"
           }
         }
       }
