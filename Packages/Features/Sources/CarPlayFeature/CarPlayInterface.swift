@@ -16,7 +16,8 @@ import OnsarjDomain
 /// gezinme çubuğundaki düğmeyle yeniden açılır. Navigasyon yokken araçtan başlatılır: yarım kalan yolculuk, Son
 /// planlar ve Kayıtlı planlar (`CarPlayLauncher`). Bağlantı koparsa navigasyon sürer ve kısa bir uyarı çıkar
 /// (`CarPlayOfflineNotice`); bağlantı gelince eksik yüklenen liste yenilenir. Araçtan ayrılınca `disconnect()`
-/// çağrılır: araçtaki akış kapanır, navigasyon telefonda sürer.
+/// çağrılır: araçtaki akış kapanır, navigasyon telefonda sürer. Gösterge panelindeki düğmeler buraya taşınır
+/// (`CarPlayShortcutRelay`).
 @MainActor
 public final class CarPlayInterface {
     private let interfaceController: CPInterfaceController
@@ -30,6 +31,7 @@ public final class CarPlayInterface {
     private let launcher: CarPlayLauncher
     private let offlineNotice: CarPlayOfflineNotice
     private var connectivityTask: Task<Void, Never>?
+    private let shortcuts: CarPlayShortcutRelay
     private var isOffline = false
     private let stopPrompt: () -> CarPlayStopPrompt?
     private let onEndNavigation: () -> Void
@@ -49,6 +51,7 @@ public final class CarPlayInterface {
     ///   - stopActions: Araçta verilen kararlar; telefondaki navigasyonun aynı işlevleri.
     ///   - launch: Araçtan başlatma (açılış listesi); navigasyon yokken bağlanınca açılır.
     ///   - connectivity: Cihazın bağlantı durumu (`true` bağlı); ilk değer hemen gelir.
+    ///   - shortcuts: Gösterge panelinde basılan düğmeler (Ev, İş, "Planlar"); navigasyon yokken uygulanır.
     public init(
         interfaceController: CPInterfaceController,
         window: CPWindow,
@@ -63,13 +66,15 @@ public final class CarPlayInterface {
         stopPrompt: @escaping () -> CarPlayStopPrompt?,
         stopActions: CarPlayStopActions,
         launch: CarPlayLaunchModel,
-        connectivity: @escaping () -> AsyncStream<Bool>
+        connectivity: @escaping () -> AsyncStream<Bool>,
+        shortcuts: CarPlayShortcutRelay
     ) {
         self.interfaceController = interfaceController
         self.window = window
         self.onEndNavigation = onEndNavigation
         self.remainingTime = remainingTime
         self.stopPrompt = stopPrompt
+        self.shortcuts = shortcuts
         prompter = CarPlayStopPrompter(
             mapTemplate: mapTemplate, interfaceController: interfaceController, actions: stopActions)
         launcher = CarPlayLauncher(model: launch, mapTemplate: mapTemplate, interfaceController: interfaceController)
@@ -89,11 +94,17 @@ public final class CarPlayInterface {
         interfaceController.setRootTemplate(mapTemplate, animated: false, completion: nil)
         observeNavigation()
         if !guidance.isActive { Task { await launch.open() } }
+        listen(connectivity: connectivity)
+    }
+
+    /// Bağlantı durumunu ve gösterge panelindeki düğmeleri dinlemeye başlar.
+    private func listen(connectivity: @escaping () -> AsyncStream<Bool>) {
         connectivityTask = Task { [weak self] in
             for await isConnected in connectivity() {
                 await self?.connectivityDidChange(isConnected: isConnected)
             }
         }
+        shortcuts.onRequest = { [weak self] shortcut in self?.perform(shortcut) }
     }
 
     /// Araçtan ayrıldı: araçtaki akış kapanır, bağlantı izlenmez, harita bırakılır. Navigasyon telefonda sürer;
@@ -101,8 +112,20 @@ public final class CarPlayInterface {
     public func disconnect() {
         connectivityTask?.cancel()
         connectivityTask = nil
+        shortcuts.onRequest = nil
         launcher.model.close()
         window.rootViewController = nil
+    }
+
+    /// Gösterge panelindeki düğme: Ev ya da İş için plan istenir, "Planlar" açılış listesini açar. Navigasyon
+    /// sürerken düğmeler görünmez; arada gelen istek yok sayılır.
+    private func perform(_ shortcut: CarPlayDashboardShortcut) {
+        guard !guidance.isActive else { return }
+        let model = launcher.model
+        switch shortcut {
+        case .place(let entry): Task { await model.select(entry) }
+        case .plans: Task { await model.open() }
+        }
     }
 
     private func connectivityDidChange(isConnected: Bool) async {

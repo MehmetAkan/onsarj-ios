@@ -12,6 +12,13 @@
 	<string>$(ONSARJ_SUPPORT_URL)</string>
 	<key>ONSARJ_TERMS_URL</key>
 	<string>$(ONSARJ_TERMS_URL)</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>CPSupportsDashboardNavigationScene</key>
+		<true/>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<true/>
+	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

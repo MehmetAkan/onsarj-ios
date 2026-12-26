@@ -62,7 +62,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             stopPrompt: { [drive = dependencies.drive] in drive.screen?.decision.map(CarPlayStopPrompt.init) },
             stopActions: .phone(dependencies.drive),
             launch: CarPlayLaunchModel(sources: .app(dependencies)),
-            connectivity: NetworkReachability.updates
+            connectivity: NetworkReachability.updates,
+            shortcuts: CarPlayDashboardSceneDelegate.shortcuts
         )
         Task { await dependencies.startBackend() }
     }

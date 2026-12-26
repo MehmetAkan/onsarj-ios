@@ -3,8 +3,10 @@ import UIKit
 
 /// Uygulama temsilcisi (`OnsarjApp` içinde `@UIApplicationDelegateAdaptor`).
 ///
-/// CarPlay sahnesi burada tanımlanır, `Info.plist`'te değil: proje `Info.plist`'in sahne bölümünü kendisi üretiyor
+/// CarPlay sahneleri (araç ekranı ve gösterge paneli) burada tanımlanır, `Info.plist`'te değil: proje `Info.plist`'in
+/// sahne bölümünü kendisi üretiyor
 /// (`INFOPLIST_KEY_UIApplicationSceneManifest_Generation`) ve dosyaya yazılan sahne tanımı derlemede eziliyor.
+/// `Info.plist`'te yalnızca panelin desteklendiğini söyleyen `CPSupportsDashboardNavigationScene` durur.
 /// Telefon sahnesi SwiftUI'da kalır; ona ad verilmeyen yapılandırma döner, SwiftUI kendi sahne temsilcisini bağlar.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
@@ -13,8 +15,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
-        if connectingSceneSession.role == .carTemplateApplication {
-            configuration.delegateClass = CarPlaySceneDelegate.self
+        switch connectingSceneSession.role {
+        case .carTemplateApplication: configuration.delegateClass = CarPlaySceneDelegate.self
+        case .CPTemplateApplicationDashboardSceneSessionRoleApplication:
+            configuration.delegateClass = CarPlayDashboardSceneDelegate.self
+        default: break
         }
         return configuration
     }

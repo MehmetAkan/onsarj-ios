@@ -62,14 +62,30 @@ public struct CarPlayPlanEntry: Equatable, Sendable, Identifiable {
     public let draft: RouteDraft
     /// Plan kayıtlı girdiden hesaplanacaksa kaydın kimliği (telefondaki `SavedPlanLaunch` ile aynı kural).
     public let savedPlanID: SavedPlan.ID?
+    /// Satır Ev ya da İş ise türü (simgesi buna göre); diğer satırlarda `nil`.
+    public let shortcut: CarPlayShortcutPlace?
 
-    public init(id: String, title: String, detail: String?, draft: RouteDraft, savedPlanID: SavedPlan.ID?) {
+    public init(
+        id: String,
+        title: String,
+        detail: String?,
+        draft: RouteDraft,
+        savedPlanID: SavedPlan.ID?,
+        shortcut: CarPlayShortcutPlace? = nil
+    ) {
         self.id = id
         self.title = title
         self.detail = detail
         self.draft = draft
         self.savedPlanID = savedPlanID
+        self.shortcut = shortcut
     }
+}
+
+/// Açılış listesinin ve gösterge paneli düğmelerinin kısayolları: Ev ve İş.
+public enum CarPlayShortcutPlace: Equatable, Sendable {
+    case home
+    case work
 }
 
 /// Araçtan plan başlatılamayan durum; liste yerine kısa bir açıklama gösterilir. Apple'ın kuralı gereği metin

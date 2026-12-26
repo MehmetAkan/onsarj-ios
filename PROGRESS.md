@@ -133,6 +133,67 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 151 — CarPlay 7. adım: gösterge paneli (küçük harita, sıradaki dönüş, kısayollar)
+2026-12-26
+
+**Ne yapıldı**
+- Gösterge paneli (CarPlay Dashboard) sahnesi eklendi. `Info.plist` sahne bildirimine `CPSupportsDashboardNavigationScene`
+  ve `UIApplicationSupportsMultipleScenes` yazıldı (proje sahibinin izniyle; Xcode'un ürettiği bildirimle birleşiyor,
+  derlenen `Info.plist`'te ikisi de var). Sahne `AppDelegate`'te bağlanıyor (`CarPlayDashboardSceneDelegate`).
+- Küçük harita (`CarPlayDashboardMapView`, CarPlayKit): navigasyon sürerken navigasyon haritası (rota, konum,
+  takip kamerası), yokken kullanıcının konumu. Dokunulmaz, yalnızca harita çizer; istasyon katmanı çizilmez (küçük
+  alanda okunmuyor, üç harita birlikteyken yükü azaltır).
+- Sıradaki dönüş: paneldeki kartı Apple, araç ekranının navigasyon oturumundaki manevradan çiziyor (`CarPlayGuidance`,
+  açık/koyu simge zaten iki sürümlü). Ayrı kod gerekmedi.
+- Navigasyon yokken en çok iki kısayol düğmesi (`CarPlayDashboardShortcut`): Ev ve İş kayıtlıysa onlar, yer kalırsa
+  açılış listesini açan "Planlar". Misafir ya da konum izni yoksa düğme yok, yalnızca harita. Düğmeye basılınca CarPlay
+  onsarj'ı tam ekrana getiriyor; istek araç ekranına taşınıyor (`CarPlayShortcutRelay`) ve Ev/İş için plan isteniyor.
+  Araç ekranı henüz bağlı değilse istek bekliyor. Düğmeler bağlanınca ve her navigasyon bitişinde yenileniyor.
+- Telefon yeniden başlayıp kilidi hiç açılmamışsa panel bağımlılıklara dokunmuyor, kilit açılınca kuruluyor (6. adımla
+  aynı kural).
+- Ev ve İş satırları artık türleriyle işaretli (`CarPlayPlanEntry.shortcut`); kimlik ön ekine bakılmıyor.
+
+**Dosyalar**
+- Yeni:
+  - `App/Scenes/CarPlayDashboardSceneDelegate.swift`
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayDashboard.swift`
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayDashboardShortcut.swift`
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayShortcutRelay.swift`
+  - `Packages/MapboxKit/Sources/CarPlayKit/CarPlayDashboardMapModel.swift`
+  - `Packages/MapboxKit/Sources/CarPlayKit/CarPlayDashboardMapView.swift`
+  - `Packages/Features/Tests/FeaturesTests/CarPlayDashboardTests.swift`
+- Değişen:
+  - `App/Support/Info.plist` (iki anahtar)
+  - `App/AppDelegate.swift` (panel sahnesi)
+  - `App/Scenes/CarPlaySceneDelegate.swift`, `App/Scenes/CarPlayLaunchBridge.swift`
+  - `CarPlayFeature/CarPlayInterface.swift` (panel düğmelerini uygular), `CarPlayLaunchEntries.swift` (`shortcut`)
+  - `CarPlayKit/CarPlayMapViewController.swift` (araç ekranı ve panel için ortak), `CarPlayMapModel.swift`
+
+**Kararlar**
+- Navigasyon yokken panelde: konum haritası ve Ev, İş ya da "Planlar" düğmeleri (ajanın kararı; yeni metin yok, mevcut
+  anahtarlar kullanıldı). Panelde istasyon gösterilmiyor.
+- Araç kadranı (instrument cluster) ikinci sürümde kalıyor; `CPSupportsInstrumentClusterNavigationScene` eklenmedi.
+- Proje dosyası, Package.swift ve xcconfig değişmedi.
+
+**Doğrulama**
+- `verify.sh quick` (Adım 146'nın üstünde, `79c6b44`): geçti; Features'ta değişen 5 grupta 36 test.
+  `lint 0:04 · build 0:24 · tests(Features) 0:30 · toplam 1:00`
+- `verify.sh ui CarPlayLaunchPresentationTests CarPlayStopActionsTests`: 10 test geçti (`build 0:14 · ui 2:30 · toplam 2:45`).
+- Derlenen `Info.plist`'te `CPSupportsDashboardNavigationScene` ve `UIApplicationSupportsMultipleScenes` var.
+- Paneli simülatörde göremedim: Xcode 27'nin Device Hub'ında CarPlay penceresi yok (önceki adımlar Debug'daki araç
+  önizlemesiyle denendi). Panelin görünümü ve telefon, araç ekranı ve panelin aynı anda harita çizmesinin yükü araçta
+  ölçülecek (deneme listesinde); simülatör Mac'in grafik işlemcisini kullandığı için oradaki ölçüm yol göstermez.
+
+**Bilinen eksikler**
+- Panel otomatik ya da simülatörde denenemiyor; düğmelerin mantığı ve aktarımı birim testinde. Görünüm ve yük araçta
+  denenecek (araç deneme listesine "Gösterge paneli" bölümü eklendi). Yük fazla çıkarsa ilk seçenek panel haritasının
+  kare hızını düşürmek.
+
+**Sıradaki adım**
+- 8. adım: gerçek araçta deneme (araç deneme listesi), sonra yayın.
+
+---
+
 ## Adım 146 — Ana harita ilk açıldığında konum ve bildirim izni (iki sayfalı açıklama)
 2026-12-26 · CarPlay adımlarından (147–150) sonra işlendi
 

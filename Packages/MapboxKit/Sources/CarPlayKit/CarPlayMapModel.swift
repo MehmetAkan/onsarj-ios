@@ -50,12 +50,7 @@ public final class CarPlayMapModel {
         self.navigation = navigation
         self.locationUpdates = locationUpdates
         stationFeed = StationFeed(repository: stationRepository)
-        camera = MapCamera(
-            initialRegion: initialRegion.map {
-                MapCamera.Region(
-                    west: $0.southWest.longitude, south: $0.southWest.latitude,
-                    east: $0.northEast.longitude, north: $0.northEast.latitude)
-            })
+        camera = MapCamera(initialRegion: initialRegion.map(MapCamera.Region.init))
     }
 
     /// Konum akışını dinler; harita göründüğü sürece çalışır.
