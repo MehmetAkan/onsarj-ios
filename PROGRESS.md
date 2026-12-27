@@ -133,6 +133,47 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 156 — CarPlay cihaz denemesi ve tanı günlükleri (gösterge paneli, Planlar düğmesi)
+2026-12-27
+
+**Ne yapıldı**
+- Tanı için `Log` satırları eklendi (kişisel veri yok): gösterge paneli sahnesi bağlandı / kuruldu / bağlantı kesildi,
+  panele verilen kısayol sayısı, "Planlar düğmesine basıldı", açılış listesi sunuldu ve "liste açık sayılıyor ama ekranda
+  değil" hatası. Hepsi kalıcıdır; panel sorunu araçta çözülene kadar tek kanıt kaynağıdır.
+- iPhone (Debug, 1.0 (5)) + CarPlay Simulator'da deneme: açılış listesi, Planlar (navigasyon öncesi ve sonrası),
+  Ev'e navigasyon başlat, manevra değişimi (uygulama arka plandayken), "Navigasyonu bitir?" uyarısı, bitir. Yeni çökme
+  kaydı yok; süreç baştan sona aynı (pid 13749).
+- "Planlar düğmesi tepki vermiyor" bulgusu uygulamadan değil simülatörden: CarPlay Simulator penceresi odakta değilken ilk
+  tıklama pencereye gidiyor. Pencere odaktayken her basış günlükte görünüyor ve liste açılıyor.
+- Manevra kartı koyu temada `#2A2A2D` zeminle, beyaz yazıyla çıkıyor (Adım 154).
+
+**Dosyalar**
+- Değişen: `App/Scenes/CarPlayDashboardSceneDelegate.swift`, `Packages/Features/Sources/CarPlayFeature/CarPlayDashboard.swift`,
+  `Packages/Features/Sources/CarPlayFeature/CarPlayInterface.swift`, `Packages/Features/Sources/CarPlayFeature/CarPlayLauncher.swift`
+
+**Kararlar**
+- Yok.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Features 47/47 ✓; `lint 0:04 · build 0:13 · tests(Features) 1:00 · toplam 1:17`.
+- Cihaz denemesi yukarıdaki gibi; ekran görüntüleri depoya girmeyen `.tmp-carplay-shots/` klasöründe.
+
+**Bilinen eksikler**
+- **Cihazda denenmedi:** açık tema kart rengi, kilitliyken bağlanma, yeniden başlatıp kilidi açmadan bağlanma, gerçek
+  araçta gösterge paneli, durak uyarısı.
+- Gösterge paneli: Info.plist bildirimi ve `carplay-maps` yetkisi doğru, ama simülatörde panel sahnesi hiç bağlanmıyor
+  ("Gösterge paneli bağlandı" satırı yok); karolarda yalnızca uygulama simgesi var. Aynı ekrandaki ses uygulaması da yalnızca
+  simgeyle görünüyor; simülatör sınırı olabilir. Gerçek araçta günlükle denenecek.
+- Açık tema kartı cihazda görülmedi: CarPlay "Otomatik" görünümde gece saatinde koyu kalıyor; açık değer birim testiyle
+  doğrulandı (`CarPlayGuidanceBackgroundTests`).
+- Durak uyarısı denenemedi (şarj durağına yaklaşmak gerekiyor).
+- Kilitliyken bağlanma ve yeniden başlatıp kilidi açmadan bağlanma (Adım 155) proje sahibinin denemesine kaldı.
+
+**Sıradaki adım**
+- Araçta: gösterge paneli günlüğü, gündüz açık tema kartı, kilitliyken bağlanma.
+
+---
+
 ## Adım 155 — CarPlay: kilitli telefonda araç ekranı ve panel beklemiyor (ilk kilit açılışı Keychain'le)
 2026-12-27
 

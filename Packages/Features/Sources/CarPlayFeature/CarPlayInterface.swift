@@ -5,6 +5,7 @@ import DesignSystem
 import Localization
 import NavigationEngine
 import Observation
+import OnsarjCore
 import OnsarjDomain
 
 /// Araç ekranının kökü: taban görünümde harita, üstünde Apple'ın harita şablonu (`CPMapTemplate`) ve düğmeleri.
@@ -235,6 +236,7 @@ public final class CarPlayInterface {
     /// Açılış listesini açar (navigasyon yokken).
     private var plansButton: CPBarButton {
         CPBarButton(title: CarPlayLaunchText.title) { [weak self] _ in
+            Log(.navigation).notice("Araç: Planlar düğmesine basıldı.")
             guard let model = self?.launcher.model else { return }
             Task { await model.open() }
         }

@@ -1,6 +1,7 @@
 import CarPlay
 import MapKit
 import Observation
+import OnsarjCore
 import OnsarjDomain
 
 /// Araçtan başlatma akışını (`CarPlayLaunchModel`) Apple'ın şablonlarıyla gösterir: açılış listesi
@@ -95,9 +96,15 @@ final class CarPlayLauncher {
         let empty = emptyText(for: phase)
         template.emptyViewTitleVariants = empty.map { [$0.title] } ?? []
         template.emptyViewSubtitleVariants = empty.map { [$0.message] } ?? []
-        guard list == nil else { return }
+        guard list == nil else {
+            if !interfaceController.templates.contains(where: { $0 === template }) {
+                Log(.navigation).error("Araç: açılış listesi açık sayılıyor ama ekranda değil; yeniden sunulmadı.")
+            }
+            return
+        }
         list = template
         interfaceController.pushTemplate(template, animated: true, completion: nil)
+        Log(.navigation).notice("Araç: açılış listesi sunuldu.")
     }
 
     private func sections(for phase: CarPlayLaunchModel.Phase) -> [CPListSection] {

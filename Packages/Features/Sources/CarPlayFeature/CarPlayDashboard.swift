@@ -3,6 +3,7 @@ import CarPlayKit
 import CoreLocation
 import NavigationEngine
 import Observation
+import OnsarjCore
 import OnsarjDomain
 import UIKit
 
@@ -87,6 +88,7 @@ public final class CarPlayDashboard {
 
     private func show(_ shortcuts: [CarPlayDashboardShortcut]) {
         let scale = window.traitCollection.displayScale
+        Log(.navigation).notice("Gösterge paneli kısayol düğmeleri verildi: \(shortcuts.count).")
         controller.shortcutButtons = shortcuts.map { shortcut in
             CPDashboardButton(
                 titleVariants: [shortcut.title], subtitleVariants: shortcut.subtitle.map { [$0] } ?? [],

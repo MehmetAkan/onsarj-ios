@@ -22,6 +22,7 @@ final class CarPlayDashboardSceneDelegate: UIResponder, CPTemplateApplicationDas
         didConnect dashboardController: CPDashboardController,
         to window: UIWindow
     ) {
+        Log(.navigation).notice("Gösterge paneli bağlandı.")
         guard FirstUnlockState.hasOccurred() else {
             Log(.navigation).notice("Gösterge paneli bağlandı; telefonun kilidi hiç açılmamış, bekleniyor.")
             unlockWait = Task { [weak self] in
@@ -49,6 +50,7 @@ final class CarPlayDashboardSceneDelegate: UIResponder, CPTemplateApplicationDas
             sources: .app(dependencies),
             relay: Self.shortcuts
         )
+        Log(.navigation).notice("Gösterge paneli kuruldu.")
     }
 
     func templateApplicationDashboardScene(
@@ -56,6 +58,7 @@ final class CarPlayDashboardSceneDelegate: UIResponder, CPTemplateApplicationDas
         didDisconnect dashboardController: CPDashboardController,
         from window: UIWindow
     ) {
+        Log(.navigation).notice("Gösterge panelinin bağlantısı kesildi.")
         unlockWait?.cancel()
         unlockWait = nil
         dashboard?.disconnect()
