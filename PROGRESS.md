@@ -133,6 +133,43 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 155 — CarPlay: kilitli telefonda araç ekranı ve panel beklemiyor (ilk kilit açılışı Keychain'le)
+2026-12-27
+
+**Ne yapıldı**
+- Bulgu doğrulandı: `CarPlaySceneDelegate` ve `CarPlayDashboardSceneDelegate`, arayüzü kurmadan önce
+  `UIApplication.isProtectedDataAvailable`'a bakıyordu (Adım 150 "ilk kilit"). Bu değer `complete` koruma sınıfını izler;
+  parolalı telefonda yalnızca açılıştan sonra değil, **her** kilitlenmeden birkaç saniye sonra `false` olur. Telefon
+  kilitliyken araca bağlanınca araç ekranı "kilidi açın" uyarısında, panel boş kalıyordu; sürüşteki en sık durum.
+- Kilitliyken gereken veri okunabiliyor: Keychain kayıtları `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`
+  (`KeychainStore`), GRDB dosyası (`LocalDatabase`, koruma sınıfı verilmemiş), `UserDefaults` ve Mapbox önbelleği iOS'un
+  varsayılanı `completeUntilFirstUserAuthentication` ile; yetkilerde `default-data-protection` yok. Koruma sınıfı
+  düşürülmedi.
+- Yeni `Storage/FirstUnlockState.hasOccurred()`: aynı sınıftaki bir Keychain kaydını okur, yoksa yazar; yalnızca
+  `errSecInteractionNotAllowed` (açılıştan beri kilit hiç açılmadı) `false` verir. İki sahne temsilcisi
+  `isProtectedDataAvailable` yerine bunu kullanır; kilit açılışı bildiriminden sonra da bununla yeniden bakılır.
+
+**Dosyalar**
+- Eklenen: `Packages/Core/Sources/Storage/FirstUnlockState.swift`, `Packages/Core/Tests/CoreTests/FirstUnlockStateTests.swift`
+- Değişen: `App/Scenes/CarPlaySceneDelegate.swift`, `App/Scenes/CarPlayDashboardSceneDelegate.swift`
+
+**Kararlar**
+- Beklenmeyen Keychain hatasında `true`: araç ekranı sonsuza dek beklemez; okuma hatasını asıl servis ele alır.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core 87 ✓ (yeni 2 test); `lint 0:04 · build 0:17 · tests(Core) 0:04 · toplam 0:27`.
+- Kilit açıkken araç ekranı bağlandı (Adım 156). **Kilitliyken bağlanma cihazda denenmedi. Yeniden başlatıp kilidi
+  açmadan bağlanma cihazda denenmedi.**
+
+**Bilinen eksikler**
+- Açılıştan önceki durum (`errSecInteractionNotAllowed`) yalnızca birim testinde karar olarak sınandı; gerçek cihazda
+  yeniden başlatma ile denenecek.
+
+**Sıradaki adım**
+- Cihaz denemesi: kilitliyken bağlanma, yeniden başlatıp kilidi açmadan bağlanma; gösterge paneli neden boş.
+
+---
+
 ## Adım 154 — CarPlay manevra kartı zemini (kırmızı yerine açık gri)
 2026-12-27
 

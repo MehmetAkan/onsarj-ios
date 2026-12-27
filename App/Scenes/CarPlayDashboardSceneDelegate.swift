@@ -2,6 +2,7 @@ import CarPlay
 import CarPlayFeature
 import LocationKit
 import OnsarjCore
+import Storage
 import UIKit
 
 /// Gösterge panelinin (CarPlay Dashboard) sahnesi (`Info.plist`'teki `UISceneConfigurations` bağlar; bkz.
@@ -21,12 +22,12 @@ final class CarPlayDashboardSceneDelegate: UIResponder, CPTemplateApplicationDas
         didConnect dashboardController: CPDashboardController,
         to window: UIWindow
     ) {
-        guard UIApplication.shared.isProtectedDataAvailable else {
+        guard FirstUnlockState.hasOccurred() else {
             Log(.navigation).notice("Gösterge paneli bağlandı; telefonun kilidi hiç açılmamış, bekleniyor.")
             unlockWait = Task { [weak self] in
                 let unlocked = NotificationCenter.default.notifications(
                     named: UIApplication.protectedDataDidBecomeAvailableNotification)
-                for await _ in unlocked where UIApplication.shared.isProtectedDataAvailable {
+                for await _ in unlocked where FirstUnlockState.hasOccurred() {
                     self?.connect(dashboardController, window: window)
                     return
                 }

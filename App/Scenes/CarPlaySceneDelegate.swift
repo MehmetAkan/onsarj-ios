@@ -3,6 +3,7 @@ import CarPlayFeature
 import LocationKit
 import NavigationFeature
 import OnsarjCore
+import Storage
 import UIKit
 
 /// Araç ekranının sahnesi. `Info.plist`'teki `UISceneConfigurations` bu sınıfı araç rolüne bağlar; kodla bağlamak
@@ -22,7 +23,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         didConnect interfaceController: CPInterfaceController,
         to window: CPWindow
     ) {
-        guard UIApplication.shared.isProtectedDataAvailable else {
+        guard FirstUnlockState.hasOccurred() else {
             waitForFirstUnlock(templateApplicationScene, interfaceController: interfaceController, window: window)
             return
         }
@@ -39,7 +40,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         unlockWait = Task { [weak self] in
             let unlocked = NotificationCenter.default.notifications(
                 named: UIApplication.protectedDataDidBecomeAvailableNotification)
-            for await _ in unlocked where UIApplication.shared.isProtectedDataAvailable {
+            for await _ in unlocked where FirstUnlockState.hasOccurred() {
                 self?.connect(scene, interfaceController: interfaceController, window: window)
                 return
             }
