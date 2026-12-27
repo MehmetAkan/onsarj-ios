@@ -133,6 +133,57 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 153 — CarPlay navigasyon başlarken çökme düzeltmesi (bildirim soruları ana iş parçacığı dışında)
+2026-12-27
+
+**Ne yapıldı**
+- Telefondan alınan kayıt (2026-12-27 02:16, derleme 3): CarPlay'de navigasyon başlarken `EXC_BREAKPOINT`.
+  `CPMapTemplate startNavigationSessionForTrip` → `CPNavigationSession setUpcomingManeuvers` → `_postBannerIfNecessaryForManeuver`
+  → `CarPlayMapTemplateHandler.mapTemplate(_:shouldShowNotificationFor:)` CarPlay'in XPC yanıt kuyruğunda çağrılıyor;
+  sınıf `@MainActor` olduğundan Swift 6 yalıtım denetimi (`dispatch_assert_queue`) uygulamayı durduruyordu.
+- Yalnızca sabit `true` dönen üç bildirim sorusu `nonisolated` yapıldı: iki `shouldShowNotificationFor` (manevra,
+  durak uyarısı) ve `shouldUpdateNotificationFor`. Duruma dokunmadıkları için ek önlem gerekmiyor; nedeni dosyada yazılı.
+- Kuyruğu belgelenmemiş beş geri çağrı yeni `CarPlayCallbackHop` ile korundu: `templateDidDisappear` (koşulsuz
+  `MainActor.assumeIsolated` kaldırıldı), `CarPlayStopPrompter` içindeki `dismissNavigationAlert` tamamlama bloğu,
+  `mapTemplateDidCancelNavigation`, `mapTemplate(_:didDismiss:dismissalContext:)`, `mapTemplate(_:startedTrip:using:)`.
+  Yardımcı ana iş parçacığında işi anında yapar (yalnızca `Thread.isMainThread` denetiminden sonra `assumeIsolated`),
+  başka kuyrukta ana aktöre sıraya koyar; böylece bugünkü davranış ve işlem sırası değişmez.
+- Birim testleri (8): üç bildirim sorusu arka planda çökmeden yanıtlanır; yardımcı ve üç araç geri çağrısı ana iş
+  parçacığında eşzamanlı çalışır; şablon kalkması, tamamlama bloğu, araçtan iptal, uyarı kapanması ve yolculuk
+  başlatma arka plandan gelince iş ana iş parçacığında yapılır.
+- Adım 152'den sonra çalışma klasöründe `INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO` satırları
+  silinmiş (sürüm numarası 5'e çıkarılırken Xcode varsayılana eşit ayarı kaldırdı). Ayar tanımsızken etkin değer üretim
+  kapalı demek: `-showBuildSettings` ayarı listelemiyor, derlenmiş Debug `Info.plist`'i ve 1.0 (5) arşivi Adım 152'deki
+  sahne tanımıyla birebir aynı. Etkisi yok. Bu değişikliğe bu adımda dokunulmadı.
+
+**Dosyalar**
+- Değişen: `Packages/Features/Sources/CarPlayFeature/CarPlayMapTemplateHandler.swift`,
+  `Packages/Features/Sources/CarPlayFeature/CarPlayStopPrompter.swift`
+- Eklenen: `Packages/Features/Sources/CarPlayFeature/CarPlayCallbackHop.swift`,
+  `Packages/Features/Tests/FeaturesTests/CarPlayNotificationIsolationTests.swift`
+
+**Kararlar**
+- CarPlay'in ana iş parçacığı dışından çağırabildiği temsilci metotları `nonisolated` yazılır; durum gerekiyorsa
+  ana aktöre açıkça geçilir (`MainActor.assumeIsolated` değil).
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Features testleri 44/44 ✓ (yeni sekiz test dahil);
+  `lint 0:04 · build 0:11 · tests(Features) 1:06 · toplam 1:22`.
+- Cihazda / CarPlay Simulator'da navigasyon başlatma denemesi yapılmadı (cihaz başka işte kullanımda).
+
+**Bilinen eksikler**
+- Korunmayanlar (tarama sonucu): kaydırma/yakınlaştırma hareketleri ve `CPListItem`/`CPBarButton`/`CPMapButton`/
+  `CPAlertAction` dokunma işleyicileri kullanıcı girdisi olarak ana kuyruktan geliyor (Adım 147–151 cihaz denemeleri).
+- Cihazda ve CarPlay Simulator'da navigasyon başlatıp bitirme denemesi bekliyor.
+- Sahne temsilcileri (`CarPlaySceneDelegate`, `CarPlayDashboardSceneDelegate`) UIKit sahne yaşam döngüsünde ana
+  iş parçacığında çağrılır; risk yok.
+
+**Sıradaki adım**
+- Geliştirme derlemesiyle CarPlay Simulator'da navigasyonu başlatıp bitirme; şüpheli listedeki metotların
+  hangi kuyrukta çağrıldığının gözlenmesi; sonra 1.0 (6).
+
+---
+
 ## Adım 152 — CarPlay açılışta çökme düzeltmesi (sahne temsilcileri Info.plist'ten)
 2026-12-27
 

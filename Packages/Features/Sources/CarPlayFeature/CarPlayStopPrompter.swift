@@ -70,10 +70,12 @@ final class CarPlayStopPrompter {
             mapTemplate.present(navigationAlert: alert, animated: true)
             return
         }
-        mapTemplate.dismissNavigationAlert(animated: false) { [weak self] _ in
+        // Tamamlama bloğu CarPlay'in kendi kuyruğundan gelebilir; iş ana aktöre taşınır.
+        let presentReplacement = CarPlayCallbackHop.completion { [weak self] in
             guard let self, self.alert === alert else { return }
             mapTemplate.present(navigationAlert: alert, animated: true)
         }
+        mapTemplate.dismissNavigationAlert(animated: false, completion: presentReplacement)
     }
 
     private func refresh(with prompt: CarPlayStopPrompt) {

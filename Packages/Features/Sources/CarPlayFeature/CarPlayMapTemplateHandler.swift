@@ -63,15 +63,23 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate, CPInterf
         screen.model.zoomGestureChanged(scale: scale)
     }
 
-    func mapTemplateDidCancelNavigation(_ mapTemplate: CPMapTemplate) {
-        onNavigationCancelled()
+    /// Bu ve aşağıdaki iki geri çağrının kuyruğunu CarPlay belirtmez; iş ana aktöre taşınır (`CarPlayCallbackHop`).
+    nonisolated func mapTemplateDidCancelNavigation(_ mapTemplate: CPMapTemplate) {
+        CarPlayCallbackHop.run { [weak self] in self?.onNavigationCancelled() }
     }
 
-    func mapTemplate(_ mapTemplate: CPMapTemplate, shouldShowNotificationFor maneuver: CPManeuver) -> Bool {
+    // MARK: - Arka plan bildirimleri
+    //
+    // CarPlay bu üç soruyu ana iş parçacığında sormaz: ör. `CPNavigationSession.upcomingManeuvers` atanınca yanıt,
+    // CarPlay'in XPC yanıt kuyruğundan gelir. Sınıf `@MainActor` olduğundan yalıtılmış bir metot orada Swift 6'nın
+    // çalışma zamanı denetimine takılıp uygulamayı durdurur (EXC_BREAKPOINT, 2026-12-27). Bu yüzden `nonisolated`
+    // tutulur ve hiçbir duruma dokunmaz; yanıt her zaman sabittir.
+
+    nonisolated func mapTemplate(_ mapTemplate: CPMapTemplate, shouldShowNotificationFor maneuver: CPManeuver) -> Bool {
         true
     }
 
-    func mapTemplate(
+    nonisolated func mapTemplate(
         _ mapTemplate: CPMapTemplate,
         shouldUpdateNotificationFor maneuver: CPManeuver,
         with travelEstimates: CPTravelEstimates
@@ -79,27 +87,33 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate, CPInterf
         true
     }
 
-    func mapTemplate(
+    nonisolated func mapTemplate(
         _ mapTemplate: CPMapTemplate, shouldShowNotificationFor navigationAlert: CPNavigationAlert
     ) -> Bool {
         true
     }
 
-    func mapTemplate(
+    nonisolated func mapTemplate(
         _ mapTemplate: CPMapTemplate,
         didDismiss navigationAlert: CPNavigationAlert,
         dismissalContext: CPNavigationAlert.DismissalContext
     ) {
-        onAlertDismissed(navigationAlert)
+        nonisolated(unsafe) let alert = navigationAlert
+        CarPlayCallbackHop.run { [weak self] in self?.onAlertDismissed(alert) }
     }
 
     // MARK: - Araçtan başlatma
 
-    func mapTemplate(_ mapTemplate: CPMapTemplate, startedTrip trip: CPTrip, using routeChoice: CPRouteChoice) {
-        onTripStarted(routeChoice)
+    nonisolated func mapTemplate(
+        _ mapTemplate: CPMapTemplate, startedTrip trip: CPTrip, using routeChoice: CPRouteChoice
+    ) {
+        nonisolated(unsafe) let choice = routeChoice
+        CarPlayCallbackHop.run { [weak self] in self?.onTripStarted(choice) }
     }
 
+    /// CarPlay bunu hangi kuyrukta çağıracağını belirtmez; iş ana aktöre taşınır (`CarPlayCallbackHop`).
     nonisolated func templateDidDisappear(_ aTemplate: CPTemplate, animated: Bool) {
-        MainActor.assumeIsolated { onTemplateDisappeared(aTemplate) }
+        nonisolated(unsafe) let template = aTemplate
+        CarPlayCallbackHop.run { [weak self] in self?.onTemplateDisappeared(template) }
     }
 }
