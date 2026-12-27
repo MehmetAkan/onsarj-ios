@@ -83,6 +83,7 @@ public final class CarPlayInterface {
             navigation: navigation, stationRepository: stationRepository, locationUpdates: locationUpdates,
             initialRegion: initialRegion)
         mapViewController = CarPlayMapViewController(model: screen.model, contentStyle: contentStyle)
+        mapTemplate.guidanceBackgroundColor = CarPlayGuidanceBackground.color(for: contentStyle)
         templateHandler = CarPlayMapTemplateHandler(screen: screen)
         let scale = interfaceController.carTraitCollection.displayScale
         guidance = CarPlayGuidance(mapTemplate: mapTemplate) { kind in
@@ -162,6 +163,7 @@ public final class CarPlayInterface {
     /// Aracın açık/koyu teması değişti.
     public func contentStyleDidChange(_ contentStyle: UIUserInterfaceStyle) {
         mapViewController.contentStyle = contentStyle
+        mapTemplate.guidanceBackgroundColor = CarPlayGuidanceBackground.color(for: contentStyle)
     }
 
     // MARK: - Navigasyon

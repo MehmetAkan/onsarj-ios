@@ -133,6 +133,45 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 154 — CarPlay manevra kartı zemini (kırmızı yerine açık gri)
+2026-12-27
+
+**Ne yapıldı**
+- Araçta navigasyondaki manevra kartı kırmızı görünüyordu: `CPMapTemplate.guidanceBackgroundColor` hiç atanmamıştı,
+  rengi CarPlay seçiyordu. Proje sahibinin isteği: "opak beyaz gri".
+- Yeni anlamsal token `Theme.carGuidanceSurface`: açık `Palette.gray100` (#F5F5F6), koyu `Palette.ink2` (#2A2A2D,
+  gece göz almayan nötr koyu gri). Ayrı token, telefondaki kartları etkilemeden yalnız araçta değiştirilebilsin diye.
+- `CarPlayGuidanceBackground.color(for:)` token'ı aracın o anki temasına çözüp opak `UIColor` verir; `CarPlayInterface`
+  kurulurken ve `contentStyleDidChange`'de şablona atanır. SDK başlığında dinamik rengin temaya göre çözüleceği
+  yazmadığı için çözülmüş renk atanır ve tema değişince yenilenir.
+- SDK başlığına göre (CarPlay.framework `CPMapTemplate.h`, `CPManeuver.h`): CarPlay saydamlığı yok sayar, renk karşıtlık
+  şartını sağlamazsa kendi rengine döner, yazı rengini zemine göre kendisi ayarlar. `symbolImage`'ın açık/koyu
+  sürümleri "açık zemin / koyu zemin" için kullanılır; manevra oku zaten `UIImageAsset` ile iki sürümlü
+  (`CarPlayButtonImage`: açıkta `textPrimary` koyu, koyuda beyaz), değişiklik gerekmedi.
+- Navigasyon uyarıları (`CPNavigationAlert`, durak uyarısı) bu renkten etkilenmez: başlıkta renk özelliği yok, zeminini
+  sistem çizer. Yolculuk tahmini paneli (`tripEstimateStyle`) ayrı; ona dokunulmadı.
+
+**Dosyalar**
+- Değişen: `Packages/Core/Sources/DesignSystem/SemanticColors.swift`, `Packages/Features/Sources/CarPlayFeature/CarPlayInterface.swift`
+- Eklenen: `Packages/Features/Sources/CarPlayFeature/CarPlayGuidanceBackground.swift`,
+  `Packages/Features/Tests/FeaturesTests/CarPlayGuidanceBackgroundTests.swift`
+
+**Kararlar**
+- Koyu tema değeri (`ink2`) öneridir; proje sahibi araçta görüntüyle onaylayacak. Değişiklik tek satır (token).
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core 85 ✓, Features 47/47 ✓ (yeni 3 test: açık/koyu çözüm ve opaklık, belirsiz
+  temada açık, okun iki sürümü); `lint 0:05 · build 0:38 · tests(Core) 0:14 · tests(Features) 1:28 · toplam 2:26`.
+- Cihazda (Adım 156): koyu tema kartı doğru (`#2A2A2D`, beyaz yazı). **Açık tema kart rengi cihazda denenmedi.**
+
+**Bilinen eksikler**
+- CarPlay rengi "karşıtlık şartını sağlamıyor" sayarsa kendi rengine döner; araçta görülmeden kesinleşmez.
+
+**Sıradaki adım**
+- Cihazda açık ve koyu temada kart görüntüsü; ardından CarPlay kilit kontrolü incelemesi.
+
+---
+
 ## Adım 153 — CarPlay navigasyon başlarken çökme düzeltmesi (bildirim soruları ana iş parçacığı dışında)
 2026-12-27
 

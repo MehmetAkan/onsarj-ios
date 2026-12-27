@@ -345,6 +345,13 @@ public enum Theme {
     /// Renkli simge karosunun (`IconTile`) üzerindeki simge.
     public static let onIconTile = Color(light: .white, dark: .white)
 
+    // MARK: - CarPlay
+
+    /// Araç ekranında navigasyon sırasındaki manevra kartının zemini (`CPMapTemplate.guidanceBackgroundColor`).
+    /// Opak olmalı (CarPlay saydamlığı yok sayar). Açık temada beyaza yakın açık gri; koyu temada gece göz almayan nötr
+    /// koyu gri. Yazı rengini CarPlay zemine göre kendisi seçer; manevra okunun açık/koyu sürümünü de zemine göre alır.
+    public static let carGuidanceSurface = Color(light: Palette.gray100, dark: Palette.ink2)
+
     // MARK: - Kayıt ve profil başlığı
 
     /// Sayfa başındaki marka deseni (`BrandPatternBackdrop`); zeminden bir basamak koyu, aşağı doğru solar.
