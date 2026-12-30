@@ -1,4 +1,5 @@
 import CarPlay
+import DesignSystem
 import MapKit
 import Observation
 import OnsarjCore
@@ -132,7 +133,7 @@ final class CarPlayLauncher {
         }
         if !entries.shortcuts.isEmpty { sections.append(section(entries.shortcuts, header: nil)) }
         if !entries.recent.isEmpty {
-            sections.append(section(entries.recent, header: CarPlayLaunchText.recentSection))
+            sections.append(section(entries.recent, header: CarPlayLaunchText.recentSection, icon: .history))
         }
         if !entries.saved.isEmpty {
             sections.append(section(entries.saved, header: CarPlayLaunchText.savedSection))
@@ -143,7 +144,7 @@ final class CarPlayLauncher {
 
     /// Diğer kayıtlı yerleri açan tek satır.
     private var placesRow: CPListSection {
-        let item = CPListItem(text: CarPlayLaunchText.placesTitle, detailText: nil)
+        let item = CPListItem(text: CarPlayLaunchText.placesTitle, detailText: nil, image: image(.place))
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
             self?.model.showPlaces()
@@ -156,7 +157,8 @@ final class CarPlayLauncher {
         hidePreview()
         popAbove(placesList)
         guard placesList == nil else { return }
-        let template = CPListTemplate(title: CarPlayLaunchText.placesTitle, sections: [section(places, header: nil)])
+        let template = CPListTemplate(
+            title: CarPlayLaunchText.placesTitle, sections: [section(places, header: nil, icon: .place)])
         placesList = template
         interfaceController.pushTemplate(template, animated: true, completion: nil)
     }
@@ -171,9 +173,11 @@ final class CarPlayLauncher {
         interfaceController.pop(to: template, animated: true, completion: nil)
     }
 
-    private func section(_ entries: [CarPlayPlanEntry], header: String?) -> CPListSection {
+    /// - Parameter icon: Satırların simgesi; Ev ve İş kendi simgesini taşır, `nil` ise simge yok (Kayıtlı planlar).
+    private func section(_ entries: [CarPlayPlanEntry], header: String?, icon: AppIcon? = nil) -> CPListSection {
         let items = entries.map { entry in
-            let item = CPListItem(text: entry.title, detailText: entry.detail)
+            let rowIcon = Self.icon(for: entry.shortcut) ?? icon
+            let item = CPListItem(text: entry.title, detailText: entry.detail, image: rowIcon.map(image))
             item.handler = { [weak self] _, completion in
                 self?.finishPending()
                 self?.pendingCompletion = completion
@@ -182,6 +186,19 @@ final class CarPlayLauncher {
             return item
         }
         return CPListSection(items: items, header: header, sectionIndexTitle: nil)
+    }
+
+    private static func icon(for shortcut: CarPlayShortcutPlace?) -> AppIcon? {
+        switch shortcut {
+        case .home: .home
+        case .work: .work
+        case nil: nil
+        }
+    }
+
+    /// Satır simgesi, aracın ekran ölçeğinde açık ve koyu sürümüyle.
+    private func image(_ icon: AppIcon) -> UIImage {
+        CarPlayButtonImage.make(icon, scale: interfaceController.carTraitCollection.displayScale)
     }
 
     private func emptyText(for phase: CarPlayLaunchModel.Phase) -> (title: String, message: String)? {

@@ -133,6 +133,41 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 163 — CarPlay Planlar listesi: aynı son planlar tek satır, satır simgeleri
+
+**Tarih:** 2026-12-30.
+
+**Ne yapıldı**
+- Yeni `CarPlayRecentPlans.latestDistinct`: aynı plandan yalnızca en yenisi gösteriliyor. Aynı plan, başlangıcı, ara noktaları, hedefi ve aracı aynı olan plandır.
+  - Farklı araç ya da farklı durak ayrı plandır.
+  - Noktalar ada ve 5 basamağa yuvarlanmış koordinata göre karşılaştırılıyor. Adı olmayan başlangıç kullanıcının konumudur.
+- Yalnızca CarPlay listesinde uygulanıyor (`CarPlayLaunchBridge`). Kayıt silinmedi, telefondaki Son planlar değişmedi.
+- Satır simgeleri `AppIcon`'dan (`CarPlayButtonImage`, aracın ekran ölçeğinde):
+  - Ev ve İş kendi simgeleriyle,
+  - Son planlar `history`, kayıtlı yerler ve "Yerler" satırı `place`.
+  - Kayıtlı planlarda simge yok.
+- Mahalle/ilçe ayrıştırması yapılmadı.
+
+**Dosyalar**
+- Değişen: `Packages/Features/Sources/CarPlayFeature/CarPlayLauncher.swift`, `App/Scenes/CarPlayLaunchBridge.swift`
+- Eklenen: `Packages/Features/Sources/CarPlayFeature/CarPlayRecentPlans.swift`,
+  `Packages/Features/Tests/FeaturesTests/CarPlayRecentPlansTests.swift`
+
+**Kararlar ve açık noktalar**
+- **Açık:** Satır altında mahalle/ilçe göstermek için backend'den ayrı bir alan gerekir. Adres metninden ayrıştırılmaz.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Features 56 ✓; `lint 0:04 · build 0:07 · tests(Features) 0:51 · toplam 1:03`.
+
+**Bilinen eksikler**
+- **Araç ekranında denenmedi:** simgelerin görünümü ve tekrarlanan satırın kalkması.
+- Listede iki kez görünen planın iki ayrı kayıt olduğu Mac'ten doğrulanamadı. Son planlar backend'den, kullanıcının oturumuyla geliyor; telefonda Son planlar listesinden bakılacak.
+
+**Sıradaki adım**
+- Cihaz denemesi (en son iş): Adım 160–163, önce ve sonra ekran görüntüleriyle.
+
+---
+
 ## Adım 162 — Navigasyon bitince araçta Planlar listesi bir kez açılıyor
 
 **Tarih:** 2026-12-30.

@@ -57,7 +57,7 @@ extension CarPlayLaunchSources {
         return CarPlayLaunchEntries(
             resume: resume,
             shortcuts: placeEntries.filter { $0.shortcut != nil },
-            recent: recent?.compactMap(entry) ?? [],
+            recent: recent.map(CarPlayRecentPlans.latestDistinct)?.compactMap(entry) ?? [],
             saved: saved?.compactMap(entry) ?? [],
             places: placeEntries.filter { $0.shortcut == nil },
             isIncomplete: recent == nil || saved == nil || places == nil)
