@@ -218,7 +218,7 @@ final class PlanResultModel {
             }
             return plans.isEmpty ? .failure(.other) : .success(Fetched(plans: plans, request: request))
         } catch let error as RoutePlanError {
-            return .failure(Failure(error))
+            return .failure(Failure(error, pointCount: input.draft.points.count))
         } catch {
             return .failure(.other)
         }

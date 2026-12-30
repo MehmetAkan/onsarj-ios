@@ -45,8 +45,8 @@ enum FixtureRoutePlanBackend {
             (computed, count) = try candidates(for: request, scenario: scenario)
         } catch RoutePlanError.unreachable {
             return try JSONEncoder().encode(infeasiblePlanDTO(id: jobID, warning: .noReachableCharger))
-        } catch RoutePlanError.noRoute {
-            return try JSONEncoder().encode(infeasiblePlanDTO(id: jobID, warning: .noRoadRoute))
+        } catch RoutePlanError.noRoute(let detail) {
+            return try JSONEncoder().encode(infeasiblePlanDTO(id: jobID, warning: .noRoadRoute, detail: detail))
         }
         let candidates = computed.map {
             $0.replayed(with: legs, vehicle: request.vehicle, minimumMinutes: request.constraints.minimumMinutes)
@@ -87,7 +87,10 @@ enum FixtureRoutePlanBackend {
         -> (candidates: [Candidate], count: Int)
     {
         if scenario == .unreachable { throw RoutePlanError.unreachable }
-        if scenario == .noRoute { throw RoutePlanError.noRoute }
+        if scenario == .noRoute {
+            throw RoutePlanError.noRoute(
+                NoRoadRoute(reason: .tooFarFromRoad, pointIndex: request.coordinates.count - 1))
+        }
         let routes = try routes(for: request.coordinates).map { $0.constrained(by: request.constraints) }
         let targets = targets(for: request.chargeStops)
         // Alternatif rotası olan istekte her rota bir kez (önerilen hedefle) denenir; yoksa hedefler denenir.

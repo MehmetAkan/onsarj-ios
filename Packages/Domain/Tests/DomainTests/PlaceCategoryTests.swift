@@ -8,7 +8,7 @@ struct PlaceCategoryTests {
     func identifiersAreStable() {
         #expect(
             PlaceCategory.allCases.map(\.id) == [
-                "restaurant", "cafe", "mosque", "market", "pharmacy", "atm", "hotel",
+                "restaurant", "cafe", "mosque", "market", "pharmacy", "atm", "hotel", "fuel",
             ])
     }
 }

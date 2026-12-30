@@ -1063,6 +1063,24 @@
         }
       }
     },
+    "category.fuel" : {
+      "comment" : "Yer türü: akaryakıt istasyonları (haritadaki sonuç başlığı ve simge etiketi).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuel"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akaryakıt"
+          }
+        }
+      }
+    },
     "category.hotel" : {
       "comment" : "Ana sayfa kategori şeridi: oteller.",
       "extractionState" : "manual",
@@ -6483,6 +6501,150 @@
         }
       }
     },
+    "routePlanning.error.noRoute.noRoadConnection" : {
+      "comment" : "Plan bulunamadı: nokta ile sonraki nokta arasında karayolu yok (backend `no_road_connection`). %@ ilk noktanın adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: no road to the next point. Check the road types you avoid or change the points."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ile sonraki nokta arasında karayolu yok. Kaçındığınız yol türlerini gözden geçirin ya da noktaları değiştirin."
+          }
+        }
+      }
+    },
+    "routePlanning.error.noRoute.noRoadConnection.anyPoints" : {
+      "comment" : "Plan bulunamadı: noktalar arasında karayolu yok, hangi iki nokta olduğu bilinmiyor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No road between the points. Check the road types you avoid or change the points."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noktalar arasında karayolu yok. Kaçındığınız yol türlerini gözden geçirin ya da noktaları değiştirin."
+          }
+        }
+      }
+    },
+    "routePlanning.error.noRoute.outsideServiceArea" : {
+      "comment" : "Plan bulunamadı: nokta hizmet bölgesinin dışında (backend `outside_service_area`). %@ noktanın adı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is outside our service area. Plans can't be made for this region yet."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hizmet bölgemizin dışında. Bu bölge için henüz plan yapılamıyor."
+          }
+        }
+      }
+    },
+    "routePlanning.error.noRoute.point.destination" : {
+      "comment" : "Plan bulunamadı mesajındaki nokta adı: hedef.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The destination"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedef"
+          }
+        }
+      }
+    },
+    "routePlanning.error.noRoute.point.origin" : {
+      "comment" : "Plan bulunamadı mesajındaki nokta adı: başlangıç.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The starting point"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç noktası"
+          }
+        }
+      }
+    },
+    "routePlanning.error.noRoute.point.unknown" : {
+      "comment" : "Plan bulunamadı mesajındaki nokta adı: hangi nokta olduğu bilinmiyor.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A point"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir nokta"
+          }
+        }
+      }
+    },
+    "routePlanning.error.noRoute.point.via" : {
+      "comment" : "Plan bulunamadı mesajındaki nokta adı: ara nokta. %d ara noktanın sırası (1 ilk ara nokta).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waypoint %d"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d. ara nokta"
+          }
+        }
+      }
+    },
+    "routePlanning.error.noRoute.tooFarFromRoad" : {
+      "comment" : "Plan bulunamadı: nokta yola bağlanamıyor (backend `too_far_from_road`). %@ noktanın adı (Başlangıç noktası, Hedef, 2. ara nokta).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ can't be reached by road. Move it closer to a road."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yola bağlanamıyor. Noktayı yola daha yakın bir yere taşıyın."
+          }
+        }
+      }
+    },
     "routePlanning.error.noVehicle" : {
       "comment" : "Plan sonucu: etkin araç yokken.",
       "extractionState" : "manual",
@@ -8493,7 +8655,7 @@
       }
     },
     "search.categoryTile.fuel" : {
-      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad. Dokununca bu metin arama alanına yazılır ve yer önerileri gelir.",
+      "comment" : "Arama sayfasındaki kategori ızgarasında karenin altındaki tekil ad: akaryakıt istasyonları.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -10692,19 +10854,19 @@
       }
     },
     "stationDetail.lastVerified" : {
-      "comment" : "İstasyon detayı, alttaki kaynak bilgisi: verinin son doğrulandığı tarih. %@ kısa tarih (12 Ara 2026).",
+      "comment" : "İstasyon detayı, alttaki kaynak bilgisi: istasyonun kaynak listesinde son görüldüğü tarih (backend `last_verified_at`; cihazın çalıştığını doğrulamaz). %@ kısa tarih (12 Ara 2026).",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last verified: %@"
+            "value" : "Last seen in source list: %@"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son doğrulama: %@"
+            "value" : "Kaynak listesinde son görülme: %@"
           }
         }
       }

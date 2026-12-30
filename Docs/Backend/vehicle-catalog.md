@@ -38,7 +38,7 @@ Backend'den arama uç noktası beklenmez.
 | `VehicleVariant` | `variant` | Ad; boşsa satırda yalnızca özet görünür ("2024 · 60,5 kWh · Type 2, CCS2"). |
 | | `model_year`, `battery_capacity_kwh`, `connectors`, `max_ac_power_kw`, `max_dc_power_kw` | Özet ve araç bilgisi. Tanınmayan konektör atlanır. |
 | | `consumption_wh_per_km` | **÷ 10**, bir ondalığa yuvarlanır: 183 Wh/km → 18,3 kWh/100 km (referans tüketim). |
-| | `image_url` | `http(s)` ise satırda küçük görsel; test ortamında hiçbir varyantta yok (8.3). |
+| | `image_url` | `http(s)` ise satırda küçük görsel; test ortamında hiçbir varyantta yok (8.3). **1.6.0:** artık dolu gelebilir (Wikimedia Commons) ve yanında `image_attribution` (`text`, `license`, `source_url`) gösterilmesi lisans koşuludur; istemci atfı henüz okumuyor ([api-1.7.0-uyum.md](api-1.7.0-uyum.md) madde 1). |
 | | `attribution` | Kırpılır; boşsa `nil`. Listenin altında küçük ikincil metin: "Veri: …". Farklı her atıf bir kez, ilk görüldüğü sırayla. |
 | | `range_km`, `data_quality`, `revision`, `source`, `make`, `model` | Çözülüyor, ekranda kullanılmıyor. |
 

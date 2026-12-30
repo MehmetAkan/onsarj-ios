@@ -212,6 +212,22 @@ struct ChargeStopDTO: Codable {
 }
 
 /// `PlanWarning`: sonucun varsayımları ve sınırları; istemci metni `code` ile seçer, `message` kullanılmaz.
+/// `reason` ve `waypoint_index` yalnızca `no_road_route` uyarısında doludur.
 struct PlanWarningDTO: Codable {
     let code: String?
+    /// `too_far_from_road | outside_service_area | no_road_connection`; yeni değer eklenebilir.
+    let reason: String?
+    /// Sorunlu noktanın sırası (0 başlangıç, ardından `via`, en sonda hedef).
+    let waypointIndex: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case code, reason
+        case waypointIndex = "waypoint_index"
+    }
+
+    init(code: String?, reason: String? = nil, waypointIndex: Int? = nil) {
+        self.code = code
+        self.reason = reason
+        self.waypointIndex = waypointIndex
+    }
 }

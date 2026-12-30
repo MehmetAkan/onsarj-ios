@@ -166,8 +166,10 @@ struct PlanResultPage: View {
             message("routePlanning.error.unreachable", action: "plan.title", perform: onPlanOptions)
         case .failed(.noVehicle):
             message("routePlanning.error.noVehicle", action: "routePlanning.addVehicle", perform: onAddVehicle)
-        case .failed(.noRoute):
-            message("routePlanning.error.noRoute", action: "routePlanning.editDestinations", perform: onBack)
+        case .failed(.noRoute(let problem, let pointCount)):
+            message(
+                Text(verbatim: PlanNoRouteText.message(for: problem, pointCount: pointCount, locale: locale)),
+                action: "routePlanning.editDestinations", perform: onBack)
         case .failed(.offline):
             message("routePlanning.error.offline", action: "common.retry", perform: model.retry)
         case .failed(.rateLimited):
@@ -250,8 +252,12 @@ struct PlanResultPage: View {
     )
         -> some View
     {
+        message(Text(key, bundle: .onsarj), action: action, perform: perform)
+    }
+
+    private func message(_ text: Text, action: LocalizedStringKey, perform: @escaping () -> Void) -> some View {
         VStack(spacing: Spacing.md) {
-            Text(key, bundle: .onsarj)
+            text
                 .font(Typography.body)
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)

@@ -92,12 +92,23 @@ kaydı ise sessizce silinir (satır kalkar, uyarı yok).
 | `evses[].connectors[]` | Konnektör türü + güce göre gruplanır: toplam ünite ve müsait ünite ("2/4"). Grubun hiçbir ünitesinin durumu bilinmiyorsa gri rozet ve yalnızca toplam. Tanınmayan konnektör türü atlanır |
 | `rating` | Ortalama ve sayı; `count` 0 ya da ortalama 1–5 dışındaysa "Değerlendirme yok" |
 | `green_energy` | `true` ise "Yenilenebilir enerji" satırı |
-| `attribution`, `operator_name`, `last_verified_at` | Sayfanın altında küçük metin: atıf, "İşletmeci: …", "Son doğrulama: 12 Ara 2026" |
+| `attribution`, `operator_name`, `last_verified_at` | Sayfanın altında küçük metin: atıf, "İşletmeci: …", "Kaynak listesinde son görülme: 12 Ara 2026". **1.7.0:** alan cihazın çalıştığını doğrulamaz; metin sözleşmenin önerisine göre değişti (Adım 159). EPDK 6 saatte, OCM günde bir taranır |
 | `is_favorite`, `my_rating` | Domain'e eşlenir (puan 1–5 dışındaysa yok); arayüz yok ([Favoriler ve oylar](#favoriler-ve-oylar-api-7a)) |
 
 Özet satırındaki müsaitlik detayda ünitelerden sayılır (backend'in verdiği veriden hesap). Sözleşmede olmayan
 bölümler (çalışma saatleri, son başarılı şarj, tarifeler, olanaklar, fotoğraf) çizilmez; Domain'de alanları isteğe
 bağlıdır.
+
+**1.6.0 ve 1.7.0'da gelen, henüz bağlı olmayan alanlar** ([api-1.7.0-uyum.md](api-1.7.0-uyum.md)):
+
+| Alan / uç | Anlam |
+|---|---|
+| `last_charged_at` | Bu uygulamayla son tamamlanan şarjın saati; saat başına yuvarlı, 2 dakikadan kısa şarj sayılmaz. Dakika gösterilmez ("son 1 saatte", "bugün"). İstemcide okunmuyor |
+| `last_successful_charge_at` | Sürücünün `charge-feedback` ile `ok` dediği son şarj; aynı yuvarlama |
+| `recent_reports` | Son 7 gündeki sorun bildirimlerinin özeti; en az iki farklı kullanıcı bildirmedikçe `null` |
+| `POST /stations/{id}/charge-feedback` | "Cihaz sorunsuz çalıştı mı?" yanıtı; yolculuk ve istasyon başına tek, bitişten sonra 48 saat |
+| `POST /stations/{id}/reports` | Sorun bildirimi; saatte 10 istek. iOS'ta bağlı değil |
+| `Evse.status_observed_at` | 15 dakikadan eskiyse `status` `unknown` gelir; istemci griyle "durum bilinmiyor" gösteriyor (doğru) |
 
 ## Favoriler ve oylar (API-7a)
 

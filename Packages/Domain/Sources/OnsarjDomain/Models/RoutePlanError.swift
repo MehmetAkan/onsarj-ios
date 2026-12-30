@@ -2,8 +2,8 @@
 public enum RoutePlanError: Error, Sendable, Equatable {
     /// Aracın menzili hiçbir şarj durağıyla hedefe yetmiyor (ör. başlangıç yüzdesi ilk istasyona yetmiyor).
     case unreachable
-    /// Noktalar arasında karayolu rotası yok.
-    case noRoute
+    /// Noktalar arasında karayolu rotası yok; ayrıntısı (neden, sorunlu nokta) biliniyorsa `NoRoadRoute`'ta.
+    case noRoute(NoRoadRoute)
     /// Plan kaynağı yok veya yanıt kullanılamıyor (beklenmeyen yanıt, geçersiz istek).
     case unavailable
     /// Hesap bitmedi (sunucuda süre doldu, iç hata, yol hizmeti yok ya da planlayıcı dolu). `retryable` doğruysa

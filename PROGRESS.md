@@ -133,6 +133,60 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 159 — API 1.7.0 küçük uyumlar: kaynak metni, akaryakıt kategorisi, "plan bulunamadı" nedeni
+
+**Tarih:** 2026-12-30. Uyum belgesinin ([Docs/Backend/api-1.7.0-uyum.md](Docs/Backend/api-1.7.0-uyum.md)) 2. maddesi.
+Araç görseli atfı (madde 1) proje sahibinin kararıyla istemcide yapılmayacak ("arka planda halledildi").
+
+**Ne yapıldı**
+- İstasyon detayının altındaki "Son doğrulama: …" metni "Kaynak listesinde son görülme: …" oldu (`last_verified_at`
+  cihazın çalıştığını doğrulamaz; sözleşmenin önerisi).
+- Domain: `PlaceCategory`'ye `fuel` eklendi. Arama sayfasındaki "Akaryakıt" kutucuğu artık metin aramasıyla değil
+  `GET /places/categories/fuel` ile arar; sonuçlar diğer türler gibi haritada gösterilir (ana sayfa ve navigasyon).
+  `SearchCategoryTiles` kendi `Item` tipini bıraktı, doğrudan `PlaceCategory` kullanır. Ana sayfadaki kategori şeridi
+  akaryakıtı göstermez (şerit önceki yedi türle kalır).
+- Domain: yeni `NoRoadRoute` (neden + sorunlu noktanın sırası); `RoutePlanError.noRoute` bu ayrıntıyı taşır.
+  `PlanWarningDTO` `reason` ve `waypoint_index`'i okur; `RoutePlanMapper.noRoadRoute(from:)` tanınmayan nedeni ve negatif
+  sırayı bilinmiyor sayar.
+- Plan sonucu sayfası (`PlanResultModel.Failure.noRoute(_, pointCount:)`, `PlanNoRouteText`) nedeni ve noktayı söyler:
+  "Hedef yola bağlanamıyor…", "Başlangıç noktası hizmet bölgemizin dışında…", "2. ara nokta ile sonraki nokta arasında
+  karayolu yok…"; neden yoksa genel mesaj. Fixture'ın `noRoute` senaryosu `too_far_from_road` ve hedefin sırasını döner.
+- CarPlay ve navigasyon kendi genel mesajlarını korur; commit edilmemiş CarPlay dosyalarına dokunulmadı.
+
+**Dosyalar**
+- Eklenen: `Packages/Domain/Sources/OnsarjDomain/Models/NoRoadRoute.swift`,
+  `Packages/Features/Sources/RoutePlanningFeature/PlanNoRouteText.swift`,
+  `Packages/Features/Tests/FeaturesTests/PlanNoRouteTextTests.swift`
+- Değişen: `Domain/.../PlaceCategory.swift`, `Domain/.../RoutePlanError.swift`,
+  `MapboxKit/Sources/MapEngine/PlaceCategory+Presentation.swift`, `Services/.../PlaceService/Fixtures/FixtureCategoryPlaces.swift`,
+  `Services/.../RoutePlanningService/DTO/PlanDTOs.swift`, `.../DTO/RoutePlanMapper.swift`,
+  `.../Fixtures/FixtureRoutePlanBackend.swift`, `.../Fixtures/FixtureRoutePlanBackend+Response.swift`,
+  `.../Fixtures/FixtureRoutePlanScenario.swift`, `Features/.../HomeMapFeature/Components/CategoryChipStrip.swift`,
+  `Features/.../SearchFeature/Components/SearchCategoryTiles.swift`, `.../SearchFeature/SearchStartSections.swift`,
+  `.../SearchFeature/SearchView.swift`, `Features/.../RoutePlanningFeature/PlanResultModel.swift`,
+  `.../PlanResultModel+Failure.swift`, `.../PlanResultPage.swift`, `Localizable.xcstrings` (8 yeni anahtar, 2 güncel),
+  testler (`PlaceCategoryTests`, `RoutePlanTests`, `RoutePlanFixtureTests`, `PlanResultFeedbackTests`),
+  `Docs/Backend/routes.md`, `places.md`, `stations.md`, `api-1.7.0-uyum.md`
+
+**Kararlar**
+- Domain değişiklikleri (`PlaceCategory.fuel`, `NoRoadRoute`, `RoutePlanError.noRoute`) proje sahibinin "backend'in
+  yeni attıklarını ekle" onayıyla, koordinatörün onayladığı plan kapsamında.
+- Açık: akaryakıtın ana sayfa şeridine de eklenip eklenmeyeceği; mesaj metinleri proje sahibinin onayına açık.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core 87, Domain 83, Features 197, MapboxKit 27, Services 240 test geçti.
+  Süre: lint 0:04 · build 1:20 · tests(Core) 0:10 · tests(Domain) 0:05 · tests(Features) 2:27 · tests(MapboxKit) 1:26 ·
+  tests(Services) 0:24 · toplam 5:59.
+- UI testi koşulmadı: yeni ekran ya da akış yok; "Akaryakıt" kutucuğunun kimliği (`search.category.fuel`) aynı kaldı.
+
+**Bilinen eksikler**
+- `Place.brand` okunmuyor. CarPlay ve navigasyondaki yeniden planda karayolu nedeni gösterilmiyor (genel mesaj).
+
+**Sıradaki adım**
+- EDS (B-51) planı; ardından uyum belgesinin 3–5. maddeleri. CarPlay işi commit edilince çakışan dosyalardaki kısımlar.
+
+---
+
 ## Adım 163 — CarPlay Planlar listesi: aynı son planlar tek satır, satır simgeleri
 
 **Tarih:** 2026-12-30.
@@ -284,6 +338,37 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 - CarPlay Simulator'da navigasyon: okun yeri, logo ve "i" düğmesi.
 
 ---
+
+## Adım 158 — API 1.7.0 incelemesi (sözleşme ve belgeler; kod yok)
+
+**Tarih:** 2026-12-28. (Adım 157 hız göstergesinin ayrı çalışma kopyasında kullanıldı.)
+
+**Ne yapıldı**
+- `Docs/Backend/onsarj-api.json` backend'in gönderdiği 1.7.0 ile değiştirildi (1.6.0 ve 1.7.0 birlikte; kaldırılan uç ya da şema yok).
+- 1.5.0'a göre fark şema şema çıkarıldı. Bugünkü uygulamayı etkileyen noktalar kodda tek tek doğrulandı: araç görseli atfı, "Son doğrulama" metni, 15 dakika `unknown` kuralı, `fuel`, SSE `road_report`, `last_charged_at`, `no_road_route` nedeni.
+- Uyum belgesi `Docs/Backend/api-1.7.0-uyum.md` yazıldı: fark tablosu, etkilenenler, önerilen sıra (1 araç görseli atfı, 2 küçük uyumlar, 3 şarj sonrası ve istasyon güveni, 4 rota üzerinde yer arama, 5 yol bildirimleri; denetim noktaları ve canlı soket durumu "bekliyor").
+- Birleşik talep listesinin (2026-12-25) her maddesinin durumu işaretlendi. Kapananlar: B-49a, B-49b, B-50 (radar hariç), B-43, B-44, B-45, B-41. Kısmen kapananlar: B-18, B-42. Hazır ama kapalı: B-51.
+- İlgili notlara 1.6.0/1.7.0 satırları eklendi.
+
+**Dosyalar**
+- Değişen: `Docs/Backend/onsarj-api.json`, `README.md`, `stations.md`, `vehicle-catalog.md`, `vehicles.md`, `places.md`, `journeys.md`, `routes.md`, `charging-networks.md`, `backend-talepleri-guncel-2026-12-25.md` (en üste durum notu), `PROGRESS.md`
+- Eklenen: `Docs/Backend/api-1.7.0-uyum.md`
+
+**Kararlar ve açık noktalar**
+- **Acil:** `image_url` artık Wikimedia Commons fotoğrafıyla dolu gelebiliyor ve `image_attribution` gösterimi lisans koşulu. Uygulama görseli dört ekranda atıfsız gösteriyor; TestFlight sürümü de etkilenir. Atıf eklemek `OnsarjDomain` modelini değiştirir (proje sahibinin onayı). Atfın yeri tasarım kararı. Seçenek: atıf gelene kadar backend'in görselleri boş bırakması.
+- `PlaceCategory.fuel` Domain değişikliği; onay gerekir.
+- Şarj sonrası soru kartının yeri ve metni ürün kararı.
+- Yol bildirimleri planı (proje belleği) onay bekliyor.
+- Denetim noktaları (hukuki görüş) ve `features.live_availability` kapalı: bekliyor.
+
+**Doğrulama**
+- Yalnızca belge değişti; `verify.sh` koşulmadı. Sözleşme `json.load` ile açıldı, `info.version` 1.7.0.
+
+**Bilinen eksikler**
+- Hiçbir 1.6.0/1.7.0 alanı koda bağlanmadı (bu turda kod yazılmadı).
+
+**Sıradaki adım**
+- Proje sahibinin onayıyla araç görseli atfı (uyum belgesi madde 1).
 
 ## Adım 156 — CarPlay cihaz denemesi ve tanı günlükleri (gösterge paneli, Planlar düğmesi)
 2026-12-27

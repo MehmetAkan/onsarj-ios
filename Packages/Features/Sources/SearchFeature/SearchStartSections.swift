@@ -20,12 +20,7 @@ struct SearchStartSections: View {
         SearchSavedPlaceCapsules(places: model.savedPlaces, onUse: model.select, onSave: onSave, onDelete: onDelete)
             .fullWidthRow()
         section("search.categories") {
-            SearchCategoryTiles { item in
-                switch item {
-                case .category(let category): onCategory(category)
-                case .fuel: model.query = String(localized: "search.categoryTile.fuel", bundle: .onsarj)
-                }
-            }
+            SearchCategoryTiles(onSelect: onCategory)
         }
         section("search.recent") {
             Group {

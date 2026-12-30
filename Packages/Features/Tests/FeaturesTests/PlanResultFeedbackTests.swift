@@ -70,7 +70,10 @@ struct PlanResultFeedbackTests {
     @Test(
         "Plan hatası ekrandaki duruma eşlenir",
         arguments: [
-            (RoutePlanError.noRoute, PlanResultModel.Failure.noRoute),
+            (
+                RoutePlanError.noRoute(NoRoadRoute(reason: .tooFarFromRoad, pointIndex: 1)),
+                PlanResultModel.Failure.noRoute(NoRoadRoute(reason: .tooFarFromRoad, pointIndex: 1), pointCount: 2)
+            ),
             (.offline, .offline),
             (.rateLimited(retryAfter: .seconds(30)), .rateLimited),
             (.unreachable, .unreachable),

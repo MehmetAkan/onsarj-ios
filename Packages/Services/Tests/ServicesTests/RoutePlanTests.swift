@@ -189,7 +189,7 @@ struct RoutePlanMappingTests {
 
     @Test("Plan çıkmayan iş: yol yok noRoute, menzil unreachable, bütçe yeniden denenir, diğeri unavailable")
     func infeasible() {
-        #expect(throws: RoutePlanError.noRoute) {
+        #expect(throws: RoutePlanError.noRoute(NoRoadRoute())) {
             try Self.plans(PlanJSON.infeasible("no_feasible_plan_found", warning: "no_road_route"))
         }
         #expect(throws: RoutePlanError.unreachable) {
@@ -208,6 +208,18 @@ struct RoutePlanMappingTests {
             try Self.plans(PlanJSON.infeasible("invalid_input", warning: nil))
         }
         #expect(throws: RoutePlanError.unavailable) { try Self.plans(PlanJSON.plan(status: "failed")) }
+    }
+
+    @Test("Karayolu yok: neden ve sorunlu nokta okunur; tanınmayan neden ve negatif sıra bilinmiyor sayılır")
+    func noRoadRouteDetail() {
+        let detail = PlanWarningDTO(code: "no_road_route", reason: "outside_service_area", waypointIndex: 2)
+        #expect(
+            RoutePlanMapper.noRoadRoute(from: [PlanWarningDTO(code: "slow_chargers_used"), detail])
+                == NoRoadRoute(reason: .outsideServiceArea, pointIndex: 2))
+        let unknown = PlanWarningDTO(code: "no_road_route", reason: "ferry_only", waypointIndex: -1)
+        #expect(RoutePlanMapper.noRoadRoute(from: [unknown]) == NoRoadRoute())
+        #expect(RoutePlanMapper.noRoadRoute(from: [PlanWarningDTO(code: "no_reachable_charger")]) == nil)
+        #expect(RoutePlanMapper.noRoadRoute(from: nil) == nil)
     }
 
     @Test("Plan çıkmayan işin günlük satırı: kimlik, feasibility ve uyarı kodları; nokta ve konum yok")

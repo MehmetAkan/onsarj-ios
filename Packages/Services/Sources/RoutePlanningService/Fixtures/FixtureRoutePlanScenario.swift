@@ -22,7 +22,8 @@ public enum FixtureRoutePlanScenario: String, Sendable {
     case failed
     /// Plan isteği sınıra takılır (`429 rate_limited`, `Retry-After: 30`).
     case rateLimited
-    /// Noktalar arasında karayolu yok: plan `no_feasible_plan_found` ve `no_road_route` uyarısıyla biter.
+    /// Noktalar arasında karayolu yok: plan `no_feasible_plan_found` ve `no_road_route` uyarısıyla biter; neden
+    /// `too_far_from_road`, sorunlu nokta hedef.
     case noRoute
     /// Bağlantı yok: plan isteği `URLError.notConnectedToInternet` ile başarısız olur.
     case offline

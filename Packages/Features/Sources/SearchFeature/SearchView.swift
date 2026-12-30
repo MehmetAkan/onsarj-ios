@@ -17,7 +17,7 @@ import SwiftUI
 /// **Yer türleri:** `onCategory` verilirse (göz atma kipi: ana sayfa ve navigasyon) arama alanı kapsül biçimindedir;
 /// altında kayıtlı yer kapsülleri, "Kategoriler" (4×2 kart) ve "Son arananlar" bölümleri durur
 /// (`SearchStartSections`). Dokunulan tür `onCategory` ile bildirilir, sonuçları çağıran haritada gösterir (ana
-/// sayfa ve navigasyon); "Akaryakıt" kartı alana "Akaryakıt" yazar ve öneriler gelir.
+/// sayfa ve navigasyon). "Akaryakıt" de bir yer türüdür (`PlaceCategory.fuel`).
 ///
 /// **Seçim kipi** (`SearchMode.pick`): bir rota noktası seçmek için açılır. Arama alanının üstünde başlık durur;
 /// sunuluyorsa başlangıç halinin ilk satırı "Benim konumum"dur. Kayıtlı yerler ve geçmiş aynı kalır.

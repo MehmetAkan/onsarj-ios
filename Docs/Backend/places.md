@@ -50,6 +50,11 @@ atar. İstemci: `PlaceCategorySearching` (Domain), `RemotePlaceSearch.places(in:
   `401` oturum katmanına bırakılır.
 - Satıra dokununca yer kartı (`/places/details`) açılır.
 - **Saklama:** sonuçlar cihazda kalıcı saklanmaz (K-29).
+- **1.7.0:** `PlaceCategory`'ye `fuel` eklendi (Mapbox `gas_station`) ve `Place.brand` geldi (öneride hep `null`).
+  Adım 159'dan beri Domain'deki `PlaceCategory`'de `fuel` var: arama ekranındaki "Akaryakıt" kutucuğu
+  `GET /places/categories/fuel` ile arar (önceden metin aramasıydı). Ana sayfadaki kategori şeridinde akaryakıt yok.
+  `Place.brand` henüz okunmuyor. Navigasyonda kalan rota üzerinde arama için
+  `GET /journeys/{id}/places-ahead` geldi ([api-1.7.0-uyum.md](api-1.7.0-uyum.md)).
 
 ## Fixture
 

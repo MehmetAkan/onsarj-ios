@@ -27,7 +27,7 @@ anlatır. API-4'ten (2026-12-13) önceki öneri biçimi (`logoUrl`, `net_*` kiml
 |---|---|
 | `id` | Zorunlu; tercihlerde saklanan değer |
 | `name` | Zorunlu, kırpıldıktan sonra boş olamaz |
-| `logo_url` | Geçersizse yok sayılır, hata değildir |
+| `logo_url` | Geçersizse yok sayılır, hata değildir. 1.7.0: işletmeci izniyle sunulan logolar `GET /brand-logos/{file}` adresinden gelir; adres hazır gelir, süresiz önbelleğe alınabilir |
 
 Tek bir kaydın kimliği veya adı eksikse yanıtın tamamı geçersiz sayılır.
 

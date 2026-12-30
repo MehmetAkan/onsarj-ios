@@ -245,7 +245,7 @@ eşlenemiyor, alternatifin `plan_id`'si boş.
 
 | `feasibility` | Uyarı | İstemcide |
 |---|---|---|
-| `no_feasible_plan_found` | `no_road_route` var | `noRoute`: "Bu rota için plan bulunamadı" + "Hedefleri düzenle" |
+| `no_feasible_plan_found` | `no_road_route` var | `noRoute(NoRoadRoute)` + "Hedefleri düzenle". 1.6.0'dan beri uyarıdaki `reason` (`too_far_from_road`, `outside_service_area`, `no_road_connection`) ve `waypoint_index` okunur (Adım 159): mesaj nedeni ve noktayı söyler ("Hedef yola bağlanamıyor…", "Başlangıç noktası hizmet bölgemizin dışında…", "2. ara nokta ile sonraki nokta arasında karayolu yok…"). Neden yoksa ya da tanınmıyorsa genel "Bu rota için plan bulunamadı"; sıra bilinmiyorsa "Bir nokta". Fixture'ın `noRoute` senaryosu `too_far_from_road` ve hedefin sırasını döner |
 | `no_feasible_plan_found` | diğer | `unreachable`: "Bu hedefe mevcut şarj durumuyla ulaşılamıyor" + "Plan seçenekleri" |
 | `search_budget_exhausted` | | `failed(retryable: true)`: "Rota planlanamadı" + "Tekrar dene" (sözleşmeye göre yeniden denenebilir) |
 | diğer | | `unavailable`: "Rota planlanamadı" + "Tekrar dene" |

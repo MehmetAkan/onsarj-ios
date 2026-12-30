@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "onsarj API",
-    "version": "1.5.0",
-    "description": "onsarj mobil uygulamalarının (iOS ve Android) backend sözleşmesi.\n\n**Sürüm geçmişi** (sürüm `info.version`; istemci hangi belgeyle çalıştığını buradan bilir)\n\n- **1.5.0** — Mobil talepler (2026-12-22) yanıtları.\n  **Davranış değişiklikleri:** bildirim yükünün anahtarları `type`, `target {screen, id}`,\n  `notification_id` oldu (eski `tip`, `hedef`, `id` kalktı) ve ses `yanki.wav`; haber alınmayan\n  yolculuğu sunucu kapatır (12 saat, mola ve şarjda 36 saat; `end_reason: abandoned`).\n  **Yeni:** haritada dokunulan yerin ayrıntısı (`GET /places/details`); yolculuğun canlı akışı\n  (`GET /journeys/{id}/events`: `journey`, `forecast`) ve `GET /journeys/{id}` yanıtında\n  `forecast`; yolda yeni hedef ve sunucuda batarya tahmini (`replans` içinde `destination`,\n  isteğe bağlı `soc_fraction`); `replaces_journey_id` ve `end_reason`; planda sürüş profili\n  (`driving_profile_id`); son planlar (`/me/recent-plans`); toprak yoldan kaçınma\n  (`avoid: unpaved`); kullanıcıda `given_name`, `family_name`, `avatar_url` ve\n  `PUT/DELETE /me/avatar`; `AppConfig.legal_documents`.\n  **Düzeltme:** istasyon özetinde ve süzgeçte `amenities` yeniden dolu.\n- **1.4.0** — iOS eksik listesi (2026-12-14) yanıtları.\n  **Davranış değişiklikleri (kırıcı olabilir):** `GET /plans/{id}` ve plan dönen diğer uçlar\n  varsayılan olarak *sadeleştirilmiş* çizgi döner (`?geometry=full` tam çizgi); misafir plan\n  hakkı sınırlı (`GUEST_PLAN_LIMIT`, varsayılan 3) ve misafir `POST /journeys`,\n  `/journeys/{id}/replans`, `POST /me/saved-plans` ve `/me/saved-plans/{id}/plans` için\n  `403 registration_required` alır; `PUT /me/route-preferences` 422 `fields` anahtarları\n  gövdedeki alan yoludur; başlangıçla aynı (< 50 m, ara noktasız) hedef `422`; eski\n  `RoutePoint.name: \"\"` artık `null`.\n  **Yeni:** `Plan.failure` (`reason`: timeout | internal_error | provider_unavailable,\n  `retryable`) ve SSE `failed` olayında `failure_reason` (`job_status` hep `PlanStatus`);\n  alternatif planlarda `plan_id` (yolculuk, durak alternatifleri ve kayıtlı planda kullanılır)\n  ve `Plan.parent_plan_id`; `POST /plans` 429 kodları ayrıldı (`too_many_active_plans`,\n  `rate_limited` — 30 istek/dk/kullanıcı); `GET /me` → `guest_plans_remaining`;\n  `limits.guest_plan_limit`; `?geometry=simplified|full|none` ve\n  `?geometry_format=geojson|polyline6` (`geometry_polyline6`); `GET /places/suggest` →\n  `limit` (1–10) ve tekrar eden önerilerin ayıklanması; `attributions[].updated_at`.\n  **Düzeltmeler:** yolu olmayan / hizmet alanı dışındaki / denizdeki hedef hızla\n  `no_feasible_plan_found` + `no_road_route`; SSE'de uç olay tek ve en sonda, aynı aşama art\n  arda gelmez; OTP 429'da `Retry-After` her zaman var; kayıtlı numarayla giren misafirin\n  kayıtları hesaba taşınır.\n- **1.3.0** — Doğrulanmış e-posta (`POST /me/email`, `POST /me/email/verify`,\n  `DELETE /me/email`; kullanıcıda `email`, `email_verified_at`). Marka logoları: şarj ağında\n  `logo_url` dolu, araç markasında `logo_url`, varyant ve garaj aracında `make_logo_url`\n  (Wikimedia Commons). İstasyon detayında `opening_hours`, `nearby_amenities`, `pricing`,\n  `contact`, `data_sources`; `amenities` artık OpenStreetMap verisiyle dolu. OSM türevi verinin\n  ODbL dökümü (`GET /open-data/osm`). `AppConfig.attributions`; `features` içinde `email`,\n  `pricing_text`, `brand_logos`; `amenities` ve `opening_hours` açık. Marka kimliğinde\n  aksanlı harfler sadeleşti (`citroen`, `skoda`; eski `citro-n`, `koda` kabul edilmeye devam eder).\n- **1.2.0** — Adla istasyon araması (`GET /stations/search`); yakınlık ve araç kataloğu\n  yanıtında `total`; kümelerde `bbox` ve `expansion_zoom`; kullanıcıda `support_code`;\n  garajda konnektör seçimi (`connectors`, `catalog_connectors`); katalogda\n  `nominal_battery_capacity_kwh`; istasyon detayında `last_charged_at` ve\n  `finish_charging` eyleminde `station_id`; her yanıtta tanımlı `X-Request-ID` başlığı;\n  `AppConfig.limits` ve `features` anahtarları; `RatingSummary`, `RatingBrief`'in uzantısı.\n  Yer aramasında sağlayıcının işleyemediği sorgu artık 500 değil boş liste / 404 döner ve\n  arama Türkiye ile sınırlıdır.\n- **1.1.0** — Plan düzenleme: durak saatleri (`eta`/`etd`), alternatif planlar, kısıtlar,\n  durak alternatifleri, istasyon olanakları, kalıcı kaçınılan istasyonlar.\n- **1.0.0** — İlk sözleşme.\n\n**Genel kurallar**\n\n- Alan adları `snake_case`; kimlikler UUID dizgesidir.\n- Birimler alan adındadır: `_m` metre, `_s` saniye, `_wh` watt-saat, `_kw` kilovat, `_kwh` kilovat-saat.\n  Batarya seviyesi (`*_soc_fraction`) 0–1 arası kesirdir; yüzdeye istemci çevirir.\n- Koordinatlar WGS84'tür; nesnelerde `longitude`/`latitude`, GeoJSON'da `[boylam, enlem]`.\n- Zamanlar RFC 3339 (UTC) biçimindedir.\n- Boş listeler `null` değil `[]` döner. Bilinmeyen değerler `0`/`false` ile doldurulmaz, `null` döner.\n- İstek gövdesinde tanınmayan alan `400 invalid_json` ile reddedilir.\n- Hatalar her zaman `Error` şemasındadır; istemci `error.code` alanına göre davranır,\n  `error.message` yalnızca yedek metindir. Her yanıt `X-Request-ID` başlığı taşır.\n- Enum alanlarına ileride yeni değer eklenebilir; istemci tanımadığı değeri hata saymamalıdır.\n\n**Kimlik**\n\nUygulama ilk açılışta `POST /auth/guest` ile misafir oturumu açar; istasyon keşfi hesapsız\nçalışır. Misafir sınırlı sayıda deneme planı yapabilir (`AppConfig.limits.guest_plan_limit`,\nkalan hak `GET /me` → `guest_plans_remaining`); hak bitince ve yolculuk, plan kaydetme,\nyeniden planlama gibi uçlarda `403 registration_required` döner, istemci kayıt ekranını açar.\nTelefonla giriş (`/auth/otp/*`) misafir token'ıyla yapılırsa misafirin kayıtları hesaba\ntaşınır ve deneme kotası artık uygulanmaz. Access token kısa ömürlüdür; `401 invalid_token`\nalındığında `POST /auth/refresh` **tek seferde** (eşzamanlı istekler tek yenilemeyi\nbekleyerek) çağrılır. Refresh token her kullanımda değişir; eskisinin yeniden kullanımı\noturumu iptal eder.\n\n**Plan hesabı**\n\n`POST /plans` hesabı kuyruğa koyar ve `202` döner. İlerleme `GET /plans/{id}/events`\n(SSE) ile izlenir; bağlantı koparsa `Last-Event-ID` ile devam edilir ya da\n`GET /plans/{id}` yoklanır. İşin durumu (`status`) ile planın sonucu (`feasibility`)\nayrıdır: hesap başarıyla bitip uygun plan bulamayabilir.\n"
+    "version": "1.7.0",
+    "description": "onsarj mobil uygulamalarının (iOS ve Android) backend sözleşmesi.\n\n**Sürüm geçmişi** (sürüm `info.version`; istemci hangi belgeyle çalıştığını buradan bilir)\n\n- **1.7.0** — Birleşik liste (2026-12-25) yanıtları.\n  **Yeni:** kalan rota üzerinde yer arama (`GET /journeys/{id}/places-ahead`), `fuel` kategorisi ve\n  `Place.brand`; yol bildirimleri (`/journeys/{id}/road-reports`, `/journeys/{id}/road-reports-ahead`,\n  `/road-reports/{id}`, canlı akışta `road_report`); `GET /brand-logos/{file}`; `features` içinde\n  `road_reports`, `enforcement_points`.\n  **Hazır ama kapalı:** sabit denetim noktaları (`/enforcement-points/map`,\n  `/journeys/{id}/enforcement-ahead`, `enforcement_countries`) ve canlı soket durumu\n  (`features.live_availability`).\n  **Davranış değişikliği:** 15 dakikadır doğrulanmayan canlı durum `unknown` döner.\n  **Düzeltme:** karşı yöndeki istasyon yüzünden sonuçsuz kalan uzun rota planları.\n- **1.6.0** — Mobil talepler (2026-12-23) yanıtları.\n  **Davranış değişikliği:** `last_charged_at` saat başına yuvarlanır ve 2 dakikadan kısa şarj\n  sayılmaz.\n  **Yeni:** `no_road_route` uyarısında `reason` ve `waypoint_index`; şarj sonucu\n  (`POST /stations/{id}/charge-feedback`) ve `last_successful_charge_at`; istasyon detayında\n  `recent_reports`; katalog ve garaj aracında dolu `image_url` ile gösterilmesi zorunlu\n  `image_attribution`; `features` içinde `charge_feedback`, `recent_reports`, `vehicle_images`;\n  sözleşmenin JSON hali (`GET /openapi.json`, dosya adı `onsarj-api.json`).\n- **1.5.0** — Mobil talepler (2026-12-22) yanıtları.\n  **Davranış değişiklikleri:** bildirim yükünün anahtarları `type`, `target {screen, id}`,\n  `notification_id` oldu (eski `tip`, `hedef`, `id` kalktı) ve ses `yanki.wav`; haber alınmayan\n  yolculuğu sunucu kapatır (12 saat, mola ve şarjda 36 saat; `end_reason: abandoned`).\n  **Yeni:** haritada dokunulan yerin ayrıntısı (`GET /places/details`); yolculuğun canlı akışı\n  (`GET /journeys/{id}/events`: `journey`, `forecast`) ve `GET /journeys/{id}` yanıtında\n  `forecast`; yolda yeni hedef ve sunucuda batarya tahmini (`replans` içinde `destination`,\n  isteğe bağlı `soc_fraction`); `replaces_journey_id` ve `end_reason`; planda sürüş profili\n  (`driving_profile_id`); son planlar (`/me/recent-plans`); toprak yoldan kaçınma\n  (`avoid: unpaved`); kullanıcıda `given_name`, `family_name`, `avatar_url` ve\n  `PUT/DELETE /me/avatar`; `AppConfig.legal_documents`.\n  **Düzeltme:** istasyon özetinde ve süzgeçte `amenities` yeniden dolu.\n- **1.4.0** — iOS eksik listesi (2026-12-14) yanıtları.\n  **Davranış değişiklikleri (kırıcı olabilir):** `GET /plans/{id}` ve plan dönen diğer uçlar\n  varsayılan olarak *sadeleştirilmiş* çizgi döner (`?geometry=full` tam çizgi); misafir plan\n  hakkı sınırlı (`GUEST_PLAN_LIMIT`, varsayılan 3) ve misafir `POST /journeys`,\n  `/journeys/{id}/replans`, `POST /me/saved-plans` ve `/me/saved-plans/{id}/plans` için\n  `403 registration_required` alır; `PUT /me/route-preferences` 422 `fields` anahtarları\n  gövdedeki alan yoludur; başlangıçla aynı (< 50 m, ara noktasız) hedef `422`; eski\n  `RoutePoint.name: \"\"` artık `null`.\n  **Yeni:** `Plan.failure` (`reason`: timeout | internal_error | provider_unavailable,\n  `retryable`) ve SSE `failed` olayında `failure_reason` (`job_status` hep `PlanStatus`);\n  alternatif planlarda `plan_id` (yolculuk, durak alternatifleri ve kayıtlı planda kullanılır)\n  ve `Plan.parent_plan_id`; `POST /plans` 429 kodları ayrıldı (`too_many_active_plans`,\n  `rate_limited` — 30 istek/dk/kullanıcı); `GET /me` → `guest_plans_remaining`;\n  `limits.guest_plan_limit`; `?geometry=simplified|full|none` ve\n  `?geometry_format=geojson|polyline6` (`geometry_polyline6`); `GET /places/suggest` →\n  `limit` (1–10) ve tekrar eden önerilerin ayıklanması; `attributions[].updated_at`.\n  **Düzeltmeler:** yolu olmayan / hizmet alanı dışındaki / denizdeki hedef hızla\n  `no_feasible_plan_found` + `no_road_route`; SSE'de uç olay tek ve en sonda, aynı aşama art\n  arda gelmez; OTP 429'da `Retry-After` her zaman var; kayıtlı numarayla giren misafirin\n  kayıtları hesaba taşınır.\n- **1.3.0** — Doğrulanmış e-posta (`POST /me/email`, `POST /me/email/verify`,\n  `DELETE /me/email`; kullanıcıda `email`, `email_verified_at`). Marka logoları: şarj ağında\n  `logo_url` dolu, araç markasında `logo_url`, varyant ve garaj aracında `make_logo_url`\n  (Wikimedia Commons). İstasyon detayında `opening_hours`, `nearby_amenities`, `pricing`,\n  `contact`, `data_sources`; `amenities` artık OpenStreetMap verisiyle dolu. OSM türevi verinin\n  ODbL dökümü (`GET /open-data/osm`). `AppConfig.attributions`; `features` içinde `email`,\n  `pricing_text`, `brand_logos`; `amenities` ve `opening_hours` açık. Marka kimliğinde\n  aksanlı harfler sadeleşti (`citroen`, `skoda`; eski `citro-n`, `koda` kabul edilmeye devam eder).\n- **1.2.0** — Adla istasyon araması (`GET /stations/search`); yakınlık ve araç kataloğu\n  yanıtında `total`; kümelerde `bbox` ve `expansion_zoom`; kullanıcıda `support_code`;\n  garajda konnektör seçimi (`connectors`, `catalog_connectors`); katalogda\n  `nominal_battery_capacity_kwh`; istasyon detayında `last_charged_at` ve\n  `finish_charging` eyleminde `station_id`; her yanıtta tanımlı `X-Request-ID` başlığı;\n  `AppConfig.limits` ve `features` anahtarları; `RatingSummary`, `RatingBrief`'in uzantısı.\n  Yer aramasında sağlayıcının işleyemediği sorgu artık 500 değil boş liste / 404 döner ve\n  arama Türkiye ile sınırlıdır.\n- **1.1.0** — Plan düzenleme: durak saatleri (`eta`/`etd`), alternatif planlar, kısıtlar,\n  durak alternatifleri, istasyon olanakları, kalıcı kaçınılan istasyonlar.\n- **1.0.0** — İlk sözleşme.\n\n**Genel kurallar**\n\n- Alan adları `snake_case`; kimlikler UUID dizgesidir.\n- Birimler alan adındadır: `_m` metre, `_s` saniye, `_wh` watt-saat, `_kw` kilovat, `_kwh` kilovat-saat.\n  Batarya seviyesi (`*_soc_fraction`) 0–1 arası kesirdir; yüzdeye istemci çevirir.\n- Koordinatlar WGS84'tür; nesnelerde `longitude`/`latitude`, GeoJSON'da `[boylam, enlem]`.\n- Zamanlar RFC 3339 (UTC) biçimindedir.\n- Boş listeler `null` değil `[]` döner. Bilinmeyen değerler `0`/`false` ile doldurulmaz, `null` döner.\n- İstek gövdesinde tanınmayan alan `400 invalid_json` ile reddedilir.\n- Hatalar her zaman `Error` şemasındadır; istemci `error.code` alanına göre davranır,\n  `error.message` yalnızca yedek metindir. Her yanıt `X-Request-ID` başlığı taşır.\n- Enum alanlarına ileride yeni değer eklenebilir; istemci tanımadığı değeri hata saymamalıdır.\n\n**Kimlik**\n\nUygulama ilk açılışta `POST /auth/guest` ile misafir oturumu açar; istasyon keşfi hesapsız\nçalışır. Misafir sınırlı sayıda deneme planı yapabilir (`AppConfig.limits.guest_plan_limit`,\nkalan hak `GET /me` → `guest_plans_remaining`); hak bitince ve yolculuk, plan kaydetme,\nyeniden planlama gibi uçlarda `403 registration_required` döner, istemci kayıt ekranını açar.\nTelefonla giriş (`/auth/otp/*`) misafir token'ıyla yapılırsa misafirin kayıtları hesaba\ntaşınır ve deneme kotası artık uygulanmaz. Access token kısa ömürlüdür; `401 invalid_token`\nalındığında `POST /auth/refresh` **tek seferde** (eşzamanlı istekler tek yenilemeyi\nbekleyerek) çağrılır. Refresh token her kullanımda değişir; eskisinin yeniden kullanımı\noturumu iptal eder.\n\n**Plan hesabı**\n\n`POST /plans` hesabı kuyruğa koyar ve `202` döner. İlerleme `GET /plans/{id}/events`\n(SSE) ile izlenir; bağlantı koparsa `Last-Event-ID` ile devam edilir ya da\n`GET /plans/{id}` yoklanır. İşin durumu (`status`) ile planın sonucu (`feasibility`)\nayrıdır: hesap başarıyla bitip uygun plan bulamayabilir.\n"
   },
   "servers": [
     {
@@ -39,6 +39,12 @@
     },
     {
       "name": "Yolculuk"
+    },
+    {
+      "name": "Yol bildirimleri"
+    },
+    {
+      "name": "Denetim noktaları"
     }
   ],
   "security": [
@@ -1356,7 +1362,7 @@
         ],
         "operationId": "reportStation",
         "summary": "İstasyon hakkında sorun bildir",
-        "description": "Yalnızca hesaplı kullanıcılar. Bildirim incelemeye girer; canlı durumu değiştirmez.",
+        "description": "Yalnızca hesaplı kullanıcılar. Bildirim incelemeye girer; canlı durumu değiştirmez. En az iki\nfarklı kullanıcı bildirdiğinde `StationDetail.recent_reports` özetinde görünür. Sınır:\nkullanıcı başına saatte 10 istek (`429`). Bildirene sonuç bildirilmez.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/Id"
@@ -1373,14 +1379,7 @@
                 ],
                 "properties": {
                   "kind": {
-                    "type": "string",
-                    "enum": [
-                      "out_of_service",
-                      "wrong_location",
-                      "access_problem",
-                      "wrong_info",
-                      "other"
-                    ]
+                    "$ref": "#/components/schemas/StationReportKind"
                   },
                   "comment": {
                     "type": "string",
@@ -1403,6 +1402,84 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/stations/{id}/charge-feedback": {
+      "post": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "submitChargeFeedback",
+        "summary": "Şarj sonucunu bildir (\"Cihaz sorunsuz çalıştı mı?\")",
+        "description": "Yalnızca hesaplı kullanıcılar; istasyon, yolculuğun şarj duraklarından biri olmalıdır. Yolculuk\nve istasyon başına tek yanıt vardır: ikinci istek öncekinin yerine geçer, yeniden göndermek\ngüvenlidir. Yolculuk bittikten sonra 48 saat kabul edilir (sonrası `409 feedback_closed`).\n\n- `ok`: şarj `finish_charging` + `station_id` ile kaydedilmişse (sıra önemli değil)\n  `last_successful_charge_at` güncellenir.\n- `problem`: sorun bildirimi olarak da kaydedilir; ayrıca `reports` çağırmayın.\n\nSürücü yanıt vermezse istek göndermeyin. Sınır: kullanıcı başına saatte 20 istek.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "journey_id",
+                  "outcome"
+                ],
+                "properties": {
+                  "journey_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "problem"
+                    ]
+                  },
+                  "kind": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/StationReportKind"
+                      }
+                    ],
+                    "description": "Yalnızca `problem` ile; verilmezse `other`."
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Yalnızca `problem` ile."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Yanıt kaydedildi."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
             "$ref": "#/components/responses/Invalid"
@@ -2619,7 +2696,7 @@
         ],
         "operationId": "streamJourneyEvents",
         "summary": "Yolculuğun canlı güncellemeleri (Server-Sent Events)",
-        "description": "| `event` | `data` | Ne zaman |\n|---|---|---|\n| `journey` | `Journey` | Bağlanınca ve yolculuk değişince (durum, `pending_plan_id`, etkin plan) |\n| `forecast` | `JourneyForecast` | Bağlanınca, yeni konum gelince ve yolculuk değişince; tahmin yapılabiliyorsa |\n\nOlaylar geçmiş değil **güncel hal**dir: kaçırılan ara haller yeniden oynatılmaz. `id`\nopaktır; yeniden bağlanırken `Last-Event-ID` ile geri gönderilir ve hal değişmediyse aynı\nolaylar tekrarlanmaz. Yolculuk bitince (`completed`, `cancelled`) son `journey` olayı gelir\nve akış kapanır; istemci yeniden bağlanmaz.\n\nDeğişiklikler birkaç saniye içinde yansır. 15 saniyede bir `: ping` satırı gelir. Akış en çok\n5 dakika açık kalır, sonra istemci yeniden bağlanır. Kullanıcı başına en çok 3 akış\n(`429 too_many_streams`). Akış koparsa `GET /journeys/{id}` yoklanır.\n\nİstasyon doluluğu ve arıza olayı yoktur: bunun için veri kaynağı yok\n(`features.live_availability: false`).\n",
+        "description": "| `event` | `data` | Ne zaman |\n|---|---|---|\n| `journey` | `Journey` | Bağlanınca ve yolculuk değişince (durum, `pending_plan_id`, etkin plan) |\n| `forecast` | `JourneyForecast` | Bağlanınca, yeni konum gelince ve yolculuk değişince; tahmin yapılabiliyorsa |\n| `road_report` | `{action: \"upsert\", report: RoadReport}` veya `{action: \"remove\", id}` | Kalan rotanın ilk 20 km'sindeki bildirim yeni, değişmiş veya kalkmışsa; bağlanınca etkin olanların hepsi |\n\n`road_report`, son konum kaydına göre hesaplanır. Yalnızca geçilen bildirim için `remove`\ngelmez. Etkin plan değişince elinizdeki listeyi bırakıp `road-reports-ahead`'i yeniden alın.\n\nOlaylar geçmiş değil **güncel hal**dir: kaçırılan ara haller yeniden oynatılmaz. `id`\nopaktır; yeniden bağlanırken `Last-Event-ID` ile geri gönderilir ve hal değişmediyse aynı\nolaylar tekrarlanmaz. Yolculuk bitince (`completed`, `cancelled`) son `journey` olayı gelir\nve akış kapanır; istemci yeniden bağlanmaz.\n\nDeğişiklikler birkaç saniye içinde yansır. 15 saniyede bir `: ping` satırı gelir. Akış en çok\n5 dakika açık kalır, sonra istemci yeniden bağlanır. Kullanıcı başına en çok 3 akış\n(`429 too_many_streams`). Akış koparsa `GET /journeys/{id}` yoklanır.\n\nİstasyon doluluğu ve arıza olayı yoktur.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/Id"
@@ -2703,7 +2780,7 @@
                   "station_id": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "Yalnızca `finish_charging` ile, şarjın yapıldığı durağın istasyonu (etkin planın\nşarj duraklarından biri; değilse 422). Verilirse istasyonun `last_charged_at`\nbilgisi güncellenir; kullanıcıya ait hiçbir bilgi saklanmaz.\n"
+                    "description": "Yalnızca `finish_charging` ile, şarjın yapıldığı durağın istasyonu (etkin planın\nşarj duraklarından biri; değilse 422). Verilirse istasyonun `last_charged_at`\nbilgisi güncellenir (şarj en az 2 dakika sürdüyse); kullanıcının kimliği gösterilmez.\n"
                   }
                 }
               }
@@ -2879,6 +2956,449 @@
           },
           "503": {
             "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/journeys/{id}/places-ahead": {
+      "get": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "searchPlacesAhead",
+        "summary": "Kalan rota üzerinde yer ara",
+        "description": "Süren yolculuğun uygulanan planında, verilen konumun **önündeki** yerleri arar. `q` veya\n`category`'den yalnız biri verilir. Geride kalan ve rotadan izin verilenden uzak yerler\ndönmez; sonuç yoksa `places` boştur. Elektrikli araç şarj istasyonları dönmez (`/stations`).\n\n`q` bir akaryakıt markasının adıysa (ör. `shell`, `opet`) yalnızca o markanın istasyonları\naranır. Sonuç `limit`'ten çoksa hepsi rotanın başına yığılmasın diye rota boyunca yayılarak\nseçilir. Sonuçlar cihazda kalıcı saklanmaz.\n\nKonum rotadan 300 m'den uzaksa `409 off_route`; planın süresi dolmuşsa `409 plan_unavailable`\n(yeniden planlayın); yolculuk bitmişse `404` döner. Sınır dakikada 30 istektir.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Marka veya ad; `category` yoksa zorunlu.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            },
+            "example": "shell"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "`q` yoksa zorunlu.",
+            "schema": {
+              "$ref": "#/components/schemas/PlaceCategory"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Longitude"
+          },
+          {
+            "$ref": "#/components/parameters/Latitude"
+          },
+          {
+            "name": "max_distance_km",
+            "in": "query",
+            "description": "Konumdan itibaren rota boyunca aranacak mesafe.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300,
+              "default": 100
+            }
+          },
+          {
+            "name": "max_detour_min",
+            "in": "query",
+            "description": "İzin verilen yaklaşık sapma. Rotaya uzaklık süzgecidir (dakika başına 500 m); gerçek sapma süresi hesaplanmaz.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 15,
+              "default": 5
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 15
+            }
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`distance_along_route_m` sırasıyla yerler.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesAhead"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/journeys/{id}/road-reports": {
+      "post": {
+        "tags": [
+          "Yol bildirimleri"
+        ],
+        "operationId": "createRoadReport",
+        "summary": "Yolda görülen durumu bildir",
+        "description": "Yalnızca süren yolculukta ve kayıtlı kullanıcıya açıktır. Olay yeri nokta değil **aralık** olarak\nsaklanır: basılan yerin 8 sn gerisinden 100 m ilerisine. Aynı yönde aynı türde etkin bir\nbildirimin aralığıyla kesişiyorsa yeni kayıt açılmaz; o bildirim `merged: true` ile döner.\n\n`client_report_id` aynı olan istek yeniden denemedir ve ilk kaydı döner. Saatte 10 istek\n(reddedilenler dahil); aynı tür aynı yönde 2 km içinde bir kez (`429 rate_limited`, `Retry-After`). `created_at`, `pressed_at`'in dakikaya yuvarlanmış halidir.\n\n`409 off_route`: konum rotadan 200 m'den uzak, yolculuğun son konumuyla bağdaşmıyor veya hareketli\naraç rotanın ters yönünde. `409 plan_unavailable`: rotanın süresi dolmuş. `422 kind_not_available`:\ntür kapalı (`speed_camera`). `422 not_available`: özellik kapalı (`features.road_reports`).\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoadReportCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kaydedilen veya katılınan bildirim.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "report"
+                  ],
+                  "properties": {
+                    "report": {
+                      "$ref": "#/components/schemas/RoadReport"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/journeys/{id}/road-reports-ahead": {
+      "get": {
+        "tags": [
+          "Yol bildirimleri"
+        ],
+        "operationId": "getRoadReportsAhead",
+        "summary": "Kalan rotadaki yol bildirimleri",
+        "description": "Gidiş yönündeki etkin bildirimler, `distance_along_route_m` sırasıyla. Mesafe aralığın\n**başına**dır; aralığın içindeyken 0'dır, geçilen bildirim dönmez. Canlı akıştaki `road_report`\nolayı ana kanaldır; bu uç başlangıçta, rota değişince ve akış yokken kullanılır. Konum rotadan\n300 m'den uzaksa `409 off_route`.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Longitude"
+          },
+          {
+            "$ref": "#/components/parameters/Latitude"
+          },
+          {
+            "name": "max_distance_km",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bildirimler.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "reports",
+                    "fetched_at"
+                  ],
+                  "properties": {
+                    "reports": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RoadReport"
+                      }
+                    },
+                    "fetched_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/road-reports/{id}/votes": {
+      "post": {
+        "tags": [
+          "Yol bildirimleri"
+        ],
+        "operationId": "voteRoadReport",
+        "summary": "\"Hâlâ orada mı?\" cevabı",
+        "description": "`true` süreyi uzatır (`expires_at`; kullanıcı başına bir kez); `false` iki farklı kullanıcıdan gelince veya \"yok\" sayısı\n\"var\" sayısını geçince bildirim kalkar, ilk bildiren \"yok\" derse hemen kalkar. Kullanıcı başına bir\noy; yenisi öncekinin yerine geçer. Aralığa 1 km'den uzaktaysa `409 too_far`. Saatte 60 oy.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "still_there",
+                  "longitude",
+                  "latitude",
+                  "voted_at"
+                ],
+                "properties": {
+                  "still_there": {
+                    "type": "boolean"
+                  },
+                  "longitude": {
+                    "type": "number"
+                  },
+                  "latitude": {
+                    "type": "number"
+                  },
+                  "voted_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Son 15 dakika içinde olmalıdır."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Güncel bildirim; kalktıysa `report` null.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "report"
+                  ],
+                  "properties": {
+                    "report": {
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/RoadReport"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/road-reports/{id}": {
+      "delete": {
+        "tags": [
+          "Yol bildirimleri"
+        ],
+        "operationId": "withdrawRoadReport",
+        "summary": "Kendi bildirimini geri al",
+        "description": "Başkaları da bildirdiyse yalnızca bu kullanıcının katkısı çıkar ve aralık yeniden hesaplanır. Kullanıcı bildirmediyse `404`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Geri alındı."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/RegistrationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/journeys/{id}/enforcement-ahead": {
+      "get": {
+        "tags": [
+          "Yolculuk"
+        ],
+        "operationId": "getEnforcementAhead",
+        "summary": "Kalan rotadaki sabit denetim noktaları",
+        "description": "Yolculuğun uygulanan planında, verilen konumun önünde ve gidiş yönünde olan sabit denetim\nnoktaları. Rotaya 30 m'den yakın noktalar döner; karşı yönü veya kesişen yolu denetleyen\ndönmez. Ortalama hız koridoru yalnızca girişi ve çıkışı rotadaysa döner; koridorun içindeyken\n`distance_along_route_m` 0'dır. Rota aynı noktadan iki kez geçiyorsa nokta iki kez gelebilir.\n\n`max_distance_km` verilmezse kalan rotanın tamamı döner: navigasyon başlarken bir kez alıp\nçevrimdışı kullanın, `route_version` (etkin planın kimliği) değişince yeniden alın.\n\nKonum rotadan 200 m'den uzaksa `409 off_route`, planın süresi dolmuşsa `409 plan_unavailable`,\nözellik kapalıysa (`features.enforcement_points` false) `422 not_available` döner.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Longitude"
+          },
+          {
+            "$ref": "#/components/parameters/Latitude"
+          },
+          {
+            "name": "max_distance_km",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`distance_along_route_m` sırasıyla noktalar.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestID"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnforcementAheadList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
           }
         }
       }
@@ -4099,6 +4619,145 @@
         }
       }
     },
+    "/enforcement-points/map": {
+      "get": {
+        "tags": [
+          "Denetim noktaları"
+        ],
+        "operationId": "getEnforcementMap",
+        "summary": "Harita alanındaki sabit denetim noktaları",
+        "description": "**Şu an kapalı:** `features.enforcement_points` false iken `422 not_available` döner; hukuki\ngörüş sonrası açılacaktır. Sunucu kümeleme yapmaz; alanda 2000'den çok nokta varsa ilk 2000'i\nve `truncated: true` döner. `ETag` / `If-None-Match` desteklenir (`304`). Gezici radar ve polis\nnoktası bu kaynakta yoktur.\n",
+        "security": [],
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": true,
+            "description": "`batı,güney,doğu,kuzey` (WGS84).",
+            "schema": {
+              "type": "string",
+              "example": "32.4,39.7,33.1,40.1"
+            }
+          },
+          {
+            "name": "zoom",
+            "in": "query",
+            "description": "Yalnızca `/stations/map` ile aynı kalıp içindir; sonucu değiştirmez.",
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 22
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "query",
+            "description": "Virgülle ayrılmış `EnforcementKind` değerleri; verilmezse hepsi.",
+            "schema": {
+              "type": "string",
+              "example": "speed,average_speed"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Denetim noktaları.",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestID"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "points",
+                    "total",
+                    "truncated"
+                  ],
+                  "properties": {
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnforcementPoint"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "Alandaki toplam nokta."
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "İstemcideki sürüm güncel."
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      }
+    },
+    "/brand-logos/{file}": {
+      "get": {
+        "tags": [
+          "İstasyonlar"
+        ],
+        "operationId": "getBrandLogo",
+        "summary": "İşletmecinin izniyle sunulan ağ logosu",
+        "description": "Adres `network_logo_url` / `logo_url` alanında hazır gelir; istemci kendisi kurmaz. Dosya adı\niçeriğin özetini taşır: logo değişince adres de değişir, yanıt süresiz önbelleğe alınabilir.\n",
+        "security": [],
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PNG (128–1024 px).",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestID"
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/open-data/osm": {
       "get": {
         "tags": [
@@ -4618,6 +5277,7 @@
           "notifications",
           "attributions",
           "legal_documents",
+          "enforcement_countries",
           "limits",
           "features"
         ],
@@ -4732,6 +5392,14 @@
               "$ref": "#/components/schemas/LegalDocument"
             }
           },
+          "enforcement_countries": {
+            "type": "array",
+            "description": "Denetim noktalarının açık olduğu ülkeler. `limits` yalnızca sayı taşıdığı için ayrı alandadır.",
+            "items": {
+              "type": "string",
+              "example": "TR"
+            }
+          },
           "limits": {
             "type": "object",
             "description": "Kullanıcı başına üst sınırlar. İleride yeni anahtar eklenebilir; istemci tanımadığını yok sayar.",
@@ -4797,12 +5465,17 @@
               "station_search",
               "vehicle_connectors",
               "last_charged",
+              "charge_feedback",
+              "recent_reports",
               "email",
               "amenities",
               "opening_hours",
               "pricing_text",
               "brand_logos",
-              "station_photos"
+              "vehicle_images",
+              "station_photos",
+              "road_reports",
+              "enforcement_points"
             ],
             "properties": {
               "station_ratings": {
@@ -4857,6 +5530,14 @@
                 "type": "boolean",
                 "description": "İstasyon detayında `last_charged_at`."
               },
+              "charge_feedback": {
+                "type": "boolean",
+                "description": "`POST /stations/{id}/charge-feedback` ve `last_successful_charge_at`."
+              },
+              "recent_reports": {
+                "type": "boolean",
+                "description": "İstasyon detayında `recent_reports`."
+              },
               "email": {
                 "type": "boolean",
                 "description": "E-posta doğrulaması (`/me/email`). Sunucuda e-posta göndericisi yoksa false."
@@ -4876,6 +5557,18 @@
               "brand_logos": {
                 "type": "boolean",
                 "description": "Ağ ve araç markası logoları."
+              },
+              "vehicle_images": {
+                "type": "boolean",
+                "description": "Katalog ve garaj aracında `image_url` + `image_attribution`."
+              },
+              "road_reports": {
+                "type": "boolean",
+                "description": "Yolda sürücü bildirimleri."
+              },
+              "enforcement_points": {
+                "type": "boolean",
+                "description": "Sabit denetim noktaları. false iken haritada ve navigasyonda gösterilmez; uygulama güncellemesi olmadan kapatılabilir."
               },
               "station_photos": {
                 "type": "boolean",
@@ -4952,6 +5645,7 @@
       "PlaceCategory": {
         "type": "string",
         "enum": [
+          "fuel",
           "restaurant",
           "cafe",
           "mosque",
@@ -4959,7 +5653,8 @@
           "pharmacy",
           "atm",
           "hotel"
-        ]
+        ],
+        "description": "Sağlayıcıdaki (Mapbox) karşılıklar: `fuel` → `gas_station`, `market` → `supermarket`\n(süpermarket; bakkal ve büfe dahil değildir); `restaurant`, `cafe`, `mosque`, `pharmacy`,\n`atm` ve `hotel` aynı adla. Desteklenen liste `AppConfig.place_categories`'tedir; yeni\ndeğer eklenebilir.\n"
       },
       "User": {
         "type": "object",
@@ -5173,6 +5868,7 @@
           "max_ac_power_kw",
           "max_dc_power_kw",
           "image_url",
+          "image_attribution",
           "data_quality",
           "revision",
           "source",
@@ -5237,7 +5933,17 @@
           "image_url": {
             "type": "string",
             "format": "uri",
-            "nullable": true
+            "nullable": true,
+            "description": "Modelin serbest lisanslı fotoğrafı (Wikimedia Commons, en çok 960 px, arka planlı; renk ve donanım aracınkinden farklı olabilir). Yoksa null: kasa tipi çizimini gösterin. Yanında `image_attribution` gösterilmelidir."
+          },
+          "image_attribution": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageAttribution"
+              }
+            ],
+            "nullable": true,
+            "description": "Görselin zorunlu atfı; `image_url` null ise null."
           },
           "data_quality": {
             "type": "string",
@@ -5269,6 +5975,31 @@
           }
         }
       },
+      "ImageAttribution": {
+        "type": "object",
+        "description": "Fotoğrafın yazarı ve lisansı. Fotoğrafın altında veya dokununca açılan bilgide gösterilmesi lisans koşuludur.",
+        "required": [
+          "text",
+          "license",
+          "source_url"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Gösterilecek hazır metin.",
+            "example": "Ad Soyad, CC BY-SA 4.0, Wikimedia Commons"
+          },
+          "license": {
+            "type": "string",
+            "example": "CC BY-SA 4.0"
+          },
+          "source_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Dosyanın Commons sayfası; metne bağlantı olarak verin (lisans metni oradadır)."
+          }
+        }
+      },
       "UserVehicle": {
         "type": "object",
         "description": "Kapasite, menzil ve tüketim; batarya sağlığı ve tüketim çarpanı uygulanmış değerlerdir.",
@@ -5290,6 +6021,7 @@
           "color_hex",
           "body_type",
           "image_url",
+          "image_attribution",
           "battery_health_percent",
           "consumption_multiplier",
           "is_default",
@@ -5365,7 +6097,17 @@
           "image_url": {
             "type": "string",
             "format": "uri",
-            "nullable": true
+            "nullable": true,
+            "description": "Modelin serbest lisanslı fotoğrafı (Wikimedia Commons, en çok 960 px, arka planlı; renk ve donanım aracınkinden farklı olabilir). Yoksa null: kasa tipi çizimini gösterin. Yanında `image_attribution` gösterilmelidir."
+          },
+          "image_attribution": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageAttribution"
+              }
+            ],
+            "nullable": true,
+            "description": "Görselin zorunlu atfı; `image_url` null ise null."
           },
           "battery_health_percent": {
             "type": "integer",
@@ -5841,7 +6583,8 @@
           "status_observed_at": {
             "type": "string",
             "format": "date-time",
-            "nullable": true
+            "nullable": true,
+            "description": "Durumun kaynakta son doğrulandığı an. 15 dakikadan eskiyse `status` `unknown` gelir."
           },
           "connectors": {
             "type": "array",
@@ -5875,6 +6618,8 @@
               "source_updated_at",
               "last_verified_at",
               "last_charged_at",
+              "last_successful_charge_at",
+              "recent_reports",
               "updated_at",
               "opening_hours",
               "nearby_amenities",
@@ -5960,13 +6705,28 @@
                 "type": "string",
                 "format": "date-time",
                 "nullable": true,
-                "description": "İstasyonun kaynağın güncel listesinde son görüldüğü an."
+                "description": "İstasyonun kaynağın güncel listesinde son görüldüğü an (EPDK 6 saatte, Open Charge Map günde bir taranır). Cihazın çalıştığını doğrulamaz; önerilen metin \"Kaynak listesinde son görülme\"."
               },
               "last_charged_at": {
                 "type": "string",
                 "format": "date-time",
                 "nullable": true,
-                "description": "Bu uygulamayla bu istasyonda son tamamlanan şarjın anı (`finish_charging` + `station_id`). Operatörün canlı verisi değildir; kayıt yoksa null."
+                "description": "Bu uygulamayla bu istasyonda son tamamlanan şarjın saati (`finish_charging` + `station_id`). Kişinin orada olduğu anlaşılmasın diye saat başına yuvarlanır; dakika göstermeyin (\"son 1 saatte\", \"bugün\"). 2 dakikadan kısa süren şarj sayılmaz. Şarjın başarılı olduğunu söylemez; kayıt yoksa null."
+              },
+              "last_successful_charge_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Sürücünün `charge-feedback` ile sorunsuz (`ok`) bildirdiği son şarjın saati; `last_charged_at` gibi yuvarlanır. Yoksa null."
+              },
+              "recent_reports": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RecentReports"
+                  }
+                ],
+                "nullable": true,
+                "description": "Son 7 gündeki sorun bildirimlerinin özeti. Bildirimler incelenmeden yayımlandığı için en az iki farklı kullanıcı bildirmedikçe null."
               },
               "updated_at": {
                 "type": "string",
@@ -6214,6 +6974,54 @@
             "type": "string",
             "format": "date-time"
           },
+          "enforcement_points": {
+            "type": "array",
+            "description": "OSM'den türetilen sabit denetim noktaları; yalnızca özellik açıkken bulunur.",
+            "items": {
+              "type": "object",
+              "required": [
+                "osm",
+                "kind",
+                "longitude",
+                "latitude",
+                "bearing_deg",
+                "speed_limit_kmh",
+                "corridor_end_longitude",
+                "corridor_end_latitude"
+              ],
+              "properties": {
+                "osm": {
+                  "type": "string",
+                  "example": "node/123"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/EnforcementKind"
+                },
+                "longitude": {
+                  "type": "number"
+                },
+                "latitude": {
+                  "type": "number"
+                },
+                "bearing_deg": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "speed_limit_kmh": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "corridor_end_longitude": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "corridor_end_latitude": {
+                  "type": "number",
+                  "nullable": true
+                }
+              }
+            }
+          },
           "charging_stations": {
             "type": "array",
             "items": {
@@ -6319,6 +7127,49 @@
           }
         }
       },
+      "RecentReports": {
+        "type": "object",
+        "required": [
+          "last_reported_at",
+          "kinds",
+          "count_7d",
+          "resolved_at"
+        ],
+        "properties": {
+          "last_reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Son bildirimin saati (saat başına yuvarlı)."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StationReportKind"
+            },
+            "description": "En az iki farklı kullanıcının bildirdiği türler; çok bildirilen önce."
+          },
+          "count_7d": {
+            "type": "integer",
+            "description": "Son 7 günde bu türleri bildiren farklı kullanıcı sayısı."
+          },
+          "resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Bütün bildirimler çözüldüyse son çözümün saati. Cihaz ve erişim sorunlarını, bildirimden sonra\nbildirenin kendisinin veya iki farklı kullanıcının başarılı şarjı da çözer; yanlış konum ve\nyanlış bilgi yalnızca incelemeyle çözülür.\n"
+          }
+        }
+      },
+      "StationReportKind": {
+        "type": "string",
+        "enum": [
+          "out_of_service",
+          "wrong_location",
+          "access_problem",
+          "wrong_info",
+          "other"
+        ]
+      },
       "RatingSummary": {
         "description": "`RatingBrief` alanlarına ek olarak puan dağılımı; kısa özeti bekleyen istemci bunu da okuyabilir.",
         "allOf": [
@@ -6362,7 +7213,7 @@
             "type": "string",
             "format": "uri",
             "nullable": true,
-            "description": "Ağ logosu (Wikimedia Commons, ~256–330 px PNG); yoksa null."
+            "description": "Ağ logosu (PNG): serbest lisanslı ise Wikimedia Commons, işletmeci izniyle ise `/brand-logos`; yoksa null."
           }
         }
       },
@@ -6400,6 +7251,487 @@
           },
           "distance_m": {
             "type": "number"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bilinen marka (ör. `Shell`, `Opet`); bilinmiyorsa `null`. Yalnızca yerin adında geçen marka\nverilir. Önerilerde (`suggest`) her zaman `null`dır.\n"
+          }
+        }
+      },
+      "RoadReportKind": {
+        "type": "string",
+        "enum": [
+          "accident",
+          "traffic_jam",
+          "road_works",
+          "object_on_road",
+          "stopped_vehicle",
+          "slippery_road",
+          "poor_visibility",
+          "hazard"
+        ],
+        "description": "Yeni değer eklenebilir; tanınmayan tür \"Diğer tehlike\" simgesiyle gösterilir. Radar (`speed_camera`) kapalıdır."
+      },
+      "RoadReportCreate": {
+        "type": "object",
+        "required": [
+          "kind",
+          "pressed_at",
+          "pressed_location",
+          "heading_deg",
+          "speed_kmh",
+          "submitted_at",
+          "client_report_id"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RoadReportKind"
+          },
+          "camera_type": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ayrılmış; null veya hiç gönderilmemeli."
+          },
+          "pressed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Düğmeye ilk basılan an; 15 dakikadan eski olamaz."
+          },
+          "pressed_location": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LonLat"
+              }
+            ],
+            "description": "O andaki konum."
+          },
+          "heading_deg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360
+          },
+          "speed_kmh": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 250,
+            "description": "Aralık hesabı içindir; saklanmaz. Aralık 10 km/sa'lik basamakla hesaplanır, tam hız görünmez."
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "client_report_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RoadReport": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "camera_type",
+          "status",
+          "source",
+          "heading_deg",
+          "span",
+          "point",
+          "created_at",
+          "last_confirmed_at",
+          "expires_at",
+          "confirmations",
+          "speed_limit_kmh",
+          "merged",
+          "own"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RoadReportKind"
+          },
+          "camera_type": {
+            "type": "string",
+            "nullable": true,
+            "description": "Şimdilik her zaman null."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "candidate",
+              "confirmed"
+            ],
+            "description": "Şimdilik her zaman `confirmed`."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "user",
+              "osm"
+            ],
+            "description": "Şimdilik her zaman `user`."
+          },
+          "heading_deg": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 359
+          },
+          "span": {
+            "type": "object",
+            "description": "Olayın bulunabileceği yol aralığı; `start` gidiş yönünde önce gelir. Uyarıyı `start`'a göre verin.",
+            "required": [
+              "start",
+              "end",
+              "length_m"
+            ],
+            "properties": {
+              "start": {
+                "$ref": "#/components/schemas/LonLat"
+              },
+              "end": {
+                "$ref": "#/components/schemas/LonLat"
+              },
+              "length_m": {
+                "type": "number"
+              }
+            }
+          },
+          "point": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LonLat"
+              }
+            ],
+            "description": "Haritadaki simgenin yeri."
+          },
+          "distance_along_route_m": {
+            "type": "number",
+            "description": "Aralığın başına rota boyunca mesafe. Yalnızca `road-reports-ahead` yanıtında ve canlı akışta bulunur."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmations": {
+            "type": "integer",
+            "description": "Bildirenler dahil \"var\" diyen farklı kullanıcı sayısı."
+          },
+          "speed_limit_kmh": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Şimdilik her zaman null."
+          },
+          "merged": {
+            "type": "boolean",
+            "description": "Yalnızca oluşturma yanıtında anlamlıdır: var olan bildirime katılındı."
+          },
+          "own": {
+            "type": "boolean",
+            "description": "Kullanıcı bunu bildirdi veya onayladı; \"Hâlâ orada mı?\" sormayın."
+          }
+        }
+      },
+      "EnforcementKind": {
+        "type": "string",
+        "enum": [
+          "speed",
+          "average_speed",
+          "red_light",
+          "lane"
+        ],
+        "description": "`lane` mevcut kaynakta yoktur, şimdilik gelmez. Yeni değer eklenebilir; tanınmayan değer genel simgeyle gösterilir."
+      },
+      "EnforcementPoint": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "location",
+          "bearing_deg",
+          "bidirectional",
+          "corridor",
+          "speed_limit_kmh",
+          "road_ref",
+          "status",
+          "source",
+          "source_updated_at",
+          "last_seen_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Kaynak yenilense de değişmez."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EnforcementKind"
+          },
+          "location": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LonLat"
+              }
+            ],
+            "description": "Denetlenen yer; koridorda giriş."
+          },
+          "bearing_deg": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 359,
+            "description": "Denetlenen gidiş yönü (kuzeyden saat yönünde). Kaynakta çoğu kamera için yoktur ve `null`\ngelir: OSM kameranın baktığı yönü yazar, hangi gidiş yönünü denetlediğini değil. `null` ise\niki yönde de uyarın.\n"
+          },
+          "bidirectional": {
+            "type": "boolean",
+            "description": "İki yönü de denetlediği biliniyorsa true. Yön bilinmiyorsa (`bearing_deg` null) false gelir."
+          },
+          "corridor": {
+            "type": "object",
+            "nullable": true,
+            "description": "Yalnızca `average_speed`.",
+            "required": [
+              "start",
+              "end",
+              "length_m",
+              "polyline6"
+            ],
+            "properties": {
+              "start": {
+                "$ref": "#/components/schemas/LonLat"
+              },
+              "end": {
+                "$ref": "#/components/schemas/LonLat"
+              },
+              "length_m": {
+                "type": "number",
+                "nullable": true,
+                "description": "Aradaki yol kaynakta yoksa null."
+              },
+              "polyline6": {
+                "type": "string",
+                "nullable": true,
+                "description": "Aradaki yolun çizgisi; kaynakta yoksa null (başlangıç ve bitişi gösterin)."
+              }
+            }
+          },
+          "speed_limit_kmh": {
+            "type": "integer",
+            "nullable": true
+          },
+          "road_ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "unverified"
+            ],
+            "description": "Tek kaynağa dayanan kayıt `unverified`'dır; şu an hepsi böyledir."
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name",
+              "attribution"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "official",
+                  "osm",
+                  "vendor"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "attribution": {
+                "type": "string",
+                "nullable": true,
+                "description": "Uygulamada gösterilmesi gereken metin."
+              }
+            }
+          },
+          "source_updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Kaynağın güncel listesinde son görüldüğü an (haftalık yenilenir)."
+          }
+        }
+      },
+      "LonLat": {
+        "type": "object",
+        "required": [
+          "longitude",
+          "latitude"
+        ],
+        "properties": {
+          "longitude": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number"
+          }
+        }
+      },
+      "EnforcementAheadList": {
+        "type": "object",
+        "required": [
+          "items",
+          "fetched_at",
+          "route_version"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/EnforcementPoint"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "distance_along_route_m",
+                    "corridor_end_along_route_m",
+                    "applies_to_route_direction"
+                  ],
+                  "properties": {
+                    "distance_along_route_m": {
+                      "type": "number"
+                    },
+                    "corridor_end_along_route_m": {
+                      "type": "number",
+                      "nullable": true,
+                      "description": "Yalnızca koridorda; çıkışa rota boyunca mesafe."
+                    },
+                    "applies_to_route_direction": {
+                      "type": "boolean",
+                      "description": "Her zaman true; karşı yön dönmez."
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "route_version": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Etkin planın kimliği."
+          }
+        }
+      },
+      "PlacesAhead": {
+        "type": "object",
+        "required": [
+          "places",
+          "route_basis"
+        ],
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaceAhead"
+            }
+          },
+          "route_basis": {
+            "type": "object",
+            "required": [
+              "plan_id",
+              "searched_until_m"
+            ],
+            "properties": {
+              "plan_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Aramanın yapıldığı plan; istemcideki plan farklıysa yeniden arayın."
+              },
+              "searched_until_m": {
+                "type": "number",
+                "description": "Konumdan itibaren aranan mesafe; hedef daha yakınsa `max_distance_km`'den küçüktür.",
+                "example": 100000
+              }
+            }
+          }
+        }
+      },
+      "PlaceAhead": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "address",
+          "category",
+          "brand",
+          "longitude",
+          "latitude",
+          "distance_along_route_m",
+          "route_offset_m"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Sağlayıcı kimliği; saklanmaz."
+          },
+          "name": {
+            "type": "string",
+            "example": "Shell"
+          },
+          "address": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "description": "`PlaceCategory` değeri; `q` aramasında karşılığı yoksa null.",
+            "example": "fuel"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true,
+            "example": "Shell"
+          },
+          "longitude": {
+            "type": "number",
+            "example": 29.4307
+          },
+          "latitude": {
+            "type": "number",
+            "example": 40.8021
+          },
+          "distance_along_route_m": {
+            "type": "number",
+            "description": "Konumdan yerin hizasına kadar rota boyunca mesafe; her zaman > 0.",
+            "example": 12400
+          },
+          "route_offset_m": {
+            "type": "number",
+            "description": "Yerin rotaya kuş uçuşu en kısa uzaklığı; sapma süresi değildir.",
+            "example": 85
           }
         }
       },
@@ -7913,15 +9245,27 @@
         "type": "object",
         "required": [
           "code",
-          "message"
+          "message",
+          "waypoint_index",
+          "reason"
         ],
         "properties": {
           "code": {
             "type": "string",
-            "description": "Bilinen kodlar: `elevation_unavailable`, `vehicle_data_estimated`, `weather_not_modeled`,\n`live_availability_unknown`, `slow_chargers_used`, `start_below_reserve`, `no_road_route`,\n`no_reachable_charger`, `search_budget_exhausted`, `vehicle_data_incomplete`,\n`constraints_unsatisfiable`, `constraint_station_unavailable`.\n\n`no_road_route`: noktalar arasında karayolu yok, bir nokta yola bağlanamıyor (ör.\ndenizde, yola 5 km'den uzak) ya da hizmet bölgesinin dışında (en yakın şarj\nistasyonuna 300 km'den uzak). Bu durumda `feasibility` `no_feasible_plan_found` olur.\n"
+            "description": "Bilinen kodlar: `elevation_unavailable`, `vehicle_data_estimated`, `weather_not_modeled`,\n`live_availability_unknown`, `slow_chargers_used`, `start_below_reserve`, `no_road_route`,\n`no_reachable_charger`, `search_budget_exhausted`, `vehicle_data_incomplete`,\n`constraints_unsatisfiable`, `constraint_station_unavailable`.\n\n`no_road_route`: noktalar arasında karayolu yok, bir nokta yola bağlanamıyor (ör.\ndenizde, yola 5 km'den uzak) ya da hizmet bölgesinin dışında (en yakın şarj\nistasyonuna 300 km'den uzak). Bu durumda `feasibility` `no_feasible_plan_found` olur.\nAyrıntısı `reason` ve `waypoint_index` alanlarındadır.\n"
           },
           "message": {
             "type": "string"
+          },
+          "waypoint_index": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Yalnızca `no_road_route`: sorunlu noktanın sırası. 0 başlangıç, ardından `via` noktaları,\nen sonda hedef; yolda yeniden planda 0 aracın konumudur. Karayolu iki nokta arasında yoksa\nilk noktanın sırasıdır. Belirlenemediyse ve diğer uyarılarda null.\n"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Yalnızca `no_road_route`: `too_far_from_road` (yola bağlanamıyor), `outside_service_area`\n(hizmet bölgesi dışında), `no_road_connection` (noktalar arasında, seçilen kaçınmalarla,\nkarayolu yok). Yeni değer eklenebilir; tanınmayan değerde genel mesaj gösterilir. Diğer\nuyarılarda null.\n"
           }
         }
       },

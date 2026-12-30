@@ -12,7 +12,12 @@ import SwiftUI
 ///
 /// Yatay sürükleme şeridi kaydırır; dikey sürükleme alt sayfaya kalır (`DetentSheet` yatay
 /// başlayan sürüklemeyi yok sayar).
+///
+/// Akaryakıt şeritte yoktur; arama sayfasının "Kategoriler" ızgarasında durur.
 struct CategoryChipStrip: View {
+    /// Şeritteki türler, `PlaceCategory.allCases` sırasıyla.
+    private static let categories = PlaceCategory.allCases.filter { $0 != .fuel }
+
     let home: SavedPlace?
     let onHome: (SavedPlace) -> Void
     let onSelect: (PlaceCategory) -> Void
@@ -24,7 +29,7 @@ struct CategoryChipStrip: View {
                     CategoryChip("saved.places.home", icon: .home, bundle: .onsarj) { onHome(home) }
                         .accessibilityIdentifier("home.shortcut.home")
                 }
-                ForEach(PlaceCategory.allCases) { category in
+                ForEach(Self.categories) { category in
                     CategoryChip(category.titleKey, icon: category.icon, bundle: .onsarj) {
                         onSelect(category)
                     }

@@ -29,13 +29,14 @@ enum RoutePlanMapper {
         return [recommended] + alternatives
     }
 
-    /// Plan çıkmayan bitmiş iş: karayolu yoksa `noRoute`, menzil ya da kısıt yetmiyorsa `unreachable`; arama bütçesi
+    /// Plan çıkmayan bitmiş iş: karayolu yoksa `noRoute` (neden ve sorunlu nokta biliniyorsa onlarla), menzil ya da
+    /// kısıt yetmiyorsa `unreachable`; arama bütçesi
     /// yetmediyse (sözleşmeye göre yeniden denenebilir) `failed(retryable: true)`; veri ya da sağlayıcı eksikliği gibi
     /// diğer durumlar `unavailable`.
     static func infeasibility(of dto: PlanDTO) -> RoutePlanError {
         switch dto.feasibility {
         case "no_feasible_plan_found":
-            return warnings(from: dto.result?.warnings).contains(.noRoadRoute) ? .noRoute : .unreachable
+            return noRoadRoute(from: dto.result?.warnings).map(RoutePlanError.noRoute) ?? .unreachable
         case "search_budget_exhausted":
             return .failed(retryable: true)
         default:
@@ -95,6 +96,16 @@ enum RoutePlanMapper {
         case "faster": .faster
         default: nil
         }
+    }
+
+    /// `no_road_route` uyarısının ayrıntısı; uyarı yoksa `nil`. Tanınmayan neden ve negatif sıra bilinmiyor sayılır.
+    static func noRoadRoute(from dtos: [PlanWarningDTO]?) -> NoRoadRoute? {
+        guard let warning = (dtos ?? []).first(where: { $0.code == RoutePlanWarning.noRoadRoute.rawValue }) else {
+            return nil
+        }
+        return NoRoadRoute(
+            reason: warning.reason.flatMap(NoRoadRoute.Reason.init(rawValue:)),
+            pointIndex: warning.waypointIndex.flatMap { $0 >= 0 ? $0 : nil })
     }
 
     static func warnings(from dtos: [PlanWarningDTO]?) -> [RoutePlanWarning] {

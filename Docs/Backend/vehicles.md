@@ -62,7 +62,7 @@ ad değişmeden gönderilir; test ortamı kabul ediyor.
 | `range_km`, `consumption_wh_per_km` | Kullanılmıyor. Kart menzili batarya yüzdesiyle değiştiği için istemcide hesaplanır: `kapasite × yüzde ÷ etkin profilin tüketimi`. |
 | `consumption_multiplier` | DTO'da çözülüyor, Domain'e taşınmıyor ve gösterilmiyor. |
 | `connectors` | Salt okunur; tanınmayan tür atlanır. Güncelleme alanı yok (`api-inceleme.md` 8.4). |
-| `image_url` | `http(s)` ise `AsyncImage` ile gösterilir; yoksa görselsiz kart. Test ortamında hiçbir araçta yok (8.3). |
+| `image_url` | `http(s)` ise `AsyncImage` ile gösterilir; yoksa görselsiz kart. Test ortamında hiçbir araçta yok (8.3). **1.6.0:** dolu gelebilir; yanında `image_attribution` gösterilmesi zorunlu, istemcide henüz yok ([api-1.7.0-uyum.md](api-1.7.0-uyum.md) madde 1). |
 | `body_type` | Tanınmayan değer `other` olur. |
 | `color_hex` | `#RRGGBB` olmalı, değilse kayıt hatalı sayılır. |
 | `driving_profiles`, `active_profile_id` | Tam olarak bir standart profil olmalı. `active_profile_id` yoksa veya bilinmiyorsa standart profil etkin sayılır. Standart profilin kimliği test ortamında aracın kimliğiyle aynı geliyor (8.6). |

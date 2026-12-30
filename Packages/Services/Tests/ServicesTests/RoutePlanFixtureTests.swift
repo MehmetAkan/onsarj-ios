@@ -219,7 +219,9 @@ struct RoutePlanFixtureTests {
         await #expect(throws: RoutePlanError.rateLimited(retryAfter: .seconds(30))) {
             try await plans(request, scenario: .rateLimited)
         }
-        await #expect(throws: RoutePlanError.noRoute) { try await plans(request, scenario: .noRoute) }
+        await #expect(throws: RoutePlanError.noRoute(NoRoadRoute(reason: .tooFarFromRoad, pointIndex: 1))) {
+            try await plans(request, scenario: .noRoute)
+        }
         await #expect(throws: RoutePlanError.offline) { try await plans(request, scenario: .offline) }
     }
 

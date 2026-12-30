@@ -4,7 +4,7 @@ iOS istemcisinin backend'den beklediği uç noktalar, JSON biçimleri ve doğrul
 Buradaki JSON örnekleri istemcideki fixture'larla **birebir aynı alan adlarını** taşır; backend
 bu biçimi verdiğinde istemcide yalnızca depo uygulaması değişir (CLAUDE.md K-23, K-26).
 
-**Esas belge OpenAPI sözleşmesidir:** [onsarj-api.json](onsarj-api.json) (K-10, OpenAPI 3.0.3; `info.version` 1.5.0, sürüm geçmişi belgenin başında). Bu klasördeki
+**Esas belge OpenAPI sözleşmesidir:** [onsarj-api.json](onsarj-api.json) (K-10, OpenAPI 3.0.3; `info.version` 1.7.0, sürüm geçmişi belgenin başında). Bu klasördeki
 diğer belgeler sözleşmeden önce yazılmış **önerilerdir**; alan adları (`camelCase`) ve hata gövdesi (`field`)
 sözleşmeyle çelişir ve sözleşme geçerlidir (`snake_case`, `fields`, `request_id`). Her alan bağlandığında ilgili belge
 sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-inceleme.md](api-inceleme.md)'de.
@@ -13,6 +13,7 @@ sözleşmeye göre güncellenir. Sözleşmedeki eksik ve tutarsızlıklar [api-i
 |---|---|---|
 | [onsarj-api.json](onsarj-api.json) | OpenAPI sözleşmesi (esas belge) | Bağlı: oturum ve `GET /app-config` (API-1), giriş ve hesap (API-2), katalog, garaj ve profiller (API-3), istasyonlar ve şarj ağları (API-4), rota tercihleri ve yer araması (API-5), şarj duraklı plan (API-6); diğerleri fixture |
 | [api-1.5.0-uyum.md](api-1.5.0-uyum.md) | Sözleşme 1.5.0'ın 1.4.0'a göre farkı, iOS'u etkileyenler, sekiz adımlık uyum sırası | Adım 1 (Adım 119), 2 (Adım 120) ve 3 (Adım 121) bitti |
+| [api-1.7.0-uyum.md](api-1.7.0-uyum.md) | Sözleşme 1.6.0 + 1.7.0'ın 1.5.0'a göre farkı, bugünkü uygulamayı etkileyenler, önerilen sıra, talep listesinin durumu | İnceleme (Adım 158); kod yazılmadı |
 | [notifications.md](notifications.md) | APNs yükü (`type`, `target`, `notification_id`) ve `yanki.wav` | Belge; `PushNotifications` modülü henüz boş |
 | [api-inceleme.md](api-inceleme.md) | Sözleşmenin iOS incelemesi: belge hataları, eksikler, sorular | — |
 | [backend-talepleri-2026-12-22.md](backend-talepleri-2026-12-22.md) | Backend ekibine giden güncel tek liste (2026-12-22): açık maddeler, sorular, ileride gerekecekler (B-40'a kadar) | — |

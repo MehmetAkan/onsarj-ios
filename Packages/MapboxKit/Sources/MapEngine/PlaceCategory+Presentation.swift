@@ -17,6 +17,7 @@ extension PlaceCategory {
         case .pharmacy: .categoryPharmacy
         case .atm: .categoryATM
         case .hotel: .categoryHotel
+        case .fuel: .categoryFuel
         }
     }
 
@@ -30,6 +31,7 @@ extension PlaceCategory {
         case .pharmacy: "category.pharmacy"
         case .atm: "category.atm"
         case .hotel: "category.hotel"
+        case .fuel: "category.fuel"
         }
     }
 }

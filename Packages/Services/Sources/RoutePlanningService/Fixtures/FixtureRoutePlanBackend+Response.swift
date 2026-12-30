@@ -22,11 +22,14 @@ extension FixtureRoutePlanBackend {
             })
     }
 
-    /// Plan çıkmayan bitmiş iş: `no_feasible_plan_found` ve sebebi anlatan uyarı.
-    static func infeasiblePlanDTO(id: String, warning: RoutePlanWarning) -> PlanDTO {
+    /// Plan çıkmayan bitmiş iş: `no_feasible_plan_found` ve sebebi anlatan uyarı; `no_road_route`'ta neden ve
+    /// sorunlu nokta `detail`'den gelir.
+    static func infeasiblePlanDTO(id: String, warning: RoutePlanWarning, detail: NoRoadRoute? = nil) -> PlanDTO {
+        let warningDTO = PlanWarningDTO(
+            code: warning.rawValue, reason: detail?.reason?.rawValue, waypointIndex: detail?.pointIndex)
         let result = PlanResultDTO(
             planID: nil, label: "recommended", comparison: nil, summary: nil, waypoints: nil, legs: nil,
-            chargeStops: nil, geometry: nil, warnings: [PlanWarningDTO(code: warning.rawValue)])
+            chargeStops: nil, geometry: nil, warnings: [warningDTO])
         return PlanDTO(
             id: id, status: PlanDTO.succeeded, feasibility: "no_feasible_plan_found", failure: nil,
             result: result, alternatives: [], parentPlanID: nil)

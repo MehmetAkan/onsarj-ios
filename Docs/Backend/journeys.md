@@ -257,6 +257,10 @@ bacakta gidilen oran düz çizgi uzaklığıyla bulunur, planın saatleri konumu
 kadar kaydırılır. Son konum batarya taşıyorsa kalan noktalar aradaki fark kadar kaydırılır (`soc_source: measured`).
 Rezerv sınırı fixture'da %10'dur.
 
+**1.7.0:** akışta üçüncü olay `road_report` (`{action: "upsert", report}` ya da `{action: "remove", id}`, kalan rotanın
+ilk 20 km'si). İstemci tanımadığı olayı yok sayıyor; yol bildirimleri bağlanana kadar bir etkisi yok. Yeni uçlar
+(`places-ahead`, `road-reports`, `road-reports-ahead`, kapalı `enforcement-ahead`): [api-1.7.0-uyum.md](api-1.7.0-uyum.md).
+
 ## Açık noktalar
 
 - **Canlı akışta "güncel değil" gösterimi:** bağlantı yokken tahmin 5 dakika sonra bırakılır ve planın değerlerine

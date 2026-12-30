@@ -30,6 +30,7 @@ enum FixtureCategoryPlaces {
         case .pharmacy: []
         case .atm: ["Örnek Bankası ATM", "Örnek Katılım ATM", "Örnek Yatırım ATM"]
         case .hotel: ["Örnek Otel", "Örnek Pansiyon", "Örnek Butik Otel"]
+        case .fuel: ["Örnek Akaryakıt", "Örnek Petrol", "Örnek Enerji"]
         }
     }
 
