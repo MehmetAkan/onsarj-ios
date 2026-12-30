@@ -34,6 +34,11 @@ import UIKit
 ///
 /// `ornaments: .mapOnly` araç ekranı içindir: Apple'ın kuralı gereği pencerede yalnızca harita çizilir; pusula ve
 /// ölçek çubuğu gizlenir, Mapbox logosu ve kaynak gösterimi kalır (CLAUDE.md 7).
+///
+/// `followingLift` takip kamerasında aracın, kapalı alanın alt kenarından ne kadar yukarıda duracağıdır; görünür
+/// alanın (güvenli alan ve kapalı alan dışı) yüksekliğine oranla. Araç ekranında alt kenarda kapatan bir sayfa yoktur
+/// ve SDK oku alanın alt kenarına koyar; ok taşmasın diye görünür alanın alt üçte birine alınır. Süsler (logo, kaynak
+/// gösterimi) bundan etkilenmez. Telefonda 0'dır: alt sayfa zaten payı verir.
 public struct NavigationMap: UIViewRepresentable {
     /// Haritanın süsleri: telefonda pusula dahil hepsi, araç ekranında yalnızca kaynak gösterimi.
     public enum Ornaments: Sendable {
@@ -52,12 +57,14 @@ public struct NavigationMap: UIViewRepresentable {
     /// (pusula, Mapbox logosu ve kaynak gösterimi, CLAUDE.md 7) bunların arasında kalır.
     private let obscuredInsets: SwiftUI.EdgeInsets
     private let ornaments: Ornaments
+    private let followingLift: CGFloat
 
     public init(
         session: NavigationSession,
         camera: NavigationCameraControl,
         obscuredInsets: SwiftUI.EdgeInsets = EdgeInsets(),
         ornaments: Ornaments = .standard,
+        followingLift: CGFloat = 0,
         places: [MapPlace] = [],
         onInteraction: @escaping () -> Void = {},
         onPlaceTapped: ((RoutePoint) -> Void)? = nil,
@@ -72,6 +79,7 @@ public struct NavigationMap: UIViewRepresentable {
         self.camera = camera
         self.obscuredInsets = obscuredInsets
         self.ornaments = ornaments
+        self.followingLift = followingLift
         self.onInteraction = onInteraction
     }
 
@@ -101,6 +109,7 @@ public struct NavigationMap: UIViewRepresentable {
         container.viewportPadding = UIEdgeInsets(
             top: obscuredInsets.top, left: obscuredInsets.leading, bottom: obscuredInsets.bottom,
             right: obscuredInsets.trailing)
+        container.followingLift = followingLift
     }
 }
 
@@ -173,11 +182,38 @@ public final class NavigationMapContainer: UIView {
             right: max(viewportPadding.right - safeAreaInsets.right, 0))
     }
 
+    /// Takip kamerasında aracın kapalı alanın alt kenarından yüksekliği, görünür alana oranla
+    /// (`NavigationMap.followingLift`).
+    var followingLift: CGFloat = 0 {
+        didSet {
+            guard followingLift != oldValue else { return }
+            applyPadding()
+        }
+    }
+
+    /// SDK kamerasının dolgusu: güvenli alanın içindeki kapalı alan ve alttaki yükseklik. `visibleHeight` güvenli
+    /// alan ve kapalı alan dışında kalan yüksekliktir; yükseklik onun `lift` oranıdır. Süsler yüksekliği almaz.
+    static func cameraPadding(
+        insideSafeArea padding: UIEdgeInsets, lift: CGFloat, visibleHeight: CGFloat
+    ) -> UIEdgeInsets {
+        var camera = padding
+        camera.bottom += max(visibleHeight, 0) * min(max(lift, 0), 1)
+        return camera
+    }
+
+    override public func layoutSubviews() {
+        super.layoutSubviews()
+        if followingLift > 0 { applyPadding() }
+    }
+
     private func applyPadding() {
         guard let mapView else { return }
         let padding = paddingInsideSafeArea
-        if mapView.viewportPadding != padding {
-            mapView.viewportPadding = padding
+        let visibleHeight =
+            bounds.height - safeAreaInsets.top - safeAreaInsets.bottom - padding.top - padding.bottom
+        let camera = Self.cameraPadding(insideSafeArea: padding, lift: followingLift, visibleHeight: visibleHeight)
+        if mapView.viewportPadding != camera {
+            mapView.viewportPadding = camera
         }
         placeOrnaments(padding)
     }

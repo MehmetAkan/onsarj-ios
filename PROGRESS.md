@@ -133,6 +133,39 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 160 — CarPlay navigasyonunda konum oku alt kenardan taşıyordu
+
+**Tarih:** 2026-12-30. (Adım 159 aynı klasörde süren backend bağlama işine bırakıldı.)
+
+**Ne yapıldı**
+- `NavigationMap`'e `followingLift` eklendi (varsayılan 0). Takip kamerasının alt dolgusuna, görünür alan yüksekliğinin bu oranı eklenir.
+  Görünür alan, güvenli alanın ve kapalı alanın dışında kalan kısımdır.
+- Araç ekranı (`CarPlayMapView`) 0,25 veriyor. Ok görünür alanın alt üçte birine çıkıyor. Yatayda zaten manevra kartının sağında duruyor; bunu
+  SDK güvenli alandan hesaplıyor.
+- Mapbox logosu ve kaynak gösterimi bu yükseltmeyi almıyor, güvenli alanın içinde kalıyor (`placeOrnaments` aynı dolguyla).
+- `CarPlayViewportDataSource` kullanılmadı: oku ortalıyor, istenen yer alt üçte bir.
+- Telefon değişmedi: `followingLift` telefonda 0 ve dolgu eskisiyle aynı.
+- Sağdaki harita düğmeleri yerinde.
+
+**Dosyalar**
+- Değişen: `Packages/MapboxKit/Sources/NavigationEngine/NavigationMap.swift`,
+  `Packages/MapboxKit/Sources/CarPlayKit/CarPlayMapView.swift`
+- Eklenen: `Packages/MapboxKit/Tests/MapboxKitTests/NavigationMapPaddingTests.swift`
+
+**Kararlar**
+- Proje sahibi 2026-12-30'da düzeltmelerin araç ekranında denenmeden gönderilmesini onayladı. Cihaz denemesi en sona kaldı.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, MapboxKit 29/29 ✓; `lint 0:04 · build 0:24 · tests(MapboxKit) 1:08 · toplam 1:37`.
+
+**Bilinen eksikler**
+- **Araç ekranında denenmedi.** 0,25 oranı SDK kaynağından hesaplandı, simülatörde görülmedi.
+
+**Sıradaki adım**
+- CarPlay Simulator'da navigasyon: okun yeri, logo ve "i" düğmesi.
+
+---
+
 ## Adım 156 — CarPlay cihaz denemesi ve tanı günlükleri (gösterge paneli, Planlar düğmesi)
 2026-12-27
 

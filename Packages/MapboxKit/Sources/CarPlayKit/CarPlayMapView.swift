@@ -16,7 +16,9 @@ public struct CarPlayMapView: View {
     public var body: some View {
         Group {
             if model.isNavigating {
-                NavigationMap(session: model.navigation, camera: model.navigationCamera, ornaments: .mapOnly)
+                NavigationMap(
+                    session: model.navigation, camera: model.navigationCamera, ornaments: .mapOnly,
+                    followingLift: Self.followingLift)
             } else {
                 stationMap
             }
@@ -24,6 +26,10 @@ public struct CarPlayMapView: View {
         .ignoresSafeArea()
         .task { await model.observeLocation() }
     }
+
+    /// Navigasyonda araç okunun görünür alandaki yeri: alt kenardan dörtte bir yukarıda, yani alt üçte birde. Görünür
+    /// alan aracın güvenli alanıdır; manevra kartı ve gezinme çubuğu onun dışında kalır, ok kartın sağına düşer.
+    static let followingLift: CGFloat = 0.25
 
     private var stationMap: some View {
         MapView(
