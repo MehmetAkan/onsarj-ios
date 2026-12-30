@@ -48,7 +48,11 @@ enum PreviewStationDetails {
             rating: RatingSummary(average: 4.6, count: 23), myRating: nil, isFavorite: false,
             attribution: "Veri: Örnek Açık Veri Kaynağı", lastVerifiedAt: Date().addingTimeInterval(-2 * 86_400),
             openingHours: OpeningHours(schedule: .alwaysOpen, timeZone: istanbul),
-            lastSuccessfulChargeAt: Date().addingTimeInterval(-5 * 3_600),
+            lastSuccessfulChargeAt: Date().addingTimeInterval(-26 * 3_600),
+            lastChargedAt: Date().addingTimeInterval(-1_800),
+            recentReports: RecentStationReports(
+                lastReportedAt: Date().addingTimeInterval(-3 * 3_600), kinds: [.outOfService, .accessProblem],
+                reporterCount: 3, resolvedAt: nil),
             tariffs: [
                 Tariff(
                     name: "Doğrudan ödeme", paymentMethods: [.contactless, .card],

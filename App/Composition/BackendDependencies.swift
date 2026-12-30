@@ -63,6 +63,8 @@ struct BackendDependencies: Sendable {
     let favoriteStations: any FavoriteStations
     /// İstasyon oyları (`/stations/{id}/rating`).
     let stationRating: any StationRating
+    /// Şarj sonucu (`/stations/{id}/charge-feedback`).
+    let chargeFeedback: any ChargeFeedbackSending
     /// Rota tercihleri (`/me/route-preferences`); kalıcı kaçınılan istasyonlar cihazda.
     let routePreferencesStore: any RoutePreferencesStoring
     /// Yer araması (`/places`). Tek örnek: aynı anda tek arama sayfası açıktır, oturum belirteci paylaşılmaz.
@@ -132,6 +134,7 @@ struct BackendDependencies: Sendable {
         self.chargingNetworkCatalog = chargingNetworkCatalog
         favoriteStations = Self.favoriteStations(client: client, isFixture: isFixture)
         stationRating = RemoteStationRating(client: client)
+        chargeFeedback = RemoteChargeFeedback(client: client)
         vehicleCatalog = RemoteVehicleCatalog(client: client)
         phoneSignIn = RemotePhoneSignIn(client: client, session: session, onboarding: onboarding)
         accountRepository = RemoteAccountRepository(client: client, session: session, onboarding: onboarding)

@@ -54,9 +54,12 @@ final class DriveCoordinator {
     /// kilitli telefon). Yolda yeni plan uygulanınca cihazdaki kopya da yenilenir.
     func open(_ journey: Journey, plan: RoutePlan, dependencies: AppDependencies) {
         let plans = dependencies.navigationPlans
+        let config = dependencies.appConfig
         let model = NavigationScreenModel(
             session: dependencies.navigationSession, plan: plan, journey: journey, journeys: dependencies.journeys,
             replanner: dependencies.replanner, liveUpdates: dependencies.journeyLiveUpdates,
+            chargeFeedback: dependencies.chargeFeedback,
+            isChargeFeedbackEnabled: { await config.currentConfig()?.isEnabled("charge_feedback") ?? false },
             onPlanApplied: { [weak self] applied in self?.keepPlan(applied.id, in: plans) },
             onClose: { [weak self] in self?.screen = nil },
             onEnded: { [weak self] in self?.onEndedByDriver() })

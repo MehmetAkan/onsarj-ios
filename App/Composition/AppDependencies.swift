@@ -202,6 +202,11 @@ final class AppDependencies {
         planning.replanner
     }
 
+    /// Şarj sonucu ("Cihaz sorunsuz çalıştı mı?", `/stations/{id}/charge-feedback`).
+    var chargeFeedback: any ChargeFeedbackSending {
+        backend.chargeFeedback
+    }
+
     /// Navigasyon sürerken yolculuğun canlı hali; plan servisleriyle aynı backend kipinde.
     var journeyLiveUpdates: any JourneyLiveUpdating {
         planning.liveUpdates

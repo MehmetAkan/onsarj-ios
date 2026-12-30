@@ -18,7 +18,7 @@ public enum FixtureAppConfigBackend {
           "country_codes": ["TR"],
           "energy_model_version": "fixture",
           "connector_types": ["type1", "type2", "ccs1", "ccs2", "chademo", "nacs"],
-          "place_categories": ["restaurant", "cafe", "mosque", "market", "pharmacy", "atm", "hotel"],
+          "place_categories": ["restaurant", "cafe", "mosque", "market", "pharmacy", "atm", "hotel", "fuel"],
           "planning": {
             "default_min_soc_fraction": 0.1,
             "default_max_charge_soc_fraction": 0.8,
@@ -26,7 +26,7 @@ public enum FixtureAppConfigBackend {
           },
           "notifications": { "push_enabled": false, "kinds": [] },
           "limits": { "max_vehicles": 10, "max_profiles": 10 },
-          "features": {},
+          "features": { "charge_feedback": true, "last_charged": true, "recent_reports": true },
           "legal_documents": [
             { "kind": "terms", "version": "2026-11", "url": "https://example.com/onsarj/terms" },
             { "kind": "privacy", "version": "2026-11", "url": "https://example.com/onsarj/privacy" },

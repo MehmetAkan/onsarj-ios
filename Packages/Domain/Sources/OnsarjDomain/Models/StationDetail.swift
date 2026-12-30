@@ -3,7 +3,7 @@ import Foundation
 /// Bir istasyonun detayı (`GET /stations/{id}`): haritadaki özetin (`Station`) üstüne adres, erişim, üniteler,
 /// puan ve kaynak bilgisi.
 ///
-/// Backend'in henüz vermediği bölümler (çalışma saatleri, tarifeler, olanaklar, son başarılı şarj) isteğe
+/// Backend'in henüz vermediği bölümler (çalışma saatleri, tarifeler, olanaklar, son şarj, son bildirimler) isteğe
 /// bağlıdır; `nil` olan bölüm ekranda çizilmez.
 public struct StationDetail: Sendable, Hashable {
     public let station: Station
@@ -28,8 +28,12 @@ public struct StationDetail: Sendable, Hashable {
     /// Kaydın kaynakta son doğrulandığı an.
     public let lastVerifiedAt: Date?
     public let openingHours: OpeningHours?
-    /// İstasyonda son başarılı şarjın zamanı; bilinmiyorsa `nil`.
+    /// Sürücünün sorunsuz bildirdiği son şarjın saati (saat başına yuvarlı); bilinmiyorsa `nil`.
     public let lastSuccessfulChargeAt: Date?
+    /// Bu uygulamayla son tamamlanan şarjın saati (saat başına yuvarlı; şarjın başarılı olduğunu söylemez).
+    public let lastChargedAt: Date?
+    /// Son 7 gündeki sorun bildirimlerinin özeti; yoksa `nil`.
+    public let recentReports: RecentStationReports?
     public let tariffs: [Tariff]?
     public let amenities: [Amenity]?
 
@@ -49,6 +53,8 @@ public struct StationDetail: Sendable, Hashable {
         lastVerifiedAt: Date?,
         openingHours: OpeningHours? = nil,
         lastSuccessfulChargeAt: Date? = nil,
+        lastChargedAt: Date? = nil,
+        recentReports: RecentStationReports? = nil,
         tariffs: [Tariff]? = nil,
         amenities: [Amenity]? = nil
     ) {
@@ -67,6 +73,8 @@ public struct StationDetail: Sendable, Hashable {
         self.lastVerifiedAt = lastVerifiedAt
         self.openingHours = openingHours
         self.lastSuccessfulChargeAt = lastSuccessfulChargeAt
+        self.lastChargedAt = lastChargedAt
+        self.recentReports = recentReports
         self.tariffs = tariffs
         self.amenities = amenities
     }

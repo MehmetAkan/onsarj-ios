@@ -15,6 +15,7 @@ extension FixtureStationRecords {
             "address": "Lara Caddesi No: 112, Muratpaşa", "city": "Antalya", "access_type": "public",
             "operator_name": null, "green_energy": null, "attribution": null,
             "last_verified_at": "2026-12-11T07:30:00Z", "rating": null,
+            "last_charged_at": "2026-12-29T14:00:00Z", "last_successful_charge_at": "2026-12-28T09:00:00Z",
             "evses": [
               { "status": "available", "connectors": [
                 { "connector_type": "ccs2", "current_type": "dc", "max_power_kw": 160 } ] },
@@ -33,6 +34,8 @@ extension FixtureStationRecords {
             "city": "Antalya", "access_type": "restricted",
             "operator_name": "Örnek Enerji A.Ş.", "green_energy": false, "attribution": null,
             "last_verified_at": "2026-12-09T07:30:00Z",
+            "recent_reports": { "last_reported_at": "2026-12-29T18:00:00Z",
+              "kinds": ["out_of_service", "access_problem"], "count_7d": 3, "resolved_at": null },
             "rating": { "average": 4.6, "count": 23, "distribution": {"1": 0, "2": 0, "3": 0, "4": 9, "5": 14} },
             "evses": [
               { "status": "unknown", "connectors": [

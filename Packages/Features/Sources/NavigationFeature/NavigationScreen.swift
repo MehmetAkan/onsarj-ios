@@ -180,6 +180,12 @@ public struct NavigationScreen<MenuPage: View>: View {
             BatteryCheckCard(
                 check: check, onSet: model.setCheckedBattery,
                 onConfirm: { Task { await model.confirmBatteryCheck() } }, onDismiss: model.dismissBatteryCheck)
+        } else if let question = model.chargeFeedback.question {
+            ChargeFeedbackCard(
+                question: question, onOK: { Task { await model.chargeFeedback.confirmOK() } },
+                onProblem: model.chargeFeedback.showProblemKinds,
+                onKind: { kind in Task { await model.chargeFeedback.reportProblem(kind) } },
+                onDismiss: model.chargeFeedback.dismiss)
         } else if let proposal = model.proposal {
             ReplanProposalCard(
                 // Yeni hedefe giden planda mevcut varışla fark anlamsızdır.

@@ -82,9 +82,27 @@ enum StationDetailText {
         return date.formatted(style.weekday(.abbreviated))
     }
 
-    /// "5 saat önce"
-    static func relative(_ date: Date, now: Date, locale: Locale) -> String {
-        date.formatted(.relative(presentation: .named, unitsStyle: .wide).locale(locale))
+    /// Saat başına yuvarlanmış zaman (`last_charged_at`, `last_successful_charge_at`, son bildirim); dakika söylenmez:
+    /// olay son bir saat içindeyse "son 1 saatte", bugünse "bugün", dünse "dün", daha eskiyse "12 Ara". Backend saati
+    /// aşağı yuvarlar; olay `date` ile bir saat sonrası arasındadır.
+    static func coarse(_ date: Date, now: Date, locale: Locale, calendar: Calendar = .current) -> String {
+        if now.timeIntervalSince(date) < 3_600 { return localized("stationDetail.time.lastHour") }
+        if calendar.isDate(date, inSameDayAs: now) { return localized("stationDetail.time.today") }
+        if calendar.isDateInYesterday(date, relativeTo: now) { return localized("stationDetail.time.yesterday") }
+        return date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
+    }
+
+    /// Sorun türünün adı ("Cihaz çalışmıyor"); anahtar türün ham değerinden gelir (`stationReport.kind.<tür>`).
+    static func reportKind(_ kind: StationReportKind) -> String {
+        localized("stationReport.kind.\(kind.rawValue)")
+    }
+}
+
+extension Calendar {
+    /// `date`, `now`'dan bir önceki takvim gününde mi.
+    fileprivate func isDateInYesterday(_ date: Date, relativeTo now: Date) -> Bool {
+        guard let yesterday = self.date(byAdding: .day, value: -1, to: now) else { return false }
+        return isDate(date, inSameDayAs: yesterday)
     }
 }
 

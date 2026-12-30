@@ -29,6 +29,7 @@ extension NavigationScreenModel {
         leaveStop()
         if charging {
             await sync.send(.finishCharging(stationID: stop.station?.id), when: { $0 == .charging })
+            await chargeFeedback.ask(about: stop.station)
         } else {
             await sync.send(.skipCharger, when: { $0 == .atCharger })
         }

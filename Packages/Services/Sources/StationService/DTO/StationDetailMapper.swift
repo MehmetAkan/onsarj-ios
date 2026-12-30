@@ -7,7 +7,8 @@ import StationDTO
 /// Özet alanları `StationSummaryMapper` kurallarıyla eşlenir. Detay alanlarında eksik veya geçersiz değer hata
 /// değildir, ilgili satır gizlenir: boş adres, bilinmeyen erişim, geçersiz tarih, 1–5 dışındaki kendi puanı, oyu
 /// olmayan puan özeti. Ünitelerin durumu özetteki gibi eşlenir; tanınmayan konnektör türü atlanır, ünite yine sayılır.
-/// Backend'in vermediği bölümler (çalışma saatleri, tarifeler, olanaklar, son başarılı şarj) `nil` kalır.
+/// Backend'in vermediği bölümler (çalışma saatleri, tarifeler, olanaklar) `nil` kalır. Son bildirimlerde tanınmayan
+/// tür atlanır; tarihi geçersiz ya da hiç türü kalmayan özet gösterilmez.
 enum StationDetailMapper {
     static func detail(from dto: StationDetailDTO, acceptsFileLogoURLs: Bool) throws -> StationDetail {
         let station = try StationSummaryMapper.station(
@@ -25,8 +26,20 @@ enum StationDetailMapper {
             myRating: dto.myRating.flatMap { (1...5).contains($0) ? $0 : nil },
             isFavorite: dto.isFavorite ?? false,
             attribution: StationSummaryMapper.nonEmpty(dto.attribution),
-            lastVerifiedAt: date(dto.lastVerifiedAt)
+            lastVerifiedAt: date(dto.lastVerifiedAt),
+            lastSuccessfulChargeAt: date(dto.lastSuccessfulChargeAt),
+            lastChargedAt: date(dto.lastChargedAt),
+            recentReports: recentReports(from: dto.recentReports)
         )
+    }
+
+    static func recentReports(from dto: RecentReportsDTO?) -> RecentStationReports? {
+        let kinds = (dto?.kinds ?? []).compactMap(StationReportKind.init(rawValue:))
+        guard let dto, let last = date(dto.lastReportedAt), !kinds.isEmpty, let count = dto.count7d, count > 0 else {
+            return nil
+        }
+        return RecentStationReports(
+            lastReportedAt: last, kinds: kinds, reporterCount: count, resolvedAt: date(dto.resolvedAt))
     }
 
     static func access(from value: String?) -> StationAccess {

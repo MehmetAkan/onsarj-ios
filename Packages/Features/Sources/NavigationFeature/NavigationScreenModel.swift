@@ -54,6 +54,8 @@ public final class NavigationScreenModel {
     var toast: StatusToast?
     /// Sürücü düğmeye basmadan şarj durağından ayrıldı; bataryanın düzeltilmesi istenir (`+Departure`).
     var batteryCheck: BatteryCheck?
+    /// Şarjdan sonra "Cihaz sorunsuz çalıştı mı?" (yalnızca telefonda).
+    let chargeFeedback: ChargeFeedbackPrompt
     /// Menüden seçilen yerin kartı ("Uğra"); `NavigationScreenModel+Place`.
     var placePreview: PlacePreview?
     /// Haritada dokunulan ara durağın kartı ("Rotadan çıkar"); `NavigationScreenModel+Stops`.
@@ -96,6 +98,8 @@ public final class NavigationScreenModel {
     ///   - replanner: Yolda yeniden plan (hedef değiştirme, "Buraya", dahil).
     ///   - liveUpdates: Yolculuğun canlı hali (tahmin, sunucunun bekleyen planı).
     ///   - connectivity: Cihazın bağlantı durumu; varsayılanı `NetworkReachability`.
+    ///   - chargeFeedback: Şarj sonucunun gönderileceği yer; `nil` ise soru sorulmaz.
+    ///   - isChargeFeedbackEnabled: `features.charge_feedback` açık mı.
     ///   - onPlanApplied: Yolculuğun etkin planı değişti (cihazdaki kopya yenilenmeli).
     ///   - onClose: Ekran kapanmalı (navigasyon bitti ya da başlatılamadı).
     ///   - onEnded: Sürücü "Bitir"i onayladı (telefonda ya da araçta) ya da hedefe varılıp yolculuk tamamlandı;
@@ -108,6 +112,8 @@ public final class NavigationScreenModel {
         replanner: any JourneyReplanning,
         liveUpdates: any JourneyLiveUpdating,
         connectivity: @escaping @Sendable () -> AsyncStream<Bool> = NetworkReachability.updates,
+        chargeFeedback: (any ChargeFeedbackSending)? = nil,
+        isChargeFeedbackEnabled: @escaping @Sendable () async -> Bool = { false },
         onPlanApplied: @escaping (RoutePlan) -> Void,
         onClose: @escaping () -> Void,
         onEnded: @escaping () -> Void = {}
@@ -121,6 +127,8 @@ public final class NavigationScreenModel {
         updater = PlanUpdater(replanner: replanner, journeys: journeys, sync: sync)
         self.liveUpdates = liveUpdates
         self.connectivity = connectivity
+        self.chargeFeedback = ChargeFeedbackPrompt(
+            sender: chargeFeedback, isEnabled: isChargeFeedbackEnabled, journey: journey.id)
         self.onPlanApplied = onPlanApplied
         self.onClose = onClose
         self.onEnded = onEnded
@@ -159,7 +167,7 @@ public final class NavigationScreenModel {
     /// Alt şeritte bir kart (durak, öneri, hata) sürücünün kararını bekliyor; menü gizlenir, açık menü sayfası kapanır.
     var awaitsDecision: Bool {
         failure != nil || stopCard != nil || batteryCheck != nil || proposal != nil || placePreview != nil
-            || selectedStop != nil
+            || selectedStop != nil || chargeFeedback.question != nil
     }
 
     /// Alt menü gösterilebilir mi: yönlendirme sürerken, bir kart karar beklemiyorken ve "Şarj" şeridi kapalıyken.
@@ -238,7 +246,9 @@ public final class NavigationScreenModel {
         let battery = chargedBattery.map { BatteryLevel(percent: $0) }
         stopState = .none
         batteryOverride = nil
-        await sync.send(.finishCharging(stationID: stops[safe: index]?.station?.id), when: { $0 == .charging })
+        let station = stops[safe: index]?.station
+        await sync.send(.finishCharging(stationID: station?.id), when: { $0 == .charging })
+        await chargeFeedback.ask(about: station)
         await replan(at: index, battery: battery)
     }
 

@@ -96,17 +96,16 @@ kaydı ise sessizce silinir (satır kalkar, uyarı yok).
 | `is_favorite`, `my_rating` | Domain'e eşlenir (puan 1–5 dışındaysa yok); arayüz yok ([Favoriler ve oylar](#favoriler-ve-oylar-api-7a)) |
 
 Özet satırındaki müsaitlik detayda ünitelerden sayılır (backend'in verdiği veriden hesap). Sözleşmede olmayan
-bölümler (çalışma saatleri, son başarılı şarj, tarifeler, olanaklar, fotoğraf) çizilmez; Domain'de alanları isteğe
-bağlıdır.
+bölümler (çalışma saatleri, tarifeler, olanaklar, fotoğraf) çizilmez; Domain'de alanları isteğe bağlıdır.
 
-**1.6.0 ve 1.7.0'da gelen, henüz bağlı olmayan alanlar** ([api-1.7.0-uyum.md](api-1.7.0-uyum.md)):
+**1.6.0 ve 1.7.0'da gelen alanlar** (Adım 164'te bağlananlar işaretli) ([api-1.7.0-uyum.md](api-1.7.0-uyum.md)):
 
 | Alan / uç | Anlam |
 |---|---|
-| `last_charged_at` | Bu uygulamayla son tamamlanan şarjın saati; saat başına yuvarlı, 2 dakikadan kısa şarj sayılmaz. Dakika gösterilmez ("son 1 saatte", "bugün"). İstemcide okunmuyor |
-| `last_successful_charge_at` | Sürücünün `charge-feedback` ile `ok` dediği son şarj; aynı yuvarlama |
-| `recent_reports` | Son 7 gündeki sorun bildirimlerinin özeti; en az iki farklı kullanıcı bildirmedikçe `null` |
-| `POST /stations/{id}/charge-feedback` | "Cihaz sorunsuz çalıştı mı?" yanıtı; yolculuk ve istasyon başına tek, bitişten sonra 48 saat |
+| `last_charged_at` | Bu uygulamayla son tamamlanan şarjın saati; saat başına yuvarlı, 2 dakikadan kısa şarj sayılmaz. **Adım 164:** bilgi kartında "Son şarj: son 1 saatte / bugün / dün / 12 Ara"; yalnızca son başarılı şarjdan yeniyse (ya da o yoksa) gösterilir. Dakika yazılmaz |
+| `last_successful_charge_at` | Sürücünün `charge-feedback` ile `ok` dediği son şarj; aynı yuvarlama. **Adım 164:** "Son başarılı şarj: …" (önceden alan okunmuyordu) |
+| `recent_reports` | Son 7 gündeki sorun bildirimlerinin özeti; en az iki farklı kullanıcı bildirmedikçe `null`. **Adım 164:** bilgi kartında, çözülmemişse uyarı renginde "Son 7 günde 3 kişi sorun bildirdi" + türler + "Son bildirim: bugün"; çözüldüyse "Bildirilen sorunlar giderildi: …". Tanınmayan tür atlanır, türü kalmayan özet gösterilmez. Fixture: `st_002` |
+| `POST /stations/{id}/charge-feedback` | "Cihaz sorunsuz çalıştı mı?" yanıtı; yolculuk ve istasyon başına tek, bitişten sonra 48 saat. **Adım 164:** telefonda şarj bitince (düğmeyle, araçtan ya da şarj sürerken duraktan ayrılınca) bir kez sorulur, `features.charge_feedback` kapalıysa sorulmaz. "Evet" → `ok`; "Sorun vardı" → tür (`out_of_service`, `access_problem`, `wrong_info`, `wrong_location`, `other`) → `problem`; kart kapatılırsa istek yok. `comment` gönderilmez. Tek deneme; başarısızsa yalnızca günlük. Fixture `204`/`422`/`404` döner, durak denetimi yapmaz |
 | `POST /stations/{id}/reports` | Sorun bildirimi; saatte 10 istek. iOS'ta bağlı değil |
 | `Evse.status_observed_at` | 15 dakikadan eskiyse `status` `unknown` gelir; istemci griyle "durum bilinmiyor" gösteriyor (doğru) |
 

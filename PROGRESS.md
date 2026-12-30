@@ -133,6 +133,66 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 164 — API 1.7.0: şarj sonrası soru, son şarj ve son sorun bildirimleri
+
+**Tarih:** 2026-12-30. Uyum belgesinin ([Docs/Backend/api-1.7.0-uyum.md](Docs/Backend/api-1.7.0-uyum.md)) 3. maddesi
+(B-43, B-44, B-45). Adım 160–163 aynı gün CarPlay işinde kullanıldı.
+
+**Ne yapıldı**
+- Domain: `StationReportKind`, `RecentStationReports`, `ChargeOutcome`, `ChargeFeedbackSending` protokolü;
+  `StationDetail`'e `lastChargedAt` ve `recentReports` (mevcut `lastSuccessfulChargeAt` artık backend'den dolar).
+- Servis: `StationDetailDTO` `last_charged_at`, `last_successful_charge_at`, `recent_reports`'u okur (tanınmayan tür
+  atlanır, türü/tarihi/sayısı olmayan özet gösterilmez); `RemoteChargeFeedback` `POST /stations/{id}/charge-feedback`
+  gönderir; fixture `204`/`422`/`404` döner; fixture `app-config` `charge_feedback`, `last_charged`, `recent_reports`
+  bayraklarını ve `fuel`'ü taşır; `st_001` son şarjlı, `st_002` son bildirim özetli.
+- İstasyon detayı bilgi kartı: "Son başarılı şarj" ve (daha yeniyse) "Son şarj" saat başına yuvarlı yazılır ("son 1
+  saatte", "bugün", "dün", "12 Ara"; dakika yok). Son bildirimler: çözülmemişse uyarı renginde "Son 7 günde 3 kişi sorun
+  bildirdi" + türler + son bildirim; çözüldüyse "Bildirilen sorunlar giderildi: …" (`StationReportsNotice`).
+- Navigasyon: şarj bitince (telefondaki "Şarj bitti", araçtan bitirme ya da şarj sürerken duraktan ayrılma) telefonda
+  "Cihaz sorunsuz çalıştı mı?" kartı (`ChargeFeedbackPrompt`, `ChargeFeedbackCard`). "Evet" → `ok`; "Sorun vardı" → tür
+  → `problem`; kapatılırsa istek gönderilmez. Bayrak kapalıysa sorulmaz; aynı istasyon yolculukta bir kez sorulur.
+  Kart batarya kartından sonra, plan önerisinden önce gösterilir. Araç ekranı soru göstermez.
+- `App/Composition` ve `DriveCoordinator`: gönderen ve bayrak denetimi (`appConfig.isEnabled("charge_feedback")`).
+
+**Dosyalar**
+- Eklenen: `Domain/.../Models/StationReportKind.swift`, `RecentStationReports.swift`, `ChargeOutcome.swift`,
+  `Domain/.../Protocols/ChargeFeedbackSending.swift`, `Services/.../StationService/RemoteChargeFeedback.swift`,
+  `.../StationService/DTO/ChargeFeedbackDTO.swift`, `Features/.../StationDetailFeature/Components/StationReportsNotice.swift`,
+  `Features/.../NavigationFeature/ChargeFeedbackPrompt.swift`, `.../NavigationFeature/Components/ChargeFeedbackCard.swift`,
+  testler `Services/Tests/.../StationTrustTests.swift`, `Features/Tests/.../ChargeFeedbackPromptTests.swift`,
+  `StationActivityTextTests.swift`, UI testi `OnsarjUITests/ChargeFeedbackPresentationTests.swift`
+- Değişen: `Domain/.../StationDetail.swift`, `Services/.../StationService/DTO/StationDetailDTO.swift`,
+  `StationDetailMapper.swift`, `StationUserRequests.swift`, `Fixtures/FixtureStationBackend+User.swift`,
+  `Fixtures/FixtureStationPart1JSON.swift`, `EntitlementService/Fixtures/FixtureAppConfigBackend.swift`,
+  `Features/.../StationDetailFeature/StationDetail+Presentation.swift`, `Components/StationInfoCard.swift`,
+  `Components/PreviewStationDetails.swift`, `Features/.../NavigationFeature/NavigationScreenModel.swift`,
+  `NavigationScreenModel+Departure.swift`, `NavigationScreen.swift`, `App/Composition/BackendDependencies.swift`,
+  `App/Composition/AppDependencies.swift`, `App/Navigation/DriveCoordinator.swift`, `Localizable.xcstrings` (18 yeni
+  anahtar), `Docs/Backend/stations.md`, `api-1.7.0-uyum.md`
+
+**Kararlar**
+- Soru yalnızca telefonda (koordinatörün onayladığı plan). Domain değişiklikleri onaylı plan kapsamında.
+- Sorun türü anahtarları ham değerden kurulur (`stationReport.kind.<tür>`): iki özellik aynı metni kullanır, eşleme
+  tekrarlanmaz.
+- Açık: soru ve tür metinleri proje sahibinin onayına açık.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Core 87, Domain 83, Features 99 (değişen hedefler), Services 244 test geçti.
+  Süre: lint 0:05 · build 0:31 · tests(Core) 0:19 · tests(Domain) 0:11 · tests(Features) 0:49 · tests(Services) 0:17 ·
+  toplam 2:13.
+- `verify.sh ui ChargeFeedbackPresentationTests` (iOS 27, iPhone 17): geçti — build 0:13 · ui 0:35 · toplam 0:48.
+  Ekran görüntüleri: soru kartı, sorun türleri, gönderildikten sonra kart kapalı.
+
+**Bilinen eksikler**
+- Yanıt bir kez gönderilir; bağlantı yoksa kaybolur (sözleşme 48 saat kabul ediyor, kuyruk yok).
+- İstasyon detayından ayrı sorun bildirimi (`POST /stations/{id}/reports`) bağlanmadı; kapsamda değildi.
+- iOS 18 ekran görüntüsü alınmadı.
+
+**Sıradaki adım**
+- Uyum belgesinin 4. maddesi: rotada yer arama (`places-ahead`).
+
+---
+
 ## Adım 159 — API 1.7.0 küçük uyumlar: kaynak metni, akaryakıt kategorisi, "plan bulunamadı" nedeni
 
 **Tarih:** 2026-12-30. Uyum belgesinin ([Docs/Backend/api-1.7.0-uyum.md](Docs/Backend/api-1.7.0-uyum.md)) 2. maddesi.

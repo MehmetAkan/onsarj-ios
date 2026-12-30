@@ -2866,6 +2866,96 @@
         }
       }
     },
+    "navigation.chargeFeedback.dismiss" : {
+      "comment" : "Navigasyon, şarj sonrası soru: kartı kapat (yanıt gönderilmez); erişilebilirlik etiketi.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geç"
+          }
+        }
+      }
+    },
+    "navigation.chargeFeedback.ok" : {
+      "comment" : "Navigasyon, şarj sonrası soru: cihaz sorunsuz çalıştı.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Evet"
+          }
+        }
+      }
+    },
+    "navigation.chargeFeedback.problem" : {
+      "comment" : "Navigasyon, şarj sonrası soru: sorun vardı, türler gösterilir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There was a problem"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorun vardı"
+          }
+        }
+      }
+    },
+    "navigation.chargeFeedback.problemTitle" : {
+      "comment" : "Navigasyon, şarj sonrası soru: sorunun türü seçilir.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What was the problem?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne sorun vardı?"
+          }
+        }
+      }
+    },
+    "navigation.chargeFeedback.title" : {
+      "comment" : "Navigasyon: şarj bittikten sonra sorulan soru.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Did the charger work fine?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cihaz sorunsuz çalıştı mı?"
+          }
+        }
+      }
+    },
     "navigation.charging.arrival" : {
       "comment" : "Navigasyonun Şarj sayfası: tahmini varış saati. %@ = saat.",
       "extractionState" : "manual",
@@ -10836,7 +10926,7 @@
       }
     },
     "stationDetail.lastCharge" : {
-      "comment" : "İstasyon detayı: %@ göreli zaman (\"5 saat önce\").",
+      "comment" : "İstasyon detayı: sürücünün sorunsuz bildirdiği son şarj. %@ yuvarlı zaman (son 1 saatte, bugün, dün, 12 Ara).",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -10849,6 +10939,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Son başarılı şarj: %@"
+          }
+        }
+      }
+    },
+    "stationDetail.lastCharged" : {
+      "comment" : "İstasyon detayı: bu uygulamayla son tamamlanan şarj (başarılı olduğunu söylemez). %@ yuvarlı zaman (bugün, dün, 12 Ara).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last charge: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son şarj: %@"
           }
         }
       }
@@ -11123,6 +11231,60 @@
         }
       }
     },
+    "stationDetail.reports.last" : {
+      "comment" : "İstasyon detayı: son sorun bildiriminin zamanı. %@ yuvarlı zaman.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last report: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son bildirim: %@"
+          }
+        }
+      }
+    },
+    "stationDetail.reports.resolved" : {
+      "comment" : "İstasyon detayı: bildirilen sorunların hepsi çözüldü. %@ yuvarlı zaman.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reported problems resolved: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildirilen sorunlar giderildi: %@"
+          }
+        }
+      }
+    },
+    "stationDetail.reports.title" : {
+      "comment" : "İstasyon detayı: son 7 günde sorun bildiren farklı kullanıcı sayısı (en az 2).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d people reported a problem in the last 7 days"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son 7 günde %d kişi sorun bildirdi"
+          }
+        }
+      }
+    },
     "stationDetail.share" : {
       "comment" : "İstasyon detayı: paylaş düğmesinin VoiceOver etiketi.",
       "extractionState" : "manual",
@@ -11299,6 +11461,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tarifeler"
+          }
+        }
+      }
+    },
+    "stationDetail.time.lastHour" : {
+      "comment" : "Saat başına yuvarlı zaman: olay son bir saat içinde (dakika söylenmez).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in the last hour"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "son 1 saatte"
+          }
+        }
+      }
+    },
+    "stationDetail.time.today" : {
+      "comment" : "Saat başına yuvarlı zaman: bugün.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "today"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bugün"
+          }
+        }
+      }
+    },
+    "stationDetail.time.yesterday" : {
+      "comment" : "Saat başına yuvarlı zaman: dün.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yesterday"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dün"
           }
         }
       }
@@ -12043,6 +12259,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puan vermek için bir yıldıza dokunun."
+          }
+        }
+      }
+    },
+    "stationReport.kind.access_problem" : {
+      "comment" : "İstasyon sorun türü (backend StationReportKind `access_problem`): istasyon detayındaki özet ve şarj sonrası soru.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't access the station"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erişim sorunu"
+          }
+        }
+      }
+    },
+    "stationReport.kind.other" : {
+      "comment" : "İstasyon sorun türü (backend StationReportKind `other`): istasyon detayındaki özet ve şarj sonrası soru.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other problem"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer sorun"
+          }
+        }
+      }
+    },
+    "stationReport.kind.out_of_service" : {
+      "comment" : "İstasyon sorun türü (backend StationReportKind `out_of_service`): istasyon detayındaki özet ve şarj sonrası soru.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charger not working"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cihaz çalışmıyor"
+          }
+        }
+      }
+    },
+    "stationReport.kind.wrong_info" : {
+      "comment" : "İstasyon sorun türü (backend StationReportKind `wrong_info`): istasyon detayındaki özet ve şarj sonrası soru.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong information"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilgiler yanlış"
+          }
+        }
+      }
+    },
+    "stationReport.kind.wrong_location" : {
+      "comment" : "İstasyon sorun türü (backend StationReportKind `wrong_location`): istasyon detayındaki özet ve şarj sonrası soru.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong location"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konum yanlış"
           }
         }
       }

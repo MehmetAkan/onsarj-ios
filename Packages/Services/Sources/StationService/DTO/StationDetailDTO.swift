@@ -1,4 +1,5 @@
-// Şemalar: `StationDetail`, `Evse`, `Connector`, `RatingSummary` (`Docs/Backend/onsarj-api.json`, K-10 ek notu).
+// Şemalar: `StationDetail`, `Evse`, `Connector`, `RatingSummary`, `RecentReports`
+// (`Docs/Backend/onsarj-api.json`, K-10 ek notu).
 import StationDTO
 
 /// `StationDetail`: özet (`StationSummary`) alanlarının üstüne adres, erişim, üniteler, puan ve kaynak bilgisi. Özet
@@ -24,6 +25,12 @@ struct StationDetailDTO: Codable {
     var sourceUpdatedAt: String?
     var lastVerifiedAt: String?
     var updatedAt: String?
+    /// Saat başına yuvarlı; bu uygulamayla son tamamlanan şarj (1.7.0).
+    var lastChargedAt: String?
+    /// Saat başına yuvarlı; sürücünün sorunsuz bildirdiği son şarj (1.7.0).
+    var lastSuccessfulChargeAt: String?
+    /// Son 7 günün sorun bildirimleri; en az iki kullanıcı bildirmedikçe `null` (1.7.0).
+    var recentReports: RecentReportsDTO?
 
     enum CodingKeys: String, CodingKey {
         case address, city, rating, evses, source, attribution
@@ -37,6 +44,9 @@ struct StationDetailDTO: Codable {
         case sourceUpdatedAt = "source_updated_at"
         case lastVerifiedAt = "last_verified_at"
         case updatedAt = "updated_at"
+        case lastChargedAt = "last_charged_at"
+        case lastSuccessfulChargeAt = "last_successful_charge_at"
+        case recentReports = "recent_reports"
     }
 
     init(summary: StationSummaryDTO) {
@@ -62,6 +72,9 @@ struct StationDetailDTO: Codable {
         sourceUpdatedAt = try container.decodeIfPresent(String.self, forKey: .sourceUpdatedAt)
         lastVerifiedAt = try container.decodeIfPresent(String.self, forKey: .lastVerifiedAt)
         updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt)
+        lastChargedAt = try container.decodeIfPresent(String.self, forKey: .lastChargedAt)
+        lastSuccessfulChargeAt = try container.decodeIfPresent(String.self, forKey: .lastSuccessfulChargeAt)
+        recentReports = try container.decodeIfPresent(RecentReportsDTO.self, forKey: .recentReports)
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -83,6 +96,25 @@ struct StationDetailDTO: Codable {
         try container.encode(sourceUpdatedAt, forKey: .sourceUpdatedAt)
         try container.encode(lastVerifiedAt, forKey: .lastVerifiedAt)
         try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encode(lastChargedAt, forKey: .lastChargedAt)
+        try container.encode(lastSuccessfulChargeAt, forKey: .lastSuccessfulChargeAt)
+        try container.encode(recentReports, forKey: .recentReports)
+    }
+}
+
+/// `RecentReports`: son 7 günün sorun bildirimlerinin özeti.
+struct RecentReportsDTO: Codable {
+    var lastReportedAt: String?
+    /// `StationReportKind` değerleri; çok bildirilen önce.
+    var kinds: [String]?
+    var count7d: Int?
+    var resolvedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case kinds
+        case lastReportedAt = "last_reported_at"
+        case count7d = "count_7d"
+        case resolvedAt = "resolved_at"
     }
 }
 

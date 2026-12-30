@@ -1,12 +1,15 @@
 #if DEBUG
 import Foundation
 import Networking
+import OnsarjDomain
 
-/// Favoriler (`/me/favorites`) ve oylar (`/stations/{id}/rating`); hal `FixtureStationUserState`'te.
+/// Favoriler (`/me/favorites`), oylar (`/stations/{id}/rating`) ve şarj sonucu (`/stations/{id}/charge-feedback`);
+/// hal `FixtureStationUserState`'te.
 ///
 /// Sözleşmedeki kurallar: bilinmeyen istasyon `404`, 1–5 dışındaki puan `422 validation_failed`, tekrarlanan ekleme ve
-/// silme etkisiz (`204`). Misafirin oy yazması (`403 registration_required`) taklit edilmez; fixture oturumun türünü
-/// bilmez.
+/// silme etkisiz (`204`). Şarj sonucunda `outcome` `ok | problem` dışında, `journey_id` boş ya da `kind` tanınmıyorsa
+/// `422`; yanıt kaydedilmez (istasyon fixture'ı yolculukları bilmez, durak denetimi yapılmaz). Misafirin oy yazması
+/// (`403 registration_required`) taklit edilmez; fixture oturumun türünü bilmez.
 extension FixtureStationBackend {
     private static let favoriteIDIndex = 2
     private static let ratingIDIndex = 1
@@ -19,6 +22,7 @@ extension FixtureStationBackend {
             .init(.get, StationUserRequests.ratingPath) { await self.rating($0) },
             .init(.put, StationUserRequests.ratingPath) { await self.rate($0) },
             .init(.delete, StationUserRequests.ratingPath) { await self.removeRating($0) },
+            .init(.post, StationUserRequests.chargeFeedbackPath) { self.chargeFeedback($0) },
         ]
     }
 
@@ -68,8 +72,19 @@ extension FixtureStationBackend {
         return FixtureTransport.Response(status: 204, body: Data())
     }
 
+    private func chargeFeedback(_ request: URLRequest) -> FixtureTransport.Response {
+        guard stationID(in: request, at: Self.ratingIDIndex) != nil else { return .error(404, code: "not_found") }
+        guard let body = request.httpBody,
+            let feedback = try? JSONDecoder().decode(ChargeFeedbackDTO.self, from: body),
+            !feedback.journeyID.isEmpty,
+            [ChargeFeedbackDTO.ok, ChargeFeedbackDTO.problem].contains(feedback.outcome),
+            feedback.kind.map({ StationReportKind(rawValue: $0) != nil }) ?? true
+        else { return .error(422, code: "validation_failed") }
+        return FixtureTransport.Response(status: 204, body: Data())
+    }
+
     /// Yoldaki istasyon kimliği; kayıt yoksa `nil`. `/me/favorites/{id}` için son bölüm (`index` 2),
-    /// `/stations/{id}/rating` için ikinci bölüm (`index` 1).
+    /// `/stations/{id}/rating` ve `/stations/{id}/charge-feedback` için ikinci bölüm (`index` 1).
     private func stationID(in request: URLRequest, at index: Int) -> String? {
         let segments = FixtureTransport.pathSegments(of: request)
         guard segments.indices.contains(index) else { return nil }
