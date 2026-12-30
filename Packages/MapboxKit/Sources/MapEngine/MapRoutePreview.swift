@@ -51,6 +51,11 @@ public struct MapRoutePreview: Equatable {
     /// Haritanın altını kapatan alanın yüksekliği (ör. Hedefler sayfası). Kamera rotayı bu alanın üstünde
     /// kalan bölgeye sığdırır; değer değişirse yeniden sığdırır.
     public var obscuredBottom: CGFloat
+    /// Haritanın üstünü, solunu ve sağını kapatan alan (ör. araç ekranında gezinme çubuğu ve yolculuk kartı). Kamera
+    /// rotayı bunların dışına sığdırır; telefonda 0'dır (üstteki düğme sırası ayrıca hesaba katılır).
+    public var obscuredTop: CGFloat
+    public var obscuredLeading: CGFloat
+    public var obscuredTrailing: CGFloat
     /// Plan sonucu (alternatifler, balonlar, şarj durakları); `nil` ise yalnızca ön rota. Plan varken kamera
     /// tüm alternatifleri sığdırır.
     public var plan: MapRoutePlan?
@@ -65,6 +70,9 @@ public struct MapRoutePreview: Equatable {
         markers: [Marker],
         label: String? = nil,
         obscuredBottom: CGFloat = 0,
+        obscuredTop: CGFloat = 0,
+        obscuredLeading: CGFloat = 0,
+        obscuredTrailing: CGFloat = 0,
         plan: MapRoutePlan? = nil,
         estimates: MapRouteEstimates? = nil,
         focus: Focus? = nil
@@ -73,6 +81,9 @@ public struct MapRoutePreview: Equatable {
         self.markers = markers
         self.label = label
         self.obscuredBottom = obscuredBottom
+        self.obscuredTop = obscuredTop
+        self.obscuredLeading = obscuredLeading
+        self.obscuredTrailing = obscuredTrailing
         self.plan = plan
         self.estimates = estimates
         self.focus = focus

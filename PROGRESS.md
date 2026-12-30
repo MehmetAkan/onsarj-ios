@@ -133,6 +133,51 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 161 — CarPlay yolculuk önizlemesi: rota haritada çiziliyor, kartta "Ev / Ev" yok
+
+**Tarih:** 2026-12-30.
+
+**Ne yapıldı**
+- `mapTemplate(_:selectedPreviewFor:using:)` uygulandı (`CarPlayMapTemplateHandler`). Seçilen seçenek haritaya iletiliyor.
+- Yeni `CarPlayTripPreview` (CarPlayKit): önizlenen planlar ve seçili plan.
+  - Harita, MapEngine'in mevcut plan katmanıyla çiziyor (`MapRoutePlan`: alternatifler, seçili plan, şarj durakları).
+  - İşaretler: başlangıç (kullanıcının konumu değilse), ara noktalar ve hedef.
+  - Önizleme açıkken istasyonlar gizli.
+- Kamera rotayı aracın güvenli alanına sığdırıyor.
+  - `MapRoutePreview`'a `obscuredTop`, `obscuredLeading` ve `obscuredTrailing` eklendi (varsayılan 0).
+  - `MapView` sığdırmada güvenli alanla bunların büyüğünü kullanıyor. Telefonda değerler 0, dikeyde yan güvenli alan da 0; telefon sığdırması değişmedi.
+- Önizleme kapanınca rota kalkıyor, istasyonlar dönüyor, konum biliniyorsa kamera kullanıcıya dönüyor.
+- Kart ayrıntısına, biliniyorsa varıştaki batarya eklendi: "7 sa 31 dk · 774 km · Varışta %23" (mevcut metinler).
+- "Ev / Ev": `CPTrip`'in başlangıç `MKMapItem`'ına ad verildi. Ad başlangıç noktasının adı, kullanıcının konumuysa "Benim konumum" (`routePlanning.currentLocation`).
+- "Başlat" rengi: CarPlay'de bu düğmenin rengini değiştiren bir API yok (iOS 27 başlıklarında yalnızca `guidanceBackgroundColor` ve kalan süre rengi var). Dokunulmadı.
+
+**Dosyalar**
+- Değişen:
+  - `Packages/MapboxKit/Sources/MapEngine/MapRoutePreview.swift`, `MapView+Route.swift`
+  - `Packages/MapboxKit/Sources/CarPlayKit/CarPlayMapModel.swift`, `CarPlayMapView.swift`
+  - `Packages/Features/Sources/CarPlayFeature/CarPlayMapTemplateHandler.swift`, `CarPlayInterface.swift`, `CarPlayLauncher.swift`,
+    `CarPlayLaunchText.swift`
+- Eklenen:
+  - `Packages/MapboxKit/Sources/CarPlayKit/CarPlayTripPreview.swift`
+  - `Packages/MapboxKit/Tests/MapboxKitTests/CarPlayTripPreviewTests.swift`
+  - `Packages/Features/Tests/FeaturesTests/CarPlayPreviewTextTests.swift`
+
+**Kararlar**
+- Yeni metin yok, mevcut anahtarlar kullanıldı.
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Features 48 ✓, MapboxKit 33 ✓; `lint 0:05 · build 0:07 · tests(Features) 1:09 · tests(MapboxKit) 0:54 · toplam 2:15`.
+- Ad testleri sonraki turda eklendi: Features 56 ✓; `lint 0:04 · build 0:07 · tests(Features) 0:51 · toplam 1:03`.
+
+**Bilinen eksikler**
+- **Araç ekranında denenmedi:** rotanın çizimi, kameranın sığması, kartta başlangıç adı.
+- Karttaki tek noktanın tek planlık sayfa göstergesi olduğu görsel olarak doğrulanmadı.
+
+**Sıradaki adım**
+- CarPlay Simulator'da önizleme, önce ve sonra ekran görüntüleriyle.
+
+---
+
 ## Adım 160 — CarPlay navigasyonunda konum oku alt kenardan taşıyordu
 
 **Tarih:** 2026-12-30. (Adım 159 aynı klasörde süren backend bağlama işine bırakıldı.)

@@ -18,8 +18,11 @@ final class CarPlayLauncher {
     private var alert: CPAlertTemplate?
     /// Seçilen satırın bekleme göstergesi; plan gelince ya da hata olunca kapanır.
     private var pendingCompletion: (() -> Void)?
-    private var previewedPlans: [RoutePlan] = []
-    /// Önizleme açıldı ya da kapandı; gezinme çubuğu yenilenir.
+    /// Önizlenen planlar; önizleme kapalıyken boş.
+    private(set) var previewedPlans: [RoutePlan] = []
+    /// Önizlenen plan kullanıcının konumundan mı başlıyor.
+    private(set) var previewStartsAtCurrentLocation = false
+    /// Önizleme açıldı ya da kapandı; gezinme çubuğu ve harita yenilenir.
     var onPreviewChanged: () -> Void = {}
 
     init(model: CarPlayLaunchModel, mapTemplate: CPMapTemplate, interfaceController: CPInterfaceController) {
@@ -36,8 +39,13 @@ final class CarPlayLauncher {
 
     /// "Başlat": önizlemede seçilen plan.
     func start(_ choice: CPRouteChoice) {
-        guard let planID = choice.userInfo as? String else { return }
-        Task { await model.start(RoutePlan.ID(planID)) }
+        guard let planID = Self.planID(of: choice) else { return }
+        Task { await model.start(planID) }
+    }
+
+    /// Rota seçeneğinin planı (`CPRouteChoice.userInfo`).
+    static func planID(of choice: CPRouteChoice) -> RoutePlan.ID? {
+        (choice.userInfo as? String).map(RoutePlan.ID.init)
     }
 
     /// Şablon kapandı; sürücü geri tuşuyla çıktıysa akış bir adım geri gider.
@@ -209,6 +217,7 @@ final class CarPlayLauncher {
         placesList = nil
         interfaceController.popToRootTemplate(animated: true, completion: nil)
         previewedPlans = plans
+        previewStartsAtCurrentLocation = entry.draft.origin.isCurrentLocation
         mapTemplate.showTripPreviews([Self.trip(entry, plans: plans)], textConfiguration: Self.previewText)
         onPreviewChanged()
     }
@@ -238,6 +247,7 @@ final class CarPlayLauncher {
         let destination = MKMapItem(placemark: MKPlacemark(coordinate: Self.coordinate(plans.first?.destination)))
         destination.name = plans.first.map { CarPlayLaunchText.destinationName($0, entry: entry) } ?? entry.title
         let origin = MKMapItem(placemark: MKPlacemark(coordinate: Self.coordinate(plans.first?.stops.first)))
+        origin.name = CarPlayLaunchText.originName(entry)
         return CPTrip(origin: origin, destination: destination, routeChoices: choices)
     }
 

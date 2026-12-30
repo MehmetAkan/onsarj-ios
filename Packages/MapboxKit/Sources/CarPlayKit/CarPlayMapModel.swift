@@ -27,6 +27,8 @@ public final class CarPlayMapModel {
 
     /// Navigasyon sürüyor mu (rota hesaplanırken, yönlendirmede, durakta).
     public var isNavigating: Bool { navigation.request != nil }
+    /// "Başlat"tan önce önizlenen planlar; varken istasyonlar gizlenir, planlar çizilir ve kamera rotaya sığar.
+    public private(set) var tripPreview: CarPlayTripPreview?
 
     @ObservationIgnored private let locationUpdates: () -> AsyncStream<CLLocation>
     /// İki parmakla yakınlaştırmada bir önceki ölçek; hareket ölçeği başlangıca göre verir.
@@ -138,6 +140,23 @@ public final class CarPlayMapModel {
             navigationCamera.zoomOut()
             pendingNavigationZoom += 1
         }
+    }
+
+    /// Planların önizlemesi açıldı; ilk plan seçilidir.
+    public func showTripPreview(_ plans: [RoutePlan], startsAtCurrentLocation: Bool) {
+        tripPreview = CarPlayTripPreview(plans: plans, startsAtCurrentLocation: startsAtCurrentLocation)
+    }
+
+    /// Önizleme kartında başka bir seçenek seçildi.
+    public func selectPreviewedPlan(_ id: RoutePlan.ID) {
+        tripPreview?.select(id)
+    }
+
+    /// Önizleme kapandı: rota kalkar, istasyonlar döner ve konum biliniyorsa kamera kullanıcıya döner.
+    public func hideTripPreview() {
+        guard tripPreview != nil else { return }
+        tripPreview = nil
+        if userLocation != nil { camera.followUser() }
     }
 
     /// İstasyon haritası yeniden göründü (navigasyon bitti); konum biliniyorsa kamera kullanıcıya döner. İlk açılışta

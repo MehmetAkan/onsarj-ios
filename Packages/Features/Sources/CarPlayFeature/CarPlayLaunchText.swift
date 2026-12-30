@@ -72,11 +72,23 @@ public enum CarPlayLaunchText {
         return [format("carplay.launch.summary", short, stops), short]
     }
 
-    /// Planın süre ve mesafesi: "7 sa 31 dk · 774 km".
+    /// Planın süre ve mesafesi, biliniyorsa hedefteki batarya: "7 sa 31 dk · 774 km · Varışta %23". Durak sayısı
+    /// özettedir (`summary`).
     public static func details(_ plan: RoutePlan, locale: Locale = .current) -> String {
         let duration = TravelFormat.duration(minutes: plan.totalDurationMinutes, locale: locale)
         let distance = TravelFormat.distance(km: plan.distanceKm, locale: locale)
-        return format("carplay.launch.summary", duration, distance)
+        let travel = format("carplay.launch.summary", duration, distance)
+        guard let percent = plan.destination?.arrivalBatteryPercent else { return travel }
+        return format("carplay.launch.summary", travel, format("navigation.nextStop.battery", percent))
+    }
+
+    /// Başlangıcın adı (önizleme kartı): taslağın ilk noktası; kullanıcının konumuysa "Benim konumum". Ad verilmezse
+    /// CarPlay hedefin adını iki kez yazıyordu ("Ev / Ev").
+    public static func originName(_ entry: CarPlayPlanEntry) -> String {
+        guard let name = entry.draft.origin.displayName, !name.isEmpty else {
+            return text("routePlanning.currentLocation")
+        }
+        return name
     }
 
     /// Hedefin adı: planın son durağı, yoksa seçilen satırın başlığı.

@@ -48,8 +48,7 @@ extension MapView.Coordinator {
         stationLayer?.setHidden(route?.plan != nil)
         guard let route, route.fittedGeometry.count >= 2 else { return }
         let geometryChanged = route.fittedGeometry != previous?.fittedGeometry
-        let insetChanged =
-            abs(route.obscuredBottom - (previous?.obscuredBottom ?? 0)) >= Self.routeInsetChangeThreshold
+        let insetChanged = Self.obscuredAreaChanged(from: previous, to: route)
         if let focus = route.focus, focus != previous?.focus || insetChanged {
             moveCamera(to: focus, obscuredBottom: route.obscuredBottom)
             return
@@ -60,6 +59,15 @@ extension MapView.Coordinator {
         fit(route)
     }
 
+    /// Kapalı alanlardan biri eşikten fazla değişti.
+    private static func obscuredAreaChanged(from previous: MapRoutePreview?, to route: MapRoutePreview) -> Bool {
+        let pairs: [(CGFloat, CGFloat?)] = [
+            (route.obscuredBottom, previous?.obscuredBottom), (route.obscuredTop, previous?.obscuredTop),
+            (route.obscuredLeading, previous?.obscuredLeading), (route.obscuredTrailing, previous?.obscuredTrailing),
+        ]
+        return pairs.contains { abs($0 - ($1 ?? 0)) >= routeInsetChangeThreshold }
+    }
+
     /// Durak sayfalarının ("Durağı düzenle", "Haritada plan") sonuncusu kapandı; biri diğerine geçtiyse kapanmış
     /// sayılmaz (kamera odakta kalır).
     private static func stopPagesClosed(from previous: MapRoutePlan?, to current: MapRoutePlan?) -> Bool {
@@ -68,7 +76,8 @@ extension MapView.Coordinator {
         return wasOpen && !isOpen
     }
 
-    /// Rotanın tamamını, üst buton sırasının altında ve kapanan alt kısmın üstünde kalan bölgeye sığdırır.
+    /// Rotanın tamamını, üst buton sırasının altında ve kapanan alt kısmın üstünde kalan bölgeye sığdırır. Üstte ve
+    /// yanlarda güvenli alan ile verilen kapalı alanın büyüğü sayılır (ikisi aynı şeridi anlatabilir, toplanmaz).
     ///
     /// Yakınlaşma ve merkez Merkatör düzleminde hesaplanır. Mapbox'ın `camera(for:coordinatesPadding:)` hesabı
     /// rota ekrandan genişken alt ve üst dolgu farkını merkeze yansıtmıyor; rota kapanan şeridin içine düşüyordu
@@ -79,10 +88,10 @@ extension MapView.Coordinator {
         let bottom = min(route.obscuredBottom, mapView.bounds.height * Self.maximumRouteObscuredFraction)
         let clearance = route.hasBalloons ? Self.balloonClearance : .zero
         let padding = UIEdgeInsets(
-            top: mapView.safeAreaInsets.top + topRow + Spacing.xl + clearance.top,
-            left: Spacing.xl + clearance.left,
+            top: max(mapView.safeAreaInsets.top, route.obscuredTop) + topRow + Spacing.xl + clearance.top,
+            left: max(mapView.safeAreaInsets.left, route.obscuredLeading) + Spacing.xl + clearance.left,
             bottom: bottom + Spacing.xl + clearance.bottom,
-            right: Spacing.xl + clearance.right
+            right: max(mapView.safeAreaInsets.right, route.obscuredTrailing) + Spacing.xl + clearance.right
         )
         guard let camera = Self.camera(fitting: route.fittedGeometry, padding: padding, size: mapView.bounds.size)
         else {

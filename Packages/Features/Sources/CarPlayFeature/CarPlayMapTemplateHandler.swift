@@ -19,6 +19,8 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate, CPInterf
     var onAlertDismissed: (CPNavigationAlert) -> Void = { _ in }
     /// Yolculuk önizlemesinde "Başlat"a basıldı; seçilen rota seçeneğiyle.
     var onTripStarted: (CPRouteChoice) -> Void = { _ in }
+    /// Yolculuk önizlemesinde başka bir rota seçeneği seçildi (ilki gösterilirken de bildirilir).
+    var onPreviewSelected: (CPRouteChoice) -> Void = { _ in }
     /// Bir şablon ekrandan kalktı (geri tuşu dahil).
     var onTemplateDisappeared: (CPTemplate) -> Void = { _ in }
 
@@ -109,6 +111,14 @@ final class CarPlayMapTemplateHandler: NSObject, CPMapTemplateDelegate, CPInterf
     ) {
         nonisolated(unsafe) let choice = routeChoice
         CarPlayCallbackHop.run { [weak self] in self?.onTripStarted(choice) }
+    }
+
+    /// CarPlay bunu hangi kuyrukta çağıracağını belirtmez; iş ana aktöre taşınır (`CarPlayCallbackHop`).
+    nonisolated func mapTemplate(
+        _ mapTemplate: CPMapTemplate, selectedPreviewFor trip: CPTrip, using routeChoice: CPRouteChoice
+    ) {
+        nonisolated(unsafe) let choice = routeChoice
+        CarPlayCallbackHop.run { [weak self] in self?.onPreviewSelected(choice) }
     }
 
     /// CarPlay bunu hangi kuyrukta çağıracağını belirtmez; iş ana aktöre taşınır (`CarPlayCallbackHop`).

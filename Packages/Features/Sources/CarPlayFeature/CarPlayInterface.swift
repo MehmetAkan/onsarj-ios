@@ -158,7 +158,23 @@ public final class CarPlayInterface {
         templateHandler.onTemplateDisappeared = { [weak self] template in
             self?.launcher.templateDidDisappear(template)
         }
-        launcher.onPreviewChanged = { [weak self] in self?.showButtons() }
+        templateHandler.onPreviewSelected = { [weak self] choice in
+            guard let planID = CarPlayLauncher.planID(of: choice) else { return }
+            self?.screen.model.selectPreviewedPlan(planID)
+        }
+        launcher.onPreviewChanged = { [weak self] in self?.previewDidChange() }
+    }
+
+    /// Planların önizlemesi açıldı ya da kapandı: harita planları çizer ya da istasyonlara döner, düğmeler yenilenir.
+    private func previewDidChange() {
+        let model = screen.model
+        if launcher.isPreviewing {
+            model.showTripPreview(
+                launcher.previewedPlans, startsAtCurrentLocation: launcher.previewStartsAtCurrentLocation)
+        } else {
+            model.hideTripPreview()
+        }
+        showButtons()
     }
 
     /// Aracın açık/koyu teması değişti.
