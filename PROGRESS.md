@@ -133,6 +133,45 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 162 — Navigasyon bitince araçta Planlar listesi bir kez açılıyor
+
+**Tarih:** 2026-12-30.
+
+**Ne yapıldı**
+- Yeni `CarPlayPlansAfterNavigation` (CarPlayFeature) listenin ne zaman açılacağına karar veriyor. Yolculuk araçta kapandığında liste bir kez açılır:
+  - Varışta,
+  - Sürücü bitirdiğinde (araçta ya da telefonda "Bitir").
+- Liste açılmaz:
+  - CarPlay bağlantısı kopunca (araç ekranı kapanır),
+  - Araç kendi navigasyonunu iptal edince,
+  - Yeni rota eskisinin yerini alınca (yolculuk açık kalır).
+- `NavigationScreenModel`'e `onEnded` eklendi (varsayılan boş). Yalnızca `end()` bildiriyor; `close()` (başlatılamadı ya da araçtan devralındı) bildirmiyor.
+- `DriveCoordinator.onEndedByDriver` bildirimi araç ekranına (`CarPlayInterface.navigationEndedByDriver`) iletiyor.
+  - CarPlay sahnesi bağlanınca bağlanıyor, kopunca temizleniyor.
+  - Araçtaki "Bitir" de telefondaki modelin `end()`'ini çağırdığı için aynı yoldan geçiyor.
+
+**Dosyalar**
+- Değişen: `Packages/Features/Sources/CarPlayFeature/CarPlayInterface.swift`,
+  `Packages/Features/Sources/NavigationFeature/NavigationScreenModel.swift`, `App/Navigation/DriveCoordinator.swift`,
+  `App/Scenes/CarPlaySceneDelegate.swift`
+- Eklenen: `Packages/Features/Sources/CarPlayFeature/CarPlayPlansAfterNavigation.swift`,
+  `Packages/Features/Tests/FeaturesTests/CarPlayPlansAfterNavigationTests.swift`,
+  `Packages/Features/Tests/FeaturesTests/NavigationEndSignalTests.swift`
+
+**Kararlar**
+- Telefondan "Bitir" de sürücünün bitirmesi sayılır (proje sahibinin kararı, koordinatör aracılığıyla iletildi).
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Features 124/124 ✓; `lint 0:04 · build 0:13 · tests(Features) 0:56 · toplam 1:14`.
+
+**Bilinen eksikler**
+- **Araç ekranında denenmedi:** varışta, araçta "Bitir" ile ve telefonda "Bitir" ile.
+
+**Sıradaki adım**
+- CarPlay Simulator'da üç bitiş yolu ve kopma.
+
+---
+
 ## Adım 161 — CarPlay yolculuk önizlemesi: rota haritada çiziliyor, kartta "Ev / Ev" yok
 
 **Tarih:** 2026-12-30.

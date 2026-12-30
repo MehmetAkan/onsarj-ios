@@ -69,6 +69,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             connectivity: NetworkReachability.updates,
             shortcuts: CarPlayDashboardSceneDelegate.shortcuts
         )
+        dependencies.drive.onEndedByDriver = { [weak self] in self?.interface?.navigationEndedByDriver() }
         Task { await dependencies.startBackend() }
     }
 
@@ -81,6 +82,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         unlockWait = nil
         interface?.disconnect()
         interface = nil
+        AppDependencies.shared.drive.onEndedByDriver = {}
     }
 
     /// Aracın açık/koyu teması değişti; harita ve düğmeler aracın temasını izler (telefonunkini değil).

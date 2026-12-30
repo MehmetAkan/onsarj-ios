@@ -74,6 +74,7 @@ public final class NavigationScreenModel {
     @ObservationIgnored let updater: PlanUpdater
     @ObservationIgnored private let onPlanApplied: (RoutePlan) -> Void
     @ObservationIgnored private let onClose: () -> Void
+    @ObservationIgnored private let onEnded: () -> Void
     @ObservationIgnored private var listening: Task<Void, Never>?
     /// `start()` bir kez çalışır: uygulama katmanı modeli kurunca başlatır, ekran sonradan açılsa da yeniden başlamaz.
     @ObservationIgnored private var hasStarted = false
@@ -97,6 +98,8 @@ public final class NavigationScreenModel {
     ///   - connectivity: Cihazın bağlantı durumu; varsayılanı `NetworkReachability`.
     ///   - onPlanApplied: Yolculuğun etkin planı değişti (cihazdaki kopya yenilenmeli).
     ///   - onClose: Ekran kapanmalı (navigasyon bitti ya da başlatılamadı).
+    ///   - onEnded: Sürücü "Bitir"i onayladı (telefonda ya da araçta) ya da hedefe varılıp yolculuk tamamlandı;
+    ///     başlatılamayan ya da kapatılan navigasyonda çağrılmaz. Navigasyon durmadan önce çağrılır.
     public init(
         session: NavigationSession,
         plan: RoutePlan,
@@ -106,7 +109,8 @@ public final class NavigationScreenModel {
         liveUpdates: any JourneyLiveUpdating,
         connectivity: @escaping @Sendable () -> AsyncStream<Bool> = NetworkReachability.updates,
         onPlanApplied: @escaping (RoutePlan) -> Void,
-        onClose: @escaping () -> Void
+        onClose: @escaping () -> Void,
+        onEnded: @escaping () -> Void = {}
     ) {
         self.session = session
         self.plan = plan
@@ -119,6 +123,7 @@ public final class NavigationScreenModel {
         self.connectivity = connectivity
         self.onPlanApplied = onPlanApplied
         self.onClose = onClose
+        self.onEnded = onEnded
         stopState = Self.initialStopState(state: journey.state, plan: plan, location: journey.lastCheckpoint)
     }
 
@@ -200,6 +205,7 @@ public final class NavigationScreenModel {
 
     /// "Bitir" onaylandı: hedefe varıldıysa tamamlar, değilse iptal eder.
     public func end() async {
+        onEnded()
         confirmingEnd = false
         let arrived = session.status.phase == .arrived
         stopListening()

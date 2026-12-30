@@ -22,6 +22,10 @@ final class DriveCoordinator {
     /// Araçtan başlatılan her navigasyonda artar; telefon açık sayfalarını kapatır ve navigasyon ekranını gösterir.
     var carStarts = 0
 
+    /// Sürücü navigasyonu bitirdi (telefonda ya da araçta "Bitir", varışta tamamlama); araç ekranı Planlar listesini
+    /// açmak için dinler. Araç bağlı değilken boştur.
+    @ObservationIgnored var onEndedByDriver: () -> Void = {}
+
     @ObservationIgnored private var pendingPlan: RoutePlan?
     @ObservationIgnored private let log = Log(.journeys)
 
@@ -54,7 +58,8 @@ final class DriveCoordinator {
             session: dependencies.navigationSession, plan: plan, journey: journey, journeys: dependencies.journeys,
             replanner: dependencies.replanner, liveUpdates: dependencies.journeyLiveUpdates,
             onPlanApplied: { [weak self] applied in self?.keepPlan(applied.id, in: plans) },
-            onClose: { [weak self] in self?.screen = nil })
+            onClose: { [weak self] in self?.screen = nil },
+            onEnded: { [weak self] in self?.onEndedByDriver() })
         screen = model
         Task { await model.start() }
     }

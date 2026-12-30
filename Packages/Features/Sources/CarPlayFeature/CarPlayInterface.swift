@@ -38,6 +38,7 @@ public final class CarPlayInterface {
     private let onEndNavigation: () -> Void
     private let remainingTime: () -> TimeInterval?
     private var isPanning = false
+    private var plansAfterNavigation = CarPlayPlansAfterNavigation()
 
     /// - Parameters:
     ///   - contentStyle: Aracın açık/koyu teması (`CPTemplateApplicationScene.contentStyle`).
@@ -144,6 +145,7 @@ public final class CarPlayInterface {
             self?.showButtons()
         }
         templateHandler.onNavigationCancelled = { [weak self] in
+            self?.plansAfterNavigation.carCancelledNavigation()
             self?.guidance.carDidCancel()
             self?.showButtons()
             onNavigationCancelled()
@@ -201,11 +203,23 @@ public final class CarPlayInterface {
         status: NavigationStatus, request: NavigationRequest?, remainingTime: TimeInterval?
     ) {
         let wasActive = guidance.isActive
-        guidance.update(CarPlayGuidanceState(status, remainingTime: remainingTime), request: request)
+        let state = CarPlayGuidanceState(status, remainingTime: remainingTime)
+        guidance.update(state, request: request)
         offlineNotice.update(isOffline: isOffline, isGuiding: guidance.isActive)
         guard guidance.isActive != wasActive else { return }
-        if guidance.isActive { launcher.model.close() }
+        if guidance.isActive {
+            plansAfterNavigation.navigationStarted()
+            launcher.model.close()
+        } else if plansAfterNavigation.navigationDidEnd(in: state) {
+            let model = launcher.model
+            Task { await model.open() }
+        }
         showButtons()
+    }
+
+    /// Sürücü navigasyonu bitirdi (telefonda ya da araçta "Bitir"); yolculuk araçta kapanınca Planlar listesi açılır.
+    public func navigationEndedByDriver() {
+        plansAfterNavigation.driverEnded()
     }
 
     private func confirmEnd() {
