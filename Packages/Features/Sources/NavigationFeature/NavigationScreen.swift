@@ -39,7 +39,7 @@ public struct NavigationScreen<MenuPage: View>: View {
 
     /// - Parameters:
     ///   - model: Ekranın durumu.
-    ///   - placeSources: Yer türüyle arama ve yer kartının ayrıntısı.
+    ///   - placeSources: Rotada ve yakında yer araması, yer kartının ayrıntısı.
     ///   - menuItems: Alt menüdeki seçenekler, soldan sağa; boşsa menü gösterilmez.
     ///   - menuPage: Seçilen seçeneğin sayfası; bağlam sayfayı kapatır ya da bir yeri yer kartında gösterir.
     public init(
@@ -51,7 +51,7 @@ public struct NavigationScreen<MenuPage: View>: View {
         self.model = model
         _placeSearch = State(
             initialValue: RoutePlaceSearch(
-                places: placeSources.places, details: placeSources.details, session: model.session))
+                sources: placeSources, session: model.session, journey: { [sync = model.sync] in sync.journey }))
         self.menuItems = menuItems
         self.menuPage = menuPage
     }

@@ -1,13 +1,17 @@
 import Foundation
 import NavigationEngine
 import Observation
+import OnsarjCore
 import OnsarjDomain
 
 /// Navigasyon sürerken yer türüyle arama ("Eczaneler"): sonuçlar liste olarak değil haritada, rotaya göre gösterilir.
 ///
-/// Arama aracın biraz önündeki noktanın çevresinde yapılır (`GET /places/categories/{category}`, tek istek).
-/// Sonuçlar rotaya göre süzülür: geride kalanlar çıkar, rotanın üzerindekiler öne çıkar (`RoutePlaceRanking`).
-/// Sonuçlar bellekte kalır, cihazda saklanmaz (K-29 ek notu).
+/// Önce sunucuya yolculuğun planında aracın önündeki yerler sorulur (`GET /journeys/{id}/places-ahead`): sunucu
+/// rotanın tamamını bilir, geride kalanları ve rotadan uzakları kendisi çıkarır. Yanıtın planı navigasyonun izlediği
+/// plandan farklıysa bir kez yeniden sorulur. Bu arama yapılamazsa (bağlantı yok, araç rotadan çıkmış, planın süresi
+/// dolmuş, plan yine tutmuyor ya da başka bir hata) aracın biraz önündeki noktanın çevresinde aranır
+/// (`GET /places/categories/{category}`) ve sonuçlar cihazdaki rotaya göre süzülür (`RoutePlaceRanking`). Rotanın
+/// üzerindekiler öne çıkar. Sonuçlar bellekte kalır, cihazda saklanmaz (K-29 ek notu).
 ///
 /// Pine dokununca açılan yer kartı için yerin puanı ve açık/kapalı bilgisi ayrıca istenir (`GET /places/details`,
 /// yalnızca arama sonucunda, kart her açıldığında bir istek). Alınamazsa kart bu bilgiler olmadan kalır.
@@ -38,29 +42,43 @@ public final class RoutePlaceSearch {
 
     @ObservationIgnored private let places: any PlaceCategorySearching
     @ObservationIgnored private let detailsSource: any PlaceDetailsProviding
+    @ObservationIgnored private let ahead: (any PlacesAheadSearching)?
     @ObservationIgnored private let route: @MainActor () -> RouteSnapshot?
+    @ObservationIgnored private let aheadContext: @MainActor () -> PlacesAheadContext?
+    @ObservationIgnored private let log = Log(.places)
     /// Her aramada artar; temizlenen ya da yerine yenisi başlayan aramanın sonucu yok sayılır.
     @ObservationIgnored private var generation = 0
 
     /// - Parameters:
-    ///   - places: Yer türüyle arama.
-    ///   - details: Yer kartının puanı ve çalışma saati.
-    ///   - session: Rotanın çizgisi ve aracın rotadaki yeri buradan okunur.
-    public convenience init(
-        places: any PlaceCategorySearching, details: any PlaceDetailsProviding, session: NavigationSession
+    ///   - sources: Yer aramaları ve yer kartının ayrıntısı.
+    ///   - session: Rotanın çizgisi, aracın rotadaki yeri ve konumu buradan okunur.
+    ///   - journey: Sürmekte olan yolculuk; navigasyonun izlediği plan buradan okunur.
+    convenience init(
+        sources: NavigationPlaceSources, session: NavigationSession, journey: @escaping @MainActor () -> Journey
     ) {
         let cache = RouteGeometryCache()
-        self.init(places: places, details: details) { cache.snapshot(of: session) }
+        self.init(
+            places: sources.places, details: sources.details, ahead: sources.ahead,
+            route: { cache.snapshot(of: session) },
+            aheadContext: {
+                session.status.location.map {
+                    PlacesAheadContext(journey: journey().id, planID: journey().activePlanID, location: $0)
+                }
+            })
     }
 
     init(
         places: any PlaceCategorySearching,
         details: any PlaceDetailsProviding,
-        route: @escaping @MainActor () -> RouteSnapshot?
+        ahead: (any PlacesAheadSearching)? = nil,
+        route: @escaping @MainActor () -> RouteSnapshot?,
+        aheadContext: @escaping @MainActor () -> PlacesAheadContext? = { nil }
     ) {
         self.places = places
         detailsSource = details
+        self.ahead = ahead
         self.route = route
+        self.aheadContext = aheadContext
     }
 
     /// Aramanın sonucu haritada gösteriliyor ya da bekleniyor.
@@ -93,9 +111,15 @@ public final class RoutePlaceSearch {
             return
         }
         do {
-            let found = try await places.places(in: category, near: center)
+            let found: [RoutePlaceResult]
+            if let onRoute = try await placesAhead(category) {
+                found = onRoute
+            } else {
+                found = RoutePlaceRanking.rank(
+                    try await places.places(in: category, near: center), on: route() ?? snapshot)
+            }
             guard current == generation else { return }
-            results = RoutePlaceRanking.rank(found, on: route() ?? snapshot)
+            results = found
             phase = results.isEmpty ? .empty : .loaded(hasOnRoute: results.contains(where: \.isOnRoute))
         } catch is CancellationError {
             return
@@ -104,6 +128,29 @@ public final class RoutePlaceSearch {
             phase = .failed(isOffline: error as? PlaceSearchError == .offline)
         }
     }
+
+    /// Sunucunun rotadaki sonuçları; aranamazsa `nil` (yakındaki aramaya düşülür). Yanıtın planı navigasyonun
+    /// izlediği plan değilse bir kez yeniden sorulur.
+    private func placesAhead(_ category: PlaceCategory) async throws(CancellationError) -> [RoutePlaceResult]? {
+        guard let ahead else { return nil }
+        for _ in 0..<Self.aheadAttempts {
+            guard let context = aheadContext() else { return nil }
+            do {
+                let found = try await ahead.places(in: category, aheadOf: context.location, on: context.journey)
+                if found.planID == aheadContext()?.planID { return RoutePlaceRanking.results(found.places) }
+                log.notice("Rotada yer araması başka bir plana göre yanıtlandı")
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                log.notice("Rotada yer araması yapılamadı; yakındaki aramaya geçildi")
+                return nil
+            }
+        }
+        return nil
+    }
+
+    /// Yanıtın planı tutmazsa yapılan en çok deneme.
+    private static let aheadAttempts = 2
 
     func retry() async {
         guard let category else { return }
@@ -209,15 +256,27 @@ private final class RouteGeometryCache {
     }
 }
 
+/// Rotada yer aramasının bağlamı: yolculuk, navigasyonun izlediği plan ve aracın konumu.
+struct PlacesAheadContext: Equatable {
+    let journey: Journey.ID
+    let planID: RoutePlan.ID
+    let location: GeoCoordinate
+}
+
 /// Navigasyondaki yer aramasının kaynakları; somut uygulamaları uygulama katmanı bağlar (CLAUDE.md 5.3 kural 2).
 public struct NavigationPlaceSources {
-    /// Yer türüyle arama (`GET /places/categories/{category}`).
+    /// Yer türüyle arama (`GET /places/categories/{category}`); rotada arama yapılamazsa kullanılır.
     public let places: any PlaceCategorySearching
     /// Yer kartının puanı ve çalışma saati (`GET /places/details`).
     public let details: any PlaceDetailsProviding
+    /// Yolculuğun planında aracın önündeki yerler (`GET /journeys/{id}/places-ahead`).
+    public let ahead: any PlacesAheadSearching
 
-    public init(places: any PlaceCategorySearching, details: any PlaceDetailsProviding) {
+    public init(
+        places: any PlaceCategorySearching, details: any PlaceDetailsProviding, ahead: any PlacesAheadSearching
+    ) {
         self.places = places
         self.details = details
+        self.ahead = ahead
     }
 }

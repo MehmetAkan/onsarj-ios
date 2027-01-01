@@ -10,7 +10,6 @@ struct RoutePlaceResult: Equatable, Identifiable {
     let aheadMeters: Double
     /// Rotaya dik uzaklık (m).
     let offsetMeters: Double
-    let side: RouteGeometry.Side
 
     var id: String { place.id }
 
@@ -51,7 +50,19 @@ enum RoutePlaceRanking {
                 guard ahead >= -behindToleranceMeters else { return nil }
                 return RoutePlaceResult(
                     place: place, point: place.routePoint, aheadMeters: max(ahead, 0),
-                    offsetMeters: location.offsetMeters, side: location.side)
+                    offsetMeters: location.offsetMeters)
+            }
+            .sorted { $0.aheadMeters < $1.aheadMeters }
+    }
+
+    /// Sunucunun rotadaki sonuçları (`places-ahead`): sunucu geride kalanları ve rotadan uzakları zaten çıkarmıştır;
+    /// mesafeler yanıttan gelir, sıra rota boyunca yakından uzağa.
+    static func results(_ places: [PlaceAhead]) -> [RoutePlaceResult] {
+        places
+            .map {
+                RoutePlaceResult(
+                    place: $0.place, point: $0.place.routePoint, aheadMeters: $0.distanceAlongRouteMeters,
+                    offsetMeters: $0.routeOffsetMeters)
             }
             .sorted { $0.aheadMeters < $1.aheadMeters }
     }

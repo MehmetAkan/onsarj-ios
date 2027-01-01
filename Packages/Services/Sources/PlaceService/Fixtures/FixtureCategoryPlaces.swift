@@ -34,6 +34,26 @@ enum FixtureCategoryPlaces {
         }
     }
 
+    /// Örnek yer: kimliği, adı, adresi ve konumu (`center`'ın çevresinde).
+    struct Placed {
+        let id: String
+        let name: String
+        let address: String
+        let coordinate: GeoCoordinate
+    }
+
+    /// Türün örnek yerleri, `center`'a yakından uzağa; `pharmacy` boş. Rotada yer aramasının fixture'ı da kullanır.
+    static func samples(of category: PlaceCategory, around center: GeoCoordinate) -> [Placed] {
+        zip(names(of: category), offsets).enumerated()
+            .map { index, sample in
+                let (name, (latitudeOffset, longitudeOffset)) = sample
+                return Placed(
+                    id: "fixture-\(category.id)-\(index)", name: name, address: "Örnek Mahallesi",
+                    coordinate: GeoCoordinate(
+                        latitude: center.latitude + latitudeOffset, longitude: center.longitude + longitudeOffset))
+            }
+    }
+
     static func respond(to request: URLRequest, query: [String: String]) -> FixtureTransport.Response {
         guard let raw = FixtureTransport.pathSegments(of: request).last, let category = PlaceCategory(rawValue: raw),
             let longitude = query["longitude"].flatMap(Double.init),
@@ -42,16 +62,12 @@ enum FixtureCategoryPlaces {
             limits.contains(query["limit"].flatMap(Int.init) ?? 15)
         else { return .error(422, code: "validation_failed") }
         let center = GeoCoordinate(latitude: latitude, longitude: longitude)
-        let places = zip(names(of: category), offsets).enumerated()
-            .map { index, sample in
-                let (name, (latitudeOffset, longitudeOffset)) = sample
-                let coordinate = GeoCoordinate(
-                    latitude: latitude + latitudeOffset, longitude: longitude + longitudeOffset)
-                return PlaceDTO(
-                    id: "fixture-\(category.id)-\(index)", name: name, address: "Örnek Mahallesi",
-                    category: category.id,
-                    longitude: coordinate.longitude, latitude: coordinate.latitude,
-                    distanceMeters: GeoDistance.kilometers(from: center, to: coordinate) * 1_000)
+        let places = samples(of: category, around: center)
+            .map { sample in
+                PlaceDTO(
+                    id: sample.id, name: sample.name, address: sample.address, category: category.id,
+                    longitude: sample.coordinate.longitude, latitude: sample.coordinate.latitude,
+                    distanceMeters: GeoDistance.kilometers(from: center, to: sample.coordinate) * 1_000)
             }
         guard let data = try? APIJSON.encoder().encode(PlaceListDTO(places: places)) else {
             return .error(500, code: "internal_error")

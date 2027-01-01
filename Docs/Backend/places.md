@@ -53,8 +53,25 @@ atar. İstemci: `PlaceCategorySearching` (Domain), `RemotePlaceSearch.places(in:
 - **1.7.0:** `PlaceCategory`'ye `fuel` eklendi (Mapbox `gas_station`) ve `Place.brand` geldi (öneride hep `null`).
   Adım 159'dan beri Domain'deki `PlaceCategory`'de `fuel` var: arama ekranındaki "Akaryakıt" kutucuğu
   `GET /places/categories/fuel` ile arar (önceden metin aramasıydı). Ana sayfadaki kategori şeridinde akaryakıt yok.
-  `Place.brand` henüz okunmuyor. Navigasyonda kalan rota üzerinde arama için
-  `GET /journeys/{id}/places-ahead` geldi ([api-1.7.0-uyum.md](api-1.7.0-uyum.md)).
+  `Place.brand` henüz okunmuyor.
+
+## Rotada yer araması: `GET /journeys/{id}/places-ahead` (Adım 165)
+
+- Navigasyonda yer türüne dokununca (`RoutePlaceSearch`) önce bu uç sorulur: `category`, aracın konumu
+  (`longitude`, `latitude`) ve `limit=25`; `max_distance_km` (100) ve `max_detour_min` (5) varsayılanda bırakılır.
+  `q` (marka/ad) gönderilmiyor: navigasyonda yazılan arama yer kartı açar, rotada arama yalnızca türle yapılır.
+- Sonuçlar sunucunun sırasıyla (`distance_along_route_m`) haritada gösterilir; `route_offset_m` 300 m'ye kadar olan
+  "rotanın üzerinde" sayılır ve öne çıkar, diğerleri soluk. `brand` ve `category` okunur, kullanılmaz.
+- `route_basis.plan_id` navigasyonun izlediği plandan (`Journey.activePlanID`) farklıysa bir kez yeniden sorulur;
+  yine tutmazsa aşağıdaki yedek aramaya geçilir. `searched_until_m` kullanılmıyor.
+- **Yedek:** bağlantı yoksa, `409 off_route`, `409 plan_unavailable`, `404` ya da başka bir hata gelirse eski yol
+  kullanılır: aracın 2 km önündeki noktanın çevresinde `GET /places/categories/{category}`, sonuçlar cihazdaki rotaya
+  göre süzülür. Konum bilinmiyorsa doğrudan yedeğe geçilir. Kullanıcı farkı görmez.
+- Hata eşlemesi (`RemotePlacesAhead`): `409 off_route` → `PlacesAheadError.offRoute`, `409 plan_unavailable` →
+  `planUnavailable`, `404` → `journeyEnded`; diğerleri `PlaceSearchError` (yer aramasıyla aynı).
+- Fixture (`FixturePlacesAhead`): rotanın çizgisini bilmez; örnek yerler konumun çevresinde, rota mesafesi kuş
+  uçuşunun 1,2 katı, rotaya uzaklık 40 / 160 / 900 m; `plan_id` yolculuğun etkin planı. Bilinmeyen yolculuk `404`.
+- **Saklama:** sonuçlar cihazda kalıcı saklanmaz (K-29).
 
 ## Fixture
 

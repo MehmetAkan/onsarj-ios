@@ -16,6 +16,7 @@ açıktır (K-30; misafir `403 registration_required`).
 | `POST` | `/journeys/{id}/actions` | `{ action, expected_version?, station_id? }` | `200 Journey` | Navigasyon ve durak akışı |
 | `POST` | `/journeys/{id}/checkpoints` | `Checkpoint` | `204` | Navigasyonda 12 sn'de bir; konum değişmediyse gönderilmez, batarya gönderilmez (`PositionReporter`) |
 | `POST` | `/journeys/{id}/applied-plan` | `{ plan_id }` | `200 Journey` | Yeniden plan navigasyona uygulanınca (C partisi) |
+| `GET` | `/journeys/{id}/places-ahead` | — | `200 PlacesAhead` | Navigasyonda yer türüyle arama (Adım 165, [places.md](places.md)) |
 | `POST` | `/journeys/{id}/replans` | `{ longitude, latitude, soc_fraction?, via?, destination? }` | `202 Plan` | Navigasyonda: durak atlanınca, şarj bitince, sapma yolu uzatınca, tahmin rezervin altına inince, "Uğra", "Buraya" ve "Rotadan çıkar" (`RemoteRoutePlanner.replan`) |
 
 ```json

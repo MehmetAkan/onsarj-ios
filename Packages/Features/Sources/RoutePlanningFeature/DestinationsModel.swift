@@ -117,6 +117,16 @@ final class DestinationsModel {
         }
     }
 
+    /// Bekleyen ya da süren tahmin isteğinin bitmesini bekler; istek yoksa hemen döner. Bekleme sırasında yerine
+    /// yenisi başlarsa onu da bekler. Testler sabit süre beklemek yerine bunu kullanır: yük altında sabit süre yetmez.
+    func waitForPendingEstimate() async {
+        var waited: Task<Void, Never>?
+        while let current = request, current != waited {
+            await current.value
+            waited = current
+        }
+    }
+
     /// Bekleyen veya süren isteği iptal eder, yenisini bekleyerek başlatır. Koordinatlar çözülemiyorsa (konum yok)
     /// istek atılmaz ve çizgi kalkar.
     private func requestEstimate() {

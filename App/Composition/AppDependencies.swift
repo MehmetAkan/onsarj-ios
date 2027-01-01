@@ -192,6 +192,11 @@ final class AppDependencies {
         planning.journeys
     }
 
+    /// Rotada yer araması (`/journeys/{id}/places-ahead`); yolculuklarla aynı backend kipinde.
+    var placesAhead: any PlacesAheadSearching {
+        planning.placesAhead
+    }
+
     /// Navigasyondaki planın cihazdaki kopyası; yarım kalan yolculuk açılışta bununla sürer (CLAUDE.md 5.5).
     var navigationPlans: any NavigationPlanStore {
         planning.navigationPlans

@@ -70,7 +70,8 @@ private struct DrivePresenter: ViewModifier {
             NavigationScreen(
                 model: model,
                 placeSources: NavigationPlaceSources(
-                    places: dependencies.placeCategories, details: dependencies.placeDetails),
+                    places: dependencies.placeCategories, details: dependencies.placeDetails,
+                    ahead: dependencies.placesAhead),
                 menuItems: NavigationMenuItem.allCases
             ) { page, context in
                 menuPage(page, context: context)

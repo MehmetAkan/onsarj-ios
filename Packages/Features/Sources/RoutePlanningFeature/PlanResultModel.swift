@@ -152,6 +152,16 @@ final class PlanResultModel {
         requested = nil
     }
 
+    /// Süren plan isteğinin (düzenleme dahil) bitmesini bekler; istek yoksa hemen döner. Bekleme sırasında yerine
+    /// yenisi başlarsa onu da bekler. Testler sabit süre beklemek yerine bunu kullanır: yük altında sabit süre yetmez.
+    func waitForPendingRequest() async {
+        var waited: Task<Void, Never>?
+        while let current = task, current != waited {
+            await current.value
+            waited = current
+        }
+    }
+
     private func start(_ input: Input) {
         task?.cancel()
         retryInputs = nil

@@ -48,8 +48,9 @@ struct PlanResultModelTests {
             preferences: RoutePreferences(chargeStops: chargeStops))
     }
 
-    private func settle() async throws {
-        try await Task.sleep(for: .milliseconds(100))
+    /// Modellerin süren plan isteklerinin bitmesini bekler.
+    private func settle(_ models: PlanResultModel...) async {
+        for model in models { await model.waitForPendingRequest() }
     }
 
     private static let here = GeoCoordinate(latitude: 36.8849, longitude: 30.7046)
@@ -59,7 +60,7 @@ struct PlanResultModelTests {
         let planner = RecordingPlanner()
         let model = makeModel(planner)
         model.request(try input(.fewer), currentLocation: Self.here)
-        try await settle()
+        await settle(model)
         let request = try #require(await planner.requests.first)
         #expect(request.vehicleID == TestVehicles.dolphin().id)
         #expect(request.drivingProfileID == TestVehicles.standard.id)
@@ -76,7 +77,7 @@ struct PlanResultModelTests {
         let planner = RecordingPlanner()
         let model = makeModel(planner, battery: nil)
         model.request(try input(), currentLocation: Self.here)
-        try await settle()
+        await settle(model)
         #expect(await planner.requests.first?.startBatteryPercent == BatteryLevel.initial.percent)
     }
 
@@ -85,11 +86,11 @@ struct PlanResultModelTests {
         let planner = RecordingPlanner()
         let model = makeModel(planner)
         model.request(try input(), currentLocation: Self.here)
-        try await settle()
+        await settle(model)
         model.request(try input(), currentLocation: Self.here)
         model.request(try input(.fewest), currentLocation: Self.here)
         model.request(try input(.fewest), currentLocation: Self.here)
-        try await settle()
+        await settle(model)
         let requests = await planner.requests
         #expect(requests.map(\.preferences.chargeStops) == [.optimal, .fewest])
     }
@@ -103,14 +104,14 @@ struct PlanResultModelTests {
         let failingPlanner = RecordingPlanner(error: .unavailable)
         let failing = makeModel(failingPlanner)
         failing.request(try input(), currentLocation: Self.here)
-        try await settle()
+        await settle(unreachable, noVehicle, failing)
         #expect(unreachable.state == .failed(.unreachable))
         #expect(noVehicle.state == .failed(.noVehicle))
         #expect(failing.state == .failed(.other))
         failing.request(try input(), currentLocation: Self.here)
-        try await settle()
+        await settle(failing)
         failing.retry()
-        try await settle()
+        await settle(failing)
         #expect(await failingPlanner.requests.count == 3)
     }
 
@@ -125,11 +126,11 @@ struct PlanResultModelTests {
         model.retry()
         #expect(retries == 1)
         model.request(try input(), currentLocation: Self.here)
-        try await settle()
+        await settle(model)
         #expect(await planner.requests.count == 1)
         #expect(model.state == .loaded(TestPlans.plans))
         model.retry()
-        try await settle()
+        await settle(model)
         #expect(retries == 1)
     }
 
@@ -137,7 +138,7 @@ struct PlanResultModelTests {
     func selectionMatchesMap() async throws {
         let model = makeModel(RecordingPlanner())
         model.request(try input(), currentLocation: Self.here)
-        try await settle()
+        await settle(model)
         var tapped: RoutePlan.ID?
         let initial = MapRoutePlan(
             plans: model.plans, selectedID: model.selectedID, locale: Locale(identifier: "tr_TR"),

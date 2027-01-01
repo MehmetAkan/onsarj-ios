@@ -29,6 +29,26 @@ enum PlaceMapper {
             .sorted { ($0.distanceKm ?? .infinity) < ($1.distanceKm ?? .infinity) }
     }
 
+    /// Rotadaki yerler: kimliği, adı, geçerli koordinatı veya rota mesafesi olmayan yer atlanır; rota boyunca yakından
+    /// uzağa. Aramanın planı yoksa yanıt çözülemez sayılır.
+    static func placesAhead(_ dto: PlacesAheadDTO) throws(PlaceSearchError) -> PlacesAhead {
+        guard let planID = text(dto.routeBasis?.planID) else { throw .invalidResponse }
+        let places = dto.places
+            .compactMap { item -> PlaceAhead? in
+                guard let id = text(item.id), let name = text(item.name), let latitude = item.latitude,
+                    let longitude = item.longitude, (-90...90).contains(latitude), (-180...180).contains(longitude),
+                    let along = item.distanceAlongRouteMeters, along >= 0, let offset = item.routeOffsetMeters,
+                    offset >= 0
+                else { return nil }
+                let place = NearbyPlace(
+                    id: id, name: name, address: text(item.address),
+                    coordinate: GeoCoordinate(latitude: latitude, longitude: longitude), distanceKm: nil)
+                return PlaceAhead(place: place, distanceAlongRouteMeters: along, routeOffsetMeters: offset)
+            }
+            .sorted { $0.distanceAlongRouteMeters < $1.distanceAlongRouteMeters }
+        return PlacesAhead(places: places, planID: RoutePlan.ID(planID))
+    }
+
     static func routePoint(_ dto: PlaceDTO) throws(PlaceSearchError) -> RoutePoint {
         guard let name = text(dto.name) else { throw .invalidResponse }
         guard let latitude = dto.latitude, let longitude = dto.longitude,

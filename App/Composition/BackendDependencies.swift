@@ -170,7 +170,8 @@ struct BackendDependencies: Sendable {
             let planClient = APIClient(
                 configuration: FixtureTransport.configuration,
                 transport: FixtureTransport(
-                    routes: server.routes + saved.routes + recent.routes + journeys.routes + replans),
+                    routes: server.routes + saved.routes + recent.routes + journeys.routes + replans
+                        + FixturePlacesAhead.routes(activePlan: { await journeys.activePlanID(of: $0) })),
                 tokens: session,
                 locale: Self.interfaceLocale)
             return PlanningServices(client: planClient, database: Self.localDatabase(inMemory: true))
@@ -323,6 +324,8 @@ struct PlanningServices: Sendable {
     let replanner: any JourneyReplanning
     /// Navigasyon sürerken yolculuğun canlı hali (`/journeys/{id}/events`, yoklama).
     let liveUpdates: any JourneyLiveUpdating
+    /// Yolculuğun planında aracın önündeki yerler (`/journeys/{id}/places-ahead`).
+    let placesAhead: any PlacesAheadSearching
 
     init(client: APIClient, database: LocalDatabase) {
         planner = RemoteRoutePlanner(client: client)
@@ -332,6 +335,7 @@ struct PlanningServices: Sendable {
         navigationPlans = RemoteNavigationPlanStore(client: client, database: database)
         replanner = RemoteRoutePlanner(client: client)
         liveUpdates = RemoteJourneyLiveUpdates(client: client)
+        placesAhead = RemotePlacesAhead(client: client)
     }
 }
 

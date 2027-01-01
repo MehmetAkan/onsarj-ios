@@ -56,8 +56,9 @@ struct PlanResultFeedbackTests {
         return model
     }
 
-    private func settle() async throws {
-        try await Task.sleep(for: .milliseconds(100))
+    /// Modellerin süren plan isteklerinin bitmesini bekler.
+    private func settle(_ models: PlanResultModel...) async {
+        for model in models { await model.waitForPendingRequest() }
     }
 
     private static func plan(_ id: String, warnings: [RoutePlanWarning] = []) -> RoutePlan {
@@ -82,7 +83,7 @@ struct PlanResultFeedbackTests {
         ])
     func failureMapping(error: RoutePlanError, expected: PlanResultModel.Failure) async throws {
         let model = try requested(ScriptedPlanner([.failure(error)]))
-        try await settle()
+        await settle(model)
         #expect(model.state == .failed(expected))
     }
 
@@ -92,7 +93,7 @@ struct PlanResultFeedbackTests {
         let model = try requested(recovering)
         let expiring = ScriptedPlanner([.failure(.expired)])
         let failing = try requested(expiring)
-        try await settle()
+        await settle(model, failing)
         #expect(model.state == .loaded([Self.plan("p1")]))
         #expect(await recovering.count == 2)
         #expect(failing.state == .failed(.other))
@@ -105,10 +106,10 @@ struct PlanResultFeedbackTests {
             [.plans([Self.plan("p1")])], stages: [.routing, .optimizing], delay: .milliseconds(400))
         let model = try requested(planner)
         #expect(model.stage == nil)
-        try await settle()
+        for _ in 0..<200 where model.stage != .optimizing { try await Task.sleep(for: .milliseconds(5)) }
         #expect(model.state == .loading)
         #expect(model.stage == .optimizing)
-        try await Task.sleep(for: .milliseconds(500))
+        await settle(model)
         #expect(model.state == .loaded([Self.plan("p1")]))
         model.retry()
         #expect(model.stage == nil)
@@ -122,7 +123,7 @@ struct PlanResultFeedbackTests {
             Self.plan("p3", warnings: [.slowChargersUsed, .startBelowReserve]),
         ]
         let model = try requested(ScriptedPlanner([.plans(plans)]))
-        try await settle()
+        await settle(model)
         #expect(model.warning?.kind == .slowChargers)
         model.dismissWarning()
 

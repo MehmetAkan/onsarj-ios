@@ -106,6 +106,53 @@ struct NavigationPlaceSearchTests {
         #expect(!search.isActive)
     }
 
+    // MARK: - Rotada arama (places-ahead)
+
+    @Test("Sunucu planla aynı planda yanıtlarsa onun sonuçları kullanılır; yakındaki aramaya gidilmez")
+    func aheadResultsUsedWhenPlanMatches() async {
+        let source = FakeCategorySource(result: .success([]))
+        let ahead = FakeAheadSource(responses: [.success(Self.ahead(plan: "p1", offsets: [900, 40]))])
+        let search = Self.aheadSearch(source, ahead: ahead)
+        await search.search(.fuel)
+        #expect(search.results.map(\.id) == ["a1", "a0"])
+        #expect(search.results.map(\.isOnRoute) == [true, false])
+        #expect(search.phase == .loaded(hasOnRoute: true))
+        #expect(await source.requests.isEmpty)
+        #expect(await ahead.calls == [PlacesAheadCall(category: .fuel, journey: "jr_1")])
+    }
+
+    @Test("Plan tutmazsa bir kez yeniden sorulur; yine tutmazsa yakındaki aramaya düşülür")
+    func aheadPlanMismatchRetriesOnceThenFallsBack() async {
+        let source = FakeCategorySource(result: .success([Self.place("near", longitude: 0.04, latitudeOffset: 0)]))
+        let stale = Result<PlacesAhead, Error>.success(Self.ahead(plan: "old", offsets: [10]))
+        let ahead = FakeAheadSource(responses: [stale, stale])
+        let search = Self.aheadSearch(source, ahead: ahead)
+        await search.search(.cafe)
+        #expect(await ahead.calls.count == 2)
+        #expect(search.results.map(\.id) == ["near"])
+        #expect(await source.requests == [.cafe])
+    }
+
+    @Test("Rotadan çıkılmışsa, bağlantı yoksa ya da konum bilinmiyorsa yakındaki aramaya düşülür")
+    func aheadFailureFallsBack() async {
+        for failure in [PlacesAheadError.offRoute as Error, PlaceSearchError.offline] {
+            let source = FakeCategorySource(result: .success([Self.place("near", longitude: 0.04, latitudeOffset: 0)]))
+            let ahead = FakeAheadSource(responses: [.failure(failure)])
+            let search = Self.aheadSearch(source, ahead: ahead)
+            await search.search(.atm)
+            #expect(search.results.map(\.id) == ["near"])
+            #expect(await source.requests == [.atm])
+        }
+        let source = FakeCategorySource(result: .success([]))
+        let ahead = FakeAheadSource(responses: [])
+        let search = RoutePlaceSearch(
+            places: source, details: FakeDetailsSource(result: nil), ahead: ahead,
+            route: { RouteSnapshot(geometry: Self.route, vehicleAlongMeters: 0) }, aheadContext: { nil })
+        await search.search(.hotel)
+        #expect(await ahead.calls.isEmpty)
+        #expect(search.phase == .empty)
+    }
+
     // MARK: - Kart
 
     @Test("Kartın ayrıntısı yalnızca arama sonucu için ve bir kez istenir")
@@ -145,6 +192,28 @@ struct NavigationPlaceSearchTests {
         RoutePlaceSearch(places: source, details: FakeDetailsSource(result: nil)) {
             RouteSnapshot(geometry: route, vehicleAlongMeters: along)
         }
+    }
+
+    private static func aheadSearch(_ source: FakeCategorySource, ahead: FakeAheadSource) -> RoutePlaceSearch {
+        RoutePlaceSearch(
+            places: source, details: FakeDetailsSource(result: nil), ahead: ahead,
+            route: { RouteSnapshot(geometry: route, vehicleAlongMeters: 0) },
+            aheadContext: {
+                PlacesAheadContext(
+                    journey: Journey.ID("jr_1"), planID: RoutePlan.ID("p1"),
+                    location: GeoCoordinate(latitude: 0, longitude: 0))
+            })
+    }
+
+    /// Rotadaki örnek sonuçlar; `offsets` sırasıyla `a0`, `a1`…, rota boyunca uzaktan yakına.
+    private static func ahead(plan: String, offsets: [Double]) -> PlacesAhead {
+        let places = offsets.enumerated()
+            .map { index, offset in
+                PlaceAhead(
+                    place: place("a\(index)", longitude: 0.05, latitudeOffset: 0),
+                    distanceAlongRouteMeters: Double(offsets.count - index) * 1_000, routeOffsetMeters: offset)
+            }
+        return PlacesAhead(places: places, planID: RoutePlan.ID(plan))
     }
 
     private static func place(_ id: String, longitude: Double, latitudeOffset: Double) -> NearbyPlace {
@@ -193,5 +262,30 @@ private actor FakeDetailsSource: PlaceDetailsProviding {
         requests += 1
         guard let result else { throw PlaceSearchError.notFound }
         return result
+    }
+}
+
+struct PlacesAheadCall: Equatable {
+    let category: PlaceCategory
+    let journey: String
+}
+
+/// Rotada aramanın sahtesi: yanıtları sırayla döner (biterse bulunamadı hatası), çağrıları kaydeder.
+private actor FakeAheadSource: PlacesAheadSearching {
+    private var responses: [Result<PlacesAhead, Error>]
+    private(set) var calls: [PlacesAheadCall] = []
+
+    init(responses: [Result<PlacesAhead, Error>]) {
+        self.responses = responses
+    }
+
+    func places(
+        in category: PlaceCategory, aheadOf location: GeoCoordinate, on journey: Journey.ID
+    ) async throws
+        -> PlacesAhead
+    {
+        calls.append(PlacesAheadCall(category: category, journey: journey.rawValue))
+        guard !responses.isEmpty else { throw PlacesAheadError.journeyEnded }
+        return try responses.removeFirst().get()
     }
 }

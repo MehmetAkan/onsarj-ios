@@ -133,6 +133,64 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 165 — API 1.7.0: navigasyonda rotada yer araması (`places-ahead`); plan testlerindeki aralıklı hata
+
+**Tarih:** 2026-12-30. Uyum belgesinin ([Docs/Backend/api-1.7.0-uyum.md](Docs/Backend/api-1.7.0-uyum.md)) 4. maddesi
+(B-49b).
+
+**Ne yapıldı**
+- Domain: `PlacesAhead` (yerler + aramanın planı), `PlaceAhead` (`NearbyPlace` + rota boyunca mesafe ve rotaya
+  uzaklık), `PlacesAheadError` (`offRoute`, `planUnavailable`, `journeyEnded`), `PlacesAheadSearching` protokolü.
+- Servis (`PlaceService`): `PlacesAheadDTO`, `PlaceMapper.placesAhead`, `RemotePlacesAhead`
+  (`GET /journeys/{id}/places-ahead`, `category` + konum + `limit=25`), fixture `FixturePlacesAhead` (yolculuğun
+  etkin planıyla yanıt verir). `FixtureCategoryPlaces.samples` iki fixture'da ortak.
+- Navigasyon (`RoutePlaceSearch`): yer türüne dokununca önce rotada arama; yanıtın planı navigasyonun planı değilse bir
+  kez yeniden sorulur. Bağlantı yok, rota dışı, planın süresi dolmuş, plan tutmuyor ya da başka bir hata varsa eski
+  arama (aracın 2 km önünde, cihazda süzme) yapılır. `RoutePlaceResult.side` kullanılmadığı için kaldırıldı.
+- `App/Composition`: `PlanningServices.placesAhead`, `AppDependencies.placesAhead`, `DrivePresenter` kaynakları bağlar;
+  fixture kipinde uç yolculukların fixture istemcisine eklendi.
+- Features testlerinin tamamı koşunca `PlanResultModelTests`, `PlanResultFeedbackTests`, `StopEditTests` ve
+  `DestinationsModelTests`'te aralıklı hatalar vardı (tek başına geçiyordu). Nedeni sabit 100 ms (ya da debounce × 6)
+  beklemenin yük altında yetmemesi. Modellere istek bitene kadar bekleyen `waitForPendingRequest()` /
+  `waitForPendingEstimate()` eklendi; testler bunları kullanıyor, aşama testi aşamayı yoklayarak bekliyor.
+
+**Dosyalar**
+- Eklenen: `Domain/.../Models/PlacesAhead.swift`, `PlacesAheadError.swift`, `Protocols/PlacesAheadSearching.swift`,
+  `Services/.../PlaceService/DTO/PlacesAheadDTO.swift`, `RemotePlacesAhead.swift`, `Fixtures/FixturePlacesAhead.swift`,
+  `Services/Tests/.../PlacesAheadTests.swift`
+- Değişen: `PlaceService/PlaceRequests.swift`, `PlaceMapper.swift`, `Fixtures/FixtureCategoryPlaces.swift`,
+  `Fixtures/FixturePlaceBackend.swift` (`query(of:)` modül içine açıldı),
+  `NavigationFeature/PlaceSearch/RoutePlaceSearch.swift`, `RoutePlaceRanking.swift`, `NavigationScreen.swift`,
+  `RoutePlanningFeature/PlanResultModel.swift`, `DestinationsModel.swift`, `App/Composition/BackendDependencies.swift`,
+  `AppDependencies.swift`, `App/Navigation/DrivePresenter.swift`, testler `NavigationPlaceSearchTests.swift`,
+  `PlanResultModelTests.swift`, `PlanResultFeedbackTests.swift`, `StopEditTests.swift`, `DestinationsModelTests.swift`,
+  belgeler `Docs/Backend/places.md`, `journeys.md`, `api-1.7.0-uyum.md`
+
+**Kararlar**
+- Uç yeni bir protokolle (`PlacesAheadSearching`) bağlandı, `JourneyRepository`'ye yöntem eklenmedi: yer araması
+  `PlaceService`'in eşlemesini kullanır, yolculuk deposunun sahtelerini etkilemez.
+- Koordinatörün onayladığı kural (çevrimdışı ve rota dışında bugünkü aramaya düş) her hatayı kapsayacak biçimde
+  uygulandı: kullanıcı hiçbir durumda boş hata görmez, yedek arama da başarısız olursa bugünkü hata durumu gösterilir.
+- `q` (marka/ad) ile rotada arama yapılmıyor; navigasyondaki yazılı arama yer kartı açar.
+- CarPlay ve yolda yeniden plandaki "plan bulunamadı" metni genel kaldı: araç ekranında kısa metin yeterli, nedeni
+  ve noktayı yalnızca plan sayfası gösterir (Adım 159).
+
+**Doğrulama**
+- `verify.sh quick`: lint ✓, derleme ✓, Domain 83, Services 249, Features (değişen hedefler) geçti. Süre: lint 0:18 ·
+  build 0:24 · tests(Domain) 0:04 · tests(Features) 1:21 · tests(Services) 0:13 · toplam 2:21.
+- `verify.sh tests Features` (tamamı, 399 test) üç kez arka arkaya geçti (0:56 civarı).
+- `verify.sh ui NavigationPresentationTests/testSearchCategoryShowsResultsOnMap` (iOS 27): geçti — build 0:34 ·
+  ui 1:26 · toplam 2:06; pinler rotada aramanın fixture'ından geliyor.
+
+**Bilinen eksikler**
+- Fixture `off_route` ve `plan_unavailable` taklit etmiyor (yedek yol birim testlerinde sınanıyor).
+- iOS 18 ekran görüntüsü alınmadı (yeni ekran yok).
+
+**Sıradaki adım**
+- Uyum belgesinin 5. maddesi: yol uyarıları ortak altyapısı ve yol bildirimleri, ardından EDS (örnek veriyle).
+
+---
+
 ## Adım 164 — API 1.7.0: şarj sonrası soru, son şarj ve son sorun bildirimleri
 
 **Tarih:** 2026-12-30. Uyum belgesinin ([Docs/Backend/api-1.7.0-uyum.md](Docs/Backend/api-1.7.0-uyum.md)) 3. maddesi

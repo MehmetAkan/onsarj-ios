@@ -125,7 +125,7 @@ public struct FixturePlaceBackend: Sendable {
         return GeoCoordinate(latitude: latitude, longitude: longitude)
     }
 
-    private static func query(of request: URLRequest) -> [String: String] {
+    static func query(of request: URLRequest) -> [String: String] {
         guard let url = request.url, let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         else { return [:] }
         return Dictionary(items.map { ($0.name, $0.value ?? "") }) { _, last in last }

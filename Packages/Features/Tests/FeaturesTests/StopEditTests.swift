@@ -43,12 +43,13 @@ struct StopEditTests {
             planner: planner, vehicleRepository: PlanTestVehicles(vehicles: [TestVehicles.dolphin()]),
             batteryStore: PlanTestBattery(percent: 64), now: { Date(timeIntervalSince1970: 1_796_817_600) })
         model.request(try EditPlans.input(), currentLocation: EditPlans.origin)
-        try await settle()
+        await settle(model)
         return model
     }
 
-    private func settle() async throws {
-        try await Task.sleep(for: .milliseconds(100))
+    /// Modellerin süren plan isteklerinin bitmesini bekler.
+    private func settle(_ models: PlanResultModel...) async {
+        for model in models { await model.waitForPendingRequest() }
     }
 
     private func chargeStation(_ model: PlanResultModel) -> Station.ID? {
@@ -161,7 +162,7 @@ struct StopEditTests {
         await model.load()
         for card in model.cards { model.select(card) }
         model.selectStation(EditPlans.alternatives[2].id)
-        try await settle()
+        await settle(plan)
         #expect(plan.constraints == .none && plan.change == nil)
         #expect(await planner.requests.count == 1)
     }
@@ -175,7 +176,7 @@ struct StopEditTests {
         let previous = model.plans
         let alternative = try #require(EditPlans.alternatives.first)
         model.replace(stopAt: 1, with: alternative)
-        try await settle()
+        await settle(model)
         let request = try #require(await planner.requests.last)
         #expect(
             request.constraints.replacedStops == [
@@ -190,7 +191,7 @@ struct StopEditTests {
                     from: EditPlans.original, to: alternative.station, arrivalBefore: 19, arrivalAfter: 22))
         model.undo()
         #expect(model.plans == previous && model.constraints == .none && model.change == nil)
-        try await settle()
+        await settle(model)
         #expect(await planner.requests.count == 2)
     }
 
@@ -204,7 +205,7 @@ struct StopEditTests {
         let model = try await loadedModel(planner)
 
         model.avoid(stopAt: 1, permanently: false, preferences: preferences)
-        try await settle()
+        await settle(model)
         #expect(model.constraints.avoidedStationIDs == [EditPlans.original.id])
         #expect(preferences.preferences.avoidedStationIDs.isEmpty)
         #expect(chargeStation(model) == EditPlans.other.id)
@@ -213,7 +214,7 @@ struct StopEditTests {
         model.avoid(stopAt: 1, permanently: true, preferences: preferences)
         #expect(preferences.preferences.avoidedStationIDs == [EditPlans.original.id])
         #expect(preferences.station(for: EditPlans.original.id) == EditPlans.original)
-        try await settle()
+        await settle(model)
         #expect(await planner.requests.last?.preferences.avoidedStationIDs == [EditPlans.original.id])
         #expect(model.change?.kind == .avoided(EditPlans.original))
         model.undo()
@@ -226,7 +227,7 @@ struct StopEditTests {
         let model = try await loadedModel(ConstraintPlanner(failsAfter: 1))
         let previous = model.plans
         model.replace(stopAt: 1, with: try #require(EditPlans.alternatives.first))
-        try await settle()
+        await settle(model)
         #expect(model.plans == previous && model.constraints == .none)
         #expect(model.change?.kind == .failed && model.change?.canUndo == false)
     }
@@ -235,7 +236,7 @@ struct StopEditTests {
     func draftChangeResetsConstraints() async throws {
         let model = try await loadedModel(ConstraintPlanner())
         model.replace(stopAt: 1, with: try #require(EditPlans.alternatives.first))
-        try await settle()
+        await settle(model)
         let other = try #require(
             RouteDraft(
                 fromCurrentLocationTo: RoutePoint(

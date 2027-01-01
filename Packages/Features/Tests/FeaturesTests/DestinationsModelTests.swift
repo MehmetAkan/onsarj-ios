@@ -47,8 +47,9 @@ struct DestinationsModelTests {
         try #require(RouteDraft(points: points))
     }
 
-    private func settle() async throws {
-        try await Task.sleep(for: Self.debounce * 6)
+    /// Modellerin bekleyen tahmin isteklerinin bitmesini bekler.
+    private func settle(_ models: DestinationsModel...) async {
+        for model in models { await model.waitForPendingEstimate() }
     }
 
     @Test("Liste art arda değişince beklemeden sonra yalnızca son taslak için tek istek atılır")
@@ -61,7 +62,7 @@ struct DestinationsModelTests {
         model.draftDidChange(try draft(here, Self.gaziantep))
         model.draftDidChange(try draft(here, Self.karaman, Self.gaziantep))
         model.draftDidChange(try draft(Self.gaziantep, Self.karaman, here))
-        try await settle()
+        await settle(model)
 
         let requests = await estimator.requests
         #expect(requests.count == 1)
@@ -76,13 +77,13 @@ struct DestinationsModelTests {
         let model = makeModel(estimator)
 
         model.draftDidChange(try draft(RoutePoint(kind: .currentLocation), Self.gaziantep))
-        try await settle()
+        await settle(model)
         #expect(await estimator.requests.isEmpty)
         #expect(!model.canPlan)
         #expect(model.preview?.geometry.isEmpty == true)
 
         model.locationDidChange(Self.antalya)
-        try await settle()
+        await settle(model)
         #expect(await estimator.requests.count == 1)
         #expect(model.canPlan)
     }
@@ -100,10 +101,10 @@ struct DestinationsModelTests {
         let model = makeModel(estimator)
         model.locationDidChange(Self.antalya)
         model.draftDidChange(try draft(RoutePoint(kind: .currentLocation), Self.gaziantep))
-        try await settle()
+        await settle(model)
 
         model.locationDidChange(GeoCoordinate(latitude: 36.8850, longitude: 30.7047))
-        try await settle()
+        await settle(model)
         #expect(await estimator.requests.count == 1)
     }
 
@@ -124,7 +125,7 @@ struct DestinationsModelTests {
         #expect(model.preview?.markers.map(\.kind) == [.stop, .destination])
         #expect(model.preview?.label == nil)
 
-        try await settle()
+        await settle(model)
         #expect(model.preview?.geometry.count == 3)
         #expect(model.preview?.label == "Tahmini rota")
 
@@ -181,7 +182,7 @@ struct DestinationsModelTests {
             try draft(
                 RoutePoint(kind: .place(name: "A", subtitle: nil, coordinate: Self.antalya)),
                 Self.gaziantep))
-        try await settle()
+        await settle(model)
 
         let preview = try #require(model.preview)
         let estimates = try #require(preview.estimates)
@@ -211,15 +212,15 @@ struct DestinationsModelTests {
         let model = makeModel(CountingEstimator(alternatives: [Self.longer]))
         let origin = RoutePoint(kind: .place(name: "A", subtitle: nil, coordinate: Self.antalya))
         model.draftDidChange(try draft(origin, Self.gaziantep))
-        try await settle()
+        await settle(model)
         model.selectEstimate(1)
         model.draftDidChange(try draft(origin, Self.karaman, Self.gaziantep))
-        try await settle()
+        await settle(model)
         #expect(model.selectedEstimateIndex == 0)
 
         let single = makeModel(CountingEstimator())
         single.draftDidChange(try draft(origin, Self.karaman, Self.gaziantep))
-        try await settle()
+        await settle(single)
         #expect(single.preview?.estimates == nil, "Ara noktalı istekte alternatif gelmezse yalnızca birincil")
         #expect(single.preview?.geometry.isEmpty == false)
         #expect(single.estimateSummary != nil)
