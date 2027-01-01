@@ -133,6 +133,39 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 157 — Hız göstergesi: levha görünümlü sınır ve kırmızı aşım dairesi
+2026-12-27
+
+**Ne yapıldı**
+- Yolun hız sınırı dairesi azami hız levhası gibi çiziliyor: beyaz zemin, çapın %12'si kalınlığında kırmızı halka,
+  koyu rakam. İki temada aynı.
+- Aracın hızı normalde değişmedi (yön kartıyla aynı bulanık zemin, kartın yazı rengi). Sınır aşılınca daire düz
+  kırmızı (`red500`), rakam beyaz olur; beyaz zeminli levhadan zemin rengiyle ayrılır. Proje sahibi dört seçenek
+  arasından bunu (B) seçti; iç ışıma, yalnızca kırmızı rakam ve "+14" seçenekleri bırakıldı.
+- Daireler aralandı: binme payı çapın %14'ünden %5'ine indi, yalnızca uçlar değer. Kırmızı halka ayrımı sağladığı için
+  Adım 141'deki üst daireden düşen gölge (`speedOverlapShadow`) kaldırıldı.
+- VoiceOver metni değişmedi; aşım "Hız sınırı aşıldı" diye ayrıca söylenir, yalnızca renge dayanmaz.
+
+**Dosyalar**
+- Değişen: `Packages/Features/Sources/NavigationFeature/Components/SpeedIndicator.swift`,
+  `Packages/Core/Sources/DesignSystem/SemanticColors.swift` (`speedLimitRing` eklendi; `speedOverlapShadow` silindi;
+  `speedOverLimit` ve `onSpeedOverLimit` açıklamaları güncellendi)
+
+**Kararlar**
+- Aşım hali B: düz kırmızı zemin, beyaz rakam (proje sahibi, 2026-12-27). Beyaz rakamın `red500` üzerindeki kontrastı
+  3,8:1; rakam büyük ve kalın olduğu için büyük metin eşiğini (3:1) geçer.
+
+**Doğrulama**
+- `verify.sh quick`: geçti. `lint 0:05 · build 0:51 · tests(Core) 0:16 · tests(Features) 3:08 · toplam 4:21` (güncel api üstünde, 2027-01-01)
+- Açık ve koyu temada 42/50, 64/50, 124/120 ve sınırsız hal geçici bir önizleme testiyle yakın planda görüntülendi;
+  geçici test silindi.
+
+**Bilinen eksikler**
+- Hız sınırı verisi gerçek sürüşte yalnızca bazı yollarda geliyor; sınır yoksa levha görünmez.
+
+**Sıradaki adım**
+- Görünümün gerçek sürüşte denenmesi.
+
 ## Adım 166 — Şarj sonrası kartın yeni tasarımı: kırmızı "Sorun vardı", simgeli sorun türleri
 
 **Tarih:** 2027-01-01. Proje sahibinin isteği: "Sorun vardı" yumuşak kırmızı ve simgeli olsun, sürücünün dikkati

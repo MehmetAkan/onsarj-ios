@@ -2,13 +2,13 @@ import DesignSystem
 import NavigationEngine
 import SwiftUI
 
-/// Sağ üstteki hız göstergesi: üstte aracın hızı, hemen altında ona hafifçe binerek yolun hız sınırı (km/sa).
+/// Sağ üstteki hız göstergesi: üstte aracın hızı, hemen altında uçları hafifçe değerek yolun hız sınırı (km/sa).
 ///
-/// Aracın hızı öndeki dairedir: sınırın altındayken yön kartıyla aynı yarı saydam, bulanık zemin ve kartın yazı
-/// rengi; sınır aşılınca kırmızı zemin ve beyaz yazı. Sınır dairesi trafik levhası gibi beyaz zeminde koyu sayıdır.
-/// Hız ölçülemiyorsa hız dairesi, sınır bilinmiyorsa sınır dairesi görünmez; sınır tahmin edilmez. Sayılar sabit
-/// genişlikli rakamlarla yazılır, üç haneye geçince bir kademe küçülür. Daireler yazı boyutuyla büyür, bir üst sınırı
-/// vardır.
+/// Aracın hızı öndeki dairedir: yön kartıyla aynı yarı saydam, bulanık zemin ve kartın yazı rengi. Sınır aşılınca
+/// zemin düz kırmızı, sayı beyaz olur; beyaz zeminli levhadan zemin rengiyle ayrılır. Sınır dairesi azami hız levhası
+/// gibidir: beyaz zemin, kırmızı halka, koyu sayı. Hız ölçülemiyorsa hız dairesi, sınır bilinmiyorsa sınır dairesi
+/// görünmez; sınır tahmin edilmez. Sayılar sabit genişlikli rakamlarla yazılır, üç haneye geçince bir kademe küçülür.
+/// Daireler yazı boyutuyla büyür, bir üst sınırı vardır.
 struct SpeedIndicator: View {
     let speed: NavigationSpeed
 
@@ -53,27 +53,17 @@ struct SpeedIndicator: View {
     private func limitSign(_ value: Int) -> some View {
         number(value)
             .foregroundStyle(Theme.onSpeedLimit)
-            .padding(Spacing.sm)
+            .padding(ringWidth + Spacing.xs)
             .frame(width: diameter, height: diameter)
             .background(Circle().fill(Theme.speedLimitSurface))
-            .overlay(Circle().strokeBorder(Theme.borderSubtle))
-            .overlay { shadowOfCurrentSpeed }
+            .overlay(Circle().strokeBorder(Theme.speedLimitRing, lineWidth: ringWidth))
             .background { Circle().fill(Theme.shadowFloating).shadow(color: Theme.shadowFloating, radius: Spacing.sm) }
             .mask { cutOutBehindCurrentSpeed }
     }
 
-    /// Hız dairesinin sınır dairesine düşen yumuşak gölgesi: iki açık daire üst üste gelince ayrılsın diye. Sınır
-    /// dairesinin içine kırpılır; hız dairesinin altında kalan kısmı oyulduğu için yarı saydam zeminden görünmez.
-    @ViewBuilder private var shadowOfCurrentSpeed: some View {
-        if speed.current != nil {
-            Circle()
-                .fill(Theme.speedOverlapShadow)
-                .frame(width: diameter, height: diameter)
-                .offset(y: overlap - diameter + Spacing.sm)
-                .blur(radius: Spacing.sm)
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-        }
+    /// Levhanın kırmızı halkasının kalınlığı; çapla birlikte büyür.
+    private var ringWidth: CGFloat {
+        diameter * Self.ringRatio
     }
 
     /// Hız dairesi yarı saydam olduğundan, sınır dairesinin onun altında kalan payı oyulur; böylece bulanık zeminin
@@ -106,8 +96,11 @@ struct SpeedIndicator: View {
     /// Küçük yazı bile sığmazsa (en büyük yazı boyutu) sayı bu orana kadar küçülür; kesilmez.
     private static let minimumNumberScale: CGFloat = 0.6
 
-    /// Hız dairesinin sınır dairesine binme payının çapa oranı.
-    private static let overlapRatio: CGFloat = 0.14
+    /// Hız dairesinin sınır dairesine binme payının çapa oranı; yalnızca uçlar değer.
+    private static let overlapRatio: CGFloat = 0.05
+
+    /// Levha halkasının çapa oranı.
+    private static let ringRatio: CGFloat = 0.12
 
     private var accessibilityText: Text {
         var parts: [String] = []

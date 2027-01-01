@@ -269,14 +269,13 @@ public enum Theme {
     /// Hız sınırı dairesindeki sayı; beyaz zeminde, iki temada aynı.
     public static let onSpeedLimit = Color(light: Palette.gray950, dark: Palette.gray950)
 
-    /// Hız dairesinin altındaki sınır dairesine düşen gölge; iki açık daire üst üste gelince ayrılsın diye
-    /// `shadowFloating`'den koyu.
-    public static let speedOverlapShadow = Color(light: .black.opacity(0.3), dark: .black.opacity(0.55))
+    /// Hız sınırı dairesinin kırmızı halkası; azami hız levhası gibi iki temada aynı.
+    public static let speedLimitRing = Color(light: Palette.red600, dark: Palette.red600)
 
-    /// Araç hız sınırının üstündeyken hız dairesinin zemini.
+    /// Araç hız sınırının üstündeyken hız dairesinin düz kırmızı zemini.
     public static let speedOverLimit = Color(light: Palette.red500, dark: Palette.red500)
 
-    /// Hız sınırı aşılmışken hız dairesindeki sayı.
+    /// Hız sınırı aşılmışken kırmızı zemindeki sayı; büyük ve kalın yazıldığı için beyaz okunur kalır.
     public static let onSpeedOverLimit = Color(light: .white, dark: .white)
 
     /// Yolculuk çubuğunun geçilmiş kısmı.
