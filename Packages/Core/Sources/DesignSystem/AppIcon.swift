@@ -273,6 +273,17 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
     case inspectStop
     /// Kaydedilecek yeri haritada iğneyle seçme. Tabler `map`
     case chooseOnMap
+    // Sorun bildirme türleri
+    /// Cihaz çalışmıyor. Tabler `circle-x`
+    case reportOutOfService
+    /// İstasyona erişilemiyor (kapalı kapı, dolu park yeri). Tabler `ban`
+    case reportAccessProblem
+    /// İstasyonun bilgileri yanlış. Tabler `info-circle`
+    case reportWrongInfo
+    /// İstasyonun konumu yanlış. Tabler `map-pin`
+    case reportWrongLocation
+    /// Başka bir sorun. Tabler `dots`
+    case reportOther
     /// Navigasyon manevrası: düz devam. Tabler `arrow-up`
     case maneuverStraight
     /// Navigasyon manevrası: hafif sola, sol çıkış. Tabler `arrow-bear-left`
@@ -410,6 +421,11 @@ public enum AppIcon: Sendable, Hashable, CaseIterable {
         case .stopOptions: .tabler("dots-vertical")
         case .replaceStop: .tabler("refresh")
         case .avoidStation: .tabler("ban")
+        case .reportOutOfService: .tabler("circle-x")
+        case .reportAccessProblem: .tabler("ban")
+        case .reportWrongInfo: .tabler("info-circle")
+        case .reportWrongLocation: .tabler("map-pin")
+        case .reportOther: .tabler("dots")
         case .undo: .tabler("arrow-back-up")
         case .detour: .tabler("corner-up-right")
         case .roadSide: .tabler("sign-right")

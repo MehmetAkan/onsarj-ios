@@ -6,8 +6,9 @@ import SwiftUI
 /// Şarjdan sonra alt şeritte duran "Cihaz sorunsuz çalıştı mı?" kartı (`ChargeFeedbackPrompt`).
 ///
 /// İlk adımda başlık, altında istasyonun adı, sağ üstte kartı kapatan "×" ("Geç"; istek gönderilmez) ve iki düğme:
-/// "Evet" ve "Sorun vardı". "Sorun vardı"dan sonra başlık "Ne sorun vardı?" olur ve sorun türleri tam genişlikte
-/// düğmeler olarak sıralanır; birine dokunmak yanıtı gönderir.
+/// yumuşak kırmızı, uyarı simgeli "Sorun vardı" ve birincil renkte, onay simgeli "Evet". Sürücü ikisini okumadan
+/// renk ve simgeyle ayırır. "Sorun vardı"dan sonra başlık "Ne sorun vardı?" olur ve sorun türleri simgeli karolarla üç
+/// sütunda dizilir (`ChargeProblemKindGrid`); birine dokunmak yanıtı gönderir.
 struct ChargeFeedbackCard: View {
     let question: ChargeFeedbackPrompt.Question
     let onOK: () -> Void
@@ -21,22 +22,16 @@ struct ChargeFeedbackCard: View {
             switch question.step {
             case .question:
                 HStack(spacing: Spacing.sm) {
-                    SecondaryButton("navigation.chargeFeedback.problem", bundle: .onsarj, action: onProblem)
-                        .accessibilityIdentifier("navigation.chargeFeedback.problem")
-                    PrimaryButton("navigation.chargeFeedback.ok", bundle: .onsarj, action: onOK)
+                    DangerSubtleButton(
+                        "navigation.chargeFeedback.problem", icon: .failure, bundle: .onsarj, action: onProblem
+                    )
+                    .accessibilityIdentifier("navigation.chargeFeedback.problem")
+                    PrimaryButton("navigation.chargeFeedback.ok", icon: .checkmark, bundle: .onsarj, action: onOK)
                         .accessibilityIdentifier("navigation.chargeFeedback.ok")
                 }
+                .fixedSize(horizontal: false, vertical: true)
             case .problemKinds:
-                VStack(spacing: Spacing.sm) {
-                    ForEach(ChargeFeedbackPrompt.problemKinds, id: \.self) { kind in
-                        SecondaryButton(
-                            LocalizedStringKey("stationReport.kind." + kind.rawValue), bundle: .onsarj
-                        ) {
-                            onKind(kind)
-                        }
-                        .accessibilityIdentifier("navigation.chargeFeedback.kind.\(kind.rawValue)")
-                    }
-                }
+                ChargeProblemKindGrid(kinds: ChargeFeedbackPrompt.problemKinds, onKind: onKind)
             }
         }
         .padding(Spacing.lg)

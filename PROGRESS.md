@@ -133,6 +133,45 @@ kullanılmadığı için silindi). Beşinciden sonraki koruma `DesignSystem`'in 
 
 ---
 
+## Adım 166 — Şarj sonrası kartın yeni tasarımı: kırmızı "Sorun vardı", simgeli sorun türleri
+
+**Tarih:** 2027-01-01. Proje sahibinin isteği: "Sorun vardı" yumuşak kırmızı ve simgeli olsun, sürücünün dikkati
+dağılmasın.
+
+**Ne yapıldı**
+- `DesignSystem`: yeni anlamsal renkler `Theme.dangerSubtle` (açık `red100`, koyu `red950`) ve `Theme.onDangerSubtle`
+  (açık `red700`, koyu `red300`); yeni bileşen `DangerSubtleButton` (yumuşak kırmızı zemin, kırmızı yazı ve simge,
+  `ButtonMetrics.minHeight`).
+- `AppIcon`: sorun türleri için `reportOutOfService` (`circle-x`), `reportAccessProblem` (`ban`), `reportWrongInfo`
+  (`info-circle`), `reportWrongLocation` (`map-pin`), `reportOther` (`dots`). Yeni SVG eklenmedi.
+- `ChargeFeedbackCard`: "Sorun vardı" `DangerSubtleButton` (uyarı simgeli), "Evet" birincil düğme ve onay simgeli.
+- Yeni `ChargeProblemKindGrid`: sorun türleri beş tam genişlikte düğme yerine üç sütunlu, simgeli küçük karolar;
+  kart eskisinin yaklaşık yarısı yüksekliğinde. Erişilebilirlik kimlikleri aynı kaldı.
+
+**Dosyalar**
+- Eklenen: `Core/Sources/DesignSystem/Components/DangerSubtleButton.swift`,
+  `Features/Sources/NavigationFeature/Components/ChargeProblemKindGrid.swift`
+- Değişen: `DesignSystem/SemanticColors.swift`, `DesignSystem/AppIcon.swift`,
+  `NavigationFeature/Components/ChargeFeedbackCard.swift`
+
+**Kararlar**
+- Tasarım açık ve koyu tema ekran görüntüleriyle proje sahibine gösterildi ve onaylandı (2027-01-01).
+- Yol bildirimlerinin düğmeleri ve "Hâlâ orada mı?" kartı aynı dili (yumuşak kırmızı, simgeli karolar) kullanacak.
+
+**Doğrulama**
+- `verify.sh ui ChargeFeedbackPresentationTests` (iOS 27), açık ve koyu temada geçti: build 0:23 · ui 0:53 ·
+  toplam 1:29 (açık), build 0:56 · ui 1:01 · toplam 1:59 (koyu).
+- Adım 165 ve 166'nın commit ağacı ayrı bir kopyada: `verify.sh quick` lint ✓, derleme ✓ (lint 0:08 · build 1:33 ·
+  toplam 1:42); `verify.sh tests` Features 399 (1:59), Services 249 (0:51), Domain 83 (0:07), Core 87 (0:34) geçti.
+
+**Bilinen eksikler**
+- "Erişim sorunu" için mevcut `ban` simgesi kullanıldı; daha uygun bir simge istenirse yalnızca `AppIcon` değişir.
+
+**Sıradaki adım**
+- Uyum belgesinin 5. maddesi: yol bildirimleri (aynı tasarım diliyle), ardından EDS.
+
+---
+
 ## Adım 165 — API 1.7.0: navigasyonda rotada yer araması (`places-ahead`); plan testlerindeki aralıklı hata
 
 **Tarih:** 2026-12-30. Uyum belgesinin ([Docs/Backend/api-1.7.0-uyum.md](Docs/Backend/api-1.7.0-uyum.md)) 4. maddesi

@@ -163,6 +163,13 @@ public enum Theme {
     /// `cautionSubtle` üzerindeki yazı ve simge.
     public static let onCautionSubtle = Color(light: Palette.amber800, dark: Palette.amber300)
 
+    /// Yumuşak kırmızı zemin: sorun bildiren düğme (ör. şarjdan sonra "Sorun vardı"). Açık temada açık, koyu temada
+    /// koyu bir kırmızı; düğme dikkat çeker ama uyarı kadar bağırmaz.
+    public static let dangerSubtle = Color(light: Palette.red100, dark: Palette.red950)
+
+    /// `dangerSubtle` üzerindeki yazı ve simge; iki temada da zeminle en az 4.5:1 karşıtlık.
+    public static let onDangerSubtle = Color(light: Palette.red700, dark: Palette.red300)
+
     // MARK: - Harita: istasyon pinleri ve kümeler
 
     /// İstasyonun tüm soketleri boş. Pinin altındaki nokta ve halesi. İki temada aynı: harita stili
